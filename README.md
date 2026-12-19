@@ -1,285 +1,76 @@
-# Open Knowledge Format (OKF)
+# Factbase
 
-### 📖 [Read the Open Knowledge Format v0.3 specification → SPEC.md](SPEC.md)
+Python 3.11+ 的本地证据账本。安装 `uv tool install .`，运行 `factbase --help`。不联网，不需要模型或账号。开发测试：`uv run --extra dev pytest`。
 
-> **This repository is primarily about the [Open Knowledge Format
-> (OKF)](SPEC.md).**
->
-> OKF is a **universal, vendor-neutral format** for representing knowledge
-> as plain markdown files with YAML frontmatter. It is **not tied to any
-> particular agent, framework, model provider, or serving system**. The
-> goal is simple:
->
-> - **Anyone can produce** OKF — humans authoring by hand, agents built on
->   any framework (Google ADK, LangChain, custom), export pipelines from
->   existing catalogs (Dataplex, Unity Catalog, Collibra, …), or scripts
->   walking a database.
-> - **Anyone can serve and consume** OKF — a static file server, a
->   knowledge-management UI (Obsidian, Notion, MkDocs), an LLM loading
->   files into context, a search index, or a graph viewer like the one
->   bundled in this repo.
->
-> The agent below is a **proof of concept** demonstrating *one* way to
-> produce OKF bundles automatically. The format itself is the
-> contribution; this agent and the visualizer exist to make the format
-> tangible at both ends — production and consumption.
->
-> **See OKF in practice** — ready-to-browse bundles checked into
-> [`bundles/`](bundles/). The first three were produced by this agent; Acme
-> Retail is hand-written and shows attested computations:
->
-> - [`bundles/ga4/`](bundles/ga4/) — GA4 e-commerce dataset
->   ([viz.html](bundles/ga4/viz.html))
-> - [`bundles/stackoverflow/`](bundles/stackoverflow/) — Stack Overflow
->   public dataset ([viz.html](bundles/stackoverflow/viz.html))
-> - [`bundles/crypto_bitcoin/`](bundles/crypto_bitcoin/) — Bitcoin
->   blocks/transactions ([viz.html](bundles/crypto_bitcoin/viz.html))
-> - [`bundles/acme_retail/`](bundles/acme_retail/) — Acme Retail finance
->   metrics with attested computations
->   ([viz.html](bundles/acme_retail/viz.html))
->
-> **Use OKF with other standards** — guides in [`usecases/`](usecases/)
-> show how OKF pairs with an existing standard. See [Use cases](#use-cases).
+## 创建项目
 
-## Why OKF?
-
-OKF represents catalog knowledge as plain markdown files with YAML
-frontmatter, organized in a directory hierarchy. That choice unlocks a few
-properties that are hard to get from a service-owned metadata store:
-
-- **Human- and agent-readable.** No SDK or query language stands between a
-  reader and the content. An engineer can `cat` a concept; an LLM can ingest
-  it verbatim into context.
-- **Version-controllable out of the box.** Bundles live in git. Pull
-  requests, line-by-line diffs, blame, and review workflows just work —
-  knowledge curation becomes a normal software-engineering activity.
-- **Portable and lock-in free.** A bundle is a directory. Ship it as a
-  tarball, host it in any repo, mount it from any filesystem, or sync it to
-  any system that speaks files. No proprietary API stands between you and
-  your metadata.
-- **Mixes structured and unstructured data deliberately.** Use frontmatter
-  for the few fields you want to query, filter, or index on (`type`,
-  `resource`, `tags`, `generated`, `status`); use the markdown body for the
-  prose, schemas, and example queries that LLMs and humans actually read.
-- **Trust, provenance, and freshness are first-class.** OKF puts queryable
-  signals in frontmatter — where a concept came from (`sources` with per-source
-  credibility signals), who produced and confirmed it (`generated`, `verified`,
-  from which consumers derive a trust tier), and whether it is still current
-  (`status`, `stale_after`) — so an agent-maintained corpus stays trustable
-  without any bespoke runtime.
-- **Numbers can be attested.** An `Attested Computation` concept carries the
-  sanctioned computation, its typed parameters, and a deterministic attester,
-  so a consumer can check that an agent ran the approved query rather than
-  one it wrote itself.
-- **Minimally opinionated, freely extensible.** A small set of required
-  keys ensures interoperability, but bundles can carry arbitrary extra
-  frontmatter keys and arbitrary body sections without breaking
-  consumers.
-- **Composes with existing tooling.** Many knowledge tools — Notion,
-  Obsidian, MkDocs, Hugo, Jekyll — already speak markdown plus YAML
-  frontmatter, so bundles can be browsed, edited, or rendered without
-  custom UI.
-- **Progressive disclosure built in.** Auto-generated `index.md` files
-  let an agent or human navigate the hierarchy one level at a time
-  instead of loading the entire bundle into context.
-- **Graph-shaped, not just tree-shaped.** Concepts link to each other via
-  normal markdown links, expressing relationships richer than the
-  parent/child implied by the directory layout.
-
-The net effect is that reference agents, consumption agents, and humans
-collaborate on the same artifacts in the same way they already collaborate
-on source code.
-
-## Use cases
-
-OKF is deliberately minimal. It refers to domain standards such as Avro,
-Protobuf, or OpenAPI rather than absorbing them. When your organization
-already has an artifact in another standard — a schema, a contract, a
-semantic model — a use case shows what the OKF concept next to it should
-say, and how an agent should use the two together. Each one explains:
-
-- **Where the boundary sits:** what belongs in the other standard and what
-  belongs in OKF.
-- **How to link the two:** which frontmatter and link conventions point
-  from a concept into the other artifact.
-- **What an agent should do** with the combination.
-- **A complete worked example** you can copy.
-
-Use cases are layered on the core spec, not part of it. A bundle that
-ignores them is still a conformant OKF bundle. When a convention proves
-itself across several use cases, it can be proposed for the core spec.
-
-Each use case has its own folder under [`usecases/`](usecases/), named
-`usecases/<usecase>/`. The guide is a `.md` file in that folder, and any
-sample bundles or artifacts sit next to it.
-
-- [`usecases/ossie/`](usecases/ossie/) — linking concepts to an
-  [Apache Ossie (incubating)](https://github.com/apache/ossie) semantic
-  model, so an agent asks for a metric and dimensions instead of writing a
-  query.
-
-**Propose a use case.** If you pair OKF with a standard, open a pull
-request that adds a folder under `usecases/` with a `.md` file in it. A
-rough first draft is welcome; we'll refine it together in review.
-
-## Install
-
-```
-python3.13 -m venv .venv
-.venv/bin/pip install --index-url https://pypi.org/simple/ -e .[dev]
+```sh
+factbase init
+factbase put '{"kind":"entity","id":"sample"}'
+factbase put '{"kind":"claim","id":"mass","s":"sample","p":"weight","value":"0.10","unit":"kg"}'
+factbase query --s sample --p weight
+factbase doctor
 ```
 
-## Credentials
+`init` 在当前目录建立 `.factbase/config.yaml`（格式标记 `schema: 1`）和 `facts.sqlite`。读写使用最近祖先项目；全局参数 `--project DIR` 放在子命令之前。可停写后移动整个目录。`backup FILE` 创建 SQLite 快照；`--project NEW restore FILE` 只恢复到未初始化目录，随后执行 `--project NEW doctor` 检查完整性。只恢复可信快照。
 
-- BigQuery: `gcloud auth application-default login` plus a project for billing
-  (`gcloud config set project <id>`). Public datasets are readable, but the
-  caller's project is billed for query bytes.
-- Gemini: set `GEMINI_API_KEY` (AI Studio) **or** use Vertex AI by setting
-  `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT=<id>`, and
-  `GOOGLE_CLOUD_LOCATION=<region>`.
+结果为 JSON。成功退出 0，核验超差退出 1，输入、存储或规则错误退出 2。`batch FILE` 按依赖顺序读取 UTF-8 JSONL，一行一条，单事务，失败整批回滚。每条记录有 `kind`，`id` 可省略（规范化 JSON 的 SHA-256）；全项目共用 ID 空间。同 ID 同内容重放不追加，不可就地覆盖陈述。用新 ID 纠错并保留原证据。
 
-## How the reference agent works
+## 本地 PDF 表格（可选）
 
-The reference agent runs in two passes. The **BQ pass** writes one OKF
-doc per concept the source advertises, using BigQuery metadata alone.
-The **web pass** then runs the LLM as its own crawler: it receives a
-list of seed URLs (provided via `--web-seed` or `--web-seed-file`),
-fetches the seeds via the `fetch_url` tool, and decides which outbound
-links are worth following based on whether they look like authoritative
-documentation for the existing concepts. For each page it fetches, the
-agent chooses to (a) enrich one or more existing concept docs, (b) mint
-a standalone `references/<slug>` doc, or (c) skip. A hard
-`--web-max-pages` cap and a same-domain allowed-hosts filter
-(configurable via `--web-allowed-host`) are enforced inside the tool,
-so the agent cannot overrun. Use `--no-web` to skip the web pass.
+在源码目录用 `uv tool install '.[pdf]'` 安装含 PyMuPDF 和 regex 的版本。在新项目运行 `factbase init`，用 `factbase extract --pdf sample.pdf --pages` 检查文本层和行布局。扫描图像不做 OCR。下例适用于第一页含 Trial、Mass 与 End 之间每行形如 `Dry 1,200.01` 的表格，保存为 `.factbase/mapping.yaml`：
 
-## Run
-
-Minimum invocation — point at a BigQuery dataset and a bundle output
-directory. Seeds for the web pass are explicit; omit them (or pass
-`--no-web`) to run BQ-only:
-
-```
-.venv/bin/python -m reference_agent enrich \
-    --source bq \
-    --dataset <project>.<dataset> \
-    --web-seed-file <path/to/seeds.txt> \
-    --out ./bundles/<name>
+```yaml
+subject: experiment
+header: Trial
+tables:
+  samples:
+    start: Mass
+    stop: End
+    pattern: '^(?P<label>\w+) +(?P<mass>[\d,.]+)$'
+    columns:
+      mass: {period: run, unit: kg}
+checks:
+  - {table: samples, column: mass, left: Dry, op: '+', right: Wet, expected: Total}
 ```
 
-Iterate on a single concept by adding `--concept <type>/<name>` (e.g.
-`--concept tables/events_`); repeatable.
+`label` 捕获行名，其余命名组对应列。列默认按十进制解析，也可设 `type: text` 或 `type: entity`；用 `missing: ['-']` 声明缺失标记。`start` 和 `stop` 匹配整行，表可跨页。
 
-## Samples
+1. `factbase extract --pdf sample.pdf` 只预览。可加 `--mapping FILE` 指定映射，`--source URL` 记录出处。对照原件核对候选值、期间、单位、页码、引文和坐标框；字符偏移基于该页布局文本。
+2. 原命令追加 `--apply DIGEST`，将 DIGEST 替换成预览的 `digest`。一次写入匹配页、证据、主张和公式；主张不自动升格为事实。
+3. 将每个 `checks[].verify` 数组作为参数传给 `factbase` 执行勾稽，再用 `factbase trace ID` 复核来源。
 
-Each sample pairs a **recipe** (`samples/<name>/`, with the seed URLs and
-exact `enrich` command) with the **produced bundle** (`bundles/<name>/`)
-that the recipe generated. Open the recipe to reproduce; open the bundle
-to browse the result directly.
+## 建模与审阅
 
-- **GA4 Google Merchandise Store** — public e-commerce dataset, seeded
-  with canonical GA4 BigQuery Export documentation URLs.
-  · [recipe](samples/ga4_merch_store/README.md)
-  · [bundle](bundles/ga4/)
-  · [viz.html](bundles/ga4/viz.html)
-- **Stack Overflow** — public dataset (mirror of the Stack Exchange Data
-  Dump), seeded with the community's canonical schema references.
-  Exercises multi-concept enrichment from cross-cutting docs pages.
-  · [recipe](samples/stackoverflow/README.md)
-  · [bundle](bundles/stackoverflow/)
-  · [viz.html](bundles/stackoverflow/viz.html)
-- **Bitcoin (crypto)** — public dataset (blocks, transactions, inputs,
-  outputs) from the `bitcoin-etl` pipeline. Exercises cross-table
-  foreign-key relationships in prose.
-  · [recipe](samples/crypto_bitcoin/README.md)
-  · [bundle](bundles/crypto_bitcoin/)
-  · [viz.html](bundles/crypto_bitcoin/viz.html)
+- `type` 可列 `parents`，`entity` 可列 `types`，都使用 ID 数组。先记录自由谓词，之后以同名 `predicate` 收紧约束：`domain` 为主体类型，`range` 为目标类型或 `text`、`decimal`，`required` 为限定条件键数组，数值可设 `min`、`max`。`migrate FILE` 提交完整的新类型、实体或谓词记录，`version` 从 1 递增；存量记录必须通过复核。
+- `claim` 使用 `s`、`p`、`value` 或关系 `target`，`q` 是限定对象。`query --target ID` 反查，`path FROM TO [--reverse]` 返回交替排列的实体和关系 ID。路径包含未裁决的主张。
+- `import FILE URL` 保存 UTF-8 文本和出处。`search PHRASE` 查上下文，`extract PHRASE` 对原文逐字匹配并持久化 `evidence`，定位为换行规范化后的字符偏移。通过 `evidence` 数组引用。`fact` 还要求非空证据和 `reason`；`inference` 要求 `args` 和 `reason`。人工判断不等于自动验证。
+- `conflicts` 比较同主体、谓词、期间、单位、限定和有效区间的原始值。`decision` 的 `args` 列出全部候选 ID，首项为选中项，附 `actor`、`reason`；不删除其他候选。新候选会让已有裁决不再覆盖整组。
+- `start` 含、`end` 不含，`disclosed` 为披露时间，录入时自动生成 `recorded`。日期按 UTC 零点，时间须带时区。`--as-of TIME query --valid DATE --known TIME` 分别限制录入、有效和已披露时间，未披露记录不通过 known。`query --id ID --history` 查版本；`diff SINCE UNTIL` 列出左开右闭期间追加的事件。
 
-## Visualize
+### 证据与口径
 
-The `visualize` subcommand renders any OKF bundle as a **self-contained
-interactive HTML file** — one file, no backend, no install on the
-viewing side. Open it in any modern browser, share it as an artifact,
-host it on a static file server, or commit it next to the bundle (as
-this repo does).
+PDF 每个单元格生成独立证据，表规则可写 `scope: group` 或 `scope: parent`，存入 `q.scope`。`fact` 的每条证据必须有与陈述一致的 `binding`：复制陈述中的 `s p q period unit start end value target missing`，只取存在的键，币种用 `unit`。纯文本 `extract PHRASE` 只定位引文，可用于 claim；审阅后另写带 binding 的 evidence，沿用原 source、url、offset、quote 和页码。绑定校验不能判断标注本身是否忠于原文。
 
-The viewer is itself a proof-of-concept *consumer* of OKF, mirroring
-the way the reference agent is a proof-of-concept *producer*. OKF
-bundles can be consumed by anything that reads markdown; this is just
-one shape.
+公式与核验要求主体、有效区间及除行名 `q.row` 以外的限定一致。冲突只比较 claim 和 fact；推断单独查 `query --kind inference`。首次裁决前可按指定候选 ID 试算，不代表已核实。裁决后落选输入不能继续计算；新增候选使该组暂停计算，直到重新裁决。用新公式版本改引选中项，下游公式重算，旧推断保留供查阅但 `calc` 拒绝已失效的输入。
 
-### What it shows
+## 计算
 
-- A **force-directed graph** of every concept in the bundle, with
-  colored nodes by type (datasets, tables, references, …) and directed
-  edges drawn from each cross-link in the markdown bodies.
-- A **detail panel** for the selected concept showing its frontmatter
-  (description, resource link, tags) and its rendered markdown body —
-  with internal links (relative, or `/`-rooted at the bundle root) rewired
-  to navigate within the viewer instead of following the path.
-- A **"Cited by" backlinks** list under each concept (computed from the
-  reverse of the link graph).
-- A **search box** (matches title, concept id, and tags), a **type
-  filter**, and switchable graph layouts (cose / concentric /
-  breadth-first / circle / grid).
+小数用字符串，缺失用 `value:null` 加 `missing` 原因。`currency` 三字母代码归入 `unit`；单位符号各自独立，先统一口径，不自动换汇或换算。`period` 必须相同。乘除组合单位指数，加减要求量纲一致。
 
-### Generate
-
-```
-.venv/bin/python -m reference_agent visualize --bundle ./bundles/<name>
+```sh
+factbase put '{"kind":"formula","id":"double","version":1,"args":["mass","mass"],"op":"+"}'
+factbase calc double
+factbase verify double mass 0.10
+factbase trace mass --reverse
 ```
 
-That writes `bundles/<name>/viz.html`. Flags:
+二元 `+ - * /` 在读取时重算，默认 64 位且拒绝不精确结果；显式 `precision` 指定有效位数并允许舍入。新公式版本须连续。`verify` 使用绝对容差。`trace ID` 查依赖；`--as-of TIME calc ID` 重建当时的计算。
 
-| Flag           | Default                | Description                                 |
-|----------------|------------------------|---------------------------------------------|
-| `--bundle`     | *(required)*           | Bundle root directory.                      |
-| `--out`        | `<bundle>/viz.html`    | Output HTML path.                           |
-| `--name`       | bundle directory name  | Display name shown in the viewer header.    |
+跨期增长率使用 `op: "growth"`，`args` 依次引用本期、基期，`periods` 必须按相同顺序明确列出两个不同期间。两项量纲必须相同，基期值必须为正。结果为 `(本期值 - 基期值) × 100 / 基期值`，单位 `%`，归入本期。
 
-Example, writing the output somewhere else and overriding the header:
+## OKF
 
-```
-.venv/bin/python -m reference_agent visualize \
-    --bundle ./bundles/crypto_bitcoin \
-    --out /tmp/btc.html \
-    --name "Bitcoin OKF"
-```
+`ingest DIR` 摄入 [OKF 0.3](SPEC.md) 目录，按目录名标识。`catalog NAME` 展示元数据、链接、验证等级与时效；`export NAME NEW_DIR` 原字节导出。忽略隐藏路径，拒绝符号链接；外链、执行器与证明代码只作为数据，不要直接运行导出的资产。`publish NEW_DIR` 将当前账本作为带 `factbase` 扩展的 OKF 快照发布，包含资料全文；分享前检查敏感内容。摄入不会自动把外部概念变成事实。完整恢复请使用数据库备份。
 
-### How it's built
-
-The HTML embeds the bundle as a JSON blob and uses
-[Cytoscape.js](https://js.cytoscape.org/) for the graph and
-[marked](https://marked.js.org/) for in-browser markdown rendering,
-both loaded from a CDN. No data leaves the page; the bundle is parsed
-once at generation time and serialized into the file.
-
-## Agent skills
-
-The [`skills/`](skills/) directory holds two [Agent Skills](https://agentskills.io)
-that teach coding agents to work with OKF:
-
-- [`okf-generate`](skills/okf-generate/SKILL.md) writes, updates, or migrates an OKF
-  bundle from sources that the agent can read, and validates the result with
-  [`scripts/validate.py`](skills/okf-generate/scripts/validate.py).
-- [`okf-consume`](skills/okf-consume/SKILL.md) answers questions from a bundle
-  and reports the trust tier, freshness, and attestation status of each concept
-  that the answer uses.
-
-Install the skills as a plugin in Claude Code, Codex, or Antigravity:
-
-| Tool | Install |
-|---|---|
-| Claude Code | `/plugin marketplace add open-knowledge-format/open-knowledge-format`, then `/plugin install okf@open-knowledge-format` |
-| Codex CLI | `codex plugin marketplace add open-knowledge-format/open-knowledge-format`, then `codex plugin add okf@open-knowledge-format` |
-| Antigravity CLI 1.3.2 or later | `agy plugin install https://github.com/open-knowledge-format/open-knowledge-format` |
-
-A tool without plugin support can load a skill from its skills directory. Copy
-a folder from `skills/` to `~/.agents/skills/` for the Codex IDE extension, or
-to `~/.gemini/config/skills/` for the Antigravity app and IDE.
-
-## Tests
-
-```
-.venv/bin/pytest
-```
+[Agent 操作指南](skills/factbase/SKILL.md) · [许可](LICENSE.md)

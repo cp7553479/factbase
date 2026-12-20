@@ -4,6 +4,10 @@
 
 `Project.search(phrase, fuzzy=False)` 默认按名称、ID、路径和正文做不区分大小写的精确匹配；传入 `fuzzy=True` 才启用词级模糊匹配。CLI 对应 `search PHRASE --fuzzy`，省略开关时行为不变。
 
+搜索结果是渐进式披露的摘要投影：每项包含 `name`、`summary`、稳定 `id`/`type`/`ref`（及路径等定位信息），不包含长正文；用 `Project.read`/`read ID` 选定单实体后再读取具体内容。实体写入时若省略 `summary`，底层以 `name` 作为默认摘要。
+
+标准映射保持轻量：实体/关系可映射 RDF 资源/三元组，类型和字段映射 RDFS/OWL，谓词约束映射 SHACL domain/range，证据/采集记录映射 PROV-O，检索操作提供受限 SPARQL 风格查找。SDK 不实现完整标准引擎，也不要求重量级依赖；文件资源仍保留原始 Markdown、PDF、图片或其他二进制及独立 `sha256`。
+
 ```python
 from dataclasses import replace
 from decimal import Decimal

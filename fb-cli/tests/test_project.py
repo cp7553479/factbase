@@ -127,6 +127,14 @@ def test_search_fuzzy_is_explicit(p):
     assert p.search("observabilty", fuzzy=True)["total"] == 1
 
 
+def test_search_returns_compact_entity_summary(p):
+    p.put("compact", "note", {"value": "long body", "value_type": "text"}, id="compact")
+    item = p.search("compact")["items"][0]
+    assert item["name"] == "compact"
+    assert item["summary"] == "compact"
+    assert "body" not in item
+
+
 def test_formulas(p):
     p.write(
         "price",

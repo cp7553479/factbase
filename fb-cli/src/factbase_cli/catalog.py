@@ -17,6 +17,7 @@ def identity(row):
     group = "relations" if "_ends" in row["data"] else "entities"
     return {
         **{k: row[k] for k in ("id", "rev", "name", "type")},
+        "summary": properties(row).get("summary") or row["name"],
         "ref": f"@{row['id']}#{row['rev']}",
         "path": row["path"] or f"{group}/{row['id']}",
         "virtual": "/files/" + row["path"] if row["path"] else f"/{group}/{row['id']}",
@@ -26,6 +27,7 @@ def identity(row):
 def fields(row):
     yield "id", row["id"]
     yield "name", row["name"]
+    yield "summary", properties(row).get("summary") or row["name"]
     yield "type", row["type"]
     if row["path"]:
         yield "path", row["path"]

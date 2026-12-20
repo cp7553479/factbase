@@ -2,7 +2,7 @@
 
 跨模块语义契约（包括 Resource/Representation、Revision、Connector 只读边界、Provenance、API 分层和验收矩阵）见 [docs/semantic-contract.md](../docs/semantic-contract.md)。
 
-`fb-cli` 同时是 Python 包 `factbase_cli`，CLI 和它共用同一个 `Project` 操作层：带 `@operation` 的方法既是子命令也是 Python 方法。用 `Project.get` 取原始对象；`Project.read` 按快照计算，`context` 记录结果和组件版本。写回原始对象时保留 `id` 和 `rev`。
+`fb-cli` 同时是 Python 包 `factbase_cli`，CLI 和它共用同一个 `Project` 操作层：带 `@operation` 的方法既是子命令也是 Python 方法。HTTP API 和 MCP（若由宿主提供）必须作为薄适配器复用同一 Application Service，不得复制写入、查询、预算或错误语义。用 `Project.get` 取原始对象；`Project.read` 按快照计算，`context` 记录结果和组件版本。写回原始对象时保留 `id` 和 `rev`。
 
 `Project.search(phrase, fuzzy=False)` 默认按名称、ID、路径和正文做不区分大小写的精确匹配；传入 `fuzzy=True` 才启用词级模糊匹配。CLI 对应 `search PHRASE --fuzzy`，省略开关时行为不变。
 

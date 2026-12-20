@@ -8,7 +8,26 @@ Store 继续由内置 SQLite 提供修订、事务和读回校验；Connector �
 
 ## 定位与分层
 
-Factbase 是 local-first、headless 的研究事实层：人保留原始材料，Agent 操作稳定对象、关系、证据和可复算派生结果。
+Factbase 是 local-first、headless 的研究事实层：人保留原始材料，Agent 操作稳定对象、关系、证据和可复算派生结果。依赖方向自上而下，业务语义只在核心/Application Service 实现一次：
+
+1. **核心领域与 Application Service**：`Entity`、`Relation`、`Revision`、`Content/Representation`、FEL、规则/本体约束和事务读回；`Project`/`dispatch` 是统一应用服务入口。
+2. **适配器**：CLI（`cli.py`）和 Python SDK 复用 Application Service；未来 HTTP API、Web projection 和 MCP 只能转换输入/输出、鉴权上下文和错误，不能复制领域逻辑或绕过事务。
+3. **Store**：SQLite revision store、快照、文件登记、原子替换和索引；它持久化领域对象，不拥有 CLI/API 语义。
+4. **Entity/Relation**：稳定资源身份、字段/正文、端点、证据和修订；Relation 是领域对象，不是图数据库旁路。
+5. **Ontology/RDF/OWL adapter**：类型、谓词、domain/range 和 Turtle 映射适配器；只提供有限互操作，不声称完整 OWL 推理、SHACL 验证或 SPARQL 引擎。
+6. **Vector candidate index**：可选的 `semantic-search` 候选召回层；只返回候选并受预算约束，不能成为事实、修订来源或替代精确 `search`。
+7. **Connector**：Keep Data In Place 的只读外部适配器，按 manifest/budget 返回 bounded projection，不自动写事实。
+8. **OKF providers**：`okf.py` 的 Markdown/Python provider 负责安全元数据扫描和表示读写；AST 扫描不执行 Python，普通 helper 不进入实体索引。
+
+每层只拥有自己的职责：适配器不重复业务规则，Store 不解释领域语义，索引/Connector 不写入事实，provider 不定义身份或版本。
+
+### 架构复核结论
+
+- **依赖与职责**：`Project`/`dispatch` 是唯一 Application Service；CLI、SDK、未来 API/MCP 只做适配。Entity/Relation、Ontology adapter、Connector 和 OKF provider 没有独立写入路径。
+- **精确与向量分离**：默认初始化只创建 SQLite revision store；`SQLiteVectorIndex` 仅在显式使用 `semantic-search` 且有 embedding provider 时参与，不能改变 `search`、写入或启动的默认路径。
+- **返回与预算**：列表/搜索保持摘要优先，缺失字段省略，长正文和附件通过 `read`/`fetch` 深读；`limit`、`depth`、`budget`、`next_offset` 和 `truncated` 是适配器共同的边界。精确检索与向量候选召回不互相冒充。
+- **生命周期与防御**：SQLite 连接由 Store 的事务边界管理并及时关闭；错误在原因最近的层报告。没有为权限、联网、完整 OWL 推理或通用 CMS 增加无业务依据的防御层。
+- **命名与扩展**：通用概念使用 Resource/Entity/Relation/Representation/Revision/Connector/Provider；OKF 的 `.md`/`.py` provider 保留原始表示和历史，不把 helper.py 当实体。验收检查位于 `tests/fixtures`、`tests/docs` 和 `fb-cli/tests/test_architecture_contract.py`，不进入产品核心。
 
 - **Headless core**：CLI/SDK、SQLite 修订库、文件表示、关系图、公式与校验；无 UI、无服务依赖也能工作。
 - **API service（后续可选层）**：以受限 HTTP/API 暴露 core 的读取、检索和写入语义。API 必须保留资源权限边界、稳定引用、乐观并发、渐进式披露和错误诊断，不能绕过事务直接改库。

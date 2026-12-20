@@ -18,6 +18,19 @@ $FB --project DIR init                       # 只对新项目执行
 
 `--project DIR` 省略时用当前目录。命令、参数和返回结构以 `schema --json` 和 `--help` 为准，不要编造子命令或参数。
 
+## CLI 指令总表
+
+所有指令均以 `$FB [全局选项] <指令> [指令选项]` 调用；完整参数以 `$FB <指令> --help` 为准。当前注册入口的指令清单如下：
+
+- **对象与修订**：`put`、`observe`、`derive-observation`、`write`、`read`、`resolve`、`update`、`delete`、`recover`、`revert`、`history`、`diff`、`snapshot`、`draft`、`apply`。
+- **文件与表示**：`resource`、`fetch`、`sync`、`reindex`、`import-text`、`pdf`、`okf-import`、`okf-catalog`、`okf-export`。
+- **关系与规则**：`relate`、`infer`、`link`、`unlink`、`path`、`trace`、`describe`、`vocabulary`、`eval`、`render`、`check`。
+- **检索与视图**：`search`、`semantic-search`、`grep`、`glob`、`find`、`ls`、`tree`、`query`、`discover`、`view-schema`、`view-query`、`present`。
+- **证据与外部边界**：`cite`、`connector-describe`、`connector-query`、`rdf-export`。
+- **项目与契约**：`init`、`schema`。
+
+常用用法示例：`init` 初始化项目；`put NAME TYPE CONTENT` 写结构化对象；`write/read/update` 管理表示与修订；`search PHRASE` 精确检索（显式 `--fuzzy` 才模糊）；`query --where JSON` 精确字段过滤；`discover`/`view-schema`/`view-query` 读取 bounded 视图；`connector-query` 只接受受预算约束的只读查询；`semantic-search` 需要 embedding provider；`rdf-export --json` 输出有限 Turtle 映射。`fingerprint`、`trust DIGEST`、`untrust` 是实例控制，不是项目子命令。新增或变更指令必须同步本表、README 和 `references/sdk.md`，并以注册代码和 help smoke 为准。
+
 ## 读取和检索
 
 - 浏览：`ls`、`tree files --depth 2`、`glob`；虚拟目录有 `files`、`types`、`topics`、`entities`、`relations`、`views`。

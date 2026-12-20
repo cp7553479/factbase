@@ -3,9 +3,7 @@
 import hashlib
 from collections import defaultdict
 
-from ruamel.yaml import YAML
-
-from .ledger import number, require, uid
+from .records import number, require, uid
 
 
 def layout(page, region=None):
@@ -46,7 +44,11 @@ def fields(obj, allowed):
 
 def value_of(raw, column, regex):
     if raw in column.get("missing", []):
-        return {"value": None, "missing": raw}
+        return {
+            "value": None,
+            "missing": raw,
+            **({"unit": column["unit"]} if "unit" in column else {}),
+        }
     kind = column.get("type", "decimal")
     if kind == "text":
         return {"value": raw}
@@ -64,6 +66,7 @@ def prepare(args, folder):
     try:
         import pymupdf
         import regex
+        from ruamel.yaml import YAML
     except ImportError as e:
         raise ValueError("PDF support requires factbase[pdf]") from e
     source = args.source or args.pdf.resolve().as_uri()
@@ -207,7 +210,9 @@ def prepare(args, folder):
                     )
                     evidence = identified(kind="evidence", binding=binding, **location)
                     records[evidence["id"]] = evidence
-                    claim = identified(kind="claim", evidence=[evidence["id"]], **binding)
+                    claim = identified(
+                        kind="claim", evidence=[evidence["id"]], **binding
+                    )
                     require(
                         claim["id"] not in records,
                         "duplicate candidate; distinguish column periods or predicates",
@@ -234,14 +239,16 @@ def prepare(args, folder):
             )
             ids.append(found[0])
         require(check["op"] in ("+", "-", "*", "/"), "unsupported check operator")
-        formula = identified(kind="formula", version=1, op=check["op"], args=ids[:2])
+        formula = identified(
+            kind="formula", expression=f"@{ids[0]}.value {check['op']} @{ids[1]}.value"
+        )
         records[formula["id"]] = formula
         tolerance = number(check.get("tolerance", "0"))
         require(tolerance >= 0, "negative tolerance")
         checks.append(
             {
                 "formula": formula,
-                "verify": ["verify", formula["id"], ids[2], str(tolerance)],
+                "verify": [formula["id"], ids[2], str(tolerance)],
             }
         )
     preview.update(candidates=candidates, counts=counts, checks=checks)

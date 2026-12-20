@@ -1,11 +1,13 @@
 import json
-import os
 import re
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from .ledger import instant, require
+from markdown_it import MarkdownIt
+from ruamel.yaml import YAML, YAMLError
+
+from .records import instant, require
 
 
 def resolve(path, href):
@@ -26,29 +28,52 @@ def resolve(path, href):
     return "/".join(parts)
 
 
-def parse(path, raw):
-    from markdown_it import MarkdownIt
-    from ruamel.yaml import YAML
+HEADER = re.compile(r"\A---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)", re.MULTILINE | re.DOTALL)
 
-    if not path.endswith(".md"):
-        return {"kind": "asset"}
-    text = raw.decode("utf8").replace("\r\n", "\n")
-    meta = {}
-    body = text
-    if text.startswith("---\n"):
-        parts = re.split("^---$", text, 2, flags=re.MULTILINE)
-        require(len(parts) == 3, "unterminated header " + path)
-        meta = YAML(typ="safe", pure=True).load(parts[1]) or {}
-        body = parts[2]
-        require(isinstance(meta, dict), "invalid mapping")
-    kind = {"index.md": "index", "log.md": "log"}.get(
-        PurePosixPath(path).name, "concept" if meta.get("type") else "other"
+
+def split(text):
+    """Keep the original header, including unknown fields, comments and line endings."""
+    match = HEADER.match(text)
+    if not match:
+        return "", {}, text
+    try:
+        meta = YAML(typ="safe", pure=True).load(match[1]) or {}
+    except YAMLError as exc:
+        raise ValueError("invalid document YAML") from exc
+    require(isinstance(meta, dict), "expected YAML mapping")
+    return (
+        match[0],
+        json.loads(json.dumps(meta, default=str, allow_nan=False)),
+        text[match.end() :],
     )
+
+
+def document(key, text, header=""):
+    raw, meta, body = split(text)
+    if not raw and header:
+        raw, meta, _ = split(header)
+    if "id" not in meta:
+        newline = "\r\n" if raw.startswith("---\r\n") else "\n"
+        field = "id: " + json.dumps(key, ensure_ascii=False) + newline
+        if raw:
+            first, rest = raw.split("\n", 1)
+            if rest.lstrip().startswith("{"):
+                # Flow mappings need a field inside the braces, not another block.
+                start = raw.index("{") + 1
+                raw = raw[:start] + field.strip() + (", " if meta else "") + raw[start:]
+            else:
+                raw = first + "\n" + field + rest
+        else:
+            raw = "---\n" + field + "---\n"
+        raw, meta, _ = split(raw)
+    require(meta.get("id") == key, "document ID mismatch")
+    if body and not raw.endswith("\n"):
+        raw += "\n"
+    return raw, meta, body
+
+
+def resources(meta):
     links = []
-    for token in MarkdownIt().parse(body):
-        for child in token.children or []:
-            if child.type in ("link_open", "image"):
-                links.append(child.attrGet("href") or child.attrGet("src") or "")
     for s in meta.get("sources") or []:
         if isinstance(s, str):
             links.append(s)
@@ -61,6 +86,21 @@ def parse(path, raw):
         section = meta.get(key)
         if isinstance(section, dict) and isinstance(section.get("resource"), str):
             links.append(section["resource"])
+    return links
+
+
+def parse(path, raw):
+    if not path.endswith(".md"):
+        return {"kind": "asset"}
+    _, meta, body = split(raw.decode("utf8"))
+    kind = {"index.md": "index", "log.md": "log"}.get(
+        PurePosixPath(path).name, "concept" if meta.get("type") else "other"
+    )
+    links = resources(meta)
+    for token in MarkdownIt().parse(body):
+        for child in token.children or []:
+            if child.type in ("link_open", "image"):
+                links.append(child.attrGet("href") or child.attrGet("src") or "")
     return {
         "kind": kind,
         "meta": meta,
@@ -96,95 +136,3 @@ def status(x):
         trust=["unverified", "machine-confirmed", "human-reviewed"][tier],
         freshness=fresh,
     )
-
-
-def ingest(db, root):
-    require(root.is_dir() and not root.is_symlink(), "invalid root")
-    count = 0
-    bundle = root.resolve().name
-
-    def fail(e):
-        raise e
-
-    for base, dirs, files in os.walk(root, onerror=fail):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
-        for name in dirs + files:
-            if name.startswith("."):
-                continue
-            p = Path(base) / name
-            require(not p.is_symlink(), "symlink rejected")
-            if p.is_dir():
-                continue
-            require(p.is_file(), "not regular")
-            path = p.relative_to(root).as_posix()
-            raw = p.read_bytes()
-            count += 1
-            old = db.execute(
-                "select raw from files where bundle=? and path=?", (bundle, path)
-            ).fetchone()
-            if old:
-                require(old[0] == raw, "changed bundle: use a new directory name")
-            else:
-                db.execute(
-                    "insert into files values(?,?,?,?)",
-                    (
-                        bundle,
-                        path,
-                        raw,
-                        json.dumps(parse(path, raw), default=str, allow_nan=False),
-                    ),
-                )
-    require(
-        count
-        and count
-        == db.execute(
-            "select count(*) from files where bundle=?", (bundle,)
-        ).fetchone()[0],
-        "empty or incomplete bundle",
-    )
-    return {"bundle": bundle, "files": count}
-
-
-def publish(ledger, out):
-    """Write a current snapshot, never interpreting record IDs as paths."""
-    from .ledger import refs, uid
-
-    out.mkdir()
-    count = 0
-    with (out / "index.md").open("x", encoding="utf8") as index:
-        index.write('---\nokf_version: "0.3"\n---\n# Factbase\n\n')
-        for record in ledger.query():
-            name = uid(record["id"]) + ".md"
-            deps = refs(record) + [record[k] for k in ("s", "target") if k in record]
-            meta = {"type": record["kind"], "title": record["id"], "factbase": record}
-            if record.get("evidence"):
-                meta["sources"] = [
-                    {"resource": uid(i) + ".md"} for i in record["evidence"]
-                ]
-            with (out / name).open("x", encoding="utf8") as doc:
-                doc.write(
-                    "---\n" + json.dumps(meta) + "\n---\n# " + record["kind"] + "\n\n"
-                )
-                for i in deps:
-                    doc.write(f"- [Reference]({uid(i)}.md)\n")
-            count += 1
-            index.write(f"- [{record['kind']} {count}]({name})\n")
-    return count
-
-
-def export(db, bundle, out):
-    rows = db.execute("select path,raw from files where bundle=?", (bundle,)).fetchall()
-    require(rows, "unknown bundle")
-    out.mkdir()
-    for path, data in rows:
-        p = out / path
-        require(
-            p.resolve().is_relative_to(out.resolve())
-            and all(not a.startswith(".") for a in Path(path).parts)
-            and not Path(path).is_absolute(),
-            "unsafe output",
-        )
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with p.open("xb") as f:
-            f.write(data)
-    return len(rows)

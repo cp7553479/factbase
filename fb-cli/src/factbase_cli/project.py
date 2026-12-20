@@ -31,6 +31,7 @@ from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
 from .store import ID, Store, content, markdown
+from .semantic import SQLiteVectorIndex, require_provider
 from .views import KnowledgeResult, knowledge, project, revision_summary, summary
 
 OPERATIONS = {}
@@ -479,6 +480,7 @@ class Project:
         safe=False,
         connector_registry=None,
         policy_hooks=None,
+        embedding_provider=None,
     ):
         self.root = Path(root).resolve()
         self.safe = safe
@@ -490,6 +492,8 @@ class Project:
                 SQLiteConnector(self.root / ".factbase" / "facts.sqlite")
             )
         self.policy_hooks = policy_hooks or PolicyHooks()
+        self.embedding_provider = embedding_provider
+        self.semantic_index = SQLiteVectorIndex(self.root / ".factbase" / "semantic.sqlite")
 
     @property
     def application(self):
@@ -1523,6 +1527,17 @@ class Project:
             fuzzy=fuzzy,
             offset=offset,
             limit=limit,
+        )
+
+    @operation()
+    def semantic_search(
+        self, phrase: str, *, limit: int = 10, budget: int = 100,
+        type: str | None = None, as_of: str | None = None,
+    ):
+        """Optional vector candidate recall; requires an embedding provider."""
+        provider = require_provider(self.embedding_provider)
+        return self.semantic_index.search(
+            provider.embed([phrase])[0], limit=limit, budget=budget, type=type
         )
 
     @operation()

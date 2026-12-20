@@ -70,7 +70,7 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 | IRI/standards | namespace、导出格式、损失项和不支持项明确 | 映射声明已有，导出待实现 |
 | API/CMS layers | core 无 UI；服务层不绕过 core；网页只是投影 | 仅契约，待后续实现 |
 | Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | 术语占位，待 Batch B |
-| Multimodal | 原件 hash、representation/codec、locator、派生链 | codec/资源已有，统一契约待 Batch C |
+| Multimodal | 原件 hash、representation/codec、locator、派生链 | Batch C 已实现并有 `fb-cli/tests/test_batch_c_representation.py` 覆盖 |
 
 ## 分批建设入口
 
@@ -103,6 +103,15 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 10. **交付闭环**：报告列出改动文件、实际命令及结果、未验证项、兼容性影响和下一批边界；外部状态写入后读回核对。人工检查：工作区只含本批范围，commit 前审阅 diff，不推送半成品。
 
 ### Worker spec 模板
+
+### Batch C：多模态 Representation 验收证据
+
+- **需求语义：通过**。`Project.resource` 复用既有文件资源，支持 PDF、图片和任意二进制；`media_type`、`representation_kind`、原始字节 `sha256`、`locator`、`derived_from` 均按存在性登记，缺失可选字段不伪造，非法 MIME 在登记边界拒绝。
+- **默认值：通过**。扩展名可推断 MIME，未识别时保持缺失；载体 kind 安全默认为 `file`，不改变知识语义。
+- **渐进式披露：通过**。`search` 只返回摘要，不含附件正文或 base64；`read` 返回资源定位，`fetch` 才读取并校验字节，支持 `max_bytes`。
+- **事实分类：通过**。资源表示保留独立文件 hash；`derived_from` 可绑定原件 ID/固定修订引用，不把附件正文混入实体内容 hash。
+- **错误邻近与预算：通过**。测试覆盖非法 MIME、负预算和超预算，错误分别指出 MIME 或 `max_bytes` 修复动作。
+- **执行证据：** `cd fb-cli && ../.venv/bin/python -m pytest -q tests/test_batch_c_representation.py`；完整回归命令见交付报告。范围外 OCR、ANN、向量数据库和完整媒体处理平台未实现。
 
 后续委派必须把以下内容填入 worker spec；没有验收证据的“完成”不算完成：
 

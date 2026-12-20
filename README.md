@@ -14,7 +14,7 @@ Factbase 的底层是本地项目目录中的文件和 SQLite 修订库。它不
 
 ## 知识模型
 
-Batch H 的 connector/policy/review/evaluation 契约已提供最小离线集成：registry 只读取 bounded projection，policy 默认 no-op，review 绑定 target/revision，trace 可 JSON 序列化并重放；不启用联网、权限系统或 CMS。
+Connector/policy/review 契约提供最小离线集成：registry 只读取 bounded projection，policy 默认 no-op，review 绑定 target/revision；不启用联网、权限系统或 CMS。
 
 ### 实体与内容
 

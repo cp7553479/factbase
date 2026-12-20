@@ -1,6 +1,8 @@
 import ast
+import importlib.util
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -114,9 +116,13 @@ def parse(path, raw):
     if not path.endswith(".md"):
         return {"kind": "asset"}
     _, meta, body = split(raw.decode("utf8"))
+    # index/log are bundle control documents, not entities unless they opt in
+    # with a type.  Plain Markdown remains importable for compatibility but is
+    # deliberately marked non-searchable.
     kind = {"index.md": "index", "log.md": "log"}.get(
         PurePosixPath(path).name, "concept" if meta.get("type") else "other"
     )
+    searchable = bool(meta.get("type"))
     links = resources(meta)
     for token in MarkdownIt().parse(body):
         for child in token.children or []:
@@ -124,9 +130,51 @@ def parse(path, raw):
                 links.append(child.attrGet("href") or child.attrGet("src") or "")
     return {
         "kind": kind,
+        "searchable": searchable,
         "meta": meta,
         "links": [{"href": h, "target": resolve(path, h)} for h in links],
     }
+
+
+def read_python(
+    path, metadata, *, params=None, timeout=10, max_rows=1000, max_bytes=1_000_000
+):
+    """Execute an explicitly declared provider only at read time.
+
+    Import and invocation are intentionally outside scanning.  This is a local
+    trust boundary, not a sandbox; the limits provide predictable disclosure
+    and failure semantics rather than security isolation.
+    """
+    entry = metadata.get("entry", "get")
+    require(entry in {"get", "read"}, "unsupported provider entry")
+    module_name = "factbase_provider_" + re.sub(r"\W+", "_", path)
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    require(spec and spec.loader, "cannot load provider")
+
+    def invoke():
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        fn = getattr(module, entry, None)
+        require(callable(fn), f"provider missing {entry}()")
+        return fn(**(params or {}))
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            value = pool.submit(invoke).result(timeout=timeout)
+    except TimeoutError as exc:
+        raise TimeoutError(f"provider timeout after {timeout}s") from exc
+    except Exception as exc:
+        raise RuntimeError(
+            f"provider {metadata.get('id', path)} failed: {exc}"
+        ) from exc
+    result = value if isinstance(value, dict) else {"data": value}
+    rows = result.get("rows")
+    if isinstance(rows, list) and len(rows) > max_rows:
+        result = {**result, "rows": rows[:max_rows], "truncated": True}
+    encoded = json.dumps(result, ensure_ascii=False, default=str)
+    if len(encoded.encode("utf8")) > max_bytes:
+        raise ValueError(f"provider response exceeds max_bytes={max_bytes}")
+    return result
 
 
 def ref(id, rev=None):

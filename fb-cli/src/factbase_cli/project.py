@@ -909,6 +909,10 @@ class Project:
         diagnostics: bool = False,
         view: str | None = None,
         format: str = "json",
+        params: dict | None = None,
+        timeout: int = 10,
+        max_rows: int = 1000,
+        max_bytes: int = 1_000_000,
     ):
         """Read ID, path or @ID#REV; line/page are one-based, count controls excerpts."""
         virtual = id.removeprefix("/")
@@ -921,6 +925,27 @@ class Project:
                 view = virtual.split("/")[1]
             id = item["ref"] if "/@" in virtual else item["id"]
         id, rev = navigation.resolve(self, id, rev)
+        provider = self.get(id, rev=rev)
+        parsed = provider.get("data", {}).get("parsed", {})
+        if (
+            provider.get("data", {}).get("kind") == "okf"
+            and parsed.get("kind") == "python"
+        ):
+            result = okf.read_python(
+                str(self.asset(provider["path"])),
+                parsed.get("meta", {}),
+                params=params,
+                timeout=timeout,
+                max_rows=max_rows,
+                max_bytes=max_bytes,
+            )
+            return {
+                "id": id,
+                "ref": okf.ref(id, provider["rev"]),
+                "type": parsed.get("meta", {}).get("type"),
+                "name": parsed.get("meta", {}).get("name"),
+                "data": result,
+            }
         if any(x is not None for x in (field, page, line, count)):
             return navigation.excerpt(
                 self,

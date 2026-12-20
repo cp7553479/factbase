@@ -127,8 +127,8 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 - **输出契约**：返回 `items`、`total`、`offset`、`truncated`、`next_offset`、`budget`、`schema`；项目默认只含 `name`、可选 `summary`、`id`、`type`、`ref`，relation view 额外按 allowlist 提供 `source`/`target`。不带长正文、附件或动态结果。
 - **兼容性与预算**：不改变既有 `search`/`read`/`query`、ID、文件、Markdown 或 revision 语义；读取离线、单快照、最多 `budget` 个候选，`depth` 不得超过视图声明，分页可用 `next_offset` 继续。
 - **验收证据：通过**。`fb-cli/tests/test_batch_f_views.py` 覆盖 discover、schema、query、三种 allowlist、分页、depth/budget、未知 view、长正文不泄漏及 search/read 兼容；CLI smoke 分别运行 `discover --json`、`view-schema --json`、`view-query --json`。完整 pytest、ruff check、ruff format --check 与 `git diff --check` 是交付检查。
-- **后续边界**：Factbase 保持 Keep Data In Place 的轻量 local-first 存储；未来 connector 可在 sandbox 中声明式读取外部权威数据，不复制全量数据。View 可扩展为项目定义的只读投影，但必须继续遵守字段/关系 allowlist、渐进披露和预算。来源/证据可用普通关系组合，revision 是事实的第四维；revision 上的 comment/审批是可选注解，不改变原始事实语义。评测基础设施只预留 golden task、trace、evidence、budget、scoring/benchmark hooks，场景规则留在 SKILL；search/read/write/fetch/query/infer/connector/action 未来可接 no-op policy/auth hooks，但本批不实现权限。
-- **参考实现边界**：NVIDIA/auto-ontology 的定位是部署型企业语义目录与 NL-to-SQL 服务栈（hosted API、数据库/vector store、RBAC、Vault、SQL connectors、agent graph 和 MCP）；Factbase 仅吸收其 connector/Keep Data In Place、可定制 view、schema discovery 与 agent evaluation 的设计启发，不复制该 hosted stack，也不声称具备其 SQL 构造、验证执行或权限能力。Factbase 的 connector 必须保持外部权威数据原地读取，View 仍是本地只读上下文投影。
+- **后续边界**：Factbase 保持 Keep Data In Place 的轻量 local-first 存储；未来 connector 可在 sandbox 中声明式读取外部权威数据，不复制全量数据。View 可扩展为项目定义的只读投影，但必须继续遵守字段/关系 allowlist、渐进披露和预算。来源/证据可用普通关系组合，revision 是事实的第四维；revision 上的 comment/审批是可选注解，不改变原始事实语义；search/read/write/fetch/query/infer/connector/action 未来可接 no-op policy/auth hooks，但本批不实现权限。
+- **参考实现边界**：NVIDIA/auto-ontology 的定位是部署型企业语义目录与 NL-to-SQL 服务栈（hosted API、数据库/vector store、RBAC、Vault、SQL connectors、agent graph 和 MCP）；Factbase 仅吸收其 connector/Keep Data In Place、可定制 view 与 schema discovery 设计启发，不复制该 hosted stack，也不声称具备其 SQL 构造、验证执行或权限能力。Factbase 的 connector 必须保持外部权威数据原地读取，View 仍是本地只读上下文投影。
 
 - **输入**：当前快照、显式 namespace（可选，默认本地示例 namespace）、`include_body`（可选，默认 false）。缺失 namespace 使用文档化安全默认；正文缺失不报错且不伪造内容。
 - **输出**：`turtle`、`namespace`、`triple_count`、`losses`。资源/实体/关系/类型/字段/Observation 的稳定 ID、revision 和可表达的 Decimal/日期字符串保留；无法映射字段进入损失报告。默认渐进式披露，不读取/输出长正文和附件。
@@ -138,17 +138,17 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 
 ### Worker spec 模板
 
-### Batch G：Connector/Policy/Evaluation hooks
+### Batch G：Connector/Policy/Review hooks
 
 - **范围内语义**：`ConnectorManifest` 声明权威源、能力、sandbox 和预算；`ConnectorRegistry` 只登记 adapter，`NoopConnector` 提供离线可执行基线。adapter 只按资源和字段读取 bounded projection，不复制全量外部数据。
 - **Policy/auth**：`OperationContext` 记录 operation/resource/principal/context。`PolicyHooks.before/after` 默认 no-op；本批不拒绝操作、不实现用户、RBAC、联邦平台或云端 benchmark。
 - **Review**：`ReviewRecord` 绑定 target 与可选 revision，comment/approval/review 是可选关系/资源，不修改原始事实。
-- **Evaluation**：`EvaluationTask`、`ExecutionTrace` 和 `ScoringHook` 形成可回放最小记录；level 为 L0 discovery、L1 entity-field、L2 relation-evidence 或 L3 multi-hop。领域规则留在 SKILL，trace 只保存步骤、evidence refs 与 budget。
-- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy/eval 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_h_contracts.py` 覆盖 no-op connector、hook 兼容性、revision-bound review 与 trace 回放字段。完整 pytest、ruff、format 和 diff check 为交付检查。
+- **语义边界**：Factbase 保留 RDF/Turtle 导出及 RDF/OWL/SHACL/SPARQL 的轻量互操作映射，不实现完整推理、验证或查询引擎；领域规则留在 SKILL。
+- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_h_contracts.py` 覆盖 no-op connector、hook 兼容性与 revision-bound review。完整 pytest、ruff、format 和 diff check 为交付检查。
 
 ### Batch H：最小可用集成
 
-Batch H 保持 Batch G 的默认行为：`PolicyHooks` 仍是 no-op，拒绝由显式 hook 抛出清晰错误；connector registry 只登记离线 adapter，`read` 强制 manifest budget 并保持 Keep Data In Place。`ReviewRecord` 必须包含稳定 target（以及可选固定 revision），通过 `to_dict`/`from_dict` 读写；正文不进入 search 摘要。`ExecutionTrace.serialize` 与 `replay` 提供稳定 JSON 重放接口。完整权限、CMS、联邦、联网和 OWL 推理不在范围内。
+Batch H 保持 Batch G 的默认行为：`PolicyHooks` 仍是 no-op，拒绝由显式 hook 抛出清晰错误；connector registry 只登记离线 adapter，`read` 强制 manifest budget 并保持 Keep Data In Place。`ReviewRecord` 必须包含稳定 target（以及可选固定 revision），通过 `to_dict`/`from_dict` 读写；正文不进入 search 摘要。完整权限、CMS、联邦和联网不在范围内。
 
 ### Batch C：多模态 Representation 验收证据
 

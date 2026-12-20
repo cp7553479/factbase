@@ -128,6 +128,9 @@ def refresh(store, row, *, rebuilding=False):
         db.execute("delete from catalog_fts where rowid=?", (history[-2]["seq"],))
     if row["deleted"]:
         return
+    parsed = row["data"].get("parsed", {})
+    if row["data"].get("kind") == "okf" and parsed.get("searchable") is False:
+        return
     text, issue = pages(store, row)
     body = "\n".join([v for _, v in fields(row)] + list(text.values())).casefold()
     db.execute(

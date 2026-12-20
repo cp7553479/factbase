@@ -1,3 +1,4 @@
+import ast
 import json
 import re
 from datetime import UTC, datetime
@@ -90,6 +91,26 @@ def resources(meta):
 
 
 def parse(path, raw):
+    if path.endswith(".py"):
+        # Metadata is deliberately literal-only: importing a provider during a
+        # scan would make search execute arbitrary project code.
+        tree = ast.parse(raw.decode("utf8"), filename=path)
+        metadata = None
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id in {"FACTBASE_ENTITY", "ENTITY"}
+                for t in node.targets
+            ):
+                try:
+                    value = ast.literal_eval(node.value)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(value, dict) and isinstance(value.get("id"), str):
+                    metadata = value
+                    break
+        if metadata is None:
+            return {"kind": "asset"}
+        return {"kind": "python", "meta": metadata, "entry": "get"}
     if not path.endswith(".md"):
         return {"kind": "asset"}
     _, meta, body = split(raw.decode("utf8"))
@@ -106,6 +127,22 @@ def parse(path, raw):
         "meta": meta,
         "links": [{"href": h, "target": resolve(path, h)} for h in links],
     }
+
+
+def ref(id, rev=None):
+    """Format the stable Agent-facing resource reference."""
+    require(isinstance(id, str) and id, "resource ID required")
+    return "factbase://" + id + (f"#{rev}" if rev is not None else "")
+
+
+def parse_ref(value):
+    """Parse a factbase:// reference without exposing filesystem URLs."""
+    uri = urlsplit(value)
+    require(uri.scheme == "factbase" and uri.netloc, "invalid factbase reference")
+    require(not uri.path or uri.path == "/", "invalid factbase reference")
+    rev = uri.fragment
+    require(not rev or rev.isdigit(), "invalid factbase revision")
+    return uri.netloc, int(rev) if rev else None
 
 
 def status(x):

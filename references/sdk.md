@@ -6,6 +6,8 @@
 
 `Project.search(phrase, fuzzy=False)` 默认按名称、ID、路径和正文做不区分大小写的精确匹配；传入 `fuzzy=True` 才启用词级模糊匹配。CLI 对应 `search PHRASE --fuzzy`，省略开关时行为不变。
 
+OKF bundles scan `.md` and `.py` together. Markdown is an entity only when its YAML has `type`; `index.md` and `log.md` retain their special document kinds. Python is indexed only when it contains a literal `FACTBASE_ENTITY` (or `ENTITY`) mapping with an `id`; helper modules are ignored. Metadata is read with the AST and never executes code. Search refs use `factbase://ID#REV`; local file URLs are not part of the Agent contract.
+
 `factbase_cli.contracts` 提供离线 `ConnectorRegistry.read`、`ReviewRecord.to_dict/from_dict` 和 `ExecutionTrace.serialize/replay`；review 的 `target` 必填，可固定 `revision`，trace 是稳定 JSON，不改变 search 的摘要边界。
 
 `Project.discover(phrase="", view="summary", kind=None, offset=0, limit=50, budget=500)`、`Project.view_schema(view="summary")` 和 `Project.view_query(view="summary", where=None, kind=None, offset=0, limit=50, depth=0, budget=500)` 提供 bounded ontology view discovery。CLI 命令分别是 `discover`、`view-schema` 和 `view-query`，不是 `view`。内置视图是只读的 `summary`、`entity`、`relation`：schema 明确列出 fields/relations allowlist，列表默认只含 `name`、可选 `summary`、`id`、`type`、`ref`，relation 才含 `source`/`target`；不会复制事实、创建 revision、读取长正文或附件。

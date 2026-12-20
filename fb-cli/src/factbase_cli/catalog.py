@@ -18,6 +18,7 @@ def identity(row):
     result = {
         **{k: row[k] for k in ("id", "rev", "name", "type")},
         "ref": f"@{row['id']}#{row['rev']}",
+        "resource_ref": f"factbase://{row['id']}#{row['rev']}",
         "path": row["path"] or f"{group}/{row['id']}",
         "virtual": "/files/" + row["path"] if row["path"] else f"/{group}/{row['id']}",
     }

@@ -164,6 +164,11 @@ def virtual_item(store, key):
 
 
 def resolve(store, key, rev=None):
+    if isinstance(key, str) and key.startswith("factbase://"):
+        from .okf import parse_ref
+
+        key, uri_rev = parse_ref(key)
+        rev = uri_rev if rev is None else rev
     if key.startswith("@"):
         match = re.fullmatch(r"@([\w:-]+)(?:#([1-9]\d*))?", key)
         require(match, "invalid reference")

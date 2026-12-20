@@ -5,6 +5,8 @@ description: Use when reading or updating a Factbase project (entities, relation
 
 ## 定位和启动
 
+核心术语、headless/API/web 分层、金融 profile 占位和标准兼容边界见[核心语义契约](docs/semantic-contract.md)。
+
 Factbase 把一个项目目录里的文件、实体、关系、证据和公式放进同一个版本化存储 `.factbase/facts.sqlite`。这个仓库就是 Skill 本身：`bin/factbase` 通过 `PYTHONPATH` 运行内置的 `fb-cli/src/factbase_cli`，不需要全局安装，但 `PYTHON` 指向的解释器必须是 Python 3.11+ 并装好 `markdown-it-py`、`ruamel.yaml`、`regex`（在 checkout 里执行 `python3.11 -m venv .venv && .venv/bin/python -m pip install ./fb-cli` 一次即可）。系统自带的 `python3` 往往更旧或没有这些依赖。
 
 ```sh

@@ -1,0 +1,82 @@
+# Factbase 核心语义契约
+
+本文件定义 Factbase 的最小、可验收语义。它约束核心数据层，不要求每个项目采用完整本体，也不把可选来源、评审或 UI 变成写入门槛。
+
+## 定位与分层
+
+Factbase 是 local-first、headless 的研究事实层：人保留原始材料，Agent 操作稳定对象、关系、证据和可复算派生结果。
+
+- **Headless core**：CLI/SDK、SQLite 修订库、文件表示、关系图、公式与校验；无 UI、无服务依赖也能工作。
+- **API service（后续可选层）**：以受限 HTTP/API 暴露 core 的读取、检索和写入语义。API 必须保留资源权限边界、稳定引用、乐观并发、渐进式披露和错误诊断，不能绕过事务直接改库。
+- **Web projection（后续可选层）**：CMS/网页展示、表单和视图，只是 API/core 的投影。它可以支持类似 WordPress 的内容管理体验，但不拥有独立事实、版本或权限语义。
+
+Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工作流为中心；Factbase 以可追溯知识对象、修订和 Agent 可组合 API 为中心。可以提供一键部署的服务端 API 或可选网页投影，但本批不实现完整 CMS、用户系统、托管、同步或协作平台。
+
+## 核心术语
+
+### Resource、Entity 与 Representation
+
+- **Resource** 是可被稳定引用的对象（实体、关系、文件资源或未来的集合/视图）。Resource 有稳定 `id`，可在不同表示之间保持身份。
+- **Entity** 是带类型、字段/正文、关系和修订历史的知识资源。Entity 不是文件的同义词。
+- **Representation** 是资源的载体或编码，例如 Markdown、结构化 record、PDF、图片或注册的 codec。表示可替换或并存；原始文件字节有独立 `sha256`，不代替实体内容身份。
+- **Content hash** 只描述规范化知识内容；**file hash** 只描述某个文件的原始字节。路径、格式化和修订元数据不得混入内容哈希语义。
+
+### Assertion、Observation 与 Derived
+
+- **Assertion** 是项目声称的关系、字段值或定义；可以来自人工记录，也可以附带证据，但无来源的定义/推导仍合法。
+- **Observation** 是带主体、指标/值、单位、期间或有效时间的观测。金融 profile 将补充实体范围、币种、口径、精度、采集时间和质量状态；本批只定义术语占位，不实现完整金融模型。
+- **Derived** 是由明确输入、公式和修订依赖计算得到的结果。派生结果必须可重算、可 trace，不能伪装成原始观测。
+- **Dynamic knowledge** 是随有效期、采集时间或新修订变化的知识。读取必须区分当前状态、固定 revision 和 `as-of` 快照；系统不得静默覆盖历史或自动裁决冲突。
+
+### Revision、Provenance 与 Audit
+
+- **Revision** 是一次追加式不可变修订。更新使用 `expected` 做乐观并发检查；删除是墓碑，恢复生成新修订；关系端点和证据可固定到 revision。
+- **Provenance** 描述知识的来源、采集记录和定位（例如文件路径、页码、行号、偏移、引文或 URL 登记）。它帮助复核，不证明外部世界真实性；来源和证据默认可选。
+- **Audit** 是系统对事务、约束、哈希、读回和引用定位的可验证记录。Audit 不等于金融监管审计，也不强制每个对象经过人工评审。
+
+## IRI、命名空间与标准边界
+
+稳定 `id`/`ref` 是 core 的本地引用。未来互操作 profile 可以将资源映射到 IRI，并声明项目 namespace；在未定义 namespace 前，不把本地 ID 猜作全球 IRI。
+
+- RDF：Entity/Relation 可映射为资源和三元组，Representation/Provenance 可保留为附加资源。
+- RDFS/OWL：`type`、字段和关系谓词可映射为类、属性及有限的层级声明。
+- SHACL：类型/谓词的 domain、range 和字段约束可导出为 shapes；当前 core 不是完整 SHACL validator。
+- PROV-O：来源、采集事件和派生依赖可映射为实体、活动和代理；当前 core 不声称是 PROV runtime。
+- SPARQL：`search`、`find`、`query` 提供受限查找能力；当前 core 不是 SPARQL parser、endpoint 或推理引擎。
+
+标准兼容的验收要求是：明确导出映射、namespace、损失项和不支持项；不要以“可映射”宣传为完整标准实现。完整 RDF/SPARQL/OWL/SHACL 能力应委托 Apache Jena 等专用工具。
+
+## 渐进式披露与 API 约束
+
+检索默认只返回存在的 `name`、`summary`、`id`、`type`、`ref` 和必要定位/诊断字段，不复制长正文、附件或隐式公式结果。选定资源后再 `read`，按字段、行/页和 `fetch` 分段读取。API service 和 Web projection 必须继承这一默认，不能因 UI 或自然语言接口绕过披露边界。
+
+所有写入走统一事务并返回读回结果；冲突、缺失、未索引、截断和外部来源未验证必须显式报告。服务层未来应在资源级施加身份认证/授权，但本地 core 不凭空引入远程权限模型。
+
+## 金融 profile 术语占位
+
+后续金融最小纵切应围绕 `Observation`、`Metric`、`Subject`、`Period`、`Currency`、`Unit`、`AccountingBasis`、`PrecisionPolicy`、`AsOf`、`SourceRevision` 和 `QualityStatus` 建模。验收至少要求：金额使用 Decimal；币种、单位、期间/时区和实体范围明确；精度/舍入策略可复现；来源修订可固定；缺失、冲突、过期和未经验证的值不被静默当作事实；派生指标能够 trace 到输入和来源。
+
+本 profile 不包含行情供应、主数据治理、自动汇率换算、监管认证或自动事实裁决。
+
+## 验收矩阵
+
+| 契约 | 最小验收 | 当前状态 |
+|---|---|---|
+| Resource/Entity/Representation | 稳定 `id`；结构化与文件表示可区分；两类 hash 不混用 | 已有，需补文档样例 |
+| Assertion/Observation/Derived | 原始断言与公式派生可区分；派生可 trace | 部分已有，金融 profile 待实现 |
+| Revision/Dynamic | append-only、expected conflict、固定 rev、snapshot/as-of 可复读 | 已有 |
+| Provenance/Audit | 可选证据、内部 quote/offset 校验、事务读回核对 | 已有，外部快照待实现 |
+| Progressive disclosure | 搜索摘要不含长正文；read/fetch 深读；分页诊断 | 已有 |
+| IRI/standards | namespace、导出格式、损失项和不支持项明确 | 映射声明已有，导出待实现 |
+| API/CMS layers | core 无 UI；服务层不绕过 core；网页只是投影 | 仅契约，待后续实现 |
+| Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | 术语占位，待 Batch B |
+| Multimodal | 原件 hash、representation/codec、locator、派生链 | codec/资源已有，统一契约待 Batch C |
+
+## 分批建设入口
+
+1. **Batch A（本文）**：稳定术语、边界和验收矩阵；不扩展完整金融模型或 CMS。
+2. **Batch B**：用真实财报/估值样例实现金融 Observation 最小纵切和质量诊断。
+3. **Batch C**：统一多模态 Representation/locator/派生链，并可接外部索引，不实现 ANN。
+4. **Batch D**：明确 valid/as-of、采集时间、supersession 和动态重算诊断，不做自动冲突裁决。
+5. **Batch E**：实现明确的 RDF/JSON-LD/Turtle export profile、namespace、SHACL shapes 和受限查询文档，委托专用标准引擎完成完整推理。
+6. **Batch F**：在 core 语义稳定后提供 API service 与可选 web projection；权限、资源范围、渐进披露和 revision conflict 必须复用 core。

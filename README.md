@@ -119,6 +119,8 @@ PDF 支持是可选依赖：`python -m pip install './fb-cli[pdf]'`。详见 [SD
 
 ## 验证与文档入口
 
+- [核心语义契约](docs/semantic-contract.md)：资源、表示、断言、修订、溯源、标准边界和分批验收。
+
 ```sh
 cd fb-cli
 python -m pip install -e '.[pdf]' pytest ruff

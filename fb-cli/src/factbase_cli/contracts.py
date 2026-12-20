@@ -43,7 +43,9 @@ class ConnectorRegistry:
     def manifests(self) -> list[ConnectorManifest]:
         return [item.manifest for item in self._items.values()]
 
-    def read(self, name: str, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1) -> dict:
+    def read(
+        self, name: str, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1
+    ) -> dict:
         adapter = self.get(name)
         if adapter is None:
             raise ValueError(f"unknown connector: {name}")
@@ -105,7 +107,9 @@ class ReviewRecord:
             raise ValueError("review missing fields: " + ", ".join(missing))
         if not value["target"]:
             raise ValueError("review target is required")
-        return cls(*(value[key] for key in required), value.get("actor"), value.get("status"))
+        return cls(
+            *(value[key] for key in required), value.get("actor"), value.get("status")
+        )
 
 
 @dataclass(frozen=True)
@@ -132,8 +136,12 @@ class ExecutionTrace:
     @classmethod
     def replay(cls, payload: str | dict[str, Any]) -> "ExecutionTrace":
         value = json.loads(payload) if isinstance(payload, str) else payload
-        return cls(value["task_id"], tuple(value.get("steps", ())),
-                   tuple(value.get("evidence_refs", ())), dict(value.get("budget", {})))
+        return cls(
+            value["task_id"],
+            tuple(value.get("steps", ())),
+            tuple(value.get("evidence_refs", ())),
+            dict(value.get("budget", {})),
+        )
 
 
 class ScoringHook(Protocol):

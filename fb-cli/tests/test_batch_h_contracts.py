@@ -1,9 +1,7 @@
 import json
 
 import pytest
-
 from factbase_cli.contracts import (
-    ConnectorManifest,
     ConnectorRegistry,
     ExecutionTrace,
     NoopConnector,
@@ -29,4 +27,6 @@ def test_review_binding_and_trace_replay():
 
 def test_review_requires_target():
     with pytest.raises(ValueError, match="target"):
-        ReviewRecord.from_dict({"id": "r", "target": "", "revision": 1, "kind": "comment", "body": "x"})
+        ReviewRecord.from_dict(
+            {"id": "r", "target": "", "revision": 1, "kind": "comment", "body": "x"}
+        )

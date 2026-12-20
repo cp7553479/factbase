@@ -121,12 +121,9 @@ $FB write note --path notes/note.md --body '总额：`= @price.value * @quantity
 PDF 是可选能力：`python -m pip install './fb-cli[pdf]'`；`pdf FILE --pages` 检查文本层，`--mapping RULES.yaml` 生成待审预览，复核预览返回的 `digest` 后才用 `--apply DIGEST` 写入。
 
 扩展 API 见 [references/sdk.md](references/sdk.md)。
-## Dynamic observations
 
-## RDF/Turtle export
+## 动态事实与标准导出
 
-Use `rdf-export --json --namespace https://example.org/factbase/` for a bounded Turtle export. It preserves stable IDs and revisions, excludes long body text unless `--include-body` is explicit, and reports unmapped fields in `losses`; never treat it as a full RDF/OWL/SHACL/SPARQL engine.
+时间变化的事实使用 `observe`，仍保存在普通 Entity/Revision 修订库中。`valid_time` 表示事实有效的瞬时或区间；`observed`、`collected`、`fetched` 分别记录观测、采集和抓取时间。`state`、`superseded_by` 与 `dependencies` 只是显式元数据，不触发联网刷新、冲突裁决或依赖重算。`read --as-of` 固定 revision/snapshot，不重新解释 `valid_time`；搜索保持摘要优先和离线，不读取或刷新动态值。
 
-Use `factbase observe` for time-varying facts while retaining the ordinary Entity/Revision store. `valid_time` is an instant (`{"type":"instant","at":...}`) or interval (`start`/`end`); `observed`, `collected`, and `fetched` are independent ISO timestamps. Optional `state` is one of `dynamic`, `cached`, `stale`, or `failed`; `superseded_by` and `dependencies` are explicit metadata only.
-
-Read with `--as-of` to pin a snapshot revision. This does not reinterpret valid time. Search remains summary-only and offline; it does not fetch or refresh dynamic values.
+用 `rdf-export --json --namespace https://example.org/factbase/` 导出有界 Turtle。导出保留稳定 ID 和 revision，除非显式指定 `--include-body`，否则不输出长正文，并在 `losses` 中报告无法映射的字段。完整 RDF/OWL/SHACL/SPARQL 的解析、验证、推理和查询交给 RDFLib、Jena、pySHACL 等专用工具。

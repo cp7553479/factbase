@@ -1,9 +1,8 @@
-"""Small, offline protocol objects for connectors, policy hooks and evaluation.
+"""Small, offline protocol objects for connectors, policy hooks and review.
 
 These protocols deliberately do not enforce authorization or perform network I/O.
 """
 
-import json
 import re
 import sqlite3
 from dataclasses import asdict, dataclass, field
@@ -222,37 +221,3 @@ class ReviewRecord:
         )
 
 
-@dataclass(frozen=True)
-class EvaluationTask:
-    id: str
-    level: str
-    input: dict[str, Any]
-    budget: dict[str, int] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class ExecutionTrace:
-    task_id: str
-    steps: tuple[dict[str, Any], ...] = ()
-    evidence_refs: tuple[dict[str, Any], ...] = ()
-    budget: dict[str, int] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-    def serialize(self) -> str:
-        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True)
-
-    @classmethod
-    def replay(cls, payload: str | dict[str, Any]) -> "ExecutionTrace":
-        value = json.loads(payload) if isinstance(payload, str) else payload
-        return cls(
-            value["task_id"],
-            tuple(value.get("steps", ())),
-            tuple(value.get("evidence_refs", ())),
-            dict(value.get("budget", {})),
-        )
-
-
-class ScoringHook(Protocol):
-    def score(self, task: EvaluationTask, trace: ExecutionTrace) -> dict[str, Any]: ...

@@ -20,6 +20,7 @@ from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
 from .fel import Engine, markdown_body
 from .finance import observation
 from .graph import active, edges, walk
+from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
 from .store import ID, Store, content, markdown
@@ -1747,3 +1748,13 @@ class Project:
             with p.open("xb") as f:
                 f.write(raw)
         return len(files)
+
+    @operation()
+    def rdf_export(
+        self,
+        *,
+        namespace: str = "https://factbase.local/id/",
+        include_body: bool = False,
+    ):
+        """Export the current snapshot as Turtle with an explicit loss report."""
+        return rdf_export(self, namespace=namespace, include_body=include_body)

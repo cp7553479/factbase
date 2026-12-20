@@ -130,6 +130,10 @@ PDF 支持是可选依赖：`python -m pip install './fb-cli[pdf]'`。详见 [SD
 
 ## 验证与文档入口
 
+### RDF/Turtle 互操作 profile（Batch E）
+
+`rdf-export --json` 导出当前快照的最小 Turtle 映射，并返回 `namespace`、`triple_count` 和 `losses`。默认只导出摘要/结构字段，不导出正文；需显式传 `--include-body`。稳定本地 ID 通过显式 `--namespace` 拼接为 IRI，revision 以 `fb:revision` 保留。该 profile 可映射 RDF/RDFS/PROV/SHACL 概念，但不是 RDF parser、OWL 推理器、SHACL validator 或 SPARQL endpoint；完整能力交给 Jena/RDFLib/pySHACL。
+
 - [核心语义契约](docs/semantic-contract.md)：资源、表示、断言、修订、溯源、标准边界和分批验收。
 
 ```sh

@@ -92,6 +92,10 @@ PDF 是可选能力：`python -m pip install './fb-cli[pdf]'`；`pdf FILE --page
 扩展 API 见 [references/sdk.md](references/sdk.md)。
 ## Dynamic observations
 
+## RDF/Turtle export
+
+Use `rdf-export --json --namespace https://example.org/factbase/` for a bounded Turtle export. It preserves stable IDs and revisions, excludes long body text unless `--include-body` is explicit, and reports unmapped fields in `losses`; never treat it as a full RDF/OWL/SHACL/SPARQL engine.
+
 Use `factbase observe` for time-varying facts while retaining the ordinary Entity/Revision store. `valid_time` is an instant (`{"type":"instant","at":...}`) or interval (`start`/`end`); `observed`, `collected`, and `fetched` are independent ISO timestamps. Optional `state` is one of `dynamic`, `cached`, `stale`, or `failed`; `superseded_by` and `dependencies` are explicit metadata only.
 
 Read with `--as-of` to pin a snapshot revision. This does not reinterpret valid time. Search remains summary-only and offline; it does not fetch or refresh dynamic values.

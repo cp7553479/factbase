@@ -107,6 +107,14 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 9. **实现一致性**：代码 schema、README/SKILL/SDK、示例和测试必须描述同一行为；禁止只改文档或只改实现而遗漏另一侧。测试：schema/help 快照、示例实际执行、文档命令 smoke test、全套 pytest/ruff/diff check。
 10. **交付闭环**：报告列出改动文件、实际命令及结果、未验证项、兼容性影响和下一批边界；外部状态写入后读回核对。人工检查：工作区只含本批范围，commit 前审阅 diff，不推送半成品。
 
+### Batch E worker spec 与验收证据
+
+- **输入**：当前快照、显式 namespace（可选，默认本地示例 namespace）、`include_body`（可选，默认 false）。缺失 namespace 使用文档化安全默认；正文缺失不报错且不伪造内容。
+- **输出**：`turtle`、`namespace`、`triple_count`、`losses`。资源/实体/关系/类型/字段/Observation 的稳定 ID、revision 和可表达的 Decimal/日期字符串保留；无法映射字段进入损失报告。默认渐进式披露，不读取/输出长正文和附件。
+- **兼容性与标准边界**：新增只读 `rdf-export`，不改变既有写入、ID、修订、Markdown 或搜索契约。实现的是可复读 Turtle profile；不实现 JSON-LD parser、完整 RDF/OWL 推理、SHACL 验证、PROV runtime 或 SPARQL endpoint，外部 Jena/RDFLib/pySHACL 负责这些能力。
+- **预算**：离线、单快照、线性遍历当前对象；不联网、不读取附件、不递归深读。`include_body` 必须显式开启，损失逐字段报告而非静默丢弃。
+- **证据**：CLI smoke `PYTHON=.venv/bin/python bin/factbase --project /tmp/fb-e rdf-export --json` 返回合法 JSON、namespace、triple_count 与 losses；`ruff check`/format/diff check 及完整 pytest 为交付检查。负例/round-trip 需由外部 Turtle 工具验证；本 profile 不声称内部具备 parser。
+
 ### Worker spec 模板
 
 ### Batch C：多模态 Representation 验收证据

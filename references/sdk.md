@@ -97,3 +97,6 @@ derived = kb.derive_observation("Revenue estimate", "1 + 2", unit="million")
 assert raw.entity.type == "Observation"
 assert derived.entity.type == "DerivedObservation"
 ```
+# RDF export
+
+`Project.rdf_export(namespace=..., include_body=False)` returns a dictionary with `turtle`, `namespace`, `triple_count`, and field-level `losses`. The operation is read-only and intentionally implements only Factbase's bounded Turtle mapping; use a dedicated RDF/SHACL engine for parsing, validation, inference, or SPARQL.

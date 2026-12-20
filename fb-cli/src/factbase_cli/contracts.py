@@ -219,5 +219,3 @@ class ReviewRecord:
         return cls(
             *(value[key] for key in required), value.get("actor"), value.get("status")
         )
-
-

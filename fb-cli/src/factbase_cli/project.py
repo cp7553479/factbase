@@ -17,6 +17,7 @@ from . import catalog, documents, navigation, okf, ontology, templates
 from .application import CommittedError, load, parameter_type
 from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
 from .fel import Engine, markdown_body
+from .finance import observation
 from .graph import active, edges, walk
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
@@ -560,6 +561,74 @@ class Project:
         elif c.value_type != "record":
             data["value"] = c.value
         return save(self, key, data, None, None, expected)
+
+    @operation("write", entity_write=True)
+    def observe(
+        self,
+        name: str,
+        subject: str,
+        metric: str,
+        value: str,
+        period: dict,
+        currency: str,
+        unit: str,
+        *,
+        accounting_basis: str | None = None,
+        precision_policy: dict | None = None,
+        as_of: str | None = None,
+        source_revision: dict | None = None,
+        quality_status: str = "unverified",
+        evidence: list | None = None,
+        id: str | None = None,
+        expected: int = 0,
+    ):
+        """Create a Decimal financial Observation; no currency or unit conversion is performed."""
+        data: dict[str, object] = {
+            "kind": "observation",
+            "subject": subject,
+            "metric": metric,
+            "value": value,
+            "period": period,
+            "currency": currency,
+            "unit": unit,
+            "quality_status": quality_status,
+        }
+        if accounting_basis is not None:
+            data["accounting_basis"] = accounting_basis
+        if precision_policy is not None:
+            data["precision_policy"] = precision_policy
+        if as_of is not None:
+            data["as_of"] = as_of
+        if source_revision is not None:
+            data["source_revision"] = source_revision
+        observation(data)
+        attach(data, evidence)
+        data.update(title=name, type="Observation", relations={}, value_type="record")
+        return save(self, uuid4().hex if id is None else id, data, None, None, expected)
+
+    @operation("write", entity_write=True)
+    def derive_observation(
+        self,
+        name: str,
+        expression: str,
+        *,
+        unit: str = "",
+        period: dict | None = None,
+        currency: str | None = None,
+        id: str | None = None,
+        expected: int = 0,
+    ):
+        """Create a traceable derived result using the existing closed FEL engine."""
+        require(expression.strip(), "expression required")
+        data = {"kind": "derived", "expression": expression, "unit": unit}
+        if period is not None:
+            data["period"] = period
+        if currency is not None:
+            data["currency"] = currency
+        data.update(
+            title=name, type="DerivedObservation", relations={}, value_type="record"
+        )
+        return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)
     def resource(self, path: str, *, id: str | None = None, expected: int = 0):

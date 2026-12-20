@@ -83,6 +83,12 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 
 ## 后续批次语义验收清单
 
+### Batch B：金融 Observation 最小纵切（本批边界）
+
+范围内是基于现有 Entity/Content/Project 事务的 `observe` 与 `derive-observation`：Observation 必须有 subject、metric、Decimal 字符串 value、明确 period、三字母 currency 和非空 unit；accounting_basis、precision_policy、as_of、source_revision、evidence 和 quality_status 可选（默认 quality_status 为 `unverified`）。缺失必填或非法精度/期间/币种在写入边界拒绝；可选字段缺失不伪造默认事实；不做汇率、单位或期间自动换算，冲突状态必须显式标为 `conflicted`。列表仍只返回摘要，`read`/`trace` 深读修订与证据；派生值保存为 `DerivedObservation` 和 FEL expression，不伪装成原始值。
+
+范围外是行情供应、完整本体/OWL/SHACL/SPARQL、监管认证、自动冲突裁决、CMS 和时序数据库。兼容性要求是复用原有 `put`/`read`/`search`/`eval`、SQLite revision/readback、Decimal 字符串约定和 Markdown 工作流；标准仅保留现有 RDF/PROV 可映射声明。预算默认离线、单对象、FEL 原有数值/深度限制，不读取长正文、不联网、不无限重算。
+
 每个批次在报告中逐条填写“通过/不适用/失败”，并附测试命令、测试文件或人工检查记录；不能只用“测试通过”替代语义验收。
 
 1. **需求语义**：列出每个输入、输出和行为的必填、可选、缺失字段；证明必填缺失在最接近的边界被拒绝，可选缺失不会被伪造默认值，未要求字段不会悄然改变语义。测试：完整、缺必填、缺可选、额外字段各一例，并核对错误位置和结果 JSON。

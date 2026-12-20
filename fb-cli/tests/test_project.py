@@ -2,7 +2,6 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from factbase_cli import Project, store
 
 
@@ -11,6 +10,13 @@ def p(tmp_path):
     project = Project(tmp_path, actor="tester")
     project.init()
     return project
+
+
+def test_project_constructs_before_init(tmp_path):
+    project = Project(tmp_path / "kb")
+
+    assert project.root == tmp_path / "kb"
+    assert (project.root / ".factbase" / "semantic.sqlite").exists()
 
 
 def test_revision_lifecycle(p):

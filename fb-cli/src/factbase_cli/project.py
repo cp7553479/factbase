@@ -30,8 +30,8 @@ from .graph import active, edges, walk
 from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
-from .store import ID, Store, content, markdown
 from .semantic import SQLiteVectorIndex, require_provider
+from .store import ID, Store, content, markdown
 from .views import KnowledgeResult, knowledge, project, revision_summary, summary
 
 OPERATIONS = {}
@@ -493,7 +493,9 @@ class Project:
             )
         self.policy_hooks = policy_hooks or PolicyHooks()
         self.embedding_provider = embedding_provider
-        self.semantic_index = SQLiteVectorIndex(self.root / ".factbase" / "semantic.sqlite")
+        self.semantic_index = SQLiteVectorIndex(
+            self.root / ".factbase" / "semantic.sqlite"
+        )
 
     @property
     def application(self):
@@ -1531,8 +1533,13 @@ class Project:
 
     @operation()
     def semantic_search(
-        self, phrase: str, *, limit: int = 10, budget: int = 100,
-        type: str | None = None, as_of: str | None = None,
+        self,
+        phrase: str,
+        *,
+        limit: int = 10,
+        budget: int = 100,
+        type: str | None = None,
+        as_of: str | None = None,
     ):
         """Optional vector candidate recall; requires an embedding provider."""
         provider = require_provider(self.embedding_provider)

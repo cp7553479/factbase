@@ -109,7 +109,7 @@ class Store:
         self.file = self.folder / "facts.sqlite"
 
     def initialize(self):
-        self.folder.mkdir(parents=True)
+        self.folder.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.file)) as db:
             db.executescript(SCHEMA)
             from .catalog import create

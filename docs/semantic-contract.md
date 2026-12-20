@@ -134,7 +134,11 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 - **Policy/auth**：`OperationContext` 记录 operation/resource/principal/context。`PolicyHooks.before/after` 默认 no-op；本批不拒绝操作、不实现用户、RBAC、联邦平台或云端 benchmark。
 - **Review**：`ReviewRecord` 绑定 target 与可选 revision，comment/approval/review 是可选关系/资源，不修改原始事实。
 - **Evaluation**：`EvaluationTask`、`ExecutionTrace` 和 `ScoringHook` 形成可回放最小记录；level 为 L0 discovery、L1 entity-field、L2 relation-evidence 或 L3 multi-hop。领域规则留在 SKILL，trace 只保存步骤、evidence refs 与 budget。
-- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy/eval 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_g_contracts.py` 覆盖 no-op connector、hook 兼容性、revision-bound review 与 trace 回放字段。完整 pytest、ruff、format 和 diff check 为交付检查。
+- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy/eval 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_h_contracts.py` 覆盖 no-op connector、hook 兼容性、revision-bound review 与 trace 回放字段。完整 pytest、ruff、format 和 diff check 为交付检查。
+
+### Batch H：最小可用集成
+
+Batch H 保持 Batch G 的默认行为：`PolicyHooks` 仍是 no-op，拒绝由显式 hook 抛出清晰错误；connector registry 只登记离线 adapter，`read` 强制 manifest budget 并保持 Keep Data In Place。`ReviewRecord` 必须包含稳定 target（以及可选固定 revision），通过 `to_dict`/`from_dict` 读写；正文不进入 search 摘要。`ExecutionTrace.serialize` 与 `replay` 提供稳定 JSON 重放接口。完整权限、CMS、联邦、联网和 OWL 推理不在范围内。
 
 ### Batch C：多模态 Representation 验收证据
 

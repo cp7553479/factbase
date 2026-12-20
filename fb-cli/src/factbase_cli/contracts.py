@@ -3,7 +3,8 @@
 These protocols deliberately do not enforce authorization or perform network I/O.
 """
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol
 
 
@@ -41,6 +42,14 @@ class ConnectorRegistry:
 
     def manifests(self) -> list[ConnectorManifest]:
         return [item.manifest for item in self._items.values()]
+
+    def read(self, name: str, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1) -> dict:
+        adapter = self.get(name)
+        if adapter is None:
+            raise ValueError(f"unknown connector: {name}")
+        if budget < 0 or budget > adapter.manifest.budget:
+            raise ValueError(f"connector budget exceeds manifest: {name}")
+        return adapter.read(resource, fields=fields, budget=budget)
 
 
 class NoopConnector:
@@ -85,6 +94,19 @@ class ReviewRecord:
     actor: str | None = None
     status: str | None = None
 
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "ReviewRecord":
+        required = ("id", "target", "revision", "kind", "body")
+        missing = [key for key in required if key not in value]
+        if missing:
+            raise ValueError("review missing fields: " + ", ".join(missing))
+        if not value["target"]:
+            raise ValueError("review target is required")
+        return cls(*(value[key] for key in required), value.get("actor"), value.get("status"))
+
 
 @dataclass(frozen=True)
 class EvaluationTask:
@@ -100,6 +122,18 @@ class ExecutionTrace:
     steps: tuple[dict[str, Any], ...] = ()
     evidence_refs: tuple[dict[str, Any], ...] = ()
     budget: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def serialize(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True)
+
+    @classmethod
+    def replay(cls, payload: str | dict[str, Any]) -> "ExecutionTrace":
+        value = json.loads(payload) if isinstance(payload, str) else payload
+        return cls(value["task_id"], tuple(value.get("steps", ())),
+                   tuple(value.get("evidence_refs", ())), dict(value.get("budget", {})))
 
 
 class ScoringHook(Protocol):

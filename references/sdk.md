@@ -6,6 +6,8 @@
 
 `Project.search(phrase, fuzzy=False)` 默认按名称、ID、路径和正文做不区分大小写的精确匹配；传入 `fuzzy=True` 才启用词级模糊匹配。CLI 对应 `search PHRASE --fuzzy`，省略开关时行为不变。
 
+`factbase_cli.contracts` 提供离线 `ConnectorRegistry.read`、`ReviewRecord.to_dict/from_dict` 和 `ExecutionTrace.serialize/replay`；review 的 `target` 必填，可固定 `revision`，trace 是稳定 JSON，不改变 search 的摘要边界。
+
 `Project.discover(phrase="", view="summary", kind=None, offset=0, limit=50, budget=500)`、`Project.view_schema(view="summary")` 和 `Project.view_query(view="summary", where=None, kind=None, offset=0, limit=50, depth=0, budget=500)` 提供 bounded ontology view discovery。CLI 命令分别是 `discover`、`view-schema` 和 `view-query`，不是 `view`。内置视图是只读的 `summary`、`entity`、`relation`：schema 明确列出 fields/relations allowlist，列表默认只含 `name`、可选 `summary`、`id`、`type`、`ref`，relation 才含 `source`/`target`；不会复制事实、创建 revision、读取长正文或附件。
 
 搜索结果是渐进式披露的摘要投影：每项返回存在的 `name`、可选 `summary`、稳定 `id`/`type`/`ref`（及路径等定位信息），缺失或空字段省略，不包含长正文；用 `Project.read`/`read ID` 选定单实体后再读取具体内容。载体通过 `Content` 与可注册 codec/handler 的统一协议表示，不限制为特定文件类型。

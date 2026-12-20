@@ -14,6 +14,8 @@ Factbase 的底层是本地项目目录中的文件和 SQLite 修订库。它不
 
 ## 知识模型
 
+Batch H 的 connector/policy/review/evaluation 契约已提供最小离线集成：registry 只读取 bounded projection，policy 默认 no-op，review 绑定 target/revision，trace 可 JSON 序列化并重放；不启用联网、权限系统或 CMS。
+
 ### 实体与内容
 
 实体是有稳定 ID 的知识对象，例如站点、观察、人物、定义或一份笔记。实体可以有类型、字段、正文、关系和修订。Markdown 仍是普通 Markdown，只在 YAML 头中声明必要的元数据；正文不被锁进专用格式。

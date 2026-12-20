@@ -486,7 +486,9 @@ class Project:
         self.actor = actor or getpass.getuser()
         self.connector_registry = connector_registry or ConnectorRegistry()
         if self.connector_registry.get("sqlite") is None:
-            self.connector_registry.register(SQLiteConnector(self.root / ".factbase" / "facts.sqlite"))
+            self.connector_registry.register(
+                SQLiteConnector(self.root / ".factbase" / "facts.sqlite")
+            )
         self.policy_hooks = policy_hooks or PolicyHooks()
 
     @property

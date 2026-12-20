@@ -69,8 +69,9 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 | Progressive disclosure | 搜索摘要不含长正文；read/fetch 深读；分页诊断 | 已有 |
 | IRI/standards | namespace、导出格式、损失项和不支持项明确 | 映射声明已有，导出待实现 |
 | API/CMS layers | core 无 UI；服务层不绕过 core；网页只是投影 | 仅契约，待后续实现 |
-| Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | 术语占位，待 Batch B |
+| Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | Batch B 已实现；`Project.observe`/`derive-observation` 与 `finance.observation` 已落地（见 [project.py](../fb-cli/src/factbase_cli/project.py)、[finance.py](../fb-cli/src/factbase_cli/finance.py)），需补专用回归测试证据 |
 | Multimodal | 原件 hash、representation/codec、locator、派生链 | Batch C 已实现并有 `fb-cli/tests/test_batch_c_representation.py` 覆盖 |
+| Dynamic time | `valid_time`（事实发生时间）与 `observed`/`collected`/`fetched`（观测、采集、抓取时间）分开；`as_of` 只选历史快照；状态与替代关系显式 | Batch D 最小实现；动态读取仍离线且不自动刷新 |
 
 ## 分批建设入口
 
@@ -97,6 +98,10 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 4. **标准声明**：逐项区分“已实现、可映射、计划导出、明确不支持”；兼容声明不得冒充完整 RDF/OWL/SHACL/SPARQL 引擎。测试：文档与 `schema`/实际 CLI 对照；若有导出，运行 round-trip 和损失报告；人工检查没有“支持标准”而无范围限定的措辞。
 5. **事实分类**：原始 Assertion/Observation、Derived 公式结果、Dynamic 当前/as-of 结果、缓存/索引结果必须可区分，并标注来源、修订或计算状态；缓存不能冒充事实。测试：同一对象的原始读取、派生 trace、历史读取、缓存失效/重建各一例。
 6. **兼容性优先**：不为架构纯洁性破坏现有 CLI/API、文件、ID、修订、返回字段或 Markdown 工作流；行为变化必须有迁移说明和回归测试。测试：完整现有测试套、旧样例/golden fixture、旧命令的 help/JSON 合约对照。
+
+### Batch D：动态知识与时间语义
+
+Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, start, end}`）以及独立的 `observed`、`collected`、`fetched` ISO 时间戳。时间缺失保持缺失，不用写入时间伪造事实；`as_of` 仍是 revision/snapshot 读取边界，不等同于 valid time。`state` 可明确标为 `dynamic`、`cached`、`stale` 或 `failed`，`superseded_by` 与 `dependencies` 仅登记关系，不自动裁决冲突或隐式重算。读取默认离线、固定 revision；刷新、provider、调度、循环依赖解析和无限预算均不在 core 范围内。搜索只返回摘要，不触发动态读取。
 7. **错误邻近与可行动性**：错误在最接近原因的层产生，指出对象/字段/修订/定位和修复动作；不静默吞错、不猜测修复。测试：非法类型、冲突 revision、越界 locator、单位不兼容、预算耗尽等负例，检查稳定错误类别和建议动作。
 8. **预算边界**：声明性能、上下文、网络和计算预算；默认不联网、不读取不必要正文、不无限遍历或无限重算。测试：limit/depth/budget/分页/超大正文/离线运行/网络失败；检查 `truncated`、`missing`、`unindexed` 和耗时/响应大小指标。
 9. **实现一致性**：代码 schema、README/SKILL/SDK、示例和测试必须描述同一行为；禁止只改文档或只改实现而遗漏另一侧。测试：schema/help 快照、示例实际执行、文档命令 smoke test、全套 pytest/ruff/diff check。

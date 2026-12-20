@@ -615,6 +615,13 @@ class Project:
         as_of: str | None = None,
         source_revision: dict | None = None,
         quality_status: str = "unverified",
+        valid_time: str | None = None,
+        observed: str | None = None,
+        collected: str | None = None,
+        fetched: str | None = None,
+        state: str | None = None,
+        superseded_by: str | None = None,
+        dependencies: list | None = None,
         evidence: list | None = None,
         id: str | None = None,
         expected: int = 0,
@@ -638,6 +645,17 @@ class Project:
             data["as_of"] = as_of
         if source_revision is not None:
             data["source_revision"] = source_revision
+        for key, value_ in (
+            ("valid_time", valid_time),
+            ("observed", observed),
+            ("collected", collected),
+            ("fetched", fetched),
+            ("state", state),
+            ("superseded_by", superseded_by),
+            ("dependencies", dependencies),
+        ):
+            if value_ is not None:
+                data[key] = value_
         observation(data)
         attach(data, evidence)
         data.update(title=name, type="Observation", relations={}, value_type="record")

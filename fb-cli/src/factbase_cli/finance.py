@@ -2,7 +2,7 @@
 
 from decimal import Decimal, InvalidOperation
 
-from .records import require
+from .records import instant, require
 
 REQUIRED = ("subject", "metric", "value", "period", "currency", "unit")
 
@@ -41,4 +41,31 @@ def observation(data):
             in ("unverified", "verified", "estimated", "conflicted"),
             "invalid quality_status",
         )
+    # Dynamic metadata is deliberately descriptive: it never changes the
+    # observation value or silently selects a newer revision.
+    for field in ("observed", "collected", "fetched"):
+        if field in data:
+            require(isinstance(data[field], str) and data[field], f"invalid {field}")
+            data[field] = instant(data[field])
+    if "valid_time" in data:
+        require(
+            isinstance(data["valid_time"], dict)
+            and data["valid_time"].get("type") in ("instant", "interval"),
+            "invalid valid_time",
+        )
+        valid = data["valid_time"]
+        key = "at" if valid["type"] == "instant" else "start"
+        require(isinstance(valid.get(key), str), "invalid valid_time boundary")
+        valid[key] = instant(valid[key])
+        if valid["type"] == "interval":
+            require(isinstance(valid.get("end"), str), "invalid valid_time boundary")
+            valid["end"] = instant(valid["end"])
+    if "state" in data:
+        require(
+            data["state"] in ("dynamic", "cached", "stale", "failed"), "invalid state"
+        )
+    if "superseded_by" in data:
+        require(isinstance(data["superseded_by"], (str, dict)), "invalid superseded_by")
+    if "dependencies" in data:
+        require(isinstance(data["dependencies"], list), "dependencies must be a list")
     return data

@@ -54,8 +54,16 @@ class SQLiteConnector:
     def read(
         self, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1
     ) -> dict:
+        if budget < 1 or budget > self.manifest.budget:
+            raise ValueError("connector budget out of range")
+        projection = (
+            "*"
+            if not fields
+            else ", ".join('"' + field.replace('"', '""') + '"' for field in fields)
+        )
         return self.query(
-            'select * from "' + resource.replace('"', '""') + '"', budget=budget
+            "select " + projection + ' from "' + resource.replace('"', '""') + '"',
+            budget=budget,
         )
 
     def describe(self, resource: str = "") -> dict:
@@ -133,6 +141,20 @@ class ConnectorRegistry:
             raise ValueError(f"connector budget exceeds manifest: {name}")
         return adapter.read(resource, fields=fields, budget=budget)
 
+    def describe(self, name: str, resource: str = "") -> dict:
+        adapter = self.get(name)
+        if adapter is None:
+            raise ValueError(f"unknown connector: {name}")
+        return adapter.describe(resource)
+
+    def query(self, name: str, statement: str, *, budget: int = 20) -> dict:
+        adapter = self.get(name)
+        if adapter is None:
+            raise ValueError(f"unknown connector: {name}")
+        if budget < 1 or budget > adapter.manifest.budget:
+            raise ValueError(f"connector budget exceeds manifest: {name}")
+        return adapter.query(statement, budget=budget)
+
 
 class NoopConnector:
     manifest = ConnectorManifest("noop", source_of_truth="none", capabilities=())
@@ -146,6 +168,14 @@ class NoopConnector:
             "items": [],
             "truncated": False,
         }
+
+    def describe(self, resource: str = "") -> dict:
+        return {"source": "none", "tables": []}
+
+    def query(self, statement: str, *, budget: int = 20) -> dict:
+        if budget < 1 or budget > self.manifest.budget:
+            raise ValueError("connector budget out of range")
+        raise ValueError("noop connector does not execute queries")
 
 
 @dataclass(frozen=True)

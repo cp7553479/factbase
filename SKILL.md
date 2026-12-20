@@ -18,6 +18,22 @@ $FB --project DIR init                       # 只对新项目执行
 
 `--project DIR` 省略时用当前目录。命令、参数和返回结构以 `schema --json` 和 `--help` 为准，不要编造子命令或参数。
 
+## Agent 工作流：从目录到可复核知识库
+
+Factbase 既是本仓库提供的 CLI/SDK，也是一个由 Agent 执行的知识库构建方法。先把原始材料留在项目目录中，再用稳定对象、证据、关系和可重算公式建立事实层；不要把摘要、向量命中或外部查询结果冒充事实。
+
+1. **初始化与组织目录**：在独立项目目录运行 `$FB init`。按 `notes/`、`sources/`、`scripts/` 等职责组织原始文件；用 `sync --directory DIR` 登记 Markdown、图片、PDF 和其他文件。OKF bundle 可在同一目录放 `.md` 与 `.py`：带 YAML `type` 的 Markdown 才索引为实体；Python 只读取字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据，不执行脚本；普通 helper.py 与原始附件保持普通文件。
+2. **创建实体**：结构化实体用 `put NAME TYPE JSON`；Markdown 实体用 `write ID --path PATH --body BODY`，在 YAML 头声明 `id`/`type`。需要动态实体时，在 Python 文件中声明字面量实体元数据后用 OKF 扫描/导入，不把脚本执行结果当作扫描结果。
+3. **建立关系与证据**：用 `relate RELATION_ID TYPE SOURCE TARGET`（必要时 `--source-rev`/`--target-rev`）或简单边 `link SOURCE TARGET TYPE`；用 `cite SOURCE` 建立独立证据记录，再通过 `--evidence` 关联。内部引用会核验 quote/offset，URL 只登记，不联网验证。
+4. **表达可重算知识**：Markdown 内联 `` `= expression` `` 或 `fel` 围栏保存 FEL；`eval`/`read --trace` 查看计算和修订依赖。公式读取时计算，不改写源文件；不要用公式结果替代原始 Observation。
+5. **搜索、读取、历史、检查**：先 `search`/`discover`/`view-query` 获取短摘要，再对选定对象 `read`（必要时 `--field`、分页、`fetch`）；用 `history`、`diff`、`snapshot`、`revert`/`recover` 复核修订，用 `check` 检查引用、公式和文档漂移。缺失的可选字段保持缺失，列表不携带长正文或附件。
+6. **向量与标准工具**：仅在配置 embedding provider 后用 `semantic-search` 做预算约束的候选召回；它不写事实，也不替代精确 `search`。用 `rdf-export --json` 得到有 namespace、revision 和 `losses` 的有限 Turtle；需要完整 RDF/OWL/SHACL/SPARQL 推理、验证或查询时，把导出交给 RDFLib/Jena/pySHACL 等外部工具。
+7. **外部数据**：`connector-describe`/`connector-query` 只读、单条 SELECT、受 budget 限制，返回 bounded projection；Connector 不自动写入事实。保持 Keep Data In Place 边界。
+
+## 最小返回原则
+
+搜索、视图和 Agent 上下文默认只返回存在的 `name`、`summary`、`id`、`type`、`ref` 及必要定位/诊断字段；不伪造空字段，不读取长正文、附件或隐式扩展结果。只有明确的 `read`/`fetch` 才深读。Agent 应在每次分页、图遍历、向量召回和 Connector 查询后检查 `total`、`truncated`、`next_offset`、`missing`、`unindexed` 与 budget 边界。
+
 ## CLI 指令总表
 
 所有指令均以 `$FB [全局选项] <指令> [指令选项]` 调用；完整参数以 `$FB <指令> --help` 为准。当前注册入口的指令清单如下：

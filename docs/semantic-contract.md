@@ -96,7 +96,7 @@ The semantic layer remains part of the knowledge base rather than a file-indexin
 | Revision/Dynamic | append-only、expected conflict、固定 rev、snapshot/as-of 可复读 | 已有 |
 | Provenance/Audit | 可选证据、内部 quote/offset 校验、事务读回核对 | 已有，外部快照待实现 |
 | Progressive disclosure | 搜索摘要不含长正文；read/fetch 深读；分页诊断 | 已有 |
-| IRI/standards | namespace、导出格式、损失项和不支持项明确 | 映射声明已有，导出待实现 |
+| IRI/standards | namespace、导出格式、损失项和不支持项明确 | Turtle 导出已实现；完整标准引擎仍不在范围 |
 | API/CMS layers | core 无 UI；服务层不绕过 core；网页只是投影 | 仅契约，待后续实现 |
 | Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | Batch B 已实现；`Project.observe`/`derive-observation` 与 `finance.observation` 已落地，并由 `fb-cli/tests/test_batch_b_observation.py` 的财报风格 fixture、边界、证据、历史和摘要检索回归覆盖 |
 | Multimodal | 原件 hash、representation/codec、locator、派生链 | Batch C 已实现并有 `fb-cli/tests/test_batch_c_representation.py` 覆盖 |
@@ -163,7 +163,7 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 - **Policy/auth**：`OperationContext` 记录 operation/resource/principal/context。`PolicyHooks.before/after` 默认 no-op；本批不拒绝操作、不实现用户、RBAC、联邦平台或云端 benchmark。
 - **Review**：`ReviewRecord` 绑定 target 与可选 revision，comment/approval/review 是可选关系/资源，不修改原始事实。
 - **语义边界**：Factbase 保留 RDF/Turtle 导出及 RDF/OWL/SHACL/SPARQL 的轻量互操作映射，不实现完整推理、验证或查询引擎；领域规则留在 SKILL。
-- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_h_contracts.py` 覆盖 no-op connector、hook 兼容性与 revision-bound review。完整 pytest、ruff、format 和 diff check 为交付检查。
+- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_architecture_contract.py` 与现有批次测试覆盖架构边界、摘要披露、动态时间、Turtle 导出和视图契约；完整 pytest、ruff、format 和 diff check 为交付检查。
 
 ### Batch H：最小可用集成
 

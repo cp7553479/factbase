@@ -94,6 +94,9 @@ $FB ls && $FB tree files --depth 2
 $FB search 降水量 --limit 20
 # 需要容忍少量拼写差异时显式开启模糊匹配
 $FB search 降水量 --fuzzy --limit 20
+$FB discover 降水量 --view summary --limit 20
+$FB view-schema relation --json
+$FB view-query relation --limit 20 --budget 100 --json
 $FB grep '降水量' --pattern 'notes/*.md' --context 1
 $FB resolve 南站
 $FB read '@log1#1' --field body --line 1 --count 20

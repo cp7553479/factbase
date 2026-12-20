@@ -25,6 +25,8 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 - **Representation** 是资源的载体或编码，例如 Markdown、结构化 record、PDF、图片或注册的 codec。表示可替换或并存；原始文件字节有独立 `sha256`，不代替实体内容身份。
 - **Content hash** 只描述规范化知识内容；**file hash** 只描述某个文件的原始字节。路径、格式化和修订元数据不得混入内容哈希语义。
 
+OKF bundles may contain Markdown and Python representations in one directory. Markdown becomes an entity only with YAML `type`; Python is indexed only from a literal `FACTBASE_ENTITY`/`ENTITY` metadata declaration, while helper modules remain ordinary files. Metadata scanning never executes Python. Agent-facing resource references use `factbase://ID#REV`; local file URLs are an implementation detail and are not exposed as resource identity.
+
 ### Assertion、Observation 与 Derived
 
 - **Assertion** 是项目声称的关系、字段值或定义；可以来自人工记录，也可以附带证据，但无来源的定义/推导仍合法。
@@ -42,11 +44,15 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 
 稳定 `id`/`ref` 是 core 的本地引用。未来互操作 profile 可以将资源映射到 IRI，并声明项目 namespace；在未定义 namespace 前，不把本地 ID 猜作全球 IRI。
 
+`factbase://` is the stable local resource URI for entities and relations; it resolves to the current Markdown or explicitly declared Python representation without changing revision semantics.
+
 - RDF：Entity/Relation 可映射为资源和三元组，Representation/Provenance 可保留为附加资源。
 - RDFS/OWL：`type`、字段和关系谓词可映射为类、属性及有限的层级声明。
 - SHACL：类型/谓词的 domain、range 和字段约束可导出为 shapes；当前 core 不是完整 SHACL validator。
 - PROV-O：来源、采集事件和派生依赖可映射为实体、活动和代理；当前 core 不声称是 PROV runtime。
 - SPARQL：`search`、`find`、`query` 提供受限查找能力；当前 core 不是 SPARQL parser、endpoint 或推理引擎。
+
+The semantic layer remains part of the knowledge base rather than a file-indexing veneer: resources, entities, relations, types and properties have RDF-style mappings; finite RDFS/OWL class, property and predicate declarations are retained; domain/range constraints can participate in `check`; SHACL shapes and SPARQL are export/restricted-query boundaries, and dedicated RDF/OWL/SHACL/SPARQL tools may be connected for full processing.
 
 标准兼容的验收要求是：明确导出映射、namespace、损失项和不支持项；不要以“可映射”宣传为完整标准实现。完整 RDF/SPARQL/OWL/SHACL 能力应委托 Apache Jena 等专用工具。
 

@@ -14,7 +14,7 @@ OKF bundles scan `.md` and `.py` together. Markdown is an entity only when its Y
 
 搜索结果是渐进式披露的摘要投影：每项返回存在的 `name`、可选 `summary`、稳定 `id`/`type`/`ref`（及路径等定位信息），缺失或空字段省略，不包含长正文；用 `Project.read`/`read ID` 选定单实体后再读取具体内容。载体通过 `Content` 与可注册 codec/handler 的统一协议表示，不限制为特定文件类型。
 
-标准映射保持轻量：实体/关系可映射 RDF 资源/三元组，类型和字段映射 RDFS/OWL，谓词约束映射 SHACL domain/range，证据/采集记录映射 PROV-O，检索操作提供受限 SPARQL 风格查找。SDK 不实现完整标准引擎，也不要求重量级依赖；文件资源仍保留原始 Markdown、PDF、图片或其他二进制及独立 `sha256`。
+标准映射保持轻量但属于核心语义：资源、实体、关系可映射 RDF 资源/三元组，类型、属性和有限谓词声明映射 RDFS/OWL，domain/range 等约束可由 `check` 使用，谓词约束可导出为 SHACL，检索操作提供受限 SPARQL 风格查找；`rdf-export` 保留 namespace、revision 与 losses。SDK 不实现完整推理、SHACL 验证或 SPARQL 引擎，可接入 RDFLib/Jena/pySHACL 等标准工具，也不要求重量级依赖；文件资源仍保留原始 Markdown、PDF、图片或其他二进制及独立 `sha256`。
 
 ```python
 from dataclasses import replace

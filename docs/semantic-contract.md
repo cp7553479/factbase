@@ -128,6 +128,14 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 
 ### Worker spec 模板
 
+### Batch G：Connector/Policy/Evaluation hooks
+
+- **范围内语义**：`ConnectorManifest` 声明权威源、能力、sandbox 和预算；`ConnectorRegistry` 只登记 adapter，`NoopConnector` 提供离线可执行基线。adapter 只按资源和字段读取 bounded projection，不复制全量外部数据。
+- **Policy/auth**：`OperationContext` 记录 operation/resource/principal/context。`PolicyHooks.before/after` 默认 no-op；本批不拒绝操作、不实现用户、RBAC、联邦平台或云端 benchmark。
+- **Review**：`ReviewRecord` 绑定 target 与可选 revision，comment/approval/review 是可选关系/资源，不修改原始事实。
+- **Evaluation**：`EvaluationTask`、`ExecutionTrace` 和 `ScoringHook` 形成可回放最小记录；level 为 L0 discovery、L1 entity-field、L2 relation-evidence 或 L3 multi-hop。领域规则留在 SKILL，trace 只保存步骤、evidence refs 与 budget。
+- **边界与验收**：协议对象离线、无网络副作用；View/connector/policy/eval 都遵守摘要优先、显式深读和预算。`fb-cli/tests/test_batch_g_contracts.py` 覆盖 no-op connector、hook 兼容性、revision-bound review 与 trace 回放字段。完整 pytest、ruff、format 和 diff check 为交付检查。
+
 ### Batch C：多模态 Representation 验收证据
 
 - **需求语义：通过**。`Project.resource` 复用既有文件资源，支持 PDF、图片和任意二进制；`media_type`、`representation_kind`、原始字节 `sha256`、`locator`、`derived_from` 均按存在性登记，缺失可选字段不伪造，非法 MIME 在登记边界拒绝。

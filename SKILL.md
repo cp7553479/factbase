@@ -90,3 +90,8 @@ $FB write note --path notes/note.md --body '总额：`= @price.value * @quantity
 PDF 是可选能力：`python -m pip install './fb-cli[pdf]'`；`pdf FILE --pages` 检查文本层，`--mapping RULES.yaml` 生成待审预览，复核预览返回的 `digest` 后才用 `--apply DIGEST` 写入。
 
 扩展 API 见 [references/sdk.md](references/sdk.md)。
+## Dynamic observations
+
+Use `factbase observe` for time-varying facts while retaining the ordinary Entity/Revision store. `valid_time` is an instant (`{"type":"instant","at":...}`) or interval (`start`/`end`); `observed`, `collected`, and `fetched` are independent ISO timestamps. Optional `state` is one of `dynamic`, `cached`, `stale`, or `failed`; `superseded_by` and `dependencies` are explicit metadata only.
+
+Read with `--as-of` to pin a snapshot revision. This does not reinterpret valid time. Search remains summary-only and offline; it does not fetch or refresh dynamic values.

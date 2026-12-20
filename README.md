@@ -100,6 +100,17 @@ $FB read '@log1#1' --field body --line 1 --count 20
 
 # 关系、证据与修订
 $FB relate edge1 observes rain station
+
+Dynamic observations keep valid time separate from collection metadata. For example:
+
+```sh
+$FB observe price asset price 12.50 '{"type":"instant","at":"2025-01-01"}' USD share \
+  --valid-time '{"type":"interval","start":"2025-01-01","end":"2025-02-01"}' \
+  --observed 2025-02-02T01:00:00+08:00 --collected 2025-02-02T02:00:00+08:00 \
+  --fetched 2025-02-02T03:00:00+08:00 --state cached
+```
+
+`valid_time` describes when the fact applies; `observed`, `collected`, and `fetched` are separate provenance timestamps. Use `--as-of SNAPSHOT` for a fixed revision history, not for valid-time filtering. Core is offline and never refreshes, supersedes, or recomputes a value automatically.
 $FB trace obs --direction in --relation depends
 $FB cite '@log1#1' --id proof1 --locator '{"offset":6,"quote":"15","line":1}'
 $FB history note && $FB diff note 1 2

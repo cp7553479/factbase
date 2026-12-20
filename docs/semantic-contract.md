@@ -69,7 +69,7 @@ Factbase 不等于 WordPress：WordPress 以网站、主题、插件和编辑工
 | Progressive disclosure | 搜索摘要不含长正文；read/fetch 深读；分页诊断 | 已有 |
 | IRI/standards | namespace、导出格式、损失项和不支持项明确 | 映射声明已有，导出待实现 |
 | API/CMS layers | core 无 UI；服务层不绕过 core；网页只是投影 | 仅契约，待后续实现 |
-| Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | Batch B 已实现；`Project.observe`/`derive-observation` 与 `finance.observation` 已落地（见 [project.py](../fb-cli/src/factbase_cli/project.py)、[finance.py](../fb-cli/src/factbase_cli/finance.py)），需补专用回归测试证据 |
+| Financial accuracy | Decimal、单位/期间/币种/口径/精度/来源修订可验收 | Batch B 已实现；`Project.observe`/`derive-observation` 与 `finance.observation` 已落地（见 [project.py](../fb-cli/src/factbase_cli/project.py)、[finance.py](../fb-cli/src/factbase_cli/finance.py)），专用回归测试证据仍待补 |
 | Multimodal | 原件 hash、representation/codec、locator、派生链 | Batch C 已实现并有 `fb-cli/tests/test_batch_c_representation.py` 覆盖 |
 | Dynamic time | `valid_time`（事实发生时间）与 `observed`/`collected`/`fetched`（观测、采集、抓取时间）分开；`as_of` 只选历史快照；状态与替代关系显式 | Batch D 最小实现；动态读取仍离线且不自动刷新 |
 

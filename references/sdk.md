@@ -77,3 +77,8 @@ class Point:
 ## 信任
 
 扩展以当前用户权限运行，不是沙箱。审阅 `.factbase/app.py` 及其静态导入的项目内 Python 源码后，在项目目录运行 `factbase fingerprint`，再用 `factbase trust DIGEST` 启用；源码改动后信任失效，重新核对后再信任。`factbase --safe` 跳过全部扩展。
+# Dynamic observation metadata
+
+`Project.observe(...)` accepts the optional fields `valid_time`, `observed`, `collected`, `fetched`, `state`, `superseded_by`, and `dependencies`. `valid_time` is an object with `type: "instant"` and `at`, or `type: "interval"` with `start` and `end`; timestamps normalize to UTC. Invalid timestamps and unsupported states are rejected at the write boundary.
+
+`as_of` on `read`, `search`, and other reads selects an immutable revision/snapshot; it is distinct from `valid_time`. Dynamic state is descriptive and does not trigger network access, refresh, conflict resolution, or dependency recomputation.

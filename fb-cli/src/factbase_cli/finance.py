@@ -46,7 +46,10 @@ def observation(data):
     for field in ("observed", "collected", "fetched"):
         if field in data:
             require(isinstance(data[field], str) and data[field], f"invalid {field}")
-            data[field] = instant(data[field])
+            try:
+                data[field] = instant(data[field])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"invalid {field}") from exc
     if "valid_time" in data:
         require(
             isinstance(data["valid_time"], dict)
@@ -56,10 +59,16 @@ def observation(data):
         valid = data["valid_time"]
         key = "at" if valid["type"] == "instant" else "start"
         require(isinstance(valid.get(key), str), "invalid valid_time boundary")
-        valid[key] = instant(valid[key])
+        try:
+            valid[key] = instant(valid[key])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid valid_time boundary") from exc
         if valid["type"] == "interval":
             require(isinstance(valid.get("end"), str), "invalid valid_time boundary")
-            valid["end"] = instant(valid["end"])
+            try:
+                valid["end"] = instant(valid["end"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("invalid valid_time boundary") from exc
     if "state" in data:
         require(
             data["state"] in ("dynamic", "cached", "stale", "failed"), "invalid state"

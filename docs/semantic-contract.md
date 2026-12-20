@@ -109,6 +109,14 @@ Observation 可选 `valid_time`（`{type: instant, at}` 或 `{type: interval, st
 
 ### Batch E worker spec 与验收证据
 
+### Batch F：Ontology View 与 Agent schema discovery
+
+- **范围内语义**：`discover`、`view-schema` 和 `view-query` 是 local-first/headless 的只读投影；候选只来自当前快照，视图不复制事实、不创建 revision。内置 `summary`、`entity`、`relation` 视图声明字段与关系 allowlist，并复用现有 `search`/`find`/`query` 的渐进披露。
+- **范围外**：Connector 联邦查询、Action/Permission、CMS、联网刷新和完整 OWL/RDFS 推理均不实现。
+- **输入字段**：`view`、`phrase`/`where`、`kind` 可选；`offset`、`limit`、`depth`、`budget` 有安全上限。未知 view、非法分页、超出 depth 或耗尽预算在读取边界报可行动错误；缺失短摘要保持缺失，不伪造正文或附件。
+- **输出契约**：返回 `items`、`total`、`offset`、`truncated`、`next_offset`、`budget`、`schema`；项目默认只含 `name`、可选 `summary`、`id`、`type`、`ref`，relation view 额外按 allowlist 提供 `source`/`target`。不带长正文、附件或动态结果。
+- **兼容性与预算**：不改变既有 `search`/`read`/`query`、ID、文件、Markdown 或 revision 语义；读取离线、单快照、最多 `budget` 个候选，`depth` 不得超过视图声明，分页可用 `next_offset` 继续。
+
 - **输入**：当前快照、显式 namespace（可选，默认本地示例 namespace）、`include_body`（可选，默认 false）。缺失 namespace 使用文档化安全默认；正文缺失不报错且不伪造内容。
 - **输出**：`turtle`、`namespace`、`triple_count`、`losses`。资源/实体/关系/类型/字段/Observation 的稳定 ID、revision 和可表达的 Decimal/日期字符串保留；无法映射字段进入损失报告。默认渐进式披露，不读取/输出长正文和附件。
 - **兼容性与标准边界**：新增只读 `rdf-export`，不改变既有写入、ID、修订、Markdown 或搜索契约。实现的是可复读 Turtle profile；不实现 JSON-LD parser、完整 RDF/OWL 推理、SHACL 验证、PROV runtime 或 SPARQL endpoint，外部 Jena/RDFLib/pySHACL 负责这些能力。

@@ -1294,6 +1294,44 @@ class Project:
         ]
 
     @operation()
+    def discover(
+        self,
+        phrase: str = "",
+        *,
+        kind: str | None = None,
+        view: str = "summary",
+        offset: int = 0,
+        limit: int = 50,
+        budget: int = 500,
+        as_of: str | None = None,
+    ):
+        """Discover bounded candidates using a read-only allowlisted view."""
+        return ontology.discover(self, phrase, kind, view, offset, limit, budget)
+
+    @operation()
+    def view_schema(self, view: str = "summary", *, as_of: str | None = None):
+        """Show the schema of a read-only view."""
+        return ontology.view_schema(self, view)
+
+    @operation()
+    def view_query(
+        self,
+        view: str = "summary",
+        *,
+        where: dict | None = None,
+        kind: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        depth: int = 0,
+        budget: int = 500,
+        as_of: str | None = None,
+    ):
+        """Query an allowlisted view without reading bodies or writing revisions."""
+        return ontology.view_query(
+            self, view, where, kind, offset, limit, depth, budget
+        )
+
+    @operation()
     def draft(self, kind: str, *, relation: bool = False, template: str | None = None):
         """Prepare editable creation parameters without writing."""
         return templates.draft(self, kind, relation, template)

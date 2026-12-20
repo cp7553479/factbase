@@ -60,6 +60,8 @@ Factbase 不试图成为：
 - 自动替用户做单位换算、语义推断或数据清洗的黑箱；
 - 用复杂防御层替代清晰数据模型和明确错误信息的框架。
 
+未来 connector 只用于 Keep Data In Place：在隔离环境中按声明式接口读取外部权威数据，不复制 hosted ontology/SQL 服务栈的数据。View 是可定制的只读上下文投影，继续遵守字段/关系 allowlist、渐进披露与预算；来源/证据可由关系组合，revision/version 是事实的第四维，comment/approval 只挂在 revision 上而不改变原始事实。权限暂不实现，search/read/write/fetch/query/infer/connector/action 仅预留默认 no-op 的 policy/auth hook。
+
 ## 最短路径
 
 要求 Python 3.11+，依赖 `markdown-it-py`、`ruamel.yaml`、`regex`。

@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from factbase import (
+from factbase_cli import (
     CommittedError,
     Entity,
     KnowledgeResult,
@@ -13,11 +13,11 @@ from factbase import (
     trust,
     untrust,
 )
-from factbase.cli import main
+from factbase_cli.cli import main
 
 APP = '''
 from pathlib import Path
-from factbase import Application, Registry
+from factbase_cli import Application, Registry
 marker = Path(__file__).with_name('loaded')
 marker.touch()
 app = Application()

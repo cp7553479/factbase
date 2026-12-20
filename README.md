@@ -4,22 +4,22 @@ Factbase 是一个版本化的项目知识库：资料仍可保存为普通 Mark
 
 ## 从 Skill 入口开始
 
-要求 Python 3.11+。在 Factbase checkout 中，Skill 入口会通过 `PYTHONPATH` 运行内置的 `skills/factbase/fb-cli/src/factbase_cli` package，不需要先全局安装：
+要求 Python 3.11+。在 Factbase checkout 中，Skill 入口会通过 `PYTHONPATH` 运行内置的 `fb-cli/src/factbase_cli` package，不需要先全局安装：
 
 ```sh
 cd /path/to/factbase
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase --help
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase --help
 mkdir /tmp/factbase-demo && cd /tmp/factbase-demo
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase init
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase write rain --data '{"value":15}'
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase write note --path notes/rain.md --body '降水量：`= @rain.value` mm'
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase read note
-PYTHON=/opt/homebrew/bin/python3.11 skills/factbase/bin/factbase check
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase init
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase write rain --data '{"value":15}'
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase write note --path notes/rain.md --body '降水量：`= @rain.value` mm'
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase read note
+PYTHON=/opt/homebrew/bin/python3.11 bin/factbase check
 ```
 
-也可以独立安装 CLI package：`python -m pip install ./skills/factbase/fb-cli`；发行包名是 `factbase-cli`，导入包是 `factbase_cli`，命令仍为 `factbase`。
+也可以独立安装 CLI package：`python -m pip install ./fb-cli`；发行包名是 `factbase-cli`，导入包是 `factbase_cli`，命令仍为 `factbase`。
 
-实际使用时可将 `PYTHON` 换成任意 Python 3.11+ 路径。也可以把 `skills/factbase/bin` 加入 `PATH`，但仍要设置 `PYTHON` 指向 Python 3.11+；`--project DIR` 可为每条命令指定研究项目，默认使用当前目录。
+实际使用时可将 `PYTHON` 换成任意 Python 3.11+ 路径。也可以把 `bin` 加入 `PATH`，但仍要设置 `PYTHON` 指向 Python 3.11+；`--project DIR` 可为每条命令指定研究项目，默认使用当前目录。
 
 `write --data` 保存结构化内容；`--path` 与 `--body` 登记 Markdown 文件。读取不会隐式同步外部文件。`read --json` 适合程序，`read --trace` 展开公式、来源和版本。
 
@@ -101,7 +101,7 @@ relations:
 Python API 与 CLI 使用同一个 `Project` 操作层：
 
 ```python
-from factbase import Entity, Project
+from factbase_cli import Entity, Project
 
 project = Project(".", actor="analyst")
 project.init()
@@ -110,7 +110,7 @@ result = project.read("rain", trace=True)
 print(result.entity.id, result.entity.content.value)
 ```
 
-命令签名和参数以运行时为准：`factbase schema --json`；核心操作定义在 `skills/factbase/fb-cli/src/factbase_cli/project.py`。仓库顶层 `src/factbase` 仍是可安装 Python API；CLI package 是独立分发单元。
+命令签名和参数以运行时为准：`factbase schema --json`；核心操作定义在 `fb-cli/src/factbase_cli/project.py`。仓库顶层 `fb-cli/src/factbase_cli` 仍是可安装 Python API；CLI package 是独立分发单元。
 
 ## 扩展和安全边界
 
@@ -139,6 +139,6 @@ ruff format --check src tests
 git diff --check
 ```
 
-- `skills/factbase/SKILL.md`：Agent 使用入口、检索、证据、写回和扩展指南。
-- `skills/factbase/references/sdk.md`：扩展 SDK 参考。
+- `SKILL.md`：Agent 使用入口、检索、证据、写回和扩展指南。
+- `references/sdk.md`：扩展 SDK 参考。
 - `tests/`：可运行的协议和用例。

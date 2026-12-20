@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from factbase import Project, store
+from factbase_cli import Project, store
 
 
 @pytest.fixture
@@ -296,7 +296,7 @@ def test_dimensions_pins_and_sources(p):
 
 
 def test_schema_and_read_only(p):
-    from factbase.project import OPERATIONS
+    from factbase_cli.project import OPERATIONS
 
     assert set(p.schema()) == set(OPERATIONS)
     assert p.schema()["read"]["parameters"]["depth"]["default"] == 1

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from factbase import (
+from factbase_cli import (
     CommittedError,
     Content,
     Entity,
@@ -17,7 +17,7 @@ from factbase import (
     fingerprint,
     trust,
 )
-from factbase.cli import main
+from factbase_cli.cli import main
 
 
 def instance(tmp_path, monkeypatch, code):
@@ -25,7 +25,7 @@ def instance(tmp_path, monkeypatch, code):
     kb = Project(tmp_path / "kb")
     kb.init()
     (kb.root / ".factbase/app.py").write_text(
-        "from factbase import Application, ObjectRef\napp=Application()\n" + code
+        "from factbase_cli import Application, ObjectRef\napp=Application()\n" + code
     )
     trust(kb.root, fingerprint(kb.root))
     return kb

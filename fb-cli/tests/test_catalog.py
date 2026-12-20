@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from factbase import Project, catalog, navigation
+from factbase_cli import Project, catalog, navigation
 
 
 @pytest.fixture

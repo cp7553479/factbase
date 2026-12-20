@@ -7,14 +7,14 @@ description: Use when reading or updating Factbase entities or relations, tracin
 
 Factbase 把研究项目中的文件、实体、关系、证据和公式放在同一版本化项目中。研究数据应位于独立项目目录；源码 checkout 只提供实现和 Skill 入口。
 
-优先使用 checkout 内的 `skills/factbase/bin/factbase`。它通过 `PYTHONPATH` 启动 Skill 内 `skills/factbase/fb-cli/src/factbase_cli` package，不需要全局安装：
+优先使用 checkout 内的 `bin/factbase`。它通过 `PYTHONPATH` 启动 Skill 内 `fb-cli/src/factbase_cli` package，不需要全局安装：
 
 ```sh
-PYTHON=/path/to/python3.11 skills/factbase/bin/factbase --project DIR --safe schema --json
-PYTHON=/path/to/python3.11 skills/factbase/bin/factbase --project DIR init
+PYTHON=/path/to/python3.11 bin/factbase --project DIR --safe schema --json
+PYTHON=/path/to/python3.11 bin/factbase --project DIR init
 ```
 
-`PYTHON` 必须是 Python 3.11+；把 `skills/factbase/bin` 加入 `PATH` 后也必须设置这个变量。先用 `schema --json` 核对当前命令和参数。只在新项目执行 `init`。没有 `--project` 时使用当前目录。
+`PYTHON` 必须是 Python 3.11+；把 `bin` 加入 `PATH` 后也必须设置这个变量。先用 `schema --json` 核对当前命令和参数。只在新项目执行 `init`。没有 `--project` 时使用当前目录。
 
 ## 读取和检索
 

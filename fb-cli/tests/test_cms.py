@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from factbase import Project
+from factbase_cli import Project
 
 
 @pytest.fixture

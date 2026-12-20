@@ -1,1 +1,0 @@
-"""Factbase command-line package."""

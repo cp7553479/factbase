@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from factbase import Content, Entity, Fact, Project
+from factbase_cli import Content, Entity, Fact, Project
 
 
 @pytest.fixture

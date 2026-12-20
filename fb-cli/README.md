@@ -3,7 +3,7 @@
 Standalone distribution for the Factbase CLI. Install with:
 
 ```sh
-python -m pip install ./skills/factbase/fb-cli
+python -m pip install ./fb-cli
 factbase --help
 ```
 

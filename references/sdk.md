@@ -5,7 +5,7 @@
 ```python
 from dataclasses import replace
 from decimal import Decimal
-from factbase import Entity, ObjectRef, Project, Relation
+from factbase_cli import Entity, ObjectRef, Project, Relation
 
 kb = Project('.')
 kb.save(Entity('甲', 'person', '甲', id='a'))
@@ -23,7 +23,7 @@ assert kb.eval('@stake#1.share * 100')['value'] == '12.500'
 在 `.factbase/app.py` 声明谓词。用 `category` 区分 `semantic`、`reference` 和 `dependency`；用 `origin` 区分显式写入与自动提取。
 
 ```python
-from factbase import Application
+from factbase_cli import Application
 
 app = Application()
 app.relation('holding', domain='person', range='company', max_out=1, impact=True)

@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from factbase import Entity, KnowledgeResult, Project, fingerprint, trust
+from factbase_cli import Entity, KnowledgeResult, Project, fingerprint, trust
 
 
 @pytest.fixture
@@ -108,7 +108,7 @@ def test_resource_edge_and_import_preconditions(kb):
     assert kb.get(key).entity.rev == 2
 
 
-APP = """from factbase import Application
+APP = """from factbase_cli import Application
 from .helpers import transform
 import labels
 app=Application()
@@ -190,7 +190,7 @@ def test_import_scope_and_raw_fallback(kb):
 
 def test_lazy_import_and_optional_command(kb):
     (kb.root / ".factbase/app.py").write_text(
-        "from factbase import Application\napp = Application()\n"
+        "from factbase_cli import Application\napp = Application()\n"
         "@app.command('greet')\ndef greet(tx, name: None | str = None):\n"
         "    from 标题 import label\n    return name or label\n"
     )

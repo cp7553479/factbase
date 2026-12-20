@@ -3,6 +3,7 @@ import getpass
 import hashlib
 import inspect
 import json
+import mimetypes
 import re
 import tomllib
 from base64 import b64encode
@@ -332,7 +333,18 @@ def edge(store, source, target, relation, deleted, pin, expected):
     return {**data, "id": row["id"], "rev": row["rev"], "deleted": row["deleted"]}
 
 
-def register(store, path, key=None, data=None, expected=None, fmt=None):
+def register(
+    store,
+    path,
+    key=None,
+    data=None,
+    expected=None,
+    fmt=None,
+    media_type=None,
+    representation_kind=None,
+    derived_from=None,
+    locator=None,
+):
     file = store.asset(path)
     require(file.is_file() and path == str(Path(path)), "invalid resource path")
     raw = file.read_bytes()
@@ -375,6 +387,31 @@ def register(store, path, key=None, data=None, expected=None, fmt=None):
         data["extracted"] = store.handlers[fmt](raw)
     elif old and digest != old["sha256"]:
         data.pop("extracted", None)
+    media_type = media_type or data.get("media_type") or mimetypes.guess_type(path)[0]
+    if media_type is not None:
+        require(
+            isinstance(media_type, str)
+            and re.fullmatch(r"[\w.+-]+/[\w.+-]+", media_type),
+            "invalid MIME type; use type/subtype",
+        )
+        data["media_type"] = media_type
+    representation_kind = (
+        representation_kind or data.get("representation_kind") or "file"
+    )
+    require(
+        isinstance(representation_kind, str) and representation_kind.strip(),
+        "representation kind required",
+    )
+    data["representation_kind"] = representation_kind
+    if derived_from is not None:
+        require(
+            isinstance(derived_from, (str, dict)),
+            "derived_from must be an ID or reference",
+        )
+        data["derived_from"] = derived_from
+    if locator is not None:
+        require(isinstance(locator, dict), "locator must be an object")
+        data["locator"] = locator
     validate(store, data, bind=True)
     return store.append(
         key,
@@ -631,20 +668,63 @@ class Project:
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)
-    def resource(self, path: str, *, id: str | None = None, expected: int = 0):
+    def resource(
+        self,
+        path: str,
+        *,
+        id: str | None = None,
+        expected: int = 0,
+        media_type: str | None = None,
+        representation_kind: str | None = None,
+        derived_from: str | None = None,
+        locator: str | None = None,
+    ):
         """Register an existing project file or identify a moved resource."""
+        if locator is None:
+            locator = {}
+        elif isinstance(locator, str):
+            locator = json.loads(locator)
         self.local(path)
         require(not path.endswith(".md"), "use sync for Markdown")
-        return register(self, path, id, expected=expected)
+        return register(
+            self,
+            path,
+            id,
+            expected=expected,
+            media_type=media_type,
+            representation_kind=representation_kind,
+            derived_from=derived_from,
+            locator=locator,
+        )
 
     @operation()
-    def fetch(self, id: str, *, rev: int | None = None, as_of: str | None = None):
+    def fetch(
+        self,
+        id: str,
+        *,
+        rev: int | None = None,
+        as_of: str | None = None,
+        max_bytes: int | None = None,
+    ):
         """Read hash-verified resource bytes as base64."""
         row = self.get(id, rev)
         require(row["path"], "file required")
+        raw = self.resource(row)
+        require(
+            max_bytes is None or (type(max_bytes) is int and max_bytes >= 0),
+            "max_bytes must be non-negative",
+        )
+        require(
+            max_bytes is None or len(raw) <= max_bytes,
+            "fetch budget exceeded; increase max_bytes",
+        )
         return {
             "sha256": row["sha256"],
-            "base64": b64encode(self.resource(row)).decode(),
+            "media_type": row["data"].get("media_type"),
+            "representation_kind": row["data"].get("representation_kind"),
+            "locator": row["data"].get("locator"),
+            "derived_from": row["data"].get("derived_from"),
+            "base64": b64encode(raw).decode(),
         }
 
     @operation()

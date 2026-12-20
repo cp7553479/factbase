@@ -47,7 +47,9 @@ app.relation('role', inverse='staff')
 
 ## 内容协议
 
-用 `obj.value` 取原生值。文本、整数、布尔、Decimal、日期时间、集合、列表和记录可直接传入；`float` 会被拒绝。`Content(text, format='markdown')` 存在库内，`Content(text, path='note.md')` 管理文件，`Content(expression='@stake.share * 100')` 保存公式。二进制文件用 `Project.resource` 登记。嵌套 Decimal 和时间编码为字符串，集合编码为有序数组；需要恢复嵌套类型时声明编码器。
+用 `obj.value` 取原生值。文本、整数、布尔、Decimal、日期时间、集合、列表和记录可直接传入；`float` 会被拒绝。`Content(text, format='markdown')` 存在库内，`Content(text, path='note.md')` 管理文件，`Content(expression='@stake.share * 100')` 保存公式。二进制文件用 `Project.resource` 登记。
+
+`resource` 对文件表示统一保存 `media_type`（MIME，可选但非法值拒绝）、原始字节 `sha256`、`representation_kind`、可选 `locator` 和 `derived_from`。例如 `kb.resource("scan.pdf", media_type="application/pdf", representation_kind="pdf", locator={"page": 2})`；`fetch` 返回这些元数据及 base64 字节，传 `max_bytes` 可设置读取预算。`search` 不读取附件正文；只有 `read`/`fetch` 才深读载体。`derived_from` 可写原件 ID（或含 `id`/`rev` 的引用），用于保留派生链和原件修订绑定。嵌套 Decimal 和时间编码为字符串，集合编码为有序数组；需要恢复嵌套类型时声明编码器。
 
 在同一个 `.factbase/app.py` 继续注册：
 

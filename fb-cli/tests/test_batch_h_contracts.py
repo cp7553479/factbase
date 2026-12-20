@@ -1,6 +1,7 @@
 import json
 
 import pytest
+
 from factbase_cli.contracts import (
     ConnectorRegistry,
     ExecutionTrace,

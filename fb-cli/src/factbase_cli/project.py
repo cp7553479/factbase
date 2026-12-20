@@ -1084,6 +1084,20 @@ class Project:
             name = p.relative_to(self.root).as_posix()
             if p.is_dir() or any(x.startswith(".") for x in Path(name).parts):
                 continue
+            if "sources" in Path(name).parts:
+                # Source material is registered as a raw resource only; it is
+                # never promoted into the entity search index.
+                if p.suffix.lower()[1:] in {
+                    "pdf",
+                    "png",
+                    "jpeg",
+                    "jpg",
+                    "gif",
+                    "webp",
+                    "svg",
+                }:
+                    assets.append(name)
+                continue
             if name not in paths and name in deleted_paths:
                 continue
             base = next((parent for parent in p.parents if parent in bundles), None)
@@ -1099,6 +1113,14 @@ class Project:
                 paths[name] = key
                 continue
             if not name.endswith(".md"):
+                if name.endswith(".py"):
+                    parsed = okf.parse(name, p.read_bytes())
+                    if parsed.get("kind") == "python":
+                        key = bundle_file(self, p, p.parent.name, p.name)
+                        if self.rows[key]["seq"] > self.cutoff:
+                            changed.append(key)
+                        paths[name] = key
+                        continue
                 if name in paths or p.suffix.lower()[1:] in {
                     "pdf",
                     "png",

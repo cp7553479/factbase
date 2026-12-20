@@ -681,7 +681,7 @@ class Project:
         if currency is not None:
             data["currency"] = currency
         data.update(
-            title=name, type="DerivedObservation", relations={}, value_type="record"
+            title=name, type="DerivedObservation", relations={}, value_type="expression"
         )
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 

@@ -82,3 +82,18 @@ class Point:
 `Project.observe(...)` accepts the optional fields `valid_time`, `observed`, `collected`, `fetched`, `state`, `superseded_by`, and `dependencies`. `valid_time` is an object with `type: "instant"` and `at`, or `type: "interval"` with `start` and `end`; timestamps normalize to UTC. Invalid timestamps and unsupported states are rejected at the write boundary.
 
 `as_of` on `read`, `search`, and other reads selects an immutable revision/snapshot; it is distinct from `valid_time`. Dynamic state is descriptive and does not trigger network access, refresh, conflict resolution, or dependency recomputation.
+
+## Financial observations
+
+Use `observe` for an original financial fact. The value is a Decimal string and the subject, metric, period, currency, and unit are required; omitted optional provenance fields remain omitted. Use `derive_observation` for an FEL expression so the result remains a `DerivedObservation` rather than an original `Observation`.
+
+```python
+raw = kb.observe(
+    "Acme FY2024 revenue", "Acme Corp", "revenue", "1250.000000",
+    {"type": "interval", "start": "2024-01-01", "end": "2024-12-31"},
+    "USD", "million", quality_status="verified",
+)
+derived = kb.derive_observation("Revenue estimate", "1 + 2", unit="million")
+assert raw.entity.type == "Observation"
+assert derived.entity.type == "DerivedObservation"
+```

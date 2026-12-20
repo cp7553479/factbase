@@ -17,29 +17,21 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "reference-agent"
+name = "factbase"
 version = "0.1.0"
-description = "Reference agent that produces Open Knowledge Format bundles"
+description = "Versioned project knowledge graph and Markdown formulas"
 requires-python = ">=3.11"
-dependencies = [
-    "google-adk>=2.0",
-    "google-cloud-bigquery>=3.20",
-    "pyyaml>=6.0",
-    "pydantic>=2.0",
-    "markdownify>=0.11",
-]
+dependencies = ["markdown-it-py>=3", "ruamel.yaml>=0.18", "regex>=2024.5.15"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "ruff"]
+pdf = ["pymupdf>=1.24,<2"]
 
 [project.scripts]
-reference-agent = "reference_agent.cli:main"
+factbase = "factbase.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-reference_agent = ["prompts/*.md", "viewer/templates/*.html", "viewer/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,138 @@
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import PurePosixPath
+from urllib.parse import unquote, urlsplit
+
+from markdown_it import MarkdownIt
+from ruamel.yaml import YAML, YAMLError
+
+from .records import instant, require
+
+
+def resolve(path, href):
+    uri = urlsplit(href)
+    if uri.scheme or uri.netloc:
+        return None
+    name = unquote(uri.path)
+    parts = [] if name.startswith("/") else list(PurePosixPath(path).parent.parts)
+    if not name:
+        return path
+    for p in name.split("/"):
+        if p == "..":
+            if not parts:
+                return None
+            parts.pop()
+        elif p not in ("", "."):
+            parts.append(p)
+    return "/".join(parts)
+
+
+HEADER = re.compile(r"\A---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)", re.MULTILINE | re.DOTALL)
+
+
+def split(text):
+    """Keep the original header, including unknown fields, comments and line endings."""
+    match = HEADER.match(text)
+    if not match:
+        return "", {}, text
+    try:
+        meta = YAML(typ="safe", pure=True).load(match[1]) or {}
+    except YAMLError as exc:
+        raise ValueError("invalid document YAML") from exc
+    require(isinstance(meta, dict), "expected YAML mapping")
+    return (
+        match[0],
+        json.loads(json.dumps(meta, default=str, allow_nan=False)),
+        text[match.end() :],
+    )
+
+
+def document(key, text, header=""):
+    raw, meta, body = split(text)
+    if not raw and header:
+        raw, meta, _ = split(header)
+    if "id" not in meta:
+        newline = "\r\n" if raw.startswith("---\r\n") else "\n"
+        field = "id: " + json.dumps(key, ensure_ascii=False) + newline
+        if raw:
+            first, rest = raw.split("\n", 1)
+            if rest.lstrip().startswith("{"):
+                # Flow mappings need a field inside the braces, not another block.
+                start = raw.index("{") + 1
+                raw = raw[:start] + field.strip() + (", " if meta else "") + raw[start:]
+            else:
+                raw = first + "\n" + field + rest
+        else:
+            raw = "---\n" + field + "---\n"
+        raw, meta, _ = split(raw)
+    require(meta.get("id") == key, "document ID mismatch")
+    if body and not raw.endswith("\n"):
+        raw += "\n"
+    return raw, meta, body
+
+
+def resources(meta):
+    links = []
+    for s in meta.get("sources") or []:
+        if isinstance(s, str):
+            links.append(s)
+        elif isinstance(s, dict) and isinstance(s.get("resource"), str):
+            links.append(s["resource"])
+    for key in ("resource", "computation", "superseded_by"):
+        if isinstance(meta.get(key), str):
+            links.append(meta[key])
+    for key in ("executor", "attester"):
+        section = meta.get(key)
+        if isinstance(section, dict) and isinstance(section.get("resource"), str):
+            links.append(section["resource"])
+    return links
+
+
+def parse(path, raw):
+    if not path.endswith(".md"):
+        return {"kind": "asset"}
+    _, meta, body = split(raw.decode("utf8"))
+    kind = {"index.md": "index", "log.md": "log"}.get(
+        PurePosixPath(path).name, "concept" if meta.get("type") else "other"
+    )
+    links = resources(meta)
+    for token in MarkdownIt().parse(body):
+        for child in token.children or []:
+            if child.type in ("link_open", "image"):
+                links.append(child.attrGet("href") or child.attrGet("src") or "")
+    return {
+        "kind": kind,
+        "meta": meta,
+        "links": [{"href": h, "target": resolve(path, h)} for h in links],
+    }
+
+
+def status(x):
+    m = x.get("meta", {})
+    v = m.get("verified") or []
+    tier = 0
+    fresh = "unknown"
+    for e in v if isinstance(v, list) else [v]:
+        try:
+            if instant(e["at"]) >= instant(
+                (m.get("generated") or {}).get("at", "0001-01-01")
+            ):
+                tier = max(tier, 2 if e["by"].startswith("human:") else 1)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+    if m.get("stale_after") not in (None, ""):
+        try:
+            fresh = (
+                "stale"
+                if instant(m["stale_after"])
+                <= datetime.now(UTC).isoformat(timespec="microseconds")
+                else "fresh"
+            )
+        except (ValueError, TypeError, AttributeError):
+            fresh = "malformed"
+    return dict(
+        x,
+        trust=["unverified", "machine-confirmed", "human-reviewed"][tier],
+        freshness=fresh,
+    )

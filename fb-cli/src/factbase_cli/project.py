@@ -21,6 +21,7 @@ from .contracts import (
     OperationContext,
     PolicyHooks,
     ReviewRecord,
+    SQLiteConnector,
 )
 from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
 from .fel import Engine, markdown_body
@@ -484,6 +485,8 @@ class Project:
         self._app = None
         self.actor = actor or getpass.getuser()
         self.connector_registry = connector_registry or ConnectorRegistry()
+        if self.connector_registry.get("sqlite") is None:
+            self.connector_registry.register(SQLiteConnector(self.root / ".factbase" / "facts.sqlite"))
         self.policy_hooks = policy_hooks or PolicyHooks()
 
     @property
@@ -1332,6 +1335,20 @@ class Project:
                 for k, v in (where or {}).items()
             )
         ]
+
+    @operation()
+    def connector_describe(self, resource: str = ""):
+        """Describe the bounded schema of the built-in SQLite source."""
+        connector = self.connector_registry.get("sqlite")
+        require(connector is not None, "SQLite connector unavailable")
+        return connector.describe(resource)
+
+    @operation()
+    def connector_query(self, statement: str, *, budget: int = 20):
+        """Run a bounded, read-only SELECT against the built-in SQLite source."""
+        connector = self.connector_registry.get("sqlite")
+        require(connector is not None, "SQLite connector unavailable")
+        return connector.query(statement, budget=budget)
 
     @operation()
     def discover(

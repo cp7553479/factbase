@@ -4,7 +4,10 @@ These protocols deliberately do not enforce authorization or perform network I/O
 """
 
 import json
+import re
+import sqlite3
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 
@@ -25,6 +28,58 @@ class ConnectorAdapter(Protocol):
         self, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1
     ) -> dict:
         """Return a bounded projection; never copy an entire source."""
+
+    def describe(self, resource: str = "") -> dict: ...
+
+    def query(self, statement: str, *, budget: int = 20) -> dict: ...
+
+
+class SQLiteConnector:
+    """Built-in, local-only connector; it never writes or creates a database."""
+
+    manifest = ConnectorManifest("sqlite", capabilities=("describe", "query"), budget=100)
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path).resolve()
+
+    def _connect(self):
+        if not self.path.is_file() or self.path != self.path.resolve():
+            raise ValueError("invalid SQLite source")
+        db = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def read(self, resource: str, *, fields: tuple[str, ...] = (), budget: int = 1) -> dict:
+        return self.query("select * from \"" + resource.replace('"', '""') + "\"", budget=budget)
+
+    def describe(self, resource: str = "") -> dict:
+        with self._connect() as db:
+            tables = db.execute(
+                "select name from sqlite_master where type='table' and name not like 'sqlite_%' order by name"
+            ).fetchall()
+            names = [row[0] for row in tables]
+            if resource and resource not in names:
+                raise ValueError("unknown SQLite table: " + resource)
+            selected = [resource] if resource else names
+            return {"source": str(self.path), "tables": [
+                {"name": name, "columns": [dict(row) for row in db.execute(
+                    "pragma table_info(" + '"' + name.replace('"', '""') + '"' + ")"
+                )]}
+                for name in selected
+            ]}
+
+    def query(self, statement: str, *, budget: int = 20) -> dict:
+        if not isinstance(statement, str) or not statement.strip().lower().startswith("select"):
+            raise ValueError("SQLite connector only accepts SELECT queries")
+        if budget < 1 or budget > self.manifest.budget:
+            raise ValueError("connector budget out of range")
+        if re.search(r";\s*\S", statement):
+            raise ValueError("multiple SQLite statements are not allowed")
+        with self._connect() as db:
+            cursor = db.execute(statement)
+            columns = [item[0] for item in cursor.description or ()]
+            rows = [dict(zip(columns, row)) for row in cursor.fetchmany(budget + 1)]
+        return {"columns": columns, "items": rows[:budget], "truncated": len(rows) > budget}
 
 
 class ConnectorRegistry:

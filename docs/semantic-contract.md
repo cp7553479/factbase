@@ -2,6 +2,10 @@
 
 本文件定义 Factbase 的最小、可验收语义。它约束核心数据层，不要求每个项目采用完整本体，也不把可选来源、评审或 UI 变成写入门槛。
 
+## Connector 扩展边界
+
+Store 继续由内置 SQLite 提供修订、事务和读回校验；Connector 是只读外部数据边界。Connector 通过 manifest 描述能力与预算，必须提供受预算约束的 schema 描述和查询投影，不得把查询结果自动写成事实。SQLite connector 使用本地只读连接，`connector-describe` 默认只返回表名和列元数据，`connector-query` 仅接受单条 SELECT 并按 `budget` 返回有限行；PostgreSQL 等实现可作为插件加入 registry，不引入网络依赖或 NL-to-SQL。
+
 ## 定位与分层
 
 Factbase 是 local-first、headless 的研究事实层：人保留原始材料，Agent 操作稳定对象、关系、证据和可复算派生结果。

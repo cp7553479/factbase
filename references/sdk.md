@@ -1,6 +1,6 @@
 # 对象与内容 SDK
 
-跨模块语义契约（包括 Resource/Representation、Revision、Provenance、API 分层和验收矩阵）见 [docs/semantic-contract.md](../docs/semantic-contract.md)。
+跨模块语义契约（包括 Resource/Representation、Revision、Connector 只读边界、Provenance、API 分层和验收矩阵）见 [docs/semantic-contract.md](../docs/semantic-contract.md)。
 
 `fb-cli` 同时是 Python 包 `factbase_cli`，CLI 和它共用同一个 `Project` 操作层：带 `@operation` 的方法既是子命令也是 Python 方法。用 `Project.get` 取原始对象；`Project.read` 按快照计算，`context` 记录结果和组件版本。写回原始对象时保留 `id` 和 `rev`。
 

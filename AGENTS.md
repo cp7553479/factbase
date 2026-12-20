@@ -27,7 +27,7 @@ Skill 负责把底层能力组织成 Agent 可执行的工作流、命令解释�
 
 ### 渐进式披露与轻量标准映射
 
-检索先返回实体的 `name`、`summary`、稳定 `id`/`type`/`ref` 等摘要字段；不要在搜索结果中读取或复制长正文。Agent 只有在选定单实体后才调用 `read`（必要时再用 `--field`、分页或 `fetch`）取得具体内容，以控制上下文长度。Markdown、PDF、图片及其他二进制资源继续以文件登记和独立文件哈希保留，不得为适配本体而压成纯文本。
+检索先返回实体已有的 `name`、可选 `summary`、稳定 `id`/`type`/`ref` 等摘要字段；字段缺失或为空时省略，不要用默认值伪造字段，也不要在搜索结果中读取或复制长正文。Agent 只有在选定单实体后才调用 `read`（必要时再用 `--field`、分页或 `fetch`）取得具体内容，以控制上下文长度。载体通过可扩展的 representation/codec 协议登记，不能把实体硬编码为 Markdown、PDF 或图片，也不得为适配本体而压成纯文本。
 
 本体层只承诺可互操作的轻量映射：实体/关系可映射 RDF 资源与三元组，`type`/字段对应 RDFS/OWL 类和属性，类型及谓词约束对应 SHACL 的 domain/range 语义，证据与采集记录可对应 PROV-O，`search`/`find`/`query` 提供受限的 SPARQL 风格查找能力。Factbase 不声称是完整 RDF/OWL 推理器、SHACL 验证器、PROV 运行时或 SPARQL 引擎；不为标准兼容引入重量级依赖。
 

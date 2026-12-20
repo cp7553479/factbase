@@ -131,7 +131,7 @@ def test_search_returns_compact_entity_summary(p):
     p.put("compact", "note", {"value": "long body", "value_type": "text"}, id="compact")
     item = p.search("compact")["items"][0]
     assert item["name"] == "compact"
-    assert item["summary"] == "compact"
+    assert "summary" not in item
     assert "body" not in item
 
 

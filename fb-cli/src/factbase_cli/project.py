@@ -524,12 +524,8 @@ class Project:
             ),
             "reserved content field",
         )
-        # ``summary`` is the compact discovery projection.  Defaulting it to
-        # the stable name keeps old callers valid while making every entity
-        # safe to return from search without materialising its body.
         data.update(
             title=name,
-            summary=data.get("summary") or name,
             type=type,
             relations=relations or {},
             value_type=c.value_type,

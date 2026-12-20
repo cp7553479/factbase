@@ -110,7 +110,4 @@ def run():
 
 
 if __name__ == "__main__":
-    if sys.version_info < (3, 11):
-        print("Factbase requires Python 3.11 or newer", file=sys.stderr)
-        raise SystemExit(2)
     raise SystemExit(main())

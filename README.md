@@ -1,144 +1,128 @@
 # Factbase
 
-Factbase 是一个版本化的项目知识库：资料仍可保存为普通 Markdown 或项目文件，实体、关系、证据和公式则拥有稳定 ID。每次写入都会产生修订，读取可以带上来源、引用和计算轨迹。
+Factbase 是一个面向 Agent 和人的**项目知识库工具**。它把项目中的普通文件、知识实体、关系、公式和修订放在同一个可查询的项目上下文里，同时保留人可以直接阅读和编辑的原始内容。
 
-## 从 Skill 入口开始
+它要解决的不是“把所有资料变成数据库”，而是几个经常同时出现的问题：
 
-要求 Python 3.11+。在 Factbase checkout 中，Skill 入口会通过 `PYTHONPATH` 运行内置的 `fb-cli/src/factbase_cli` package，不需要先全局安装：
+- 同一个对象在 Markdown、PDF、表格或结构化记录中反复出现，却没有稳定的身份；
+- 一个结论或数字需要知道依据了哪份材料、哪一版、哪一页或哪一行；
+- 计算结果要能复算，且能解释依赖的对象和修订；
+- 知识会被修订，但读取者仍需要查看历史版本，而不是只看到最后一次覆盖；
+- Agent 需要结构化查询，人仍需要保留原文、文件路径和熟悉的 Markdown 工作流。
+
+Factbase 的底层是本地项目目录中的文件和 SQLite 修订库。它不要求 Git，也不替代 Git；版本是知识对象的业务修订历史，不是提交、分支或远程仓库历史。
+
+## 知识模型
+
+### 实体与内容
+
+实体是有稳定 ID 的知识对象，例如站点、观察、人物、定义或一份笔记。实体可以有类型、字段、正文、关系和修订。Markdown 仍是普通 Markdown，只在 YAML 头中声明必要的元数据；正文不被锁进专用格式。
+
+实体的**内容哈希**用于判断实体内容是否改变、支持去重或校验。它描述规范化后的知识内容，不等于文件的字节哈希。文件哈希描述某个路径上文件的原始字节；同一实体可以有不同文件表示，同一文件也可能因格式化或元数据变化而改变。两者不能混用，也不能用文件哈希冒充实体身份。
+
+### 来源与证据
+
+来源是知识来自何处的描述，可以是项目内文件、外部 URL、访谈记录或其他材料。证据是对某个来源具体位置的引用，例如页码、行号、偏移和引文。来源与证据不是所有实体都必须具备的专用层：没有外部来源的定义、推导或人工记录仍然是合法知识。
+
+内部来源的引文和定位可以校验；URL 只登记，不默认联网抓取。证据字段用于帮助追溯，不代表 Factbase 能证明外部世界的真实性。
+
+### 关系
+
+关系连接实体，表达领域语义、普通引用或计算依赖。关系端点用稳定的对象引用，可以固定到特定修订。Markdown 链接和公式引用可以产生自动关系；自动关系由来源重建，不应当当作独立手工事实。
+
+### 公式
+
+公式是知识的一部分，不是隐藏在应用代码里的副作用。FEL 支持对象字段引用、固定修订引用、基本算术和有限的聚合/格式化函数；读取时计算，`--trace` 可显示操作数和修订。
+
+公式应保持小而明确。单位、期间或维度不兼容时拒绝计算，不进行未经声明的自动换算。公式语言不执行任意代码，也不试图成为通用编程语言。遇到无法解释的表达式，优先给出诊断并保留原文，而不是猜测结果或静默修正。
+
+### 版本
+
+每次写入产生新的不可变修订；历史、差异、固定修订读取和快照读取都针对知识对象，而不是针对 Git。更新可带 `--expected` 做乐观并发检查；冲突时保留现状。删除是墓碑，恢复会产生新的修订。
+
+版本记录的是“这个知识对象曾经是什么”，不是完整的文件同步系统，也不是审计机构。审阅意见、评论和评审结论是可选注解：可以关联到实体或修订，但不应改变实体本身的语义，也不应成为每条知识的强制字段。
+
+### 模板与视图
+
+模板服务于输入、输出和上下文展示。它们只读取快照公开数据并替换内容，不执行代码。模板是 Skill 层的表达与交互约定，不是底层数据模型；项目可以没有模板，也可以用自己的模板。
+
+## 使用边界
+
+Factbase 适合：研究笔记、项目事实、可追溯的观察和计算、Agent 可检索的本地知识，以及需要保留原文和历史的结构化记录。
+
+Factbase 不试图成为：
+
+- Git、同步服务、远程协作系统或通用文档管理器；
+- 自动判断来源真伪的事实审查机构；
+- 强制所有内容都带来源/证据/评审的合规系统；
+- 自动替用户做单位换算、语义推断或数据清洗的黑箱；
+- 用复杂防御层替代清晰数据模型和明确错误信息的框架。
+
+## 最短路径
+
+要求 Python 3.11+，依赖 `markdown-it-py`、`ruamel.yaml`、`regex`。
 
 ```sh
-cd /path/to/factbase
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase --help
+git clone https://github.com/cp7553479/factbase.git
+cd factbase
+python3.11 -m venv .venv
+.venv/bin/python -m pip install ./fb-cli
+export PYTHON=$PWD/.venv/bin/python
+export FB=$PWD/bin/factbase
 mkdir /tmp/factbase-demo && cd /tmp/factbase-demo
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase init
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase write rain --data '{"value":15}'
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase write note --path notes/rain.md --body '降水量：`= @rain.value` mm'
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase read note
-PYTHON=/opt/homebrew/bin/python3.11 bin/factbase check
+$FB init
+$FB write rain --data '{"value":"15","value_type":"decimal","unit":"mm"}'
+$FB write note --path notes/rain.md --body '降水量：`= @rain.value` mm'
+$FB read note
+$FB check
 ```
 
-也可以独立安装 CLI package：`python -m pip install ./fb-cli`；发行包名是 `factbase-cli`，导入包是 `factbase_cli`，命令仍为 `factbase`。
+`read note` 会把公式显示为 `降水量：15 mm`，但不改写源文件。`--project DIR` 指定项目目录；省略时使用当前目录。`bin/factbase` 是本仓库提供的 Skill 入口，`PYTHON` 指定解释器，省略时使用 `python3`。
 
-实际使用时可将 `PYTHON` 换成任意 Python 3.11+ 路径。也可以把 `bin` 加入 `PATH`，但仍要设置 `PYTHON` 指向 Python 3.11+；`--project DIR` 可为每条命令指定研究项目，默认使用当前目录。
-
-`write --data` 保存结构化内容；`--path` 与 `--body` 登记 Markdown 文件。读取不会隐式同步外部文件。`read --json` 适合程序，`read --trace` 展开公式、来源和版本。
-
-## 资料、检索和关系
-
-已有资料可以登记或导入：
+## 常用操作
 
 ```sh
-factbase sync --directory notes
-factbase resource reports/source.pdf
-factbase import-text transcript.txt --capture --source interview
+# 登记文件与文本
+$FB sync --directory notes
+$FB resource reports/source.pdf
+$FB import-text transcript.txt --capture --source interview
+
+# 查找与读取
+$FB ls && $FB tree files --depth 2
+$FB search 降水量 --limit 20
+# 需要容忍少量拼写差异时显式开启模糊匹配
+$FB search 降水量 --fuzzy --limit 20
+$FB grep '降水量' --pattern 'notes/*.md' --context 1
+$FB resolve 南站
+$FB read '@log1#1' --field body --line 1 --count 20
+
+# 关系、证据与修订
+$FB relate edge1 observes rain station
+$FB trace obs --direction in --relation depends
+$FB cite '@log1#1' --id proof1 --locator '{"offset":6,"quote":"15","line":1}'
+$FB history note && $FB diff note 1 2
+$FB snapshot may && $FB read note --as-of may
+$FB revert note 1 --expected 3
 ```
 
-常用检索：
+检索结果保留 `items`、`total`、`truncated`、`next_offset`、`missing`、`unindexed` 和可复读的 `ref`。图遍历会去重、防环，并报告深度、数量或预算截断。金额和精确小数使用 `Decimal` 或十进制字符串，不使用 `float`。
+
+## CLI、Python API 与扩展
+
+`fb-cli` 同时提供 `factbase_cli` Python 包。CLI 和 Python API 共用 `Project` 操作层；带 `@operation` 的方法既是子命令也是 API 方法。项目级扩展位于 `.factbase/app.py`，模板位于 `.factbase/templates/{input,output,context}/`。扩展以当前用户权限运行，不是沙箱；启用前审阅代码、运行 `fingerprint` 并显式 `trust`。`--safe` 跳过扩展。
+
+实体和关系 JSON 输出包含稳定的 `content_hash`；它只哈希规范化内容，不包含动态关系、修订元数据或文件路径。文件资源的 `sha256` 仍独立表示文件字节内容。
+
+PDF 支持是可选依赖：`python -m pip install './fb-cli[pdf]'`。详见 [SDK 参考](references/sdk.md)。
+
+## 验证与文档入口
 
 ```sh
-factbase search 降水量 --limit 20
-factbase grep '降水量' --pattern '**/*.md' --context 1
-factbase find --kind report
-factbase query --where '{"value":15}'
-factbase read '@rain#1' --json
+cd fb-cli
+python -m pip install -e '.[pdf]' pytest ruff
+pytest && ruff check src tests && ruff format --check src tests
 ```
 
-`search` 按名称、ID、路径和正文排序；`grep` 匹配文件行；`find` 支持类型、字段、路径和出边过滤；`query` 做精确字段过滤。检索结果带 `ref`，分页时检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。`ls`、`tree`、`glob` 用于浏览虚拟文件和对象目录。
-
-实体和关系都有自己的 ID。关系可用 `relate` 或 `link` 写入，用 `path`、`trace`、`infer` 查询图：
-
-```sh
-factbase write station --data '{}'
-factbase relate edge1 observes rain station
-factbase trace rain --direction in
-factbase path rain station
-```
-
-关系端点可以用 `--source-rev` 和 `--target-rev` 固定到历史修订；遍历结果可能因 `--depth`、`--limit` 或 `--budget` 截断，必须检查返回的诊断信息。
-
-## 证据、修订和恢复
-
-引用独立来源或固定对象时使用 `cite`：
-
-```sh
-factbase cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15"}'
-factbase cite https://example.test/report --metadata '{"collector":"analyst"}'
-```
-
-`locator` 可记录字段、行、页、偏移和引文；每次采集是独立证据记录。PDF、Markdown 和结构化事实可以分别登记，再用关系表达表示或派生关系。
-
-写回必须使用从读取结果得到的预期修订：
-
-```sh
-factbase update note 1 '{"body":"复核后的正文"}' --reason 复核
-factbase history note
-factbase diff note 1 2
-factbase revert note 1 --expected 2
-factbase delete note --expected 2
-factbase recover note --expected 3
-```
-
-版本不匹配会拒绝写入；成功后应按 ID 读回核对。`@ID#REV`、`--rev` 和 `--as-of` 用于复读历史状态，`snapshot NAME` 可命名当前提交边界。
-
-## Markdown、公式和 Python API
-
-Markdown 可以用 YAML 头声明 ID、类型和关系：
-
-```markdown
----
-id: monthly
-type: report
-title: 月报
-relations:
-  observes: [rain]
----
-
-降水量：`= @rain.value` mm。
-```
-
-`render ID` 只计算正文不修改源文件；`eval` 计算单个 FEL 表达式；`read --raw` 读取原文，`read --trace` 读取计算和证据轨迹。金额和精确小数使用十进制字符串，不要用浮点数。
-
-Python API 与 CLI 使用同一个 `Project` 操作层：
-
-```python
-from factbase_cli import Entity, Project
-
-project = Project(".", actor="analyst")
-project.init()
-project.save(Entity("降水", "measurement", {"value": "12.5"}, id="rain"))
-result = project.read("rain", trace=True)
-print(result.entity.id, result.entity.content.value)
-```
-
-命令签名和参数以运行时为准：`factbase schema --json`；核心操作定义在 `fb-cli/src/factbase_cli/project.py`。仓库顶层 `fb-cli/src/factbase_cli` 仍是可安装 Python API；CLI package 是独立分发单元。
-
-## 扩展和安全边界
-
-项目扩展放在 `.factbase/app.py`，用 `Application` 和 `Registry` 注册类型、解析器、校验器、视图或命令。展示模板放在 `.factbase/templates/`：`output/TYPE.md` 面向人，`context/TYPE.md` 面向 Agent。模板只读取快照公开数据，不执行代码。
-
-扩展不是沙箱，以当前用户权限运行。启用前审阅入口、导入链和依赖，再运行 `factbase fingerprint` 并用 `factbase trust DIGEST` 明确信任；代码变化后重新核对。扩展失效或不可信时，用 `factbase --safe read ID --raw` 读取核心原文。
-
-PDF 支持是可选依赖：
-
-```sh
-python -m pip install '.[pdf]'
-factbase pdf report.pdf --pages
-factbase pdf report.pdf --mapping rules.yaml
-factbase pdf report.pdf --mapping rules.yaml --apply DIGEST
-```
-
-`--apply` 只接受预览返回的 digest，并在写入前核对 PDF 未变化。
-
-## 验证和进一步阅读
-
-```sh
-python -m pip install '.[dev,pdf]'
-pytest
-ruff check src tests
-ruff format --check src tests
-git diff --check
-```
-
-- `SKILL.md`：Agent 使用入口、检索、证据、写回和扩展指南。
-- `references/sdk.md`：扩展 SDK 参考。
-- `tests/`：可运行的协议和用例。
+- [SKILL.md](SKILL.md)：Agent 使用 Factbase 的操作入口。
+- [AGENTS.md](AGENTS.md)：修改本仓库时的架构和开发约定。
+- [fb-cli/tests/](fb-cli/tests/)：按协议组织的可运行样例。

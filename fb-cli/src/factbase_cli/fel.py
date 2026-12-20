@@ -3,7 +3,7 @@
 import re
 from copy import copy
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
+from decimal import ROUND_HALF_UP, Context, Decimal, DecimalException, localcontext
 
 from markdown_it import MarkdownIt
 
@@ -14,6 +14,32 @@ from .store import ID
 REF = re.compile(r"@(" + ID + r")(?:#(\d+))?\.(\w+)")
 TOKEN = re.compile(REF.pattern + r"|\d+(?:\.\d+)?|[a-zA-Z_]\w*|[-+*/(),]")
 SPAN = re.compile(r"(?<![`\\])`(?!`)([^`]+)`(?!`)")
+
+
+def diagnose(exc, formula=None):
+    """Return the stable, deliberately short diagnostic for a FEL failure."""
+    message = str(exc).lower()
+    if isinstance(exc, DecimalException) or "division by zero" in message:
+        code = "division_by_zero"
+    elif (
+        "missing field" in message
+        or "unknown name" in message
+        or "missing:" in message
+        or "not found" in message
+    ):
+        code = "missing_field"
+    elif "incompatible unit" in message or "incompatible dimension" in message:
+        code = "unit_mismatch"
+    elif "cycle" in message or "depth limit" in message:
+        code = "cycle/limit"
+    elif "token" in message or "syntax" in message or "unexpected" in message:
+        code = "invalid_token"
+    else:
+        code = "invalid_token"
+    result = {"code": code, "message": code}
+    if formula is not None:
+        result["formula"] = formula
+    return result
 
 
 def markdown_body(row):
@@ -300,10 +326,36 @@ class Engine:
             require(not tokens, "unexpected token")
             return result
 
-    def render(self, row):
+    def render(self, row, tolerant=False):
         body = markdown_body(row) or ""
         named, spans, _ = analyze(body)
-        values = {k: self.field(row, k, ()).show() for k in named}
-        for start, end, expr in reversed(spans):
-            body = body[:start] + self.compute(expr, row).show() + body[end:]
-        return {"body": body, "values": values, "trace": self.trace}
+        values = {}
+        diagnostics = []
+        for name, expr in named.items():
+            try:
+                values[name] = self.field(row, name, ()).show()
+            except Exception as exc:
+                if not tolerant:
+                    raise
+                diagnostic = diagnose(exc, expr)
+                diagnostic["name"] = name
+                diagnostics.append(diagnostic)
+                values[name] = f"[{diagnostic['code']}]"
+        replacements = []
+        for start, end, expr in spans:
+            try:
+                replacement = self.compute(expr, row).show()
+            except Exception as exc:
+                if not tolerant:
+                    raise
+                diagnostics.append(diagnose(exc, expr))
+                replacement = f"[{diagnostics[-1]['code']}]"
+            replacements.append((start, end, replacement))
+        for start, end, replacement in reversed(replacements):
+            body = body[:start] + replacement + body[end:]
+        return {
+            "body": body,
+            "values": values,
+            "trace": self.trace,
+            "diagnostics": diagnostics,
+        }

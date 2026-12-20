@@ -1,5 +1,6 @@
 """Python values and their project revision envelopes."""
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -27,6 +28,8 @@ class KnowledgeObject(Protocol[T]):
     def evidence(self) -> tuple: ...
     @property
     def deleted(self) -> bool: ...
+    @property
+    def content_hash(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,21 @@ class Content(Generic[T]):
     @property
     def medium(self):
         return "file" if self.path else "sqlite"
+
+    @property
+    def content_hash(self):
+        """Hash canonical content only; storage paths are not content."""
+        canonical = {
+            key: value
+            for key, value in {
+                "value": self.value,
+                "expression": self.expression,
+                "format": self.format,
+                "value_type": self.value_type,
+            }.items()
+            if value is not None
+        }
+        return hashlib.sha256(dump(canonical).encode("utf-8")).hexdigest()
 
     @property
     def native(self):
@@ -167,6 +185,10 @@ class Entity(Generic[T]):
     @property
     def value(self):
         return cast(Content[T], self.content).native
+
+    @property
+    def content_hash(self):
+        return cast(Content[T], self.content).content_hash
 
     def __post_init__(self):
         if isinstance(self.type, Entity):
@@ -263,6 +285,10 @@ class Relation(Generic[T]):
     @property
     def value(self):
         return cast(Content[T], self.content).native
+
+    @property
+    def content_hash(self):
+        return cast(Content[T], self.content).content_hash
 
     @property
     def origin(self):

@@ -15,6 +15,7 @@ def public(entity):
     return {
         "id": entity.id,
         "rev": entity.rev,
+        "content_hash": entity.content_hash,
         "name": entity.name,
         "type": entity.type,
         "content": content,
@@ -68,7 +69,13 @@ class Projection:
 
 def summary(entity):
     value = entity.content.value
-    row = {"name": entity.name, "type": entity.type, "id": entity.id, "rev": entity.rev}
+    row = {
+        "name": entity.name,
+        "type": entity.type,
+        "id": entity.id,
+        "rev": entity.rev,
+        "content_hash": entity.content_hash,
+    }
     if isinstance(entity, Relation):
         row.update(source=asdict(entity.source), target=asdict(entity.target))
     if isinstance(value, dict) and "value" in value:
@@ -245,6 +252,7 @@ def knowledge(
     stack=(),
     parent_components=None,
     deleted=False,
+    tolerant=True,
 ):
     row = store.get(id, rev, deleted=deleted)
     require(id not in stack and len(stack) < 10, "embedded view cycle or depth limit")
@@ -295,12 +303,14 @@ def knowledge(
             )
             origin = "calculated"
         if markdown_body(row) is not None:
-            rendered = engine.render(row)
+            rendered = engine.render(row, tolerant=tolerant)
             body = embed(store, rendered["body"], stack + (id,), engine.components)
             if body != markdown_body(row):
                 origin = "calculated"
             entity = replace(entity, content=replace(entity.content, value=body))
             context["values"] = rendered["values"]
+            if rendered["diagnostics"]:
+                diagnostics_data["formulas"] = rendered["diagnostics"]
         codec = store.app.resolve("codec", row["value_type"], store.versions(row))
         if codec:
             component = "codec:" + row["value_type"]

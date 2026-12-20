@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+from difflib import SequenceMatcher
 from fnmatch import fnmatchcase
 from functools import lru_cache
 from time import monotonic
@@ -214,6 +215,7 @@ def query(
     phrase="",
     pattern="**",
     regex=False,
+    fuzzy=False,
     context=0,
     kind=None,
     where=None,
@@ -235,6 +237,7 @@ def query(
     needle = phrase.casefold()
     if mode in ("grep", "search"):
         require(phrase and len(phrase) <= 1024, "invalid phrase")
+    require(not fuzzy or mode == "search", "fuzzy matching is only supported by search")
     if regex:
         import regex as engine
 
@@ -263,7 +266,7 @@ def query(
         and index_state(store) == "ready"
     )
     candidates = None
-    if use and not regex and len(needle) >= 3 and "\x00" not in needle:
+    if use and not regex and not fuzzy and len(needle) >= 3 and "\x00" not in needle:
         candidates = {
             seq
             for (seq,) in store.db.execute(
@@ -347,6 +350,16 @@ def query(
                         if mode == "grep"
                         else line.casefold().find(needle)
                     )
+                    if pos < 0 and fuzzy:
+                        for word in re.finditer(r"\S+", line):
+                            if (
+                                SequenceMatcher(
+                                    None, needle, word.group().casefold()
+                                ).ratio()
+                                >= 0.8
+                            ):
+                                pos = word.start()
+                                break
                     if pos < 0:
                         continue
                 if mode == "search":

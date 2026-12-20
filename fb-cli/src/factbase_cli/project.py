@@ -1198,13 +1198,20 @@ class Project:
         phrase: str,
         *,
         pattern: str = "**",
+        fuzzy: bool = False,
         offset: int = 0,
         limit: int = 50,
         as_of: str | None = None,
     ):
-        """Rank literal matches by name, ID, path and content, one hit per object."""
+        """Rank literal or fuzzy matches by name, ID, path and content, one hit per object."""
         return catalog.query(
-            self, "search", phrase=phrase, pattern=pattern, offset=offset, limit=limit
+            self,
+            "search",
+            phrase=phrase,
+            pattern=pattern,
+            fuzzy=fuzzy,
+            offset=offset,
+            limit=limit,
         )
 
     @operation()
@@ -1350,7 +1357,7 @@ class Project:
     @operation()
     def render(self, id: str, *, rev: int | None = None, as_of: str | None = None):
         """Compute Markdown without modifying source."""
-        result = knowledge(self, id, rev=rev, trace=True)
+        result = knowledge(self, id, rev=rev, trace=True, tolerant=False)
         return {
             "body": result.entity.content.value,
             "values": result.context.get("values", {}),
@@ -1379,7 +1386,7 @@ class Project:
                 validate(self, row["data"])
                 engine = Engine(self)
                 if markdown_body(row) is not None:
-                    knowledge(self, row["id"])
+                    knowledge(self, row["id"], tolerant=False)
                 if row["data"].get("kind") == "formula" or "expression" in row["data"]:
                     engine.compute("@" + row["id"] + ".value")
                 if row["path"] and row["body"] is None:

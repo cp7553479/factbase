@@ -121,6 +121,12 @@ def test_graph(p):
     assert p.search("FB:A")["items"][0]["id"] == "doc"
 
 
+def test_search_fuzzy_is_explicit(p):
+    p.write("doc", body="The observability report", path="notes/doc.md")
+    assert p.search("observabilty")["total"] == 0
+    assert p.search("observabilty", fuzzy=True)["total"] == 1
+
+
 def test_formulas(p):
     p.write(
         "price",
@@ -155,6 +161,19 @@ def test_formulas(p):
     with pytest.raises(ValueError, match="cycle"):
         p.render("note")
     assert not p.check()["ok"]
+
+
+def test_markdown_formula_diagnostics_are_per_formula(p):
+    p.write("doc", path="doc.md", body="`= @missing.value` and `= 1 / 0`")
+    result = p.read("doc")
+    assert "[missing_field]" in result.entity.content.value
+    assert "[division_by_zero]" in result.entity.content.value
+    assert [d["code"] for d in result.diagnostics["formulas"]] == [
+        "missing_field",
+        "division_by_zero",
+    ]
+    with pytest.raises((ValueError, ArithmeticError)):
+        p.render("doc")
 
 
 @pytest.mark.parametrize(

@@ -1,36 +1,30 @@
-# Factbase 开发原则
+# Factbase 开发约定
 
-保持核心稳定、领域无关。用 [KnowledgeObject](src/factbase/entity.py) 统一实体与关系。业务类型定义语义，Content 定义值与编码，[SQLite](src/factbase/store.py) 管理身份与修订。在 [Project](src/factbase/project.py) 一次定义公共操作语义，[CLI](src/factbase/cli.py) 按操作 schema 适配输入输出。人和 Agent 在同一快照上看到的值、来源和修订必须一致。
+本文件约束在本仓库修改代码、测试和文档的 agent。用户用法见 `README.md`，Agent 操作语义见 `skills/factbase/SKILL.md`。研究项目数据属于独立项目目录，不要把研究数据、`.factbase/` 或生成的 SQLite 文件混入源码仓库。
 
-## 读写目标
+## 代码与入口
 
-- 文件命中按 [检索协议](src/factbase/catalog.py) 返回可复读的 `ref` 和定位。区分文件层数、结果分页和图预算。索引只筛选候选；历史读取以修订及匹配哈希的资源为准。
-- 用 [虚拟目录](src/factbase/navigation.py) 组织同一对象的多个入口。类型继承约束字段，主题关系组织分类。来源是实体或关系被引用时的角色；每次采集独立记录，不同表示各自修订。
-- 面向人，默认简明呈现名称、类型、正文或值及必要上下文。保持原生 Markdown 可直接阅读；按需展示来源、原文、更正前后的内容、更正时间和理由。底层字段仅在诊断时展开。
-- 面向 Agent，返回结构稳定、可解析的结果，用 ID 消歧，明确区分原文、记录值、计算结果和推断。按需展开关联、证据和计算轨迹（trace），定位到来源 ID、修订及原文位置。遍历设置预算、去重防环，分别标明预算截断和数据缺失。
-- 写回时指定目标、预期版本和变更范围；版本冲突时保留现状，成功后按 ID 读回核对新修订与实际变更。
+- `skills/factbase/fb-cli/` 是独立的 `factbase-cli` Python package，导入包为 `factbase_cli`，命令为 `factbase`；Skill 顶层入口代理其内置源码。
+- `skills/factbase/bin/factbase` 通过 `PYTHONPATH` 启动内置 package；验证 Skill 时使用这个入口并明确选择 Python 3.11+。
+- `store.py` 管身份、修订和 SQLite；`entity.py` 定义 `Entity`、`Relation`、`Content`、`ObjectRef`；`application.py` 定义 `.factbase/app.py` 的 `Application` / `Registry` 协议；`local.py` 加载实例模块并计算指纹。
+- `catalog.py` 是检索协议，`navigation.py` 是虚拟目录，`graph.py` 是关系遍历，`rules.py` 是谓词与推导，`fel.py` 是公式，`templates.py` / `views.py` 是投影和渲染，`okf.py` 是 Markdown 头和 OKF bundle，`documents.py` 是 PDF 适配器。
+- `tests/` 按协议组织：项目操作看 `test_project.py`，图和对象看 `test_objects.py`，检索和模板看 `test_cms.py`，扩展信任边界看 `test_application.py`，类型、公式和检索细节看 `test_entities.py`、`test_contract.py`、`test_catalog.py`。
 
-## 关系与内容
+## 不可破坏的边界
 
-- 显式关系按独立 ID 写入，端点用 ObjectRef 指向实体或关系。按 [图遍历](src/factbase/graph.py) 从来源修订重建自动关系，修改它们时更新来源。区分谓词、来源和行为类别，保留同端点多边。
-- 金额和比率使用 Decimal 或十进制字符串。持久化可移植数据；自定义编解码和领域约束放在实例。按 [谓词规则](src/factbase/rules.py) 区分记录时间、有效期和计算依赖。
-- 修改图或内容协议时运行 [跨领域用例](tests/test_objects.py)，覆盖引用环、依赖环、固定版本和关系证据。
+- 所有写入必须经过 `dispatch` 的统一事务。`before_commit` 拒绝必须回滚；`after_commit` 异常抛出 `CommittedError`，退出码为 3，数据已经提交。不要直接绕过事务写库。
+- 写操作使用 `expected` 修订号；冲突报告 `revision conflict` 并保留现状。`entity_write=True` 的操作返回前会读回核对，失败报告 `readback mismatch`。新增写操作沿用这两套机制。
+- 检索结果要保留 `items`、`total`、`truncated`、`next_offset`、`missing`、`unindexed` 和可复读的 `ref`。图遍历必须去重、防环，并标注预算截断与缺失。
+- `KnowledgeObject` 同时约束实体和关系；关系端点使用 `ObjectRef`，可以固定修订。金额和精确数值用 `Decimal` 或十进制字符串，拒绝 `float`。
+- 模板只读取快照公开数据，不执行代码。实例扩展以当前用户权限运行，不是沙箱；通过 `fingerprint` / `trust` 显式启用，`--safe` 只运行核心能力。
 
-## 实例扩展目标
+## 验证
 
-以 `.factbase/` 为项目可编程边界，领域行为由实例维护。按 [README](README.md) 核对可用接口，新增扩展点遵循以下标准：
+- Python 行为变更至少运行 `.venv/bin/pytest`；当前解释器没有 pip 时，用 `uv pip install --python .venv/bin/python '.[dev,pdf]'` 安装依赖。检索、分类、来源或模板变更重点运行 `tests/test_cms.py`；图、内容协议、引用或固定版本变更重点运行 `tests/test_objects.py`。
+- 修改 Skill 入口或 `skills/factbase/fb-cli/` 后，使用实际 Python 3.11+ 路径运行：`PYTHON=/path/to/python3.11 skills/factbase/bin/factbase --help`。在临时目录实际验证 `init`、写入和读回；不要用系统 Python 3.9 代替。
+- 修改 `Project` 命令签名或 `SKILL.md` 参数时，同步检查 README 和 `skills/factbase/references/sdk.md`，并在干净目录按 README 的 Skill 入口示例运行。
+- 文档变更至少检查 Markdown 结构和命令示例；交付前运行 `git diff --check`、查看 `git diff` 与 `git status`，只保留本任务所需改动。
 
-- 从快照投影视图，[模板](src/factbase/templates.py) 只读取公开数据，渲染器只处理展示。草稿经公共事务校验。公式和投影记录组件版本，历史实现缺失时明确报告。
-- 本机信任绑定项目路径和代码指纹，代码变化后重新确认。未信任或处于安全模式时只运行核心逻辑。
-- 通过稳定的公开协议支持类型、函数、投影、内容处理、校验、命令和渲染的注册、组合、回调与替换。仅显式启用可信扩展，明确作用域、执行顺序、失败处理和版本兼容规则。
-- 扩展写入走公共事务。提交前失败回滚，提交后回调失败单独报告，保留已提交结果。禁用扩展后仍能读取原始内容、执行基础操作，派生视图可从权威数据重建。
+## 交付边界
 
-## 验收场景
-
-修改检索、分类、来源或模板时运行 [CMS 用例](tests/test_cms.py)，核对同一命中在索引重建、更正、删除和历史快照中的读回结果。
-
-按变更涉及的行为在 [测试目录](tests/) 覆盖相应场景：
-
-- 同名实体：按名称给出候选，按 ID 只更新指定实体；用旧版本重试时，两者均保持不变。
-- 来源更正：固定到旧修订的引用仍定位原文；在同一历史快照对照 CLI 和 API，核对值与证据。沿环形关系展开时，验证预算耗尽与来源缺失可区分。
-- 扩展失效：分别模拟提交前拒绝和提交后回调异常，读回核对事务结果；禁用扩展后验证原文读取和基础读写，恢复后重建并比对派生视图。
+不提交或推送未经要求的变更，不绕过评审宣称已发布。报告实际运行的命令和结果；失败、依赖缺失或未验证部分必须明确说明。

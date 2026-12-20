@@ -2,6 +2,8 @@
 
 本仓库本身就是一个 Skill，不是一个必须嵌入其他产品的服务。`SKILL.md` 面向使用 Factbase 的 Agent，`bin/factbase` 是可执行入口，`fb-cli/` 是底层 CLI 与 Python API，研究数据应放在独立的项目目录，不进源码仓库。
 
+Factbase 是支持实体、关系、文件和公式的本地知识库；每次编辑都留下可追踪的版本历史。保持 `history`、`diff`、`snapshot`、`revert` 和 `expected revision` 语义，不把系统描述成过度复杂的不可变事实数据库或完整 provenance 图。来源与证据是可选的普通关联；标准映射、Connector 和外部查询结果不得改变这一核心定位。
+
 ## 架构边界
 
 ### 底层 CLI 与 Python API

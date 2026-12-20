@@ -99,6 +99,8 @@ class Store:
     handlers: dict
     operations: dict
     reason: str | None
+    connector_registry: object
+    policy_hooks: object
 
     def __init__(self, root, actor):
         self.root = Path(root).resolve()

@@ -16,6 +16,12 @@ from uuid import uuid4
 
 from . import catalog, documents, navigation, okf, ontology, templates
 from .application import CommittedError, load, parameter_type
+from .contracts import (
+    ConnectorRegistry,
+    OperationContext,
+    PolicyHooks,
+    ReviewRecord,
+)
 from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
 from .fel import Engine, markdown_body
 from .finance import observation
@@ -112,7 +118,12 @@ def dispatch(store, fn, params):
                 store.rollback_only = True
                 raise
 
+        context = OperationContext(
+            name, params.get("id") or params.get("target"), store.actor
+        )
+        context = store.policy_hooks.before(context)
         result = run(0)
+        result = store.policy_hooks.after(context, result)
         if write:
             for item in store.app.entries["before_commit"].values():
                 item.fn(tx, name)
@@ -152,6 +163,8 @@ def operation(mode="read", *, command=None, entity_write=False):
             store = Store(self.root, self.actor)
             store.safe = self.safe
             store.app = self.application
+            store.connector_registry = self.connector_registry
+            store.policy_hooks = self.policy_hooks
             if command:
                 require(
                     command in store.app.entries["command"]
@@ -457,11 +470,21 @@ def bundle_file(store, file, bundle, name):
 
 
 class Project:
-    def __init__(self, root=".", actor=None, *, safe=False):
+    def __init__(
+        self,
+        root=".",
+        actor=None,
+        *,
+        safe=False,
+        connector_registry=None,
+        policy_hooks=None,
+    ):
         self.root = Path(root).resolve()
         self.safe = safe
         self._app = None
         self.actor = actor or getpass.getuser()
+        self.connector_registry = connector_registry or ConnectorRegistry()
+        self.policy_hooks = policy_hooks or PolicyHooks()
 
     @property
     def application(self):
@@ -491,6 +514,23 @@ class Project:
     def decode(self, content):
         codec = self.application.resolve("codec", content.value_type)
         return codec.fn.decode(content.value) if codec else content.native
+
+    def review_record(self, record: ReviewRecord):
+        """Persist a review as a regular revision, bound to target and revision."""
+        target, revision = navigation.resolve(self, record.target, record.revision)
+        self.get(target, rev=revision)
+        return self.put(
+            record.kind,
+            "Review",
+            {
+                "kind": "review",
+                **record.to_dict(),
+                "target": target,
+                "revision": revision,
+            },
+            id=record.id,
+            expected=0,
+        )
 
     def save(self, entity: KnowledgeObject):
         """Persist a native entity using optimistic revision checks."""

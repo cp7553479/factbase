@@ -32,6 +32,12 @@ def export(store, namespace="https://factbase.local/id/", include_body=False):
         add(s, "a", iri(data.get("kind", data.get("type", "Entity"))))
         add(s, "fb:id", _esc(key))
         add(s, "fb:revision", str(row["rev"]))
+        if row.get("body") and not include_body:
+            losses.append(
+                {"id": key, "field": "body", "reason": "progressive disclosure"}
+            )
+        elif row.get("body") and include_body:
+            add(s, "fb:body", _esc(row["body"]))
         for field, value in data.items():
             if field in {"kind", "type", "relations", "evidence", "evidence_revs"}:
                 continue

@@ -177,8 +177,15 @@ def read_python(
     return result
 
 
-def ref(id, rev=None):
+def ref(id, rev=None, *, namespace=None, path=None):
     """Format the stable Agent-facing resource reference."""
+    if namespace is not None or path is not None:
+        require(isinstance(namespace, str) and namespace, "namespace required")
+        require(
+            isinstance(path, str) and path and not path.startswith("/"), "path required"
+        )
+        value = "factbase://" + namespace.rstrip("/") + "/" + path
+        return value + (f"#{rev}" if rev is not None else "")
     require(isinstance(id, str) and id, "resource ID required")
     require(
         rev is None or (isinstance(rev, int) and rev > 0), "invalid factbase revision"
@@ -190,10 +197,9 @@ def parse_ref(value):
     """Parse a factbase:// reference without exposing filesystem URLs."""
     uri = urlsplit(value)
     require(uri.scheme == "factbase" and uri.netloc, "invalid factbase reference")
-    require(not uri.path or uri.path == "/", "invalid factbase reference")
     rev = uri.fragment
     require(not rev or re.fullmatch(r"[1-9]\d*", rev), "invalid factbase revision")
-    return uri.netloc, int(rev) if rev else None
+    return (uri.netloc + uri.path).lstrip("/"), int(rev) if rev else None
 
 
 def status(x):

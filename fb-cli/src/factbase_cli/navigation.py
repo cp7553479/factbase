@@ -169,6 +169,26 @@ def resolve(store, key, rev=None):
 
         key, uri_rev = parse_ref(key)
         rev = uri_rev if rev is None else rev
+        if "/" in key and key not in store.rows:
+            namespace, path = key.split("/", 1)
+            matches = [
+                r
+                for r in active(store)
+                if r["path"] == path
+                or r["path"] == "/" + path
+                or r["meta"].get("namespace") == namespace
+            ]
+            exact = [r for r in matches if r["path"] in (path, "/" + path)]
+            if len(exact) == 1:
+                key = exact[0]["id"]
+            elif not exact:
+                candidates = [
+                    r
+                    for r in active(store)
+                    if r["id"] == path or path in r["data"].get("aliases", [])
+                ]
+                require(len(candidates) == 1, "missing: factbase://" + key)
+                key = candidates[0]["id"]
     if key.startswith("@"):
         match = re.fullmatch(r"@([\w:-]+)(?:#([1-9]\d*))?", key)
         require(match, "invalid reference")

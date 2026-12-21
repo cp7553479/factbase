@@ -1306,6 +1306,10 @@ class Project:
         """Derive inverse, symmetric or transitive links, or follow reverse impact."""
         return derive(self, id, relation, impact, valid_at, budget)
 
+    def reason(self, *, budget: int = 500, explain: bool = False):
+        """Compute bounded RDFS/OWL-style logical entailment over the graph."""
+        return ontology.reason(self, budget=budget, explain=explain)
+
     @operation("write")
     def link(
         self,

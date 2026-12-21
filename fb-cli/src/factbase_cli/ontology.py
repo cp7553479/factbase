@@ -43,6 +43,31 @@ def bounded_entailment(triples):
     return triples, explanations
 
 
+def reason(store, *, budget=500, explain=False):
+    """Return bounded logical closure; vector recall is deliberately excluded."""
+    from .graph import edges
+
+    triples = []
+    for edge in edges(store, []):
+        predicate = semantic_property(edge.relation)
+        predicate = {
+            "http://www.w3.org/2000/01/rdf-schema#subClassOf": "rdfs:subClassOf",
+            "http://www.w3.org/2000/01/rdf-schema#subPropertyOf": "rdfs:subPropertyOf",
+        }.get(predicate, edge.relation)
+        triples.append((edge.source, predicate, edge.target))
+    inferred, evidence = bounded_entailment(triples)
+    added = [t for t in sorted(inferred) if t not in set(triples)][:budget]
+    result = {
+        "items": [{"subject": s, "predicate": p, "object": o} for s, p, o in added],
+        "count": len(added),
+        "truncated": len(added) < len(inferred) - len(triples),
+        "source": "logical_entailment",
+    }
+    if explain:
+        result["explanation"] = evidence[:budget]
+    return result
+
+
 VIEW_SCHEMAS = {
     "summary": {
         "fields": ["name", "summary", "id", "type", "ref"],

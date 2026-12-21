@@ -7,7 +7,7 @@ name = "factbase-cli"
 version = "0.1.0"
 description = "Factbase project knowledge graph command-line interface"
 requires-python = ">=3.11"
-dependencies = ["markdown-it-py>=3", "ruamel.yaml>=0.18", "regex>=2024.5.15"]
+dependencies = ["markdown-it-py>=3", "ruamel.yaml>=0.18", "regex>=2024.5.15", "rdflib>=7.0", "owlrl>=7.1"]
 
 [project.optional-dependencies]
 pdf = ["pymupdf>=1.24,<2"]

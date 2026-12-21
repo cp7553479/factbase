@@ -122,9 +122,13 @@ class SQLiteVectorIndex:
             return dot / denom if denom else 0.0
 
         out = []
-        for row in rows[:budget]:
+        scanned = 0
+        for row in rows:
             if type and row[8] != type:
                 continue
+            if scanned >= budget:
+                break
+            scanned += 1
             out.append(
                 {
                     "ref": row[0],

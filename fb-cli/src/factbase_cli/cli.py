@@ -56,6 +56,14 @@ def run():
         )
         cmd.add_argument("--json", action="store_true", help="compact JSON")
         for key, param in spec["parameters"].items():
+            if name == "plugin-register":
+                cmd.add_argument(
+                    "--" + key.replace("_", "-"),
+                    type={"dict": json.loads, "str": str}[param["type"]],
+                    default=param["default"],
+                    help="inline JSON" if key == "manifest" else "manifest file",
+                )
+                continue
             if param["positional"] and not param["required"]:
                 cmd.add_argument(key, nargs="?", default=param["default"])
                 continue

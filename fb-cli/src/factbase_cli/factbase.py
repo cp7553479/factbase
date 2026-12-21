@@ -872,8 +872,11 @@ class Factbase:
                     p.name: {
                         "type": parameter_type(p.annotation).__name__,
                         "required": p.default is inspect.Parameter.empty,
-                        "positional": not fn.extension
-                        and p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                        "positional": (
+                            not fn.extension
+                            and name != "plugin-register"
+                            and p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
+                        ),
                         "default": None
                         if p.default is inspect.Parameter.empty
                         else p.default,

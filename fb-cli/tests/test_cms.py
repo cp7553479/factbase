@@ -2,13 +2,12 @@ import json
 import sqlite3
 
 import pytest
-
-from factbase_cli import Project
+from factbase_cli import Factbase
 
 
 @pytest.fixture
 def kb(tmp_path):
-    kb = Project(tmp_path)
+    kb = Factbase(tmp_path)
     kb.init()
     return kb
 
@@ -188,7 +187,7 @@ def test_templates(kb):
     assert kb.present("art")["text"] == "article"
     assert kb.present("art", template="work")["text"] == "A draft"
     assert kb.present("r")["text"] == "default"
-    assert Project(kb.root, safe=True).present("art")["template"] == "builtin"
+    assert Factbase(kb.root, safe=True).present("art")["template"] == "builtin"
     (templates / "context/default.md").write_text("{{source.id}} → {{target.id}}")
     assert kb.present("r", channel="context")["text"] == "art → work"
     (templates / "output/unsafe.md").write_text("{{name.__class__}}")

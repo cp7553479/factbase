@@ -2,14 +2,13 @@ import json
 from dataclasses import replace
 
 import pytest
-
-from factbase_cli import Entity, KnowledgeResult, Project, fingerprint, trust
+from factbase_cli import Entity, Factbase, KnowledgeResult, fingerprint, trust
 
 
 @pytest.fixture
 def kb(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    project = Project(tmp_path / "one")
+    project = Factbase(tmp_path / "one")
     project.init()
     return project
 
@@ -17,7 +16,7 @@ def kb(tmp_path, monkeypatch):
 def test_public_results_and_readback(kb):
     first = kb.save(Entity("paper", "note", "hello", id="item"))
     second = kb.save(replace(first.entity, content="world"))
-    assert second == Project(kb.root).get("item") == kb.read("item")
+    assert second == Factbase(kb.root).get("item") == kb.read("item")
     assert second.entity.content.value == "world"
     assert first.entity.rev == 1 and second.entity.rev == 2
     with pytest.raises(TypeError):
@@ -48,7 +47,7 @@ def test_public_results_and_readback(kb):
     ):
         with pytest.raises(ValueError, match="conflict"):
             op()
-    assert Project(kb.root).read("item") == second
+    assert Factbase(kb.root).read("item") == second
 
 
 @pytest.mark.parametrize(
@@ -68,14 +67,14 @@ def test_every_single_write_checks_revision(kb, options):
     ):
         with pytest.raises(ValueError, match="expected revision|revision conflict"):
             op()
-        assert Project(kb.root).get("a") == result
+        assert Factbase(kb.root).get("a") == result
         assert (kb.root / "a.md").read_bytes() == original
     deleted = kb.delete("a", expected=2)
     assert deleted.context["deleted"] and deleted.entity.rev == 3
     with pytest.raises(ValueError):
         kb.recover("a", **options)
     assert not (kb.root / "a.md").exists() and kb.history("a")[-1]["deleted"]
-    assert kb.recover("a", expected=3) == Project(kb.root).get("a")
+    assert kb.recover("a", expected=3) == Factbase(kb.root).get("a")
     assert kb.revert("a", 1, expected=4).entity.content.value == "first"
     assert (kb.root / "a.md").read_text().endswith("first")
 
@@ -139,7 +138,7 @@ def setup_app(p, op, label):
 
 def test_local_python_tree_isolation_and_history(kb):
     helper = setup_app(kb, "+", "one")
-    other = Project(kb.root.parent / "two")
+    other = Factbase(kb.root.parent / "two")
     other.init()
     setup_app(other, "-", "two")
     assert (
@@ -168,7 +167,7 @@ def test_local_python_tree_isolation_and_history(kb):
     assert "overwrite" not in kb.schema() and "overwrite" in other.schema()
     trust(kb.root, fingerprint(kb.root))
     assert kb.read("f", view="badge").rows == [{"label": "new"}]
-    assert Project(kb.root, safe=True).get("f").entity.content.expression == "scale(3)"
+    assert Factbase(kb.root, safe=True).get("f").entity.content.expression == "scale(3)"
 
 
 def test_import_scope_and_raw_fallback(kb):
@@ -185,7 +184,7 @@ def test_import_scope_and_raw_fallback(kb):
     helper.symlink_to(kb.root / "无关.py")
     with pytest.raises(ValueError, match="unsafe Python source"):
         fingerprint(kb.root)
-    assert kb.get("f").entity == Project(kb.root, safe=True).get("f").entity == raw
+    assert kb.get("f").entity == Factbase(kb.root, safe=True).get("f").entity == raw
 
 
 def test_lazy_import_and_optional_command(kb):

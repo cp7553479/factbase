@@ -1,11 +1,10 @@
 import pytest
-
-from factbase_cli import Project
+from factbase_cli import Factbase
 
 
 @pytest.fixture
 def project(tmp_path):
-    p = Project(tmp_path / "kb", actor="batch-f")
+    p = Factbase(tmp_path / "kb", actor="batch-f")
     p.init()
     p.put(
         "Alpha",

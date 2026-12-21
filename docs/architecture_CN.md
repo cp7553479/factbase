@@ -1,15 +1,15 @@
 # Factbase 架构
 
-Factbase 从存储到适配器使用同一语义模型。每个知识实体都是 **Node**（持久化的 `store.Node` 包络，以及领域层的 `Entity`/`KnowledgeObject` 视图）。**Relation** 通过 `ObjectRef` 连接 Node；**Reference** 是 `factbase://ID#REV` 稳定定位符，在需要身份和可选修订时使用。
+Factbase 从存储到适配器使用同一语义模型。每个知识实体都是 **Node**（持久化的 `store.Node` 包络，以及领域层的 `Entity`/`KnowledgeObject` 视图）。**Relation** 通过 `ObjectRef` 连接 Node；**Locator**（Python 中为 `ObjectRef`） 是 `factbase://ID#REV` 稳定定位符，在需要身份和可选修订时使用。
 
 ## 分层
 
 | 层 | 职责 | 不负责 |
 |---|---|---|
 | 内容与资源 | Markdown、结构化值、登记文件、表示形式、hash 和定位 | 决定应用工作流 |
-| Node、Relation、Reference | 类型化知识对象、有向边、来源/证据关系、稳定身份 | 事务或传输 |
+| Locator/ObjectRef | 类型化知识对象、有向边、来源/证据关系、稳定身份 | 事务或传输 |
 | Store 与 Revision | SQLite 持久化、追加式不可变修订、快照、墓碑、索引、原子替换、读回校验 | 解释领域策略 |
-| 应用服务与操作协议 | `Project`/`dispatch`、操作校验、中间件、事务、序列化和写后核验 | 为各适配器重做领域模型 |
+| 应用服务与操作协议 | `Factbase`/`dispatch`、操作校验、中间件、事务、序列化和写后核验 | 为各适配器重做领域模型 |
 | 检索与推理索引 | 精确/模糊搜索、可选向量候选召回、图遍历、有界 RDF/RDFS/OWL 推理 | 把候选或蕴含当成未经核验的事实 |
 | 适配器 | 当前 CLI 和 SDK；未来 HTTP/MCP host 只能转换 I/O | 重写领域逻辑或事务语义 |
 
@@ -17,7 +17,7 @@ Factbase 从存储到适配器使用同一语义模型。每个知识实体都�
 
 ## 写入与读取
 
-写入从操作进入，经 `Project` 校验，由 `Store` 作为新 Revision 提交，并在返回结果前读回。读取先解析 Node/Reference，选择当前 revision 或显式 snapshot，再按渐进披露规则返回。搜索和向量召回只返回有界投影或候选及诊断，不替代 canonical Node，也不会静默写入事实。
+写入从操作进入，经 `Factbase` 校验，由 `Store` 作为新 Revision 提交，并在返回结果前读回。读取先解析 Locator/ObjectRef，选择当前 revision 或显式 snapshot，再按渐进披露规则返回。搜索和向量召回只返回有界投影或候选及诊断，不替代 canonical Node，也不会静默写入事实。
 
 ## 有意边界
 

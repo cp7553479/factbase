@@ -2,13 +2,12 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-
-from factbase_cli import Content, Entity, Fact, Project
+from factbase_cli import Content, Entity, Fact, Factbase
 
 
 @pytest.fixture
 def db(tmp_path):
-    project = Project(tmp_path)
+    project = Factbase(tmp_path)
     project.init()
     return project
 

@@ -1,4 +1,4 @@
-"""Project-local, explicitly trusted Python components."""
+"""Factbase-local, explicitly trusted Python components."""
 
 import inspect
 import os

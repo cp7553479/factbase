@@ -5,14 +5,13 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-
 from factbase_cli import (
     CommittedError,
     Content,
     Entity,
+    Factbase,
     KnowledgeObject,
     ObjectRef,
-    Project,
     Relation,
     fingerprint,
     trust,
@@ -22,7 +21,7 @@ from factbase_cli.cli import main
 
 def instance(tmp_path, monkeypatch, code):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    kb = Project(tmp_path / "kb")
+    kb = Factbase(tmp_path / "kb")
     kb.init()
     (kb.root / ".factbase/app.py").write_text(
         "from factbase_cli import Application, ObjectRef\napp=Application()\n" + code
@@ -187,7 +186,7 @@ class Point:
     assert kb.read("site").context["value"] == 5
     assert kb.read("site", view="overview").rows[0]["value"] == "(2, 3)"
     assert kb.trace("site", relation="depends")["nodes"][0]["id"] == "a"
-    safe = Project(kb.root, safe=True)
+    safe = Factbase(kb.root, safe=True)
     assert safe.get("site").entity.value == [2, 3]
     safe.save(Entity("plain", "fact", False))
     for val in [date(2025, 1, 1), {"x", "y"}, Decimal("1234567890123456789.01"), False]:
@@ -197,7 +196,7 @@ class Point:
     first = kb.read("doc", direction="out", relation="link").relations[0]
     assert kb.get(first["id"]).entity.target == ObjectRef("a")
     assert kb.reindex() == kb.reindex()
-    assert kb.reindex()["digest"] == Project(kb.root).reindex()["digest"]
+    assert kb.reindex()["digest"] == Factbase(kb.root).reindex()["digest"]
     kb.write("doc", body="new [a](fb:a)", expected=1)
     assert (
         kb.read("doc", direction="out", relation="link").relations[0]["id"]
@@ -216,7 +215,7 @@ class Point:
 
 
 def test_relation_content_and_pins(tmp_path):
-    kb = Project(tmp_path)
+    kb = Factbase(tmp_path)
     kb.init()
     kb.save(Entity("x", "note", 1, id="x"))
     kb.save(Entity("y", "note", 2, id="y"))

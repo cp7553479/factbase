@@ -2,19 +2,18 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
-from factbase_cli import Project, store
+from factbase_cli import Factbase, store
 
 
 @pytest.fixture
 def p(tmp_path):
-    project = Project(tmp_path, actor="tester")
+    project = Factbase(tmp_path, actor="tester")
     project.init()
     return project
 
 
 def test_project_constructs_before_init(tmp_path):
-    project = Project(tmp_path / "kb")
+    project = Factbase(tmp_path / "kb")
 
     assert project.root == tmp_path / "kb"
     assert (project.root / ".factbase" / "semantic.sqlite").exists()
@@ -330,7 +329,7 @@ def test_dimensions_pins_and_sources(p):
 
 
 def test_schema_and_read_only(p):
-    from factbase_cli.project import OPERATIONS
+    from factbase_cli.factbase import OPERATIONS
 
     assert set(p.schema()) == set(OPERATIONS)
     assert p.schema()["read"]["parameters"]["depth"]["default"] == 1

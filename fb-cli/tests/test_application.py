@@ -2,12 +2,11 @@ import json
 import sys
 
 import pytest
-
 from factbase_cli import (
     CommittedError,
     Entity,
+    Factbase,
     KnowledgeResult,
-    Project,
     Projection,
     fingerprint,
     trust,
@@ -113,7 +112,7 @@ def report(name, result):
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    project = Project(tmp_path / "lab")
+    project = Factbase(tmp_path / "lab")
     project.init()
     return project
 
@@ -145,7 +144,7 @@ def test_trust_boundary(project, monkeypatch, capsys):
     )
     assert not marker.exists()
     assert "sample" in p.schema() and marker.exists()
-    other = Project(p.root.parent / "library")
+    other = Factbase(p.root.parent / "library")
     other.init()
     (other.root / ".factbase/app.py").write_text(APP)
     assert "sample" not in other.schema()
@@ -192,7 +191,7 @@ def test_components_and_transactions(project, monkeypatch, capsys):
         ).strip()
         == "reading=12"
     )
-    assert Project(p.root, safe=True).read("a", raw=True).entity.content.value == 12
+    assert Factbase(p.root, safe=True).read("a", raw=True).entity.content.value == 12
 
 
 def test_snapshot_and_views(project, monkeypatch, capsys):
@@ -331,7 +330,7 @@ def swallow(tx):
     trust(p.root, fingerprint(p.root))
     with pytest.raises(RuntimeError, match="broken"):
         p.schema()
-    safe = Project(p.root, safe=True)
+    safe = Factbase(p.root, safe=True)
     assert safe.read("first", raw=True).entity.content.value == 2
     safe.write("plain", data={"value": 1})
     assert safe.get("plain").entity.rev == 1

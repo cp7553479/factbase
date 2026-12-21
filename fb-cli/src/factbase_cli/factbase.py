@@ -336,9 +336,9 @@ def edge(store, source, target, relation, deleted, pin, expected):
             and row["type"] == relation
         ]
         require(len(matches) == 1, "missing or ambiguous relation; delete by ID")
-        row = Project.delete.__wrapped__(store, matches[0]["id"], expected=expected)
+        row = Factbase.delete.__wrapped__(store, matches[0]["id"], expected=expected)
     else:
-        row = Project.relate.__wrapped__(
+        row = Factbase.relate.__wrapped__(
             store,
             uuid4().hex,
             relation,
@@ -472,7 +472,7 @@ def bundle_file(store, file, bundle, name):
     return key
 
 
-class Project:
+class Factbase:
     def __init__(
         self,
         root=".",
@@ -1058,7 +1058,7 @@ class Project:
             and None not in changes.values(),
             "invalid update scope",
         )
-        return Project.write.__wrapped__(self, id, expected=expected, **changes)
+        return Factbase.write.__wrapped__(self, id, expected=expected, **changes)
 
     @operation("write", entity_write=True)
     def delete(self, id: str, *, expected: int = 0):
@@ -1723,7 +1723,7 @@ class Project:
             if field == "body"
             else {"data": dict(row["data"], **{field: value})}
         )
-        return Project.write.__wrapped__(self, key, expected=expected, **changes)
+        return Factbase.write.__wrapped__(self, key, expected=expected, **changes)
 
     @operation()
     def eval(self, expression: str, *, as_of: str | None = None):

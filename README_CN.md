@@ -190,9 +190,9 @@ $FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
 
 ## Python、扩展与验证
 
-参见[架构图](docs/architecture_CN.md) · [English](docs/architecture.md)，了解 Node/Relation/Reference 模型和有意保留的分层边界。
+参见[架构图](docs/architecture_CN.md) · [English](docs/architecture.md)，了解 `Locator`/`ObjectRef` 模型和有意保留的分层边界。
 
-Python 包名为 `factbase_cli`，CLI 与 SDK 共用 `Project`，详见 [SDK 中文参考](references/sdk_CN.md)。项目数据位于 `.factbase/facts.sqlite`。`.factbase/app.py` 扩展以当前用户权限运行，不是沙箱；审阅后执行 `fingerprint`/`trust`，排障用 `--safe`。
+Python 包名为 `factbase_cli`，CLI 与 SDK 共用 `Factbase`，详见 [SDK 中文参考](references/sdk_CN.md)。项目数据位于 `.factbase/facts.sqlite`。`.factbase/app.py` 扩展以当前用户权限运行，不是沙箱；审阅后执行 `fingerprint`/`trust`，排障用 `--safe`。
 
 ```sh
 cd fb-cli

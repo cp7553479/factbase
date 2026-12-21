@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from factbase_cli.project import OPERATIONS
+from factbase_cli.factbase import OPERATIONS
 
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {

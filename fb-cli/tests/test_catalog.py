@@ -5,13 +5,12 @@ import sys
 from unittest.mock import patch
 
 import pytest
-
-from factbase_cli import Project, catalog, navigation
+from factbase_cli import Factbase, catalog, navigation
 
 
 @pytest.fixture
 def kb(tmp_path):
-    project = Project(tmp_path)
+    project = Factbase(tmp_path)
     project.init()
     return project
 
@@ -144,10 +143,10 @@ def test_builtin_is_a_valid_instance_template(kb):
     assert kb.present("foo", template="builtin", view="table")["text"] == "selected foo"
     assert (
         "selected"
-        not in Project(kb.root, safe=True).present("foo", view="table")["text"]
+        not in Factbase(kb.root, safe=True).present("foo", view="table")["text"]
     )
     with pytest.raises(ValueError):
-        Project(kb.root, safe=True).present("foo", template="builtin")
+        Factbase(kb.root, safe=True).present("foo", template="builtin")
 
 
 def test_page_work_and_order(kb):

@@ -9,9 +9,9 @@ from .application import (
     untrust,
 )
 from .entity import Content, Entity, Fact, KnowledgeObject, ObjectRef, Relation
+from .factbase import Factbase, Transaction
 from .fel import Quantity
 from .graph import Edge
-from .project import Project, Transaction
 from .views import KnowledgeResult, Projection, Renderer
 
 __all__ = [
@@ -21,10 +21,10 @@ __all__ = [
     "Edge",
     "Entity",
     "Fact",
+    "Factbase",
     "KnowledgeObject",
     "KnowledgeResult",
     "ObjectRef",
-    "Project",
     "Projection",
     "Quantity",
     "Registry",

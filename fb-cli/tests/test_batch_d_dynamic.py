@@ -1,10 +1,9 @@
 import pytest
-
-from factbase_cli import Project
+from factbase_cli import Factbase
 
 
 def project(tmp_path):
-    p = Project(tmp_path / "kb")
+    p = Factbase(tmp_path / "kb")
     p.init()
     return p
 

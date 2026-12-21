@@ -2,13 +2,12 @@ import base64
 import hashlib
 
 import pytest
-
-from factbase_cli import Project
+from factbase_cli import Factbase
 
 
 @pytest.fixture
 def kb(tmp_path):
-    project = Project(tmp_path / "one")
+    project = Factbase(tmp_path / "one")
     project.init()
     return project
 

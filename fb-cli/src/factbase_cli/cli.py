@@ -3,7 +3,7 @@ import json
 import sys
 
 from .application import CommittedError, fingerprint, trust, untrust
-from .project import Project
+from .factbase import Factbase
 from .records import dump
 from .views import KnowledgeResult, Projection, Renderer, describe, summary
 
@@ -39,7 +39,7 @@ def run():
         else:
             untrust(root)
         return 0
-    project = Project(root, options.actor, safe=options.safe)
+    project = Factbase(root, options.actor, safe=options.safe)
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,

@@ -1,5 +1,4 @@
 import pytest
-
 from factbase_cli.okf import parse, parse_ref, read_python, ref
 
 

@@ -1,41 +1,30 @@
-# Factbase engineering architecture
+# Factbase engineering rules
 
-Factbase is an ontology knowledge system. Every knowledge entity is a Node; Relations connect Nodes and References identify them as `factbase://ID#REV`. It stores OKF-compatible Markdown and Python entities, indexes them in SQLite, supports dynamic Python providers and shared knowledge-base connectors, and exposes one application operation model to CLI, SDK, API, and MCP adapters. Hosted HTTP/MCP servers are outside this repository. See `docs/architecture.md` (and `_CN.md`) for the layer map.
+Factbase is a local-first knowledge layer. Keep this file limited to implementation constraints; project introduction and command usage belong in `README.md`, agent workflows in `SKILL.md`, and the architectural explanation in `docs/architecture.md` / `docs/architecture_CN.md`.
 
-## Layers and dependencies
+## Semantic model and ownership
 
-- `entity.py`, `records.py`, `ontology.py`, and `graph.py` define normalized Node/entity values, Relations/ObjectRefs, canonical semantic properties, bounded ontology vocabulary, and reasoning primitives.
-- `store.py` owns SQLite indexes, append-only revisions, snapshots, logs, and atomic file replacement.
-- `application.py`/`project.py` own operation dispatch, middleware, transaction checks, serialization, and read-back verification. Adapters translate transport input/output only; domain logic stays in the application layer.
-- `catalog.py`, `okf.py`, providers, connectors, search, navigation, and vector recall are application services over the core. Observation/source/evidence are Node/Relation extensions, not separate persistence subsystems. Templates and views consume public snapshots and never execute code.
+- Treat `Node`, `Relation`, and `Reference` as the shared semantic primitives. In the current Python implementation, `store.Node`/`store.Revision` are persistence envelopes, `Entity` and `Relation` are domain values, `KnowledgeObject` is the protocol, and `ObjectRef` is the endpoint reference. Do not introduce a parallel object or identity model.
+- `Store` and its append-only `Revision` history are the only persistence and version source. SQLite, registered files, snapshots, tombstones, atomic replacement, and read-back checks are Store concerns; indexes and exports are projections or caches, never a second truth store.
+- Route business behavior through `Project` operations and `dispatch`/`Transaction`. A write must use the existing transaction boundary, optimistic revision checks, rollback behavior, and read-back verification; post-commit failures must remain distinguishable as `CommittedError`.
+- Keep `Provider`, `Connector`, `Index`, and `Reasoner` as adapters/extensions over the same model. Providers may produce live or captured nodes; connectors are bounded read-only projections; vector indexes are optional candidate caches; reasoning is bounded and explainable. None may create an independent persistence system or silently assert retrieved/inferred content as authored fact.
+- Model observations, sources, evidence, financial profiles, and representations with Nodes, Relations, and Revisions. Extend the existing operation/data shapes rather than adding a storage subsystem, identity scheme, or revision mechanism.
 
-Dependencies point inward: adapters → application → services → domain/storage. The core does not depend on Git, hosted services, or agent workflow decisions.
+## Boundaries and operation protocol
 
-## Semantic contract
+- Preserve the dependency direction: adapters (CLI, SDK, API, MCP) translate input/output and share application semantics; they must not duplicate domain logic or transaction rules. Hosted HTTP/MCP implementations are outside this repository unless they reuse the application service.
+- Use `Intent → optional Plan → Operation → Result` when adding or exposing capabilities. Plans are optional; operations are the executable application contract and results must remain serializable and consistent across adapters.
+- Keep retrieval and reasoning separate. Exact/fuzzy search, `find`/`query`, navigation, and vector recall retrieve bounded candidates or projections. Graph traversal and bounded RDF/RDFS/OWL-style reasoning may derive explainable entailments, but search results and entailments do not replace canonical Nodes or write facts implicitly. Full OWL-DL, SHACL, PROV runtime, SPARQL, federation, and automatic conflict arbitration are out of scope.
 
-Use natural, stable property names such as `supported_by` and `sourced_from`; map them to RDF/RDFS/OWL/PROV vocabulary where appropriate. Evidence is a relationship and an expanded-read concern, not a separate first-class tool. Factbase owns storage, indexing, revisions, ontology, search, and bounded reasoning; the Agent owns domain decisions and workflow composition.
+## Result and safety conventions
 
-A `factbase://` locator identifies a canonical entity by namespace plus relative entity path. Aliases and metadata IDs resolve to that canonical ref. Parameters are execution inputs for dynamic providers and never change identity. Resolution may return a different target ref; revisions are optional selectors.
+- Preserve progressive disclosure: discovery and summary results expose compact existing fields; deep fields, bodies, evidence, traces, and resources require explicit expansion/read operations.
+- Omit absent or empty optional fields instead of inventing placeholders. Preserve established defaults and make default behavior explicit at the operation boundary; do not change a default merely to simplify an adapter.
+- Keep limits, depth, offsets, row/byte/time budgets, `truncated`, `next_offset`, `missing`, and `unindexed` diagnostics visible and bounded. Fail near the operation or adapter boundary that owns the invalid input, with stable actionable errors; do not add broad defensive layers that obscure the source.
+- Preserve exact numeric semantics: use `Decimal` or decimal strings, never floats for business quantities. Keep content hashes separate from source-file byte hashes, and keep evidence/reference revisions pinned when the contract requires them.
+- Treat extensions as trusted code under current permissions, not as a sandbox. Preserve review/fingerprint/trust behavior and the safe mode; do not imply that loading a provider proves external truth.
 
-Operations use Intent → optional Plan → Operation → Result across every adapter. Responses are compact: omit absent or empty optional fields, use bounded results with explicit truncation/diagnostics, and disclose deeper fields only on request. Vector recall is a candidate source with explicit provenance; it does not require a second reasoning step.
+## Change discipline
 
-## Invariants
-
-- Writes go through `Project.dispatch`; rejected writes roll back and committed post-hooks report `CommittedError`.
-- Revisions are append-only; expected conflicts preserve current state. Deletes write tombstones and recovery creates a new revision.
-- Entity content hashes describe normalized knowledge; file hashes describe original bytes. Relations use `ObjectRef`; exact amounts use `Decimal` or decimal strings.
-- RDF support is bounded to basic RDF/RDFS/OWL vocabulary and explainable entailment. It is not full OWL-DL, SHACL validation, PROV runtime, or SPARQL.
-- Extensions run with current permissions; review, fingerprint, and trust them, or use `--safe`.
-
-## Change and verification
-
-Prefer narrow interfaces and no redundant defensive abstractions. Do not invent servers or claims unsupported by source. Keep CLI, SDK, adapter contracts, docs, and schemas aligned. Run:
-
-```sh
-cd fb-cli && pytest && ruff check src tests && ruff format --check src tests
-cd .. && git diff --check
-PYTHON=.venv/bin/python bin/factbase --help
-PYTHON=.venv/bin/python bin/factbase schema --json
-```
-
-Commit completed, verified changes to the current branch; do not push unless explicitly requested.
+- Prefer narrow interfaces and reuse existing primitives, operations, and validation. Keep `docs/architecture*.md`, `docs/semantic-contract*.md`, schemas, adapters, and implementation aligned; verify claims against the current modules rather than documenting intended architecture as fact.
+- Do not add CLI tutorials, user workflows, benchmarks, or production-code changes to this file. Commit verified changes to the current branch; do not push unless explicitly requested.

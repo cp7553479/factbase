@@ -60,6 +60,7 @@ EXPECTED_COMMANDS = {
     "okf-catalog",
     "okf-export",
     "rdf-export",
+    "reason",
 }
 
 

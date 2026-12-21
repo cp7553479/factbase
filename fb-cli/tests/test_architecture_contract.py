@@ -6,6 +6,7 @@ from factbase_cli.project import OPERATIONS
 
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {
+    "capture",
     "put",
     "observe",
     "derive-observation",

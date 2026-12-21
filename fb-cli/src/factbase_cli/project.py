@@ -9,6 +9,7 @@ import tomllib
 from base64 import b64encode
 from copy import copy, deepcopy
 from dataclasses import asdict
+from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
 from types import SimpleNamespace
@@ -978,6 +979,52 @@ class Project:
             view=view,
             format=format,
         )
+
+    @operation("write", entity_write=True)
+    def capture(
+        self,
+        id: str,
+        *,
+        params: dict | None = None,
+        name: str | None = None,
+        rev: int | None = None,
+        timeout: int = 10,
+        max_rows: int = 1000,
+        max_bytes: int = 1_000_000,
+        expected: int = 0,
+    ):
+        """Materialize one live Python provider result as a revisioned entity."""
+        source_id, source_rev = navigation.resolve(self, id, rev)
+        provider = self.get(source_id, rev=source_rev)
+        parsed = provider.get("data", {}).get("parsed", {})
+        require(
+            provider.get("data", {}).get("kind") == "okf"
+            and parsed.get("kind") == "python",
+            "capture requires a Python provider",
+        )
+        payload = okf.read_python(
+            str(self.asset(provider["path"])),
+            parsed.get("meta", {}),
+            params=params,
+            timeout=timeout,
+            max_rows=max_rows,
+            max_bytes=max_bytes,
+        )
+        data = {
+            "kind": "provider_capture",
+            "provider": {"id": source_id, "rev": provider["rev"]},
+            "captured_at": datetime.now(UTC).isoformat(),
+            "payload": payload,
+        }
+        if params:
+            data["params"] = params
+        data.update(
+            title=name or parsed.get("meta", {}).get("name") or source_id,
+            type="ProviderCapture",
+            relations={},
+            value_type="record",
+        )
+        return save(self, uuid4().hex, data, None, None, expected)
 
     @operation()
     def resolve(self, name: str, *, as_of: str | None = None):

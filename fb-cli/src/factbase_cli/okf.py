@@ -180,6 +180,9 @@ def read_python(
 def ref(id, rev=None):
     """Format the stable Agent-facing resource reference."""
     require(isinstance(id, str) and id, "resource ID required")
+    require(
+        rev is None or (isinstance(rev, int) and rev > 0), "invalid factbase revision"
+    )
     return "factbase://" + id + (f"#{rev}" if rev is not None else "")
 
 
@@ -189,7 +192,7 @@ def parse_ref(value):
     require(uri.scheme == "factbase" and uri.netloc, "invalid factbase reference")
     require(not uri.path or uri.path == "/", "invalid factbase reference")
     rev = uri.fragment
-    require(not rev or rev.isdigit(), "invalid factbase revision")
+    require(not rev or re.fullmatch(r"[1-9]\d*", rev), "invalid factbase revision")
     return uri.netloc, int(rev) if rev else None
 
 

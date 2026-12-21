@@ -8,7 +8,7 @@ This contract defines Factbase's minimum semantics. It does not require a full o
 
 Factbase is a local-first, headless knowledge layer. The **Application Service** (`Project`/`dispatch`) is the single domain boundary; the **CLI** and **SDK** are adapters. An HTTP API or MCP adapter, if added by a host, must reuse it. The **Store** owns SQLite revisions, snapshots, file registration, indexes, atomic replacement, and read-back checks. **Entity/Relation** are domain objects. **Ontology/RDF/OWL** mappings remain bounded. The **Vector candidate index** returns budgeted candidates only. **Connector** adapters are read-only, budgeted projections. **OKF providers** scan Markdown/Python metadata without executing Python. All layers preserve 渐进式披露 and explicit `budget` limits.
 
-The standard boundary is intentionally limited. Entities and relations can map to RDF/Turtle; types and predicates can map to RDFS/OWL; domain/range constraints and provenance can map to SHACL/PROV concepts. `search`, `find`, and `query` are restricted lookups. Factbase is not a full OWL reasoner, SHACL validator, PROV runtime, SPARQL engine, HTTP/MCP service, or Postgres backend.
+The standard boundary is intentionally limited. Entities and relations can map to RDF/Turtle; types and predicates can map to RDFS/OWL; domain/range constraints and provenance can map to SHACL/PROV concepts. `search`, `find`, and `query` are restricted lookups. Current limits: full OWL reasoning, SHACL validation, PROV runtime behavior, SPARQL execution, hosted HTTP/MCP service, and Postgres backend are outside the core scope.
 
 ## Core terms
 

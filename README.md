@@ -14,7 +14,13 @@ Factbase is a local-first knowledge base for research and project work. It conne
 - OKF `.md`/`.py` scanning without executing Python metadata.
 - Read-only, budgeted Connector projections and bounded Turtle export.
 
-Factbase is not Git, a sync service, CMS, hosted HTTP/MCP service, Postgres backend, or a full RDF/OWL/SHACL/SPARQL engine. It does not silently refresh external data, convert units, or resolve conflicts.
+Factbase stores project knowledge locally and provides a readable, searchable, revisioned fact layer.
+
+### Current scope
+
+- Storage: local SQLite with project files; Git remains an optional external collaboration tool.
+- Integrations: bounded Turtle export, read-only budgeted Connectors, and optional vector candidate recall.
+- Deliberate limits: no hosted HTTP/MCP service, Postgres backend, full RDF/OWL/SHACL/SPARQL engine, silent external refresh, automatic unit conversion, or automatic conflict resolution.
 
 ## Quick start
 

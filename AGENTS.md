@@ -1,6 +1,6 @@
 # Engineering instructions
 
-Factbase is a local-first knowledge base and an Agent Skill, not a hosted service. `SKILL.md` describes operation for agents; `bin/factbase` is the entry point; `fb-cli/` contains the CLI and Python package. Keep research data in a separate project directory.
+Factbase is a local-first knowledge base and an Agent Skill. Hosted services are outside this repository's current scope. `SKILL.md` describes operation for agents; `bin/factbase` is the entry point; `fb-cli/` contains the CLI and Python package. Keep research data in a separate project directory.
 
 ## Architecture
 
@@ -8,7 +8,7 @@ Factbase is a local-first knowledge base and an Agent Skill, not a hosted servic
 
 The core does not require Git. Git is an optional external collaboration tool, not part of the revision protocol. Sources, evidence, reviews, and comments are optional objects or annotations; they must not be mandatory for ordinary knowledge. Templates read public snapshots, do not execute code, and do not define identity or revision semantics.
 
-The standard layer is deliberately bounded: resources and relations can map to RDF/Turtle and RDFS/OWL/SHACL/PROV concepts, and `search`/`find`/`query` provide restricted lookup. Factbase is not a full RDF/OWL reasoner, SHACL validator, PROV runtime, or SPARQL engine.
+The standard layer is deliberately bounded: resources and relations can map to RDF/Turtle and RDFS/OWL/SHACL/PROV concepts, and `search`/`find`/`query` provide restricted lookup. The repository provides bounded mappings and lookups; full RDF/OWL reasoning, SHACL validation, PROV runtime behavior, and SPARQL execution are outside the current scope.
 
 ## Invariants
 

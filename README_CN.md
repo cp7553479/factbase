@@ -8,7 +8,13 @@ Factbase 是面向研究和项目工作的本地知识库：把可读的 Markdow
 
 Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、墓碑与恢复；支持 Markdown、结构化记录和已登记文件，并严格区分实体内容 hash 与文件字节 `sha256`。FEL 是受限十进制公式语言，读取时计算，可追踪输入。搜索和视图先返回短摘要，`read`/`fetch` 才深读；精确搜索默认启用，模糊搜索需显式 `--fuzzy`。OKF 可扫描 `.md`/`.py`，但不执行 Python 元数据。
 
-`semantic-search` 只是需 embedding provider 的、有预算的向量候选召回；Connector 只读且有预算；`rdf-export` 只输出有限 Turtle。Factbase 不是 Git、同步服务、CMS、HTTP/MCP 托管服务、Postgres 后端，也不是完整 RDF/OWL/SHACL/SPARQL 引擎；不会静默刷新外部数据、自动换算单位或裁决冲突。
+`semantic-search` 提供需要 embedding provider 的有预算向量候选召回；Connector 只读且有预算；`rdf-export` 输出有限 Turtle。Factbase 将知识保存在项目目录中，提供可读、可检索、带修订历史的事实层。
+
+### 当前范围
+
+- 存储：项目文件与本地 SQLite；Git 是可选的外部协作工具。
+- 集成：有限 Turtle 导出、只读有预算 Connector、可选向量候选召回。
+- 明确限制：当前范围不包括 HTTP/MCP 托管服务、Postgres 后端、完整 RDF/OWL/SHACL/SPARQL 引擎、静默刷新外部数据、自动单位换算和自动冲突裁决。
 
 ## 快速开始
 

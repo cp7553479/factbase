@@ -54,9 +54,11 @@ class Component:
 class OperationSpec:
     """Canonical description of an executable application operation.
 
-    Adapters should consume this description rather than infer a second
-    contract from the handler.  Subclasses may add presentation metadata while
-    retaining the registry and dispatch semantics.
+    The description is concise Agent-facing guidance: what problem the
+    operation solves, when to choose it, and the important input/output
+    contract. Adapters should consume this description rather than infer a
+    second contract from the handler. Subclasses may add presentation metadata
+    while retaining the registry and dispatch semantics.
     """
 
     name: str

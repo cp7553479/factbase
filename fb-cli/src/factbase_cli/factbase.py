@@ -2026,13 +2026,3 @@ class Factbase:
     ):
         """Export the current snapshot as Turtle with an explicit loss report."""
         return rdf_export(self, namespace=namespace, include_body=include_body)
-
-
-def __getattr__(name):
-    if name == "OPERATIONS":
-        return {
-            value.operation.name: value.operation
-            for value in vars(Factbase).values()
-            if hasattr(value, "operation")
-        }
-    raise AttributeError(name)

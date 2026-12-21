@@ -195,6 +195,19 @@ def test_components_and_transactions(project, monkeypatch, capsys):
     assert Factbase(p.root, safe=True).read("a", raw=True).entity.content.value == 12
 
 
+def test_operation_spec_is_schema_and_dispatch_contract(project):
+    activate(project)
+    spec = project._operations(project.application)["sample"]
+    schema = project.schema()["sample"]
+    assert spec.name == "sample"
+    assert spec.mode == "write"
+    assert spec.parameters["key"]["required"] is True
+    assert spec.handler is project.application.entries["command"]["sample"].fn
+    assert schema["mode"] == spec.mode
+    assert schema["parameters"] == spec.parameters
+    assert project.call("sample", key="descriptor", text="7") == {"value": 7}
+
+
 def test_snapshot_and_views(project, monkeypatch, capsys):
     p = project
     path = activate(p)

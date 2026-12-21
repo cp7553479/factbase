@@ -330,9 +330,11 @@ def test_dimensions_pins_and_sources(p):
 
 
 def test_schema_and_read_only(p):
-    from factbase_cli.factbase import OPERATIONS
-
-    assert set(p.schema()) == set(OPERATIONS)
+    assert set(p.schema()) == {
+        value.operation.name
+        for value in vars(type(p)).values()
+        if hasattr(value, "operation")
+    }
     assert p.schema()["read"]["parameters"]["depth"]["default"] == 1
     p.write("a", path="a.md", body="`= 1 + 1`")
     file = p.root / "a.md"

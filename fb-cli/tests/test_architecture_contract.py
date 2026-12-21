@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from factbase_cli.factbase import OPERATIONS
+from factbase_cli.factbase import Factbase
 
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {
@@ -69,7 +69,11 @@ EXPECTED_COMMANDS = {
 
 
 def test_cli_registry_and_skill_inventory_stay_in_parity():
-    assert set(OPERATIONS) == EXPECTED_COMMANDS
+    assert {
+        value.operation.name
+        for value in vars(Factbase).values()
+        if hasattr(value, "operation")
+    } == EXPECTED_COMMANDS
     skill = (ROOT / "SKILL.md").read_text()
     for command in EXPECTED_COMMANDS:
         assert f"`{command}`" in skill

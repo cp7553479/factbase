@@ -1,0 +1,196 @@
+# Factbase 中文指南
+
+Factbase 是面向研究和项目工作的本地知识库：把可读的 Markdown、结构化实体、文件、关系、证据和可重算公式连接起来，同时保留追加式修订历史。
+
+[English guide / 英文指南](README.md)
+
+## 能力与边界
+
+Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、墓碑与恢复；支持 Markdown、结构化记录和已登记文件，并严格区分实体内容 hash 与文件字节 `sha256`。FEL 是受限十进制公式语言，读取时计算，可追踪输入。搜索和视图先返回短摘要，`read`/`fetch` 才深读；精确搜索默认启用，模糊搜索需显式 `--fuzzy`。OKF 可扫描 `.md`/`.py`，但不执行 Python 元数据。
+
+`semantic-search` 只是需 embedding provider 的、有预算的向量候选召回；Connector 只读且有预算；`rdf-export` 只输出有限 Turtle。Factbase 不是 Git、同步服务、CMS、HTTP/MCP 托管服务、Postgres 后端，也不是完整 RDF/OWL/SHACL/SPARQL 引擎；不会静默刷新外部数据、自动换算单位或裁决冲突。
+
+## 快速开始
+
+在已安装的 Skill 目录中运行，直接使用其中的入口和现有 Python 环境。需要 Python 3.11+：
+
+```sh
+FACTBASE=/path/to/factbase
+export FB="$FACTBASE/bin/factbase"
+export PYTHON=/path/to/factbase/.venv/bin/python
+mkdir -p /tmp/factbase-demo && cd /tmp/factbase-demo
+$FB init
+$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+$FB read rain
+$FB check
+```
+
+开发者如需从源码获取，可单独执行：
+
+```sh
+git clone https://github.com/cp7553479/factbase.git
+cd factbase
+python3.11 -m venv .venv
+.venv/bin/python -m pip install ./fb-cli
+```
+
+`--project DIR` 指定项目目录。命令和参数以 `$FB schema --json` 及 `$FB <command> --help` 为准。
+
+## 常用操作
+
+```sh
+$FB search 降水量 --limit 20
+$FB search 降水量 --fuzzy --limit 20
+$FB discover 降水量 --view summary --json
+$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
+$FB sync --directory notes
+$FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
+$FB history rain
+$FB diff rain 1 2
+$FB snapshot baseline
+$FB read rain --as-of baseline
+$FB view-query relation --limit 20 --budget 100 --json
+$FB rdf-export --json --namespace https://example.org/factbase/
+```
+
+Agent 稳定引用是 `factbase://ID#REV`。结果可能包含 `total`、`truncated`、`next_offset`、`missing`、`unindexed`，必须检查后再判断结果是否完整。
+
+## CLI 完整使用教程
+
+所有命令形式为 `$FB [全局参数] <操作> ...`。常用全局参数是 `--project DIR`、`--safe`；支持 JSON 的操作可使用 `--json`。完整参数必须以 `$FB schema --json` 和 `$FB <操作> --help` 为准。
+
+### 1. 初始化
+
+```sh
+$FB init
+$FB schema --json
+$FB --help
+```
+
+### 2. 创建实体、Markdown 与文件
+
+```sh
+$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
+$FB sync --directory notes
+$FB resource sources/report.pdf
+$FB import-text sources/notes.txt
+```
+
+OKF 目录可同时放 `.md` 和 `.py`。Markdown 必须有 YAML `type`；Python 必须有字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据。扫描不执行 Python。`okf-import`、`okf-catalog`、`okf-export` 的字段先查 help。
+
+### 3. 搜索与读取
+
+```sh
+$FB ls
+$FB tree files --depth 2
+$FB glob '**/*.md' --limit 20
+$FB grep 'revenue' --pattern '**/*.md' --context 2
+$FB search 降水量 --limit 20
+$FB search 降水量 --fuzzy --limit 20
+$FB find --kind observation --where '{"value":"15"}'
+$FB resolve rain
+$FB read rain --json
+$FB read '@rain#1' --field body --line 1 --count 20
+$FB fetch resource-id --max-bytes 100000
+```
+
+### 4. 关系与证据
+
+```sh
+$FB relate edge1 observes rain station
+$FB link rain station observes
+$FB cite 'https://example.org/source' --id proof
+$FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
+$FB path rain station --depth 3 --budget 100
+$FB trace rain --direction out --relation observes
+$FB infer rain --impact --budget 100
+```
+
+### 5. 公式与检查
+
+```sh
+$FB eval '@rain.value * 2'
+$FB render note
+$FB read note --trace
+$FB describe rain
+$FB vocabulary --json
+$FB check
+```
+
+FEL 是十进制算术和对象字段引用组成的受限语言，不是通用代码执行器。
+
+### 6. 版本、快照与恢复
+
+```sh
+$FB update rain 1 '{"value":"16"}' --reason correction
+$FB edit note '15' '16' 1
+$FB history rain
+$FB diff rain 1 2
+$FB snapshot baseline
+$FB read rain --as-of baseline
+$FB revert rain 1 --expected 2
+$FB delete rain --expected 2
+$FB recover rain
+```
+
+`expected` 应使用最近读到的 revision；冲突时重新读取并明确决定，不要强行覆盖。
+
+### 7. 动态 Observation
+
+```sh
+$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
+$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
+```
+
+`valid_time` 与 revision/snapshot 的 `--as-of` 不同；这些命令不会联网刷新外部数据。
+
+### 8. 视图与 Connector
+
+```sh
+$FB discover revenue --view summary --limit 20 --budget 500 --json
+$FB view-schema relation --json
+$FB view-query relation --limit 20 --budget 100 --json
+$FB connector-describe --json
+$FB connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
+```
+
+视图和 Connector 结果是有边界的只读投影，不会自动写成事实。
+
+### 9. 向量搜索与 RDF 导出
+
+```sh
+$FB semantic-search revenue --limit 20 --budget 100 --json
+$FB rdf-export --json --namespace https://example.org/factbase/
+$FB rdf-export --json --namespace https://example.org/factbase/ --include-body
+```
+
+向量搜索需要 embedding provider，只返回候选；RDF 导出是带 `losses` 的有限 Turtle，完整标准处理交给外部工具。
+
+### 10. 草稿与原子应用
+
+```sh
+$FB draft observation
+$FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
+```
+
+自动化前先用 help 核对 draft 字段和 apply payload。
+
+## Python、扩展与验证
+
+Python 包名为 `factbase_cli`，CLI 与 SDK 共用 `Project`，详见 [SDK 中文参考](references/sdk_CN.md)。项目数据位于 `.factbase/facts.sqlite`。`.factbase/app.py` 扩展以当前用户权限运行，不是沙箱；审阅后执行 `fingerprint`/`trust`，排障用 `--safe`。
+
+```sh
+cd fb-cli
+python -m pip install -e '.[pdf]' pytest ruff
+pytest
+ruff check src tests
+ruff format --check src tests
+cd ..
+git diff --check
+```
+
+- [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
+- [语义契约](docs/semantic-contract_CN.md) · [English](docs/semantic-contract.md)
+- [文档审计](docs/documentation-audit_CN.md) · [English](docs/documentation-audit.md)
+- [SDK 中文参考](references/sdk_CN.md) · [English](references/sdk.md)

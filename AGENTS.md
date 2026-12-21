@@ -22,6 +22,9 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 - Omit absent or empty optional fields instead of inventing placeholders. Preserve established defaults and make default behavior explicit at the operation boundary; do not change a default merely to simplify an adapter.
 - Keep limits, depth, offsets, row/byte/time budgets, `truncated`, `next_offset`, `missing`, and `unindexed` diagnostics visible and bounded. Fail near the operation or adapter boundary that owns the invalid input, with stable actionable errors; do not add broad defensive layers that obscure the source.
 - Preserve exact numeric semantics: use `Decimal` or decimal strings, never floats for business quantities. Keep content hashes separate from source-file byte hashes, and keep evidence/reference revisions pinned when the contract requires them.
+- Treat `factbase://ID#REV` and resolved `ObjectRef` values as canonical identity. Aliases, paths, and metadata IDs are resolution inputs, not new identities; provider parameters are execution inputs and must not alter identity.
+- Treat `as_of` and explicit revisions as fixed historical selectors. They must not refresh resources, reinterpret dynamic metadata, or resolve aliases/components beyond the selected boundary; live provider output must be captured as a new revision when persistence is intended.
+- Treat registered Markdown and external files as representations whose bytes are hash-verified by the Store. Do not read around the Store, mutate source files outside its staging/atomic replacement path, or conflate a file representation with a second entity model.
 - Treat extensions as trusted code under current permissions, not as a sandbox. Preserve review/fingerprint/trust behavior and the safe mode; do not imply that loading a provider proves external truth.
 
 ## Change discipline

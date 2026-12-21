@@ -22,6 +22,10 @@ Factbase stores project knowledge locally and provides a readable, searchable, r
 - Integrations: bounded Turtle export, read-only budgeted Connectors, and optional vector candidate recall.
 - Deliberate limits: no hosted HTTP/MCP service, Postgres backend, full RDF/OWL/SHACL/SPARQL engine, silent external refresh, automatic unit conversion, or automatic conflict resolution.
 
+### Auto Ontology comparison
+
+Auto Ontology patterns that are relevant beyond database discovery include grounding terms, relationships, and metrics; validating generated queries; lineage and certification; exposing one semantic layer through CLI/API/MCP; and learning from reviewed corrections. Factbase currently provides bounded local discovery/search, explicit evidence and revision history, read-back checks, and shared application semantics through its CLI and SDK. The other patterns are comparison points or future directions, not claims about unsupported Factbase implementation; hosted API/MCP, full query validation, and automated correction learning are not current features.
+
 ## Quick start
 
 Use the installed Skill directory and its existing Python environment. Requires Python 3.11+.

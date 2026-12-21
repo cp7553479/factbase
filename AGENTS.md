@@ -19,6 +19,10 @@ The standard layer is deliberately bounded: resources and relations can map to R
 - Search and views return bounded summaries and explicit `total`, `truncated`, `next_offset`, `missing`, and `unindexed` diagnostics where applicable. Graph traversal deduplicates, prevents cycles, and reports budget truncation.
 - Extensions run with the current user's permissions, not in a sandbox. Review code, run `fingerprint`, then `trust`; source changes invalidate trust. `--safe` skips extensions.
 
+## Operation design principle
+
+Design every interface as **Intent → optional Plan → Operation → Result**. CLI, SDK, and future adapters share the same application semantics; they are not separate interpretations of an operation. Complex searches, connectors, and reasoning may expose a plan, diagnostics, evidence, and suggested next actions. Simple operations should stay compact and must not be forced into verbose plans. Result fields are optional: omit empty fields, preserve progressive disclosure, and keep additions backward-compatible.
+
 ## Change discipline
 
 Prefer narrow interfaces, readable errors, and testable invariants. Do not add a second package entry point, root `src/`, or root `pyproject.toml`. Do not claim HTTP, MCP, Postgres, full OWL, or other unimplemented services. When an operation changes, verify its registered schema and help output and update the English/Chinese docs and SDK reference.

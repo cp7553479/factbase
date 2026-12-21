@@ -16,6 +16,10 @@ Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、�
 - 集成：有限 Turtle 导出、只读有预算 Connector、可选向量候选召回。
 - 明确限制：当前范围不包括 HTTP/MCP 托管服务、Postgres 后端、完整 RDF/OWL/SHACL/SPARQL 引擎、静默刷新外部数据、自动单位换算和自动冲突裁决。
 
+### 与 Auto Ontology 的比较
+
+除数据库发现外，Auto Ontology 中与 Factbase 相关的模式还包括：为术语、关系和指标建立 grounding；校验生成的查询；记录 lineage 并进行 certification；通过 CLI/API/MCP 暴露同一语义层；以及从人工评审的修正中学习。Factbase 当前提供有界的本地发现/搜索、显式证据与修订历史、读回校验，并由 CLI 与 SDK 共享应用语义。其余内容是比较维度或未来方向，不代表 Factbase 已实现；托管 API/MCP、完整查询校验和自动学习修正目前都不是现有功能。
+
 ## 快速开始
 
 在已安装的 Skill 目录中运行，直接使用其中的入口和现有 Python 环境。需要 Python 3.11+：

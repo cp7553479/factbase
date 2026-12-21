@@ -1,48 +1,41 @@
-# Engineering instructions
+# Factbase engineering architecture
 
-Factbase is a local-first knowledge base and an Agent Skill. Hosted services are outside this repository's current scope. `SKILL.md` describes operation for agents; `bin/factbase` is the entry point; `fb-cli/` contains the CLI and Python package. Keep research data in a separate project directory.
+Factbase is an ontology knowledge system. It stores OKF-compatible Markdown and Python entities, indexes them in SQLite, supports dynamic Python providers and shared knowledge-base connectors, and exposes one application operation model to CLI, SDK, API, and MCP adapters. Hosted HTTP/MCP servers are outside this repository.
 
-## Architecture
+## Layers and dependencies
 
-`Project` methods marked `@operation` are the domain/API boundary. Define new operations in `fb-cli/src/factbase_cli/project.py`; adapt them in `cli.py`. Keep domain logic out of the CLI. `store.py` owns SQLite revisions, snapshots, logs, and atomic file replacement. `entity.py` owns entities, relations, content, facts, and references. Other modules provide catalog/search, navigation, graph traversal, rules, ontology, FEL, templates, views, OKF providers, evidence locators, and document extraction.
+- `entity.py`, `records.py`, `ontology.py`, and `graph.py` define normalized entities, relations, canonical semantic properties, bounded ontology vocabulary, and reasoning primitives.
+- `store.py` owns SQLite indexes, append-only revisions, snapshots, logs, and atomic file replacement.
+- `application.py`/`project.py` own operation dispatch, middleware, transaction checks, serialization, and read-back verification. Adapters translate transport input/output only; domain logic stays in the application layer.
+- `catalog.py`, `okf.py`, providers, connectors, search, navigation, and vector recall are application services over the core. Templates and views consume public snapshots and never execute code.
 
-The core does not require Git. Git is an optional external collaboration tool, not part of the revision protocol. Sources, evidence, reviews, and comments are optional objects or annotations; they must not be mandatory for ordinary knowledge. Templates read public snapshots, do not execute code, and do not define identity or revision semantics.
+Dependencies point inward: adapters → application → services → domain/storage. The core does not depend on Git, hosted services, or agent workflow decisions.
 
-The standard layer is deliberately bounded: resources and relations can map to RDF/Turtle and RDFS/OWL/SHACL/PROV concepts, and `search`/`find`/`query` provide restricted lookup. The repository provides bounded mappings and lookups; full RDF/OWL reasoning, SHACL validation, PROV runtime behavior, and SPARQL execution are outside the current scope.
+## Semantic contract
+
+Use natural, stable property names such as `supported_by` and `sourced_from`; map them to RDF/RDFS/OWL/PROV vocabulary where appropriate. Evidence is a relationship and an expanded-read concern, not a separate first-class tool. Factbase owns storage, indexing, revisions, ontology, search, and bounded reasoning; the Agent owns domain decisions and workflow composition.
+
+A `factbase://` locator identifies a canonical entity by namespace plus relative entity path. Aliases and metadata IDs resolve to that canonical ref. Parameters are execution inputs for dynamic providers and never change identity. Resolution may return a different target ref; revisions are optional selectors.
+
+Operations use Intent → optional Plan → Operation → Result across every adapter. Responses are compact: omit absent or empty optional fields, use bounded results with explicit truncation/diagnostics, and disclose deeper fields only on request. Vector recall is a candidate source with explicit provenance; it does not require a second reasoning step.
 
 ## Invariants
 
-- Writes go through `Project.dispatch`: middleware, `before_commit`, domain/graph checks, serialization, read-back verification, then commit. Rejection rolls back. An `after_commit` failure is a `CommittedError` (exit code 3); data may already be committed.
-- Revisions are append-only. `expected` conflicts preserve the current state. Delete writes a tombstone; recovery creates a new revision. SQLite triggers reject UPDATE/DELETE.
-- Entity content hashes describe normalized knowledge content; file hashes describe original file bytes. Never substitute one for the other.
-- Relations use `ObjectRef`; exact amounts use `Decimal` or decimal strings, never `float`.
-- Search and views return bounded summaries and explicit `total`, `truncated`, `next_offset`, `missing`, and `unindexed` diagnostics where applicable. Graph traversal deduplicates, prevents cycles, and reports budget truncation.
-- Extensions run with the current user's permissions, not in a sandbox. Review code, run `fingerprint`, then `trust`; source changes invalidate trust. `--safe` skips extensions.
+- Writes go through `Project.dispatch`; rejected writes roll back and committed post-hooks report `CommittedError`.
+- Revisions are append-only; expected conflicts preserve current state. Deletes write tombstones and recovery creates a new revision.
+- Entity content hashes describe normalized knowledge; file hashes describe original bytes. Relations use `ObjectRef`; exact amounts use `Decimal` or decimal strings.
+- RDF support is bounded to basic RDF/RDFS/OWL vocabulary and explainable entailment. It is not full OWL-DL, SHACL validation, PROV runtime, or SPARQL.
+- Extensions run with current permissions; review, fingerprint, and trust them, or use `--safe`.
 
-## Operation design principle
+## Change and verification
 
-Design every interface as **Intent → optional Plan → Operation → Result**. CLI, SDK, and future adapters share the same application semantics; they are not separate interpretations of an operation. Complex searches, connectors, and reasoning may expose a plan, diagnostics, evidence, and suggested next actions. Simple operations should stay compact and must not be forced into verbose plans. Result fields are optional: omit empty fields, preserve progressive disclosure, and keep additions backward-compatible.
-
-## Change discipline
-
-Prefer narrow interfaces, readable errors, and testable invariants. Do not add a second package entry point, root `src/`, or root `pyproject.toml`. Do not claim HTTP, MCP, Postgres, full OWL, or other unimplemented services. When an operation changes, verify its registered schema and help output and update the English/Chinese docs and SDK reference.
-
-## Verification
+Prefer narrow interfaces and no redundant defensive abstractions. Do not invent servers or claims unsupported by source. Keep CLI, SDK, adapter contracts, docs, and schemas aligned. Run:
 
 ```sh
-cd fb-cli
-python -m pip install -e '.[pdf]' pytest ruff
-pytest
-ruff check src tests
-ruff format --check src tests
-cd ..
-git diff --check
+cd fb-cli && pytest && ruff check src tests && ruff format --check src tests
+cd .. && git diff --check
 PYTHON=.venv/bin/python bin/factbase --help
 PYTHON=.venv/bin/python bin/factbase schema --json
 ```
 
-For operation changes, smoke the operation's `--help` and JSON schema. For application/local changes, include `test_application.py` and `test_contract.py`; for entities/formulas include `test_objects.py` and `test_cms.py`. Report actual commands and any unverified dependency or environment issue.
-
-## Delivery
-
-Commit requested changes, but do not push unless explicitly authorized. Before committing, review the diff and ensure documentation claims match source, schema, help, and tests.
+Commit completed, verified changes to the current branch; do not push unless explicitly requested.

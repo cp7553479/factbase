@@ -3,6 +3,8 @@
 import json
 from decimal import Decimal
 
+from .ontology import semantic_property
+
 
 def _esc(value):
     return (
@@ -61,16 +63,22 @@ def export(store, namespace="https://factbase.local/id/", include_body=False):
         for pred, targets in data.get("relations", {}).items():
             for target in targets if isinstance(targets, list) else [targets]:
                 target_id = target.get("id") if isinstance(target, dict) else target
-                add(s, "fb:" + pred, iri(target_id))
+                mapped = semantic_property(pred)
+                add(s, mapped if "://" in mapped else "fb:" + mapped, iri(target_id))
     lines = [
         "@prefix fb: <" + namespace + "vocab#> .",
         "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",
         "",
     ]
     for s, p, o in triples:
-        lines.append(
-            f"{s} {p if p == 'a' else 'fb:' + p if not p.startswith('fb:') else p} {o} ."
+        predicate = (
+            "<" + p + ">"
+            if p.startswith(("http://", "https://"))
+            else p
+            if p == "a" or p.startswith("fb:")
+            else "fb:" + p
         )
+        lines.append(f"{s} {predicate} {o} .")
     return {
         "turtle": "\n".join(lines) + "\n",
         "namespace": namespace,

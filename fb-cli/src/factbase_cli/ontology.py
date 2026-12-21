@@ -4,6 +4,45 @@ from graphlib import TopologicalSorter
 
 from .records import number, require
 
+# Stable semantic names at the application boundary.  The RDF terms are used
+# only when exporting/entailing; callers should use the natural Factbase name.
+SEMANTIC_PROPERTIES = {
+    "supported_by": "http://www.w3.org/ns/prov#wasDerivedFrom",
+    "sourced_from": "http://www.w3.org/ns/prov#hadPrimarySource",
+}
+
+
+def semantic_property(name):
+    """Return the bounded standard mapping for a Factbase predicate."""
+    require(isinstance(name, str) and name, "property name required")
+    return SEMANTIC_PROPERTIES.get(name, name)
+
+
+def bounded_entailment(triples):
+    """Apply small RDFS/OWL-safe closure and explain each inferred triple.
+
+    This intentionally handles only subclass and subproperty transitivity;
+    full OWL-DL reasoning remains outside Factbase's scope.
+    """
+    triples = {tuple(t) for t in triples}
+    explanations = []
+    changed = True
+    while changed:
+        changed = False
+        for subject, predicate, obj in list(triples):
+            if predicate not in {"rdfs:subClassOf", "rdfs:subPropertyOf"}:
+                continue
+            for parent, same_predicate, grandparent in list(triples):
+                if same_predicate != predicate or parent != obj:
+                    continue
+                inferred = (subject, predicate, grandparent)
+                if inferred not in triples:
+                    triples.add(inferred)
+                    explanations.append({"triple": inferred, "because": predicate})
+                    changed = True
+    return triples, explanations
+
+
 VIEW_SCHEMAS = {
     "summary": {
         "fields": ["name", "summary", "id", "type", "ref"],

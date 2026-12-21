@@ -10,6 +10,10 @@ Factbase is a local-first, headless knowledge layer. Every knowledge entity is a
 
 The standard boundary is intentionally limited. Entities and relations can map to RDF/Turtle; types and predicates can map to RDFS/OWL; Factbase provides bounded RDFLib/OWL-RL and RDFS reasoning with explainable entailments. Domain/range constraints and provenance can map to SHACL/PROV concepts, but full SHACL validation and PROV runtime behavior are outside the core. `search`, `find`, and `query` are restricted lookups. Full OWL-DL reasoning, SPARQL execution, hosted HTTP/MCP service, and Postgres backend are outside the core scope.
 
+### Plugin Manifest and Plugin Registry
+
+Factbase supports declarative, repository-local plugin declarations. The registry is `.factbase/plugins.json` and contains manifests only, not knowledge data. `plugin-list` lists declarations; `plugin-register --path MANIFEST` registers a JSON manifest from a file, while `plugin-register --manifest JSON` registers inline JSON; `plugin-remove ID` removes a declaration. A manifest requires `id`, `kind`, and `transport`. Supported kinds are `mcp`, `http`, `reasoner`, and `visualization`; supported transports are `stdio` and `http`. These operations validate and persist declarations only: they do not install packages, launch processes, authenticate, or health-check services. Factbase does not implement HTTP/MCP hosting.
+
 ## Core terms
 
 - **Resource**: a stable referenceable object, including entities, relations, or file resources.

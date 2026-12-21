@@ -12,6 +12,8 @@ Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、�
 
 `semantic-search` 提供需要 embedding provider 的有预算向量候选召回；Connector 只读且有预算；`rdf-export` 输出有限 Turtle。Factbase 将知识保存在项目目录中，提供可读、可检索、带修订历史的事实层。
 
+插件采用 **Plugin Manifest / Plugin Registry**（插件清单 / 插件注册表）这一声明式约定。注册表位于项目目录的 `.factbase/plugins.json`，只保存插件声明，不保存知识数据。可用 `$FB plugin-list` 查看声明；用 `$FB plugin-register --path MANIFEST` 从 JSON 文件注册，或用 `$FB plugin-register --manifest JSON` 直接注册；用 `$FB plugin-remove ID` 删除声明。Manifest 必须包含 `id`、`kind`、`transport`；支持的 kind 是 `mcp`、`http`、`reasoner`、`visualization`，支持的 transport 是 `stdio`、`http`。这些操作只校验和持久化声明：不会安装包、启动进程、进行认证或健康检查；HTTP/MCP 托管仍不在 Factbase 实现范围内。
+
 ### 当前范围
 
 - 存储：项目文件与本地 SQLite；Git 是可选的外部协作工具。

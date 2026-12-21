@@ -16,6 +16,8 @@ Factbase is a local-first knowledge base for research and project work. It conne
 
 Factbase stores project knowledge locally and provides a readable, searchable, revisioned fact layer.
 
+See the [financial company research case study](docs/financial-research-case-study.md) for a practical workflow from source collection through evidence review and report updates.
+
 ### Current scope
 
 - Storage: local SQLite with project files; Git remains an optional external collaboration tool.

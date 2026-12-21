@@ -2,6 +2,8 @@
 
 Factbase 是面向研究和项目工作的本地知识库：把可读的 Markdown、结构化实体、文件、关系、证据和可重算公式连接起来，同时保留追加式修订历史。
 
+参见[金融公司研究案例](docs/financial-research-case-study_CN.md)，了解从收集资料、复核证据到更新研究报告的实际工作流。
+
 [English guide / 英文指南](README.md)
 
 ## 能力与边界

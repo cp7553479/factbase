@@ -8,7 +8,7 @@
 
 Factbase 是本地优先、无 UI 依赖的知识层。`Project`/`dispatch` 是应用服务边界，CLI 与 Python SDK 只是适配器；SQLite 负责 revision、快照、文件登记、索引、原子替换和读回校验。Entity/Relation 是领域对象。OKF provider 扫描 Markdown/Python 元数据但不执行 Python。可选向量搜索只返回有预算的候选；Connector 只读、有预算、保持外部数据原地存放，不会自动持久化查询结果。
 
-标准边界是有限的：实体和关系可映射 RDF/Turtle，类型和谓词可映射 RDFS/OWL，domain/range 与来源可映射 SHACL/PROV 概念；`search`、`find`、`query` 是受限查找。当前限制：完整 OWL 推理、SHACL 验证、PROV runtime、SPARQL 执行、HTTP/MCP 托管服务和 Postgres 后端不在 core 范围内。
+标准边界是有限的：实体和关系可映射 RDF/Turtle，类型和谓词可映射 RDFS/OWL；Factbase 提供带可解释蕴含结果的有界 RDFLib/OWL-RL 与 RDFS 推理。domain/range 与来源可映射 SHACL/PROV 概念，但完整 SHACL 验证和 PROV runtime 不在 core 范围内。`search`、`find`、`query` 是受限查找；完整 OWL-DL 推理、SPARQL 执行、HTTP/MCP 托管服务和 Postgres 后端也不在 core 范围内。
 
 ## 核心术语
 

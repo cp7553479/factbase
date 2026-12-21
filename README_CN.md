@@ -16,7 +16,7 @@ Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、�
 
 - 存储：项目文件与本地 SQLite；Git 是可选的外部协作工具。
 - 集成：有限 Turtle 导出、只读有预算 Connector、可选向量候选召回。
-- 明确限制：当前范围不包括 HTTP/MCP 托管服务、Postgres 后端、完整 RDF/OWL/SHACL/SPARQL 引擎、静默刷新外部数据、自动单位换算和自动冲突裁决。
+- 明确限制：当前范围不包括 HTTP/MCP 托管服务、Postgres 后端、完整 OWL-DL 引擎、完整 SHACL 验证、SPARQL 执行、静默刷新外部数据、自动单位换算和自动冲突裁决。Factbase 提供有界的 RDFLib/OWL-RL 与 RDFS 推理。
 
 ### 与 Auto Ontology 的比较
 
@@ -177,7 +177,7 @@ $FB rdf-export --json --namespace https://example.org/factbase/
 $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 ```
 
-向量搜索需要 embedding provider，只返回候选；RDF 导出是带 `losses` 的有限 Turtle，完整标准处理交给外部工具。
+向量搜索需要 embedding provider，只返回候选。Factbase 提供带可解释蕴含结果的有界 RDFLib/OWL-RL 与 RDFS 推理，不提供完整 OWL-DL、完整 SHACL 验证或 SPARQL 执行。RDF 导出是带 `losses` 的有限 Turtle；更广泛的标准处理交给外部工具。
 
 ### 10. 草稿与原子应用
 

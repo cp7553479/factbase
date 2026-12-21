@@ -10,7 +10,7 @@ Audited tracked documentation: `README.md`, `AGENTS.md`, `SKILL.md`, `references
 | README.md | vector search is optional candidate recall and needs provider | `semantic.py`, schema, `test_architecture_contract.py` | correct | retain |
 | README.md | `.md`/`.py` OKF scanning without executing Python | `okf.py`, `test_okf_provider.py` | correct | retain |
 | README.md | `factbase://ID#REV` is the Agent reference | `navigation.py`, `test_architecture_contract.py` | correct | retain |
-| README.md | RDF export is bounded Turtle, not an OWL/SHACL/SPARQL engine | `rdf.py`, schema, `test_batch_e_rdf.py` | correct | retain |
+| README.md | RDF export is bounded Turtle; reasoning is bounded RDFLib/OWL-RL and RDFS, not full OWL-DL/SHACL/SPARQL | `rdf.py`, `ontology.py`, schema, `test_batch_e_rdf.py` | correct | retain |
 | README.md | CLI/SDK share `Project`; future HTTP/Web/MCP are adapters | `project.py`, `cli.py`, `docs/semantic-contract.md` | correct | retain |
 | AGENTS.md | operation methods are CLI/API boundary and CLI is an adapter | `project.py`, `cli.py`, architecture tests | correct | retain |
 | AGENTS.md | absent optional fields are omitted rather than fabricated | `views.py`, `catalog.py`, `test_batch_f_views.py` | correct | retain |
@@ -34,6 +34,6 @@ Audited tracked documentation: `README.md`, `AGENTS.md`, `SKILL.md`, `references
 - Markdown and Python providers are both supported. Markdown requires YAML `type`; Python requires a literal `FACTBASE_ENTITY`/`ENTITY` declaration with an `id`; metadata scanning does not execute Python.
 - `factbase://ID#REV` is the stable Agent-facing reference. Local file URLs are implementation details.
 - `semantic-search` is optional, budgeted vector candidate recall; it does not write facts, revisions, or replace exact search.
-- RDF/OWL/SHACL/SPARQL are bounded adapter/export boundaries. Turtle export reports `namespace`, `triple_count`, and `losses`; full parsing, validation, inference, and SPARQL belong to dedicated external tools.
+- RDF export is bounded Turtle and reports `namespace`, `triple_count`, and `losses`; bounded RDFLib/OWL-RL and RDFS reasoning is in core, while full OWL-DL, full SHACL validation, and SPARQL belong to dedicated external tools.
 - Connectors are optional, read-only, budgeted projections. They do not automatically persist query results as facts.
 - CLI and SDK share the Application Service. HTTP/API/Web/MCP, if hosted later, must remain thin I/O adapters; independent acceptance tests live under `fb-cli/tests` and `tests/`, not in product core.

@@ -19,4 +19,4 @@
 
 ## 统一结论
 
-搜索、发现和视图只返回已有的短字段；`read`/`fetch` 才是深读。Markdown 需要 YAML `type`，Python 需要字面量 `FACTBASE_ENTITY`/`ENTITY` 与 `id`，元数据扫描不执行 Python。向量搜索不写事实，Connector 只读且有预算，RDF 导出报告 `namespace`、`triple_count`、`losses`。完整 RDF/OWL/SHACL/SPARQL 处理交给专用外部工具。所有命令示例以 `schema --json`、help、源码和测试为依据；未知参数不得从文档推断。
+搜索、发现和视图只返回已有的短字段；`read`/`fetch` 才是深读。Markdown 需要 YAML `type`，Python 需要字面量 `FACTBASE_ENTITY`/`ENTITY` 与 `id`，元数据扫描不执行 Python。向量搜索不写事实，Connector 只读且有预算，RDF 导出报告 `namespace`、`triple_count`、`losses`；Factbase 提供有界 RDFLib/OWL-RL 与 RDFS 推理。完整 OWL-DL、完整 SHACL 验证和 SPARQL 处理交给专用外部工具。所有命令示例以 `schema --json`、help、源码和测试为依据；未知参数不得从文档推断。

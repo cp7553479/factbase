@@ -2,6 +2,13 @@
 
 Factbase is a local-first knowledge layer. Keep this file limited to implementation constraints; project introduction and command usage belong in `README.md`, agent workflows in `SKILL.md`, and the architectural explanation in `docs/architecture.md` / `docs/architecture_CN.md`.
 
+## Canonical concepts
+
+- `Factbase` is the runtime infrastructure facade; `Operation` is the serializable application command/result boundary. A business `Project` is the consuming repository context, not a Factbase domain object.
+- `Node` is the persisted knowledge unit; `Relation` is a typed edge between nodes; `ObjectRef`/`Locator` identify a node or bounded source position. `evidence` and `source` are distinct representations/claims, not synonyms for `Relation`.
+- `Store` owns persistence; `Revision` is its immutable version envelope. `Provider` supplies live or captured representations, `Connector` exposes bounded read-only projections, `Index` is a rebuildable search/cache projection, and `Reasoner` derives bounded explainable entailments.
+- `Plugin Manifest` is a validated declarative service declaration; `Plugin Registry` is the repository-local declaration store. Plugin kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. Registration does not install packages, authenticate, launch, or health-check services.
+
 ## Semantic model and ownership
 
 - Treat `Node`, `Relation`, and `ObjectRef` as the shared semantic primitives. In the current Python implementation, `store.Node`/`store.Revision` are persistence envelopes, `Entity` and `Relation` are domain values, `KnowledgeObject` is the protocol, and `ObjectRef` is the endpoint reference. Do not introduce a parallel object or identity model.

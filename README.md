@@ -28,6 +28,10 @@ See the [financial company research case study](docs/financial-research-case-stu
 
 Auto Ontology patterns that are relevant beyond database discovery include grounding terms, relationships, and metrics; validating generated queries; lineage and certification; exposing one semantic layer through CLI/API/MCP; and learning from reviewed corrections. Factbase currently provides bounded local discovery/search, explicit evidence and revision history, read-back checks, and shared application semantics through its CLI and SDK. The other patterns are comparison points or future directions, not claims about unsupported Factbase implementation; hosted API/MCP, full query validation, and automated correction learning are not current features.
 
+### Plugin declarations
+
+An instantiated repository may keep optional service declarations in `.factbase/plugins.json`; this file contains only manifests and never knowledge data. Register a local JSON manifest with `plugin-register --path MANIFEST` (or `--manifest JSON`), inspect with `plugin-list`, and remove with `plugin-remove ID`. Supported kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. These operations validate and persist declarations only. Process launch, installation, authentication, and health checks are host responsibilities and are not implemented by Factbase.
+
 ## Quick start
 
 Use the installed Skill directory and its existing Python environment. Requires Python 3.11+.

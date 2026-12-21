@@ -62,6 +62,9 @@ EXPECTED_COMMANDS = {
     "okf-export",
     "rdf-export",
     "reason",
+    "plugin-list",
+    "plugin-register",
+    "plugin-remove",
 }
 
 

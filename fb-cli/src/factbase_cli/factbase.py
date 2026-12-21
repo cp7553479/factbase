@@ -28,6 +28,7 @@ from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
 from .fel import Engine, markdown_body
 from .finance import observation
 from .graph import active, edges, walk
+from .plugins import load_registry, manifest_from_path, save_registry, validate_manifest
 from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
@@ -825,6 +826,40 @@ class Factbase:
     def init(self):
         """Initialize an empty project."""
         return self.initialize()
+
+    @operation("local")
+    def plugin_list(self):
+        """List declarative plugins installed in this repository."""
+        return load_registry(self.root)
+
+    @operation("local")
+    def plugin_register(self, manifest: dict | None = None, path: str | None = None):
+        """Register a local plugin manifest; registration never launches services."""
+        require(
+            (manifest is None) != (path is None), "provide exactly one manifest or path"
+        )
+        item = (
+            validate_manifest(manifest)
+            if manifest is not None
+            else manifest_from_path(path)
+        )
+        plugins = load_registry(self.root)
+        require(
+            item["id"] not in {plugin["id"] for plugin in plugins},
+            "duplicate plugin id",
+        )
+        plugins.append(item)
+        save_registry(self.root, sorted(plugins, key=lambda plugin: plugin["id"]))
+        return item
+
+    @operation("local")
+    def plugin_remove(self, id: str):
+        """Remove a plugin declaration; no service process is stopped."""
+        plugins = load_registry(self.root)
+        remaining = [plugin for plugin in plugins if plugin["id"] != id]
+        require(len(remaining) != len(plugins), "plugin not found: " + id)
+        save_registry(self.root, remaining)
+        return {"id": id, "removed": True}
 
     @operation("local")
     def schema(self):

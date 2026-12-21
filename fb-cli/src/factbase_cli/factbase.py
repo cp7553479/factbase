@@ -36,17 +36,15 @@ from .semantic import SQLiteVectorIndex, require_provider
 from .store import ID, Store, content, markdown
 from .views import KnowledgeResult, knowledge, project, revision_summary, summary
 
-OPERATIONS = {}
 
-
-def invoke(store, fn, params):
-    if fn.extension:
-        return fn.__wrapped__(Transaction(store, fn.mode == "write"), **params)
+def invoke(store, spec, params):
+    if spec.extension:
+        return spec.handler(Transaction(store, spec.mode == "write"), **params)
     if "expected" in params:
         expected = params["expected"]
         require(type(expected) is int and expected >= 0, "expected revision required")
-    result = fn.__wrapped__(store, **params)
-    if not fn.entity_write:
+    result = spec.handler(store, **params)
+    if not spec.entity_write:
         return result
     key = result["id"]
     payload = store.db.execute(
@@ -104,9 +102,9 @@ class Transaction:
         return self._store.app.entries["parser"][name].fn(text)
 
 
-def dispatch(store, fn, params):
-    write = fn.mode == "write"
-    name = fn.command
+def dispatch(store, spec, params):
+    write = spec.mode == "write"
+    name = spec.name
     with store.session(write, params.get("as_of")):
         store.reason = params.get("reason")
         store.rollback_only = False
@@ -116,7 +114,7 @@ def dispatch(store, fn, params):
         def run(index):
             try:
                 if index == len(chain):
-                    return invoke(store, fn, params)
+                    return invoke(store, spec, params)
                 return chain[index].fn(tx, name, lambda: run(index + 1))
             except Exception:
                 store.rollback_only = True
@@ -137,7 +135,7 @@ def dispatch(store, fn, params):
             audit_graph(store, links)
             navigation.taxonomy(store, links)
             dump(result.to_dict() if hasattr(result, "to_dict") else result)
-            if fn.entity_write or name == "apply":
+            if spec.entity_write or name == "apply":
                 require(
                     isinstance(result, KnowledgeResult)
                     and store.get(result.entity.id, deleted=True)["rev"]
@@ -175,13 +173,13 @@ def operation(mode="read", *, command=None, entity_write=False):
                     and store.app.entries["command"][command].fn is fn,
                     "application changed during dispatch",
                 )
-            store.operations = self._operations(store.app)
             store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
+            store.operations = self._operations(store.app)
             if mode == "local":
                 return fn(store, *args.args[1:], **args.kwargs)
             params = dict(args.arguments)
             params.pop(next(iter(sig.parameters)))
-            return dispatch(store, call, params)
+            return dispatch(store, call.operation, params)
 
         call.mode = mode
         call.entity_write = entity_write
@@ -194,8 +192,9 @@ def operation(mode="read", *, command=None, entity_write=False):
             write=mode == "write",
             extension=command is not None,
         )
-        if not command:
-            OPERATIONS[call.command] = call
+        call.operation = call.operation.__class__(
+            **{**call.operation.__dict__, "handler": fn, "entity_write": entity_write}
+        )
         return call
 
     return register
@@ -512,18 +511,33 @@ class Factbase:
         return self._app
 
     def _operations(self, app):
-        operations = OPERATIONS.copy()
+        operations = {
+            value.operation.name: value.operation
+            for value in vars(type(self)).values()
+            if hasattr(value, "operation")
+        }
         for name, item in app.entries["command"].items():
-            require(name not in OPERATIONS, "reserved core command: " + name)
-            operations[name] = operation(
-                "write" if item.write else "read", command=name
-            )(item.fn)
+            require(name not in operations, "reserved core command: " + name)
+            wrapper = operation("write" if item.write else "read", command=name)(
+                item.fn
+            )
+            operations[name] = wrapper.operation
         return operations
 
     def call(self, command, **options):
         operations = self._operations(self.application)
         require(command in operations, "unknown command: " + command)
-        return operations[command](self, **options)
+        spec = operations[command]
+        if spec.mode == "local":
+            return spec.handler(self, **options)
+        store = Store(self.root, self.actor)
+        store.safe = self.safe
+        store.app = self.application
+        store.connector_registry = self.connector_registry
+        store.policy_hooks = self.policy_hooks
+        store.operations = operations
+        store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
+        return dispatch(store, spec, options)
 
     def encode(self, name, value):
         """Convert a native project value to a portable content envelope."""
@@ -871,19 +885,24 @@ class Factbase:
     @operation("local")
     def schema(self):
         """Describe Python operations and CLI parameters."""
+        operations = (
+            self.operations
+            if hasattr(self, "operations")
+            else self._operations(self.application)
+        )
         return {
             name: {
-                "description": fn.operation.description,
-                "mode": fn.operation.mode,
+                "description": spec.description,
+                "mode": spec.mode,
                 "parameters": {
                     key: {
                         **param,
                         **({"positional": False} if name == "plugin-register" else {}),
                     }
-                    for key, param in fn.operation.parameters.items()
+                    for key, param in spec.parameters.items()
                 },
             }
-            for name, fn in self.operations.items()
+            for name, spec in operations.items()
         }
 
     @operation("write", entity_write=True)
@@ -2007,3 +2026,13 @@ class Factbase:
     ):
         """Export the current snapshot as Turtle with an explicit loss report."""
         return rdf_export(self, namespace=namespace, include_body=include_body)
+
+
+def __getattr__(name):
+    if name == "OPERATIONS":
+        return {
+            value.operation.name: value.operation
+            for value in vars(Factbase).values()
+            if hasattr(value, "operation")
+        }
+    raise AttributeError(name)

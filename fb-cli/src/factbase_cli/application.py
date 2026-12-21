@@ -65,6 +65,8 @@ class OperationSpec:
     mode: str
     handler: Any
     write: bool = False
+    entity_write: bool = False
+    extension: bool = False
 
     @classmethod
     def from_handler(cls, name, handler, *, mode="read", write=False, extension=False):
@@ -88,6 +90,7 @@ class OperationSpec:
             mode,
             handler,
             write,
+            extension=extension,
         )
 
 

@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+
 from factbase_cli import (
     CommittedError,
     Content,

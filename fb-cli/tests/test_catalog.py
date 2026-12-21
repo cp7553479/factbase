@@ -5,6 +5,7 @@ import sys
 from unittest.mock import patch
 
 import pytest
+
 from factbase_cli import Factbase, catalog, navigation
 
 

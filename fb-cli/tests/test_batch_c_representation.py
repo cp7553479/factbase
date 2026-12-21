@@ -2,6 +2,7 @@ import base64
 import hashlib
 
 import pytest
+
 from factbase_cli import Factbase
 
 

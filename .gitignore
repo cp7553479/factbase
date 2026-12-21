@@ -12,3 +12,5 @@ dist/
 .claude/
 .factbase/
 .ruff_cache/
+# Local-only benchmark data and runners; never publish these artifacts.
+.benchmarks/

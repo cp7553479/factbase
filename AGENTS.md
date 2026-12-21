@@ -1,13 +1,13 @@
 # Factbase engineering architecture
 
-Factbase is an ontology knowledge system. It stores OKF-compatible Markdown and Python entities, indexes them in SQLite, supports dynamic Python providers and shared knowledge-base connectors, and exposes one application operation model to CLI, SDK, API, and MCP adapters. Hosted HTTP/MCP servers are outside this repository.
+Factbase is an ontology knowledge system. Every knowledge entity is a Node; Relations connect Nodes and References identify them as `factbase://ID#REV`. It stores OKF-compatible Markdown and Python entities, indexes them in SQLite, supports dynamic Python providers and shared knowledge-base connectors, and exposes one application operation model to CLI, SDK, API, and MCP adapters. Hosted HTTP/MCP servers are outside this repository. See `docs/architecture.md` (and `_CN.md`) for the layer map.
 
 ## Layers and dependencies
 
-- `entity.py`, `records.py`, `ontology.py`, and `graph.py` define normalized entities, relations, canonical semantic properties, bounded ontology vocabulary, and reasoning primitives.
+- `entity.py`, `records.py`, `ontology.py`, and `graph.py` define normalized Node/entity values, Relations/ObjectRefs, canonical semantic properties, bounded ontology vocabulary, and reasoning primitives.
 - `store.py` owns SQLite indexes, append-only revisions, snapshots, logs, and atomic file replacement.
 - `application.py`/`project.py` own operation dispatch, middleware, transaction checks, serialization, and read-back verification. Adapters translate transport input/output only; domain logic stays in the application layer.
-- `catalog.py`, `okf.py`, providers, connectors, search, navigation, and vector recall are application services over the core. Templates and views consume public snapshots and never execute code.
+- `catalog.py`, `okf.py`, providers, connectors, search, navigation, and vector recall are application services over the core. Observation/source/evidence are Node/Relation extensions, not separate persistence subsystems. Templates and views consume public snapshots and never execute code.
 
 Dependencies point inward: adapters → application → services → domain/storage. The core does not depend on Git, hosted services, or agent workflow decisions.
 

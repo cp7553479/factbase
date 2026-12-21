@@ -197,6 +197,8 @@ Use `--help` to confirm draft fields and apply payloads before automation.
 
 ## Python and architecture
 
+See the [architecture map](docs/architecture.md) · [中文](docs/architecture_CN.md) for the Node/Relation/Reference model and the deliberately limited layer boundaries.
+
 The import package is `factbase_cli`; CLI and SDK share `Project`. See [Python SDK](references/sdk.md). Core storage is SQLite under the project’s `.factbase/facts.sqlite`. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
 
 The core is headless: domain/application service, adapters, SQLite store, OKF providers, bounded views, and optional vector/Connector boundaries. Future adapters must reuse the same service and transaction semantics; they are not implemented here.

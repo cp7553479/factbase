@@ -90,7 +90,28 @@ $FB schema --json
 $FB --help
 ```
 
-### 2. Create entities and documents
+`schema --json` is the machine-readable contract. Use it, together with
+`$FB <operation> --help`, rather than copying an old flag list into scripts.
+The operations below are grouped by job; every operation in the CLI is named
+in one of these groups.
+
+### 2. Plugins and project resources
+
+```sh
+$FB plugin-list
+$FB plugin-register --path plugin.json
+$FB plugin-register --manifest '{"id":"local","kind":"reasoner","transport":"stdio"}'
+$FB plugin-remove local
+$FB resource sources/report.pdf
+$FB fetch resource-id --max-bytes 100000
+```
+
+Plugin commands validate and persist declarations; they do not install,
+launch, authenticate, or health-check a service. `resource` registers a
+project file and `fetch` returns hash-verified bytes. Check their help for
+the exact manifest and resource forms.
+
+### 3. Create entities, observations, and documents
 
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
@@ -98,11 +119,21 @@ $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
 $FB sync --directory notes
 $FB resource sources/report.pdf
 $FB import-text sources/notes.txt
+$FB capture PROVIDER_ENTITY --help
 ```
 
 An OKF directory may contain Markdown and Python metadata. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping. Scanning does not execute Python. Use `okf-import`, `okf-catalog`, and `okf-export` only after checking their help output.
 
-### 3. Search and read
+`capture` materializes one live provider result as a revisioned entity; it is
+not a silent refresh. `observe` and `derive-observation` are the explicit
+financial/derived-value flows:
+
+```sh
+$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
+$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
+```
+
+### 4. Search, inspect, and read
 
 ```sh
 $FB ls
@@ -118,7 +149,12 @@ $FB read '@rain#1' --field body --line 1 --count 20
 $FB fetch resource-id --max-bytes 100000
 ```
 
-### 4. Relations and evidence
+`describe` reports the definitions bound to a revision, `resolve` lists exact
+name/alias matches, and `vocabulary` reports active predicate and codec
+policies. `query` filters live nodes by exact fields; `find` adds business
+type, path, and outgoing-edge filters.
+
+### 5. Relations, evidence, and reasoning
 
 ```sh
 $FB relate edge1 observes rain station
@@ -128,9 +164,17 @@ $FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
 $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
 $FB infer rain --impact --budget 100
+$FB reason --budget 100 --json
+$FB unlink edge1
+$FB query --kind observation --where '{"value":"15"}'
 ```
 
-### 5. Formulas and validation
+`relate` and `link` create edges; `unlink` tombstones a manual edge. `infer`
+derives bounded inverse/symmetric/transitive links or impact traversal, while
+`reason` computes bounded RDFS/OWL-style entailments. `path` and `trace` are
+bounded graph traversals. Use `cite` for URLs or pinned object references.
+
+### 6. Formulas, rendering, and validation
 
 ```sh
 $FB eval '@rain.value * 2'
@@ -143,7 +187,7 @@ $FB check
 
 FEL is decimal arithmetic with object-field references and a small function set; it is not general-purpose code.
 
-### 6. Revisions, snapshots, and recovery
+### 7. Revisions, snapshots, indexing, and recovery
 
 ```sh
 $FB update rain 1 '{"value":"16"}' --reason correction
@@ -155,20 +199,16 @@ $FB read rain --as-of baseline
 $FB revert rain 1 --expected 2
 $FB delete rain --expected 2
 $FB recover rain
+$FB reindex
 ```
 
 Always use the latest revision as `expected`; on conflict, read again and decide explicitly.
 
-### 7. Dynamic observations
+`reindex` rebuilds the document-path index without changing revisions.
+`valid_time` on observations is distinct from revision/snapshot `--as-of`;
+these commands do not fetch or refresh external data.
 
-```sh
-$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
-$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
-```
-
-`valid_time` is distinct from revision/snapshot `--as-of`; these commands do not fetch or refresh external data.
-
-### 8. Read-only views and bounded external data
+### 8. Read-only views and Connector data
 
 ```sh
 $FB discover revenue --view summary --limit 20 --budget 500 --json
@@ -190,14 +230,31 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 
 Semantic search requires an embedding provider and returns candidates only. Factbase provides bounded RDFLib/OWL-RL and RDFS reasoning with explainable entailments; it does not provide full OWL-DL, full SHACL validation, or SPARQL execution. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
 
-### 10. Drafts and atomic application
+### 10. Drafts, atomic application, and presentation
 
 ```sh
 $FB draft observation
 $FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
+$FB present --help
+$FB pdf --help
 ```
 
 Use `--help` to confirm draft fields and apply payloads before automation.
+
+`present` renders a bounded snapshot projection from output/context templates.
+`pdf` inspects PDF pages or reviews mapped claims before digest approval.
+For Open Knowledge Format (OKF) bundles:
+
+```sh
+$FB okf-catalog bundle/
+$FB okf-import bundle/
+$FB okf-export bundle/ --help
+```
+
+These commands inspect/import/export OKF metadata and source nodes; they do
+not execute Python metadata. `grep`, `glob`, `ls`, and `tree` are bounded
+virtual-file browsing tools, while `edit` performs one unique literal
+replacement in a text field or Markdown body.
 
 ## Python and architecture
 

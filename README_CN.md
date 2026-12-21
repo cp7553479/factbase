@@ -81,7 +81,26 @@ $FB schema --json
 $FB --help
 ```
 
-### 2. 创建实体、Markdown 与文件
+`schema --json` 是机器可读的契约。脚本应结合 `$FB <操作> --help`
+使用它，而不要复制可能过期的完整参数表。下面按任务分组，覆盖 CLI
+中的全部操作。
+
+### 2. 插件与项目资源
+
+```sh
+$FB plugin-list
+$FB plugin-register --path plugin.json
+$FB plugin-register --manifest '{"id":"local","kind":"reasoner","transport":"stdio"}'
+$FB plugin-remove local
+$FB resource sources/report.pdf
+$FB fetch resource-id --max-bytes 100000
+```
+
+插件命令只校验并持久化声明，不安装、启动、认证或健康检查服务。
+`resource` 登记项目文件，`fetch` 返回经过 hash 校验的字节；清单和资源
+的具体形式以 help 为准。
+
+### 3. 创建实体、Observation 与文档
 
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
@@ -89,11 +108,20 @@ $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
 $FB sync --directory notes
 $FB resource sources/report.pdf
 $FB import-text sources/notes.txt
+$FB capture PROVIDER_ENTITY --help
 ```
 
 OKF 目录可同时放 `.md` 和 `.py`。Markdown 必须有 YAML `type`；Python 必须有字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据。扫描不执行 Python。`okf-import`、`okf-catalog`、`okf-export` 的字段先查 help。
 
-### 3. 搜索与读取
+`capture` 将一次 provider 结果物化为带 revision 的实体，不是静默刷新。
+`observe` 与 `derive-observation` 是显式的财务值/派生值流程：
+
+```sh
+$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
+$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
+```
+
+### 4. 搜索、检查与读取
 
 ```sh
 $FB ls
@@ -109,7 +137,11 @@ $FB read '@rain#1' --field body --line 1 --count 20
 $FB fetch resource-id --max-bytes 100000
 ```
 
-### 4. 关系与证据
+`describe` 报告 revision 绑定的类型定义，`resolve` 列出精确名称/别名匹配，
+`vocabulary` 报告当前 predicate 和 codec 策略。`query` 按精确字段过滤存活节点；
+`find` 还支持业务类型、路径和出边条件。
+
+### 5. 关系、证据与推理
 
 ```sh
 $FB relate edge1 observes rain station
@@ -119,9 +151,16 @@ $FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
 $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
 $FB infer rain --impact --budget 100
+$FB reason --budget 100 --json
+$FB unlink edge1
+$FB query --kind observation --where '{"value":"15"}'
 ```
 
-### 5. 公式与检查
+`relate`/`link` 创建边，`unlink` 将手工边写成 tombstone。`infer` 做有界的
+逆向/对称/传递推导或影响遍历；`reason` 计算有界 RDFS/OWL 风格蕴含。
+`path` 与 `trace` 是有预算的图遍历；URL 或固定对象引用用 `cite`。
+
+### 6. 公式、渲染与检查
 
 ```sh
 $FB eval '@rain.value * 2'
@@ -134,7 +173,7 @@ $FB check
 
 FEL 是十进制算术和对象字段引用组成的受限语言，不是通用代码执行器。
 
-### 6. 版本、快照与恢复
+### 7. 版本、快照、索引与恢复
 
 ```sh
 $FB update rain 1 '{"value":"16"}' --reason correction
@@ -146,20 +185,15 @@ $FB read rain --as-of baseline
 $FB revert rain 1 --expected 2
 $FB delete rain --expected 2
 $FB recover rain
+$FB reindex
 ```
 
 `expected` 应使用最近读到的 revision；冲突时重新读取并明确决定，不要强行覆盖。
 
-### 7. 动态 Observation
+`reindex` 重建文档路径索引，不改变 revision。Observation 的 `valid_time`
+与 revision/snapshot 的 `--as-of` 不同；这些命令不会联网刷新外部数据。
 
-```sh
-$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
-$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
-```
-
-`valid_time` 与 revision/snapshot 的 `--as-of` 不同；这些命令不会联网刷新外部数据。
-
-### 8. 视图与 Connector
+### 8. 只读视图与 Connector
 
 ```sh
 $FB discover revenue --view summary --limit 20 --budget 500 --json
@@ -181,14 +215,29 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 
 向量搜索需要 embedding provider，只返回候选。Factbase 提供带可解释蕴含结果的有界 RDFLib/OWL-RL 与 RDFS 推理，不提供完整 OWL-DL、完整 SHACL 验证或 SPARQL 执行。RDF 导出是带 `losses` 的有限 Turtle；更广泛的标准处理交给外部工具。
 
-### 10. 草稿与原子应用
+### 10. 草稿、原子应用与呈现
 
 ```sh
 $FB draft observation
 $FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
+$FB present --help
+$FB pdf --help
 ```
 
 自动化前先用 help 核对 draft 字段和 apply payload。
+
+`present` 根据 output/context 模板呈现有界快照投影；`pdf` 检查 PDF 页或在
+批准 digest 前复核映射 claim。OKF bundle 可这样操作：
+
+```sh
+$FB okf-catalog bundle/
+$FB okf-import bundle/
+$FB okf-export bundle/ --help
+```
+
+这些命令检查、导入或导出 OKF 元数据和源节点，不执行 Python 元数据。
+`grep`、`glob`、`ls`、`tree` 是有界的虚拟文件浏览工具；`edit` 只在文本字段
+或 Markdown 正文中替换一个唯一字面量。
 
 ## Python、扩展与验证
 

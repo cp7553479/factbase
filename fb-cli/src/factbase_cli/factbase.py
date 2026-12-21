@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from . import catalog, documents, navigation, okf, ontology, templates
-from .application import CommittedError, load, parameter_type
+from .application import CommittedError, OperationSpec, load
 from .contracts import (
     ConnectorRegistry,
     OperationContext,
@@ -187,6 +187,13 @@ def operation(mode="read", *, command=None, entity_write=False):
         call.entity_write = entity_write
         call.extension = command is not None
         call.command = command or fn.__name__.replace("_", "-")
+        call.operation = OperationSpec.from_handler(
+            call.command,
+            fn,
+            mode=mode,
+            write=mode == "write",
+            extension=command is not None,
+        )
         if not command:
             OPERATIONS[call.command] = call
         return call
@@ -866,24 +873,14 @@ class Factbase:
         """Describe Python operations and CLI parameters."""
         return {
             name: {
-                "description": fn.__doc__,
-                "mode": fn.mode,
+                "description": fn.operation.description,
+                "mode": fn.operation.mode,
                 "parameters": {
-                    p.name: {
-                        "type": parameter_type(p.annotation).__name__,
-                        "required": p.default is inspect.Parameter.empty,
-                        "positional": (
-                            not fn.extension
-                            and name != "plugin-register"
-                            and p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
-                        ),
-                        "default": None
-                        if p.default is inspect.Parameter.empty
-                        else p.default,
+                    key: {
+                        **param,
+                        **({"positional": False} if name == "plugin-register" else {}),
                     }
-                    for p in list(
-                        inspect.signature(fn, eval_str=True).parameters.values()
-                    )[1:]
+                    for key, param in fn.operation.parameters.items()
                 },
             }
             for name, fn in self.operations.items()

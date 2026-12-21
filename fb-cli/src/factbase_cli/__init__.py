@@ -3,6 +3,7 @@
 from .application import (
     Application,
     CommittedError,
+    OperationSpec,
     Registry,
     fingerprint,
     trust,
@@ -25,6 +26,7 @@ __all__ = [
     "KnowledgeObject",
     "KnowledgeResult",
     "ObjectRef",
+    "OperationSpec",
     "Projection",
     "Quantity",
     "Registry",

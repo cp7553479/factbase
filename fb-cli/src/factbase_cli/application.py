@@ -50,6 +50,47 @@ class Component:
     write: bool = False
 
 
+@dataclass(frozen=True)
+class OperationSpec:
+    """Canonical description of an executable application operation.
+
+    Adapters should consume this description rather than infer a second
+    contract from the handler.  Subclasses may add presentation metadata while
+    retaining the registry and dispatch semantics.
+    """
+
+    name: str
+    description: str | None
+    parameters: dict[str, dict[str, Any]]
+    mode: str
+    handler: Any
+    write: bool = False
+
+    @classmethod
+    def from_handler(cls, name, handler, *, mode="read", write=False, extension=False):
+        params = list(inspect.signature(handler, eval_str=True).parameters.values())
+        params = params[1:]
+        return cls(
+            name,
+            inspect.getdoc(handler),
+            {
+                p.name: {
+                    "type": parameter_type(p.annotation).__name__,
+                    "required": p.default is inspect.Parameter.empty,
+                    "positional": not extension
+                    and p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                    "default": None
+                    if p.default is inspect.Parameter.empty
+                    else p.default,
+                }
+                for p in params
+            },
+            mode,
+            handler,
+            write,
+        )
+
+
 class Registry:
     def __init__(self):
         self.entries = {kind: {} for kind in KINDS}

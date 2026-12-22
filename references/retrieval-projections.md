@@ -2,14 +2,15 @@
 
 This reference covers implemented candidate retrieval and read-only projections. Retrieval is not a second fact layer.
 
-## Unified retrieval
+## Entity and full-text retrieval
 
-- `search` is the shared candidate entry point across database records, registered documents, dynamic Python knowledge, and optional semantic recall.
-- `query` filters live nodes by exact field matches; it is not full-text or vector search.
-- Both return bounded results and preserve `limit`, `offset`, page size, sorting, and diagnostics such as `truncated`, `missing`, and `unindexed`.
-- `SearchHit` is the common compact envelope. It identifies the object/reference, source kind, short fields, and optional score metadata. Use `read` or `fetch` for bodies and deep evidence.
+- `search` is entity retrieval. It matches Node names, types, structured content, Properties, Relation predicates/endpoints, bounded graph paths, and optional semantic representations. It never searches raw Markdown, PDF, or code bodies.
+- `full_text_search` is the independent FTS operation for Markdown, PDF, and code representations. Its hits use `source_kind=document_chunk`, while entity hits use `source_kind=entity`.
+- `read` retrieves complete entity content or a file representation. Evidence validation happens during explicit reads and inspection, never during search.
+- `query` filters live nodes by exact field matches. Both retrieval operations preserve bounded pagination and diagnostics.
+- `SearchHit` identifies the object/reference, source kind, short fields, and optional score metadata.
 
-`scope` selects `all`, `database`, `document`, `python`, or `semantic`. Ordinary search must remain usable when an optional source is unavailable. Search hits, connector rows, formula results, and entailments must retain their status and must not be presented as authored facts.
+`search` accepts `scope=all`, `entity`, `python`, or `semantic`. `full_text_search` has no document scope on entity search. Optional semantic recall never blocks entity retrieval.
 
 ## Catalog and indexes
 

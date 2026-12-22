@@ -50,7 +50,7 @@ def test_file_loop(kb):
     path = kb.root / "notes/b.md"
     path.write_text(path.read_text().replace("量 16", "量 98"))
     kb.sync()
-    assert kb.full_text_search("量 16")["total"] == 1 and kb.full_text_search("量 98")["total"] == 1
+    assert kb.full_text_search("量 16")["total"] == 0 and kb.full_text_search("量 98")["total"] == 1
 
 
 def test_topics_and_structured_search(kb):

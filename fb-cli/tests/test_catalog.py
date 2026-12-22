@@ -36,7 +36,7 @@ def test_missing_optional_index(kb, old, new):
     swap(old, new)
     for term in ("雨", "降雨量"):
         result = kb.full_text_search(term)
-        assert result["index"] == "structured" and result["total"] == 0
+        assert result["index"] == "scan" and result["total"] == 1
     kb.snapshot("before")
     kb.edit("entry", "降雨量", "晴天数", 1)
     kb.put("Record", "note", {"value": "observation"}, id="note1")

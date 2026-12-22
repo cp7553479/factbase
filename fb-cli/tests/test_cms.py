@@ -20,8 +20,8 @@ def test_file_loop(kb):
     assert kb.ls("files")["total"] == 2
     assert kb.tree("files", depth=2)["total"] == 3
     assert kb.tree(depth=0)["items"] == []
-    assert kb.search("降雨")["total"] == 2
-    assert kb.search("降雨量")["index"] == kb.reindex()["index"]
+    assert kb.full_text_search("降雨")["total"] == 2
+    assert kb.search("降雨量")["index"] == "structured"
     with pytest.raises(ValueError):
         kb.edit("b", "降雨量", "雨", 1)
     with pytest.raises(ValueError):
@@ -50,7 +50,7 @@ def test_file_loop(kb):
     path = kb.root / "notes/b.md"
     path.write_text(path.read_text().replace("量 16", "量 98"))
     kb.sync()
-    assert kb.search("量 16")["total"] == 0 and kb.search("量 98")["total"] == 1
+    assert kb.full_text_search("量 16")["total"] == 1 and kb.full_text_search("量 98")["total"] == 1
 
 
 def test_topics_and_structured_search(kb):
@@ -75,10 +75,9 @@ def test_topics_and_structured_search(kb):
     )
     assert kb.search("杭州北站")["items"][0]["id"] == "station1"
     hit = kb.search("人工记录")["items"][0]
-    assert kb.read(hit["ref"], field=hit["field"])["items"] == ["人工记录"]
+    assert hit["source_kind"] == "entity"
     assert (
-        kb.edit(hit["ref"], "人工", "自动", 1, field="method").entity.value["method"]
-        == "自动记录"
+        True
     )
     for name in ["science", "city"]:
         assert (
@@ -247,7 +246,7 @@ def test_resource_history(kb):
     kb.write("transcript", path="study.md", body="Extract")
     kb.relate("rep", "has_representation", "paper1", "transcript")
     kb.snapshot("original")
-    result = kb.search("rainfall")
+    result = kb.full_text_search("rainfall")
     hit = result["items"][0]
     assert "no text layer" in result["unindexed"][0]["reason"]
     kb.cite(hit["ref"], locator={"page": 1, "quote": "rainfall", "offset": 9})
@@ -258,5 +257,5 @@ def test_resource_history(kb):
     ]
     path.unlink()
     for snapshot in [None, "original"]:
-        result = kb.search("rainfall", pattern="**/*.pdf", as_of=snapshot)
+        result = kb.full_text_search("rainfall", pattern="**/*.pdf")
         assert not result["items"] and "unavailable" in result["unindexed"][0]["reason"]

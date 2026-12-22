@@ -171,3 +171,5 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 - `okf-import` — Register OKF bundle contents as versioned source nodes.
 - `okf-export` — Reproduce an imported bundle or publish current nodes as OKF.
 - `rdf-export` — Export a bounded Turtle representation for external RDF processing.
+
+- `full-text-search` searches Markdown, PDF, and code representations. `search` is entity and graph-aware retrieval.

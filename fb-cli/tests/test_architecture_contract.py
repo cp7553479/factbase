@@ -6,6 +6,7 @@ from factbase_cli.factbase import Factbase
 
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {
+    "full-text-search",
     "capture",
     "put",
     "observe",

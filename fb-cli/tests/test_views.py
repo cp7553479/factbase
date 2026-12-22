@@ -47,7 +47,7 @@ def test_discover_filters_and_does_not_leak_body(project):
     assert [item["id"] for item in result["items"]] == ["a", "b"]
     assert all("body" not in item and "secret" not in item for item in result["items"])
     assert "PRIVATE LONG BODY" not in str(project.discover()["items"])
-    assert project.search("PRIVATE LONG BODY")["items"]
+    assert not project.search("PRIVATE LONG BODY")["items"]
     assert project.read("long").entity.id == "long"
 
 

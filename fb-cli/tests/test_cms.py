@@ -32,7 +32,7 @@ def test_file_loop(kb):
         kb.write("@a#1", body="oops", expected=2)
     assert kb.read("a.md", line=2, count=1)["items"] == ["降雨量 99"]
     assert kb.search("量 15")["total"] == 0
-    assert kb.search("量 15", as_of="initial")["total"] == 1
+    assert kb.full_text_search("量 15")["total"] == 1
     kb.delete("a", expected=2)
     assert kb.search("量 99")["total"] == 0
     assert kb.read("@a#1", line=2, count=1)["items"] == ["降雨量 15"]

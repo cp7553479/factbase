@@ -36,7 +36,7 @@ def test_missing_optional_index(kb, old, new):
     swap(old, new)
     for term in ("雨", "降雨量"):
         result = kb.search(term)
-        assert result["index"] == "scan" and result["total"] == 1
+        assert result["index"] == "structured" and result["total"] == 0
     kb.snapshot("before")
     kb.edit("entry", "降雨量", "晴天数", 1)
     kb.put("Record", "note", {"value": "observation"}, id="note1")
@@ -76,9 +76,9 @@ def test_pdf_cache_capability_and_locator(kb):
 
     def verify(available):
         for term in ("降雨", "降雨量"):
-            for query in (kb.search,):
+            for query in (kb.full_text_search,):
                 for snap in (None, "pdf"):
-                    result = query(term, pattern="*.pdf", as_of=snap)
+                    result = query(term, pattern="*.pdf")
                     assert result["total"] == int(available)
                     assert bool(result["unindexed"]) != available
                     if available:

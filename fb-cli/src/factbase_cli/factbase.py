@@ -39,9 +39,31 @@ from .plugins import load_registry, manifest_from_path, save_registry, validate_
 from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
-from .semantic import SQLiteVectorIndex, require_provider
+from .semantic import EmbeddingUnavailable, SQLiteVectorIndex
 from .store import ID, Store, content, markdown
 from .views import KnowledgeResult, knowledge, project, revision_summary, summary
+
+
+OPERATION_THEMES = {
+    "knowledge_write_revision": {"put", "write", "update", "edit", "delete", "recover", "revert", "apply", "observe", "derive-observation", "capture", "import-text", "sync"},
+    "read_audit": {"read", "resolve", "describe", "history", "diff", "snapshot", "check", "validate", "render", "present"},
+    "search_structured_query": {"search", "query", "discover", "view-schema", "view-query"},
+    "relations_evidence": {"link", "unlink", "relate", "cite", "path", "trace", "infer"},
+    "formula_reasoning": {"eval", "reason"},
+    "ontology_schema": {"vocabulary", "type-define", "type-describe", "type-list", "property-define", "property-describe", "property-list", "relation-define", "relation-describe", "relation-list"},
+    "resources_exports": {"resource", "fetch", "ls", "tree", "glob", "pdf", "reindex", "rdf-export", "okf-catalog", "okf-import", "okf-export"},
+    "plugins_connectors": {"plugin-list", "plugin-register", "plugin-remove", "connector-describe", "connector-query"},
+    "project_contract": {"init", "schema"},
+}
+
+
+def operation_theme(name):
+    for theme, names in OPERATION_THEMES.items():
+        if name in names:
+            return theme
+    # Third-party application commands are intentionally outside the curated
+    # core map but must remain schema-compatible and discoverable.
+    return "extension"
 
 
 def invoke(store, spec, params):
@@ -509,9 +531,14 @@ class Factbase:
             )
         self.policy_hooks = policy_hooks or PolicyHooks()
         self.embedding_provider = embedding_provider
+        self._python_current_cache = {}
         self.semantic_index = SQLiteVectorIndex(
             self.root / ".factbase" / "semantic.sqlite"
         )
+        Store._semantic_bindings = getattr(Store, "_semantic_bindings", {})
+        Store._semantic_bindings[str(self.root)] = (self.embedding_provider, self.semantic_index)
+        # Operation Store instances are created per call; retain optional
+        # retrieval adapters on the facade for dispatch to bind.
 
     @property
     def application(self):
@@ -543,6 +570,8 @@ class Factbase:
         store.app = self.application
         store.connector_registry = self.connector_registry
         store.policy_hooks = self.policy_hooks
+        store.embedding_provider = self.embedding_provider
+        store.semantic_index = self.semantic_index
         store.operations = operations
         store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
         return dispatch(store, spec, options)
@@ -909,6 +938,7 @@ class Factbase:
             name: {
                 "description": spec.description,
                 "mode": spec.mode,
+                "theme": operation_theme(name),
                 "parameters": {
                     key: {
                         **param,
@@ -1640,57 +1670,165 @@ class Factbase:
         offset: int = 0,
         limit: int = 50,
         as_of: str | None = None,
-    ):
-        """Rank literal or fuzzy matches by name, ID, path and content, one hit per object."""
-        return catalog.query(
-            self,
-            "search",
-            phrase=phrase,
-            pattern=pattern,
-            fuzzy=fuzzy,
-            offset=offset,
-            limit=limit,
-        )
-
-    @operation()
-    def semantic_search(
-        self,
-        phrase: str,
-        *,
-        limit: int = 10,
-        budget: int = 100,
+        page_size: int | None = None,
         type: str | None = None,
-        as_of: str | None = None,
+        source_kind: str | None = None,
+        path: str | None = None,
+        sort: str = "relevance",
+        scope: str = "all",
     ):
-        """Optional vector candidate recall; requires an embedding provider."""
-        provider = require_provider(self.embedding_provider)
-        return self.semantic_index.search(
-            provider.embed([phrase])[0], limit=limit, budget=budget, type=type
+        """Search database/documents, then confirm Python candidates live."""
+        if page_size is not None:
+            require(limit == 50 or limit == page_size, "conflicting limit and page_size")
+            limit = page_size
+        require(sort in {"relevance", "ref", "name"}, "invalid search sort")
+        require(source_kind in {None, "database", "document", "python", "semantic"}, "invalid source_kind")
+        require(scope in {"all", "database", "document", "python", "semantic"}, "invalid search scope")
+        require(not (source_kind and scope != "all" and source_kind != scope), "conflicting source_kind and scope")
+        source_kind = source_kind or (None if scope == "all" else scope)
+        require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
+        result = catalog.query(
+            self, "search", phrase=phrase, pattern=pattern, fuzzy=fuzzy,
+            offset=(offset if sort == "relevance" else 0),
+            limit=(limit if sort == "relevance" else 1000),
+            type=type, source_kind=source_kind, path=path,
         )
+        from .catalog import identity, make_hit
+        for row in active(self):
+            parsed = row["data"].get("parsed", {})
+            if parsed.get("kind") != "python":
+                continue
+            if source_kind not in (None, "python"):
+                continue
+            metadata = parsed.get("meta", {})
+            if type is not None and metadata.get("type") != type:
+                continue
+            if path is not None and row["path"] != path:
+                continue
+            try:
+                value = okf.read_python(str(self.asset(row["path"])), parsed.get("meta", {}))
+            except (OSError, RuntimeError, TimeoutError, ValueError):
+                self._python_current_cache.pop(row["id"], None)
+                continue
+            self._python_current_cache[row["id"]] = value
+            text = json.dumps(value, ensure_ascii=False, default=str)
+            start = text.casefold().find(phrase.casefold())
+            if start >= 0:
+                result["items"].append(
+                    make_hit(
+                        identity(row),
+                        source_kind="python",
+                        snippet=text[max(0, start - 60) : start + len(phrase) + 140],
+                        locator=f"{row['path']}#provider",
+                        match_start=start,
+                        match_end=start + len(phrase),
+                        refreshed_at=datetime.now(UTC).isoformat(),
+                        payload=value,
+                    )
+                )
+        provider = getattr(self, "embedding_provider", None)
+        semantic_index = getattr(self, "semantic_index", None)
+        if provider is None or semantic_index is None:
+            provider, semantic_index = getattr(Store, "_semantic_bindings", {}).get(
+                str(self.root), (provider, semantic_index)
+            )
+        if source_kind in (None, "semantic") and provider is not None and semantic_index is not None:
+            try:
+                vector_hits = semantic_index.search(
+                    provider.embed([phrase])[0],
+                    limit=limit if sort == "relevance" else 1000,
+                    budget=max(100, limit),
+                    type=type,
+                )
+            except (EmbeddingUnavailable, OSError, RuntimeError, TimeoutError, ValueError, TypeError):
+                vector_hits = []
+            existing = {item.get("resource_ref") or item.get("ref") for item in result["items"]}
+            for hit in vector_hits:
+                ref = hit.get("ref", "")
+                identity_ref = ref.removeprefix("factbase://")
+                item_id, _, rev_text = identity_ref.partition("#")
+                try:
+                    rev = int(rev_text)
+                except ValueError:
+                    rev = 0
+                item = make_hit(
+                    {"id": item_id, "rev": rev, "name": hit.get("name") or item_id,
+                     "type": type or "semantic", "ref": "@" + identity_ref,
+                     "resource_ref": ref, "path": "", "virtual": "/semantic/" + item_id},
+                    source_kind="semantic", snippet=hit.get("match") or hit.get("summary"),
+                    score=hit.get("score"), semantic_score=hit.get("score"),
+                    model=hit.get("model"), version=hit.get("version"),
+                )
+                key = item.get("resource_ref") or item.get("ref")
+                if key not in existing:
+                    result["items"].append(item)
+                    existing.add(key)
+        items = result["items"]
+        if sort == "relevance":
+            items.sort(key=lambda item: (-item.get("score", 0), item.get("path", ""), item.get("id", "")))
+        elif sort == "ref":
+            items.sort(key=lambda item: (item.get("ref", ""), item.get("id", "")))
+        else:
+            items.sort(key=lambda item: (item.get("name", ""), item.get("id", "")))
+        total = len(items)
+        result["items"] = items if sort == "relevance" else items[offset : offset + limit]
+        result["offset"] = offset
+        result["limit"] = limit
+        result["page_size"] = limit
+        result["total"] = total
+        result["truncated"] = total > offset + limit
+        result["next_offset"] = offset + limit if result["truncated"] else None
+        return result
+
+    @operation("write")
+    def type_define(self, name: str, *, id: str | None = None, properties: dict | None = None):
+        key = id or name
+        return save(self, key, {"kind": "TypeDefinition", "title": name, "type": "TypeDefinition", "properties": properties or {}}, None, None, 0)
 
     @operation()
-    def grep(
-        self,
-        phrase: str,
-        *,
-        pattern: str = "**",
-        regex: bool = False,
-        context: int = 0,
-        offset: int = 0,
-        limit: int = 50,
-        as_of: str | None = None,
-    ):
-        """Match literal lines or bounded regex with up to 20 context lines."""
-        return catalog.query(
-            self,
-            "grep",
-            phrase=phrase,
-            pattern=pattern,
-            regex=regex,
-            context=context,
-            offset=offset,
-            limit=limit,
-        )
+    def type_list(self):
+        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "TypeDefinition"]
+
+    @operation()
+    def type_describe(self, id: str):
+        return next((r for r in active(self) if r["id"] == id), None)
+
+    @operation("write")
+    def property_define(self, name: str, *, domain: str | None = None, value_type: str | None = None, required: bool = False, multiple: bool = False, id: str | None = None):
+        key = id or name
+        data = {"kind": "PropertyDefinition", "title": name, "type": "PropertyDefinition", "domain": domain, "value_type": value_type, "required": required, "multiple": multiple}
+        return save(self, key, data, None, None, 0)
+
+    @operation()
+    def property_list(self):
+        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "PropertyDefinition"]
+
+    @operation()
+    def property_describe(self, id: str):
+        return next((r for r in active(self) if r["id"] == id), None)
+
+    @operation("write")
+    def relation_define(self, name: str, *, domain: str | None = None, range: str | None = None, id: str | None = None):
+        key = id or name
+        return save(self, key, {"kind": "RelationDefinition", "title": name, "type": "RelationDefinition", "domain": domain, "range": range}, None, None, 0)
+
+    @operation()
+    def relation_list(self):
+        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "RelationDefinition"]
+
+    @operation()
+    def relation_describe(self, id: str):
+        return next((r for r in active(self) if r["id"] == id), None)
+
+    @operation()
+    def validate(self, id: str, *, kind: str | None = None):
+        errors = []
+        row = next((r for r in active(self) if r["id"] == id), None)
+        if row is None:
+            errors.append({"field": "id", "message": "unknown object"})
+        elif kind and row["data"].get("kind") != kind:
+            errors.append({"field": "kind", "message": "unexpected kind"})
+        return {"valid": not errors, "errors": errors}
 
     @operation()
     def glob(
@@ -1703,32 +1841,6 @@ class Factbase:
     ):
         """Match registered paths; ** spans zero or more directories."""
         return catalog.query(self, "glob", pattern=pattern, offset=offset, limit=limit)
-
-    @operation()
-    def find(
-        self,
-        *,
-        kind: str | None = None,
-        where: dict | None = None,
-        relation: str | None = None,
-        target: str | None = None,
-        pattern: str = "**",
-        offset: int = 0,
-        limit: int = 50,
-        as_of: str | None = None,
-    ):
-        """Filter by business type, exact fields, path and outgoing predicate/target."""
-        return catalog.query(
-            self,
-            "find",
-            kind=kind,
-            where=where,
-            relation=relation,
-            target=target,
-            pattern=pattern,
-            offset=offset,
-            limit=limit,
-        )
 
     @operation()
     def ls(

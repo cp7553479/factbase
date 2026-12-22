@@ -9,6 +9,19 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 - `Store` owns persistence; a revision is an immutable historical record of a Node or Relation. `Provider` supplies live or captured representations, `Connector` exposes bounded read-only projections, `Index` is a rebuildable search/cache projection, and `Reasoner` derives bounded explainable entailments.
 - `Plugin Manifest` is a validated declarative service declaration; `Plugin Registry` is the repository-local declaration store. Plugin kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. Registration does not install packages, authenticate, launch, or health-check services.
 
+## Product design philosophy
+
+Factbase is a local-first, document-oriented ontology knowledge-base system. Its ontology layer is intentionally lightweight: the current implementation provides `type`, `property`, and `relation` definitions with bounded validation and constraints, not a complete OWL/SHACL/SPARQL stack.
+
+Factbase follows one compact mental model: **write knowledge → read knowledge → search knowledge**. The three actions are different views of one revisioned knowledge layer, not separate products or truth systems.
+
+- **Knowledge modeling** gives the layer its shape: `Node`, `Relation`, `Property`, `Type`, evidence, and `Revision` make knowledge identifiable, connected, inspectable, and historically traceable. Keep the ontology light; use existing primitives and provenance rather than adding parallel schemas.
+- **Deep-dive knowledge mining** starts with search candidates and proceeds through explicit reads, evidence/locator inspection, relation expansion, and bounded validation before forming traceable knowledge. Search discovers; reads and evidence establish what can be understood or written. Candidates, projections, and entailments are not authored facts by themselves.
+- **Self-evolution** means revising knowledge when new evidence arrives: preserve history, adjust `confidence` where appropriate, and update models or relations through explicit revisions. It does not mean autonomous truth-making or unsupervised self-rewriting.
+- **Dynamic knowledge entities** let a trusted Python `Provider` refresh the current result on each call. A live result is a dynamic representation, not a persisted fact; only explicit capture/write creates a revisioned Factbase record. Historical reads must remain pinned and must not refresh the provider.
+
+These layers reinforce one another: modeling defines what can be stored, deep dives turn bounded discovery into inspectable understanding, revisions make change accountable, and providers extend the current view without erasing the boundary between live results and durable facts.
+
 ## Semantic model and ownership
 
 - Treat `Node`, `Relation`, and `ObjectRef` as the shared semantic primitives. In the current Python implementation, `store.Node`/`store.Revision` are persistence envelopes, `Entity` and `Relation` are domain values, `KnowledgeObject` is the protocol, and `ObjectRef` is the endpoint reference. Do not introduce a parallel object or identity model.
@@ -24,7 +37,8 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 - Preserve the dependency direction: adapters (CLI, SDK, API, MCP) translate input/output and share application semantics; they must not duplicate domain logic or transaction rules. Hosted HTTP/MCP services remain host responsibilities and must reuse the application service when added.
 - Keep one authoritative fact layer. External databases and resources enter through bounded providers/connectors or explicit representations; indexes, exports, caches, and integrations reuse Store identity and revisions rather than creating a second source of facts.
 - Use `Intent → optional Plan → Operation → Result` when adding or exposing capabilities. Plans are optional; operations are the executable application contract and results must remain serializable and consistent across adapters. The canonical `OperationSpec` is produced by the existing decorator/registry path and is the sole source for name, description, parameters, mode, and handler metadata consumed by Factbase schema and CLI. Its description is concise Agent-facing guidance: what problem the operation solves, when to choose it, and the important input/output contract; do not turn every description into a tutorial. Future extensions reuse these operation and transaction semantics.
-- Keep retrieval and reasoning separate. Exact/fuzzy search, `find`/`query`, navigation, and vector recall retrieve bounded candidates or projections. Graph traversal and bounded RDF/RDFS/OWL-style reasoning may derive explainable entailments; search results and entailments never replace canonical Nodes or write facts implicitly. Full OWL-DL, enterprise data-platform concerns, SHACL, PROV runtime, SPARQL, federation, permissions, automatic unit conversion, and conflict arbitration remain outside the core.
+- Keep retrieval and reasoning separate. Exact/fuzzy `search`, `query`, navigation, and vector recall retrieve bounded candidates or projections. Graph traversal and bounded RDF/RDFS/OWL-style reasoning may derive explainable entailments; search results and entailments never replace canonical Nodes or write facts implicitly. Full OWL-DL, enterprise data-platform concerns, SHACL, PROV runtime, SPARQL, federation, permissions, automatic unit conversion, and conflict arbitration remain outside the core.
+- Unified `search` enables database, registered documents, dynamic Python knowledge, and optional vector recall by default. Vector recall participates only when both provider and index are available, returns `SearchHit` with `source_kind=semantic` and score metadata, and must never block ordinary search. `scope` provides a small source selection (`all`, `database`, `document`, `python`, `semantic`) while preserving `source_kind` compatibility.
 
 ## Result and safety conventions
 
@@ -39,4 +53,6 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 
 ## Change discipline
 
+- `docs/` 只存放用户手册、开发手册和使用案例。API 参考、CLI 指南、架构说明、长期有效的比较文章和案例研究属于这三类。
+- 任务结果、临时评估、审计过程、worker 状态、验证流水和交付报告不得写入 `docs/`；删除或迁移后同步 README 索引与链接。
 - 代码变更后检查受影响文档；需要同步就同步；确认无需同步再完成提交。

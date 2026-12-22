@@ -11,6 +11,33 @@ from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
+class SearchHit:
+    """Small, JSON-ready search result shared by document and catalog search."""
+
+    id: str
+    rev: int
+    name: str
+    type: str
+    ref: str
+    resource_ref: str
+    path: str
+    virtual: str
+    source_kind: str | None = None
+    snippet: str | None = None
+    locator: str | None = None
+    match_start: int | None = None
+    match_end: int | None = None
+    refreshed_at: str | None = None
+    extras: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        result = asdict(self)
+        result.pop("extras", None)
+        result.update(self.extras)
+        return result
+
+
+@dataclass(frozen=True)
 class ConnectorManifest:
     name: str
     version: str = "1"

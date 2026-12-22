@@ -3,9 +3,29 @@ import json
 import sys
 
 from .application import CommittedError, fingerprint, trust, untrust
-from .factbase import Factbase
+from .factbase import Factbase, OPERATION_THEMES
 from .records import dump
 from .views import KnowledgeResult, Projection, Renderer, describe, summary
+
+
+def _operation_help(spec):
+    """Build one concise help block from the canonical operation schema."""
+    lines = [spec["description"] or "No description provided."]
+    params = spec.get("parameters", {})
+    if params:
+        lines += ["", "Inputs:"]
+        for key, param in params.items():
+            state = "required" if param["required"] else f"default={param['default']!r}"
+            lines.append(f"  {key} ({param['type']}, {state})")
+    lines += [
+        "",
+        "Returns:",
+        f"  Serializable result for the {spec['mode']} operation (use --json for JSON).",
+        "",
+        "Typical errors:",
+        "  Invalid arguments or application validation failures are reported as JSON on stderr.",
+    ]
+    return "\n".join(lines)
 
 
 def main():
@@ -43,7 +63,10 @@ def run():
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
-        epilog="Instance controls: fingerprint, trust DIGEST, untrust",
+        epilog="\n".join(
+            ["Instance controls: fingerprint, trust DIGEST, untrust", "", "Operation themes:"]
+            + [f"  {theme}: {', '.join(sorted(names))}" for theme, names in OPERATION_THEMES.items()]
+        ),
         description="Factbase 是一个管理实体、文件、证据与公式的项目知识库。",
     )
     parser.add_argument("--project", default=".")
@@ -52,7 +75,10 @@ def run():
     commands = parser.add_subparsers(dest="command", required=True)
     for name, spec in project.schema().items():
         cmd = commands.add_parser(
-            name, help=spec["description"], description=spec["description"]
+            name,
+            help=spec["description"],
+            description=_operation_help(spec),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         cmd.add_argument("--json", action="store_true", help="compact JSON")
         for key, param in spec["parameters"].items():
@@ -61,15 +87,20 @@ def run():
                     "--" + key.replace("_", "-"),
                     type={"dict": json.loads, "str": str}[param["type"]],
                     default=param["default"],
-                    help="inline JSON" if key == "manifest" else "manifest file",
+                    help=("inline JSON" if key == "manifest" else "manifest file"),
                 )
                 continue
             if param["positional"] and not param["required"]:
-                cmd.add_argument(key, nargs="?", default=param["default"])
+                cmd.add_argument(
+                    key,
+                    nargs="?",
+                    default=param["default"],
+                    help=f"{param['type']} value (default: {param['default']!r})",
+                )
                 continue
             option = key if param["required"] else "--" + key.replace("_", "-")
             if param["type"] == "bool":
-                cmd.add_argument(option, action="store_true")
+                cmd.add_argument(option, action="store_true", help=f"enable {key}")
             else:
                 cmd.add_argument(
                     option,
@@ -81,6 +112,10 @@ def run():
                         "str": str,
                     }[param["type"]],
                     default=param["default"],
+                    help=(
+                        f"{param['type']} value"
+                        + (f" (default: {param['default']!r})" if not param["required"] else "")
+                    ),
                 )
     args = vars(parser.parse_args())
     for key in ("project", "actor", "safe"):

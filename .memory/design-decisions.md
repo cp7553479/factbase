@@ -9,3 +9,15 @@
 - `confidence` is an optional, non-mandatory attribute that may be attached to either a Node or a Relation. Keep it simple; do not replace it with a complex `epistemic_status`/`evidence_strength` system.
 
 These are documentation and design guardrails, not a request for broad refactoring. Preserve existing APIs unless a separate contract requires a change.
+
+## 2026-12-22 — Minimal module boundaries
+
+- `SearchHit` is a flat JSON-ready result envelope; search keeps existing matching, ranking, pagination, and optional fields.
+- `DocumentSearch` names the Markdown/local-file search boundary without moving grep semantics. `ProviderExecutor` names the explicit Python provider read boundary and preserves current limits and errors.
+- Search dispatch is intentionally split into `DatabaseSearch`, `DocumentSearch`, and `PythonCacheSearch`: dynamic candidates are re-executed before returning and the single current value is replaced, with no TTL or history.
+- `ConnectorAdapter` remains the compatibility boundary; SQL text remains a SQLite-only capability.
+- No `CurrentMaterialization` protocol was added: current materialization is a Store concern, with no separate live-cache contract.
+- `PolicyHooks` has a real dispatch path; `ReviewRecord` has a real explicit `Factbase.review_record` path. Neither is removed.
+- Unified `search` keeps all sources enabled by default; optional `type`, `source_kind`, `path`, `sort`, `offset`, `limit`, and `page_size` refine one stable result set. Dynamic Python providers execute afresh on every search before filtering and pagination.
+- Unified `search` optionally merges vector candidates as `SearchHit` records (`source_kind=semantic`) only when provider and index are configured; provider absence or transient retrieval failure leaves ordinary search intact. `scope` is the minimal source-selection convenience and remains compatible with `source_kind`.
+- Lightweight ontology APIs use flat operations (`type-define/list/describe`, `property-define/list/describe`, `relation-define/list/describe`, `validate`) and ordinary Store Nodes. Definitions use explicit `kind` values, preserving inline content compatibility and avoiding a second schema or property store.

@@ -22,17 +22,6 @@ def test_file_loop(kb):
     assert kb.tree(depth=0)["items"] == []
     assert kb.search("降雨")["total"] == 2
     assert kb.search("降雨量")["index"] == kb.reindex()["index"]
-    assert kb.grep("降.*")["total"] == 0
-    result = kb.grep("降.*", regex=True, pattern="*.md", context=1)
-    hit = result["items"][0]
-    assert hit["before"] == ["开头"] and hit["after"] == ["结尾"]
-    assert kb.read(hit["ref"], field=hit["field"], line=hit["line"], count=1)[
-        "items"
-    ] == ["降雨量 15"]
-    assert kb.grep("降", limit=1)["next_offset"] == 1
-    assert kb.grep("降", offset=1)["total"] == 3
-    with pytest.raises(ValueError):
-        kb.grep("a" * 257, regex=True)
     with pytest.raises(ValueError):
         kb.edit("b", "降雨量", "雨", 1)
     with pytest.raises(ValueError):
@@ -85,16 +74,6 @@ def test_topics_and_structured_search(kb):
         content={"value": {"method": "人工记录"}},
     )
     assert kb.search("杭州北站")["items"][0]["id"] == "station1"
-    assert (
-        kb.find(
-            kind="report",
-            where={"station": "杭州北站"},
-            relation="observed",
-            target="station1",
-        )["total"]
-        == 1
-    )
-    assert kb.find(kind="report", where={"station": "杭州南站"})["total"] == 0
     hit = kb.search("人工记录")["items"][0]
     assert kb.read(hit["ref"], field=hit["field"])["items"] == ["人工记录"]
     assert (
@@ -107,7 +86,6 @@ def test_topics_and_structured_search(kb):
         )
     with pytest.raises(ValueError, match="cycle"):
         kb.relate("cycle", "broader", "science", "weather")
-    assert kb.find(relation="broader")["total"] == 1
     kb.relate("warning", "related", "city", "city")
     assert kb.check()["warnings"]
     kb.relate("alias1", "alias", "city", "weather")

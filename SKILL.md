@@ -22,8 +22,8 @@ Install once from the checkout: `python3.11 -m venv .venv && .venv/bin/python -m
 
 ## Build knowledge
 
-1. Keep source files in a project directory (`notes/`, `sources/`, `scripts/`). Run `init`, then `sync --directory DIR` to register files. OKF scans `.md` and `.py`; Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY`/`ENTITY` declaration. Scanning never executes Python.
-2. Use `put NAME TYPE JSON` for structured entities and `write ID --path PATH --body BODY` for Markdown. Use `update`/`edit` with the latest expected revision; read back the new revision.
+1. Keep source files in a project directory (`notes/`, `sources/`, `scripts/`). Run `init`, then `sync` to register files. OKF scans `.md` and `.py`; Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY`/`ENTITY` declaration. Scanning never executes Python.
+2. Use `put` for structured entities and `write` for Markdown. Use `update`/`edit` with the latest expected revision; read back the new revision.
 3. Use `relate` for revision-aware relations or `link` for a simple directed edge. Use `cite` for a separate evidence record; internal quotes/offsets are checked, URLs are registered but not fetched.
 4. Use inline `` `= expression` `` or a `fel` fence for FEL. `read`, `render`, and `eval` compute formulas without rewriting source. Keep raw observations distinct from derived values.
 5. Use `history`, `diff`, `snapshot`, `revert`, `recover`, and `check` to inspect and validate revisions, references, formulas, and drift.
@@ -58,11 +58,7 @@ The methodology draws on external ideas, not additional Factbase semantics: NeOn
 
 ## Read progressively
 
-Start with `search`, `discover`, or `view-query`; then `read` the selected object and use `--field`, pagination, or `fetch` only as needed. Results are bounded summaries (`name`, optional `summary`, `id`, `type`, `ref`) and omit missing fields. Always inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness. `trace` exposes formula/source/revision dependencies; `path` and `infer` are budgeted graph operations.
-
-## Optional boundaries
-
-`semantic-search` is budgeted vector candidate recall and requires an embedding provider; it does not write facts or replace exact search. `reason --json` exposes bounded RDFLib/OWL-RL logical entailment with `budget`, `depth`, and optional `explain`; its compact result uses `source: logical_entailment` and omits explanations unless requested. It accepts structured graph relations only, not natural-language queries. `rdf-export --json` produces bounded Turtle with namespace, revision, and `losses`; use dedicated RDF/OWL/SHACL/SPARQL tools for full processing. `connector-describe` and `connector-query` are read-only, budgeted projections and never persist results. Keep external data in place.
+Start with candidate discovery, then inspect selected revisions and source evidence. Check pagination, truncation, missing files and indexing gaps before claiming completeness. Semantic recall requires an embedding provider. Keep logical entailments distinct from authored relations; use external tools for full RDF processing.
 
 ## Formula limits
 
@@ -72,6 +68,95 @@ FEL supports decimal literals, references such as `@OBJECT.FIELD` and `@OBJECT#R
 
 Constructing `Factbase` creates `.factbase/facts.sqlite` and empty `.factbase/templates/input`, `.factbase/templates/output`, and `.factbase/templates/context` directories; `init` is idempotent. Plugin declarations use `.factbase/plugins.json`, snapshots use the SQLite `snapshots` table, and semantic vectors use `.factbase/semantic.sqlite`; do not invent `plugins`, `indexes`, or `snapshots` directories. Extensions in `.factbase/app.py` run with current permissions. Review them, run `fingerprint`, then `trust DIGEST`; use global `--safe` to skip extensions. Templates are data, not instructions. Keep agent responses compact: report the selected IDs/revisions, bounded diagnostics, and the next explicit deep-read or write action. Never present vector hits, connector rows, or formula results as original facts without their status.
 
-Registered operations include `apply`, `capture`, `check`, `cite`, `connector-describe`, `connector-query`, `delete`, `derive-observation`, `describe`, `diff`, `discover`, `edit`, `eval`, `fetch`, `find`, `glob`, `grep`, `history`, `import-text`, `infer`, `init`, `link`, `ls`, `okf-catalog`, `okf-export`, `okf-import`, `path`, `pdf`, `present`, `put`, `query`, `rdf-export`, `read`, `reason`, `recover`, `relate`, `render`, `reindex`, `resolve`, `resource`, `revert`, `schema`, `search`, `semantic-search`, `snapshot`, `sync`, `trace`, `tree`, `unlink`, `update`, `view-query`, `view-schema`, `vocabulary`, `write`, `observe`, `plugin-list`, `plugin-register`, and `plugin-remove`. Confirm the installed inventory with `$FB schema --json`.
+## Choose an operation by responsibility
 
-For generated signatures use `$FB <command> --help` and `$FB schema --json`.
+Use `<operation> --help` as the authority for inputs, outputs and error behavior. Describe only what is documented; omit empty parameter, return and error sections. See the [API reference](references/api-reference.md) for context.
+
+### Project and plugins
+
+- `init` — Initialize local project storage.
+- `schema` — Inspect the installed operation contract.
+- `plugin-list` — Review registered plugin declarations.
+- `plugin-register` — Register a local manifest without launching a service.
+- `plugin-remove` — Withdraw a declaration without stopping the service.
+
+### Sources and files
+
+- `sync` — Reconcile project files with registered representations.
+- `resource` — Register an existing file or track a moved resource.
+- `import-text` — Ingest UTF-8 text and optionally document its collection.
+- `capture` — Preserve a live Python provider result as a versioned entity.
+- `pdf` — Inspect PDF pages and review mapped claims before approval.
+- `ls` — Browse a virtual directory.
+- `tree` — Explore the virtual directory hierarchy.
+- `glob` — Match registered paths by pattern.
+- `fetch` — Retrieve hash-verified resource bytes.
+- `reindex` — Rebuild the document path index without revising facts.
+
+### Discovery and inspection
+
+- `search` — Locate candidates across stored records, documents, Python providers and available semantic indexes.
+- `query` — Filter live nodes by exact field matches.
+- `discover` — Explore candidates through an approved read-only view.
+- `view-schema` — Inspect a view before querying it.
+- `view-query` — Filter an approved projection without loading document bodies.
+- `resolve` — Disambiguate exact names and aliases.
+- `read` — Inspect an object, document excerpt or historical revision.
+- `describe` — Inspect the type and inherited definitions bound to a revision.
+- `validate` — Check that an object is active and matches the intended kind.
+
+### Authoring and evidence
+
+- `put` — Save typed structured content as a value or expression.
+- `write` — Create or replace structured fields or Markdown content.
+- `update` — Revise selected fields against a known revision.
+- `edit` — Replace a unique literal in text or Markdown.
+- `apply` — Commit a prepared entity or relation write atomically.
+- `relate` — Maintain an independently versioned relation with live or pinned endpoints.
+- `link` — Add a simple typed directed edge.
+- `unlink` — Retire a manual edge while preserving its history.
+- `cite` — Record independent evidence from a URL or pinned object.
+
+### Vocabulary and constraints
+
+- `vocabulary` — Inspect active predicate policies and content codecs.
+- `type-list` — Check existing entity types before adding one.
+- `type-describe` — Inspect a specific entity type definition.
+- `type-define` — Define an entity type and its properties.
+- `property-list` — Review available property definitions.
+- `property-describe` — Inspect one property's constraints.
+- `property-define` — Define a property's domain, value type and cardinality.
+- `relation-list` — Review available relation types.
+- `relation-describe` — Inspect a relation type's endpoint constraints.
+- `relation-define` — Define a relation type and its domain and range.
+
+### Computation and reasoning
+
+- `observe` — Record an exact decimal financial observation in its original units.
+- `derive-observation` — Persist a traceable observation derived with FEL.
+- `eval` — Evaluate one FEL expression without recording a new observation.
+- `render` — Compute formulas in Markdown without changing the source.
+- `present` — Format a snapshot projection with an output or context template.
+- `path` — Locate a shortest connection within traversal bounds.
+- `trace` — Follow dependencies or downstream consumers.
+- `infer` — Derive inverse, symmetric or transitive links or assess reverse impact.
+- `reason` — Compute bounded RDFS/OWL entailments over structured relations.
+
+### Revision control and integrity
+
+- `history` — Review immutable revisions, including tombstones.
+- `diff` — Compare content and metadata across revisions.
+- `snapshot` — Name the latest committed state for reproducible reads.
+- `revert` — Append an earlier live version as the current revision.
+- `delete` — Tombstone an object and remove its clean managed document.
+- `recover` — Revive a deleted node and its document.
+- `check` — Audit project integrity, references, citations, formulas and document drift.
+
+### Exchange and external data
+
+- `connector-describe` — Inspect the built-in SQLite source schema.
+- `connector-query` — Run a bounded read-only SQLite query without importing rows.
+- `okf-catalog` — Review OKF metadata, links, trust and freshness.
+- `okf-import` — Register OKF bundle contents as versioned source nodes.
+- `okf-export` — Reproduce an imported bundle or publish current nodes as OKF.
+- `rdf-export` — Export a bounded Turtle representation for external RDF processing.

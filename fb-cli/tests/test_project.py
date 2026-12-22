@@ -156,6 +156,49 @@ def test_search_returns_compact_entity_summary(p):
     assert "body" not in item
 
 
+def test_search_filters_sorts_and_paginates(p):
+    p.write("zeta", path="notes/zeta.md", body="shared term")
+    p.write("alpha", path="notes/alpha.md", body="shared term")
+    result = p.search("shared", sort="name", page_size=1, path="notes/alpha.md")
+    assert result["total"] == 1
+    assert result["items"][0]["id"] == "alpha"
+    assert result["limit"] == result["page_size"] == 1
+    assert result["next_offset"] is None
+
+
+def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path):
+    class Provider:
+        model = "test"
+        version = "1"
+
+        def embed(self, texts):
+            return [[1.0, 0.0] for _ in texts]
+
+    project = Factbase(tmp_path, embedding_provider=Provider())
+    project.semantic_index.upsert(
+        "factbase://vector#1", "vector text", name="vector", kind="note",
+        vector=[1.0, 0.0], model="test", version="1",
+    )
+    result = project.search("query", scope="semantic", limit=1)
+    assert result["items"][0]["source_kind"] == "semantic"
+    assert result["items"][0]["semantic_score"] == 1.0
+    with pytest.raises(ValueError, match="conflicting source_kind and scope"):
+        project.search("query", scope="semantic", source_kind="database")
+
+
+def test_lightweight_ontology_operations(p):
+    created = p.type_define("Invoice", id="invoice")
+    assert created["id"] == "invoice"
+    p.property_define("total", domain="Invoice", value_type="decimal", id="invoice_total")
+    p.relation_define("issued_by", domain="Invoice", range="Company", id="invoice_issued_by")
+    assert p.type_list()[0]["name"] == "Invoice"
+    assert p.property_describe("invoice_total")["id"] == "invoice_total"
+    assert p.relation_list()[0]["name"] == "issued_by"
+    assert p.validate("invoice", kind="TypeDefinition")["valid"]
+    invalid = p.validate("invoice", kind="PropertyDefinition")
+    assert invalid["valid"] is False and invalid["errors"][0]["field"] == "kind"
+
+
 def test_formulas(p):
     p.write(
         "price",

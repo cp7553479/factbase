@@ -44,10 +44,7 @@ EXPECTED_COMMANDS = {
     "present",
     "cite",
     "search",
-    "semantic-search",
-    "grep",
     "glob",
-    "find",
     "ls",
     "tree",
     "edit",
@@ -64,6 +61,16 @@ EXPECTED_COMMANDS = {
     "plugin-list",
     "plugin-register",
     "plugin-remove",
+    "type-define",
+    "type-list",
+    "type-describe",
+    "property-define",
+    "property-list",
+    "property-describe",
+    "relation-define",
+    "relation-list",
+    "relation-describe",
+    "validate",
 }
 
 

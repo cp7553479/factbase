@@ -1,6 +1,6 @@
 # Factbase 中文指南
 
-Factbase 是面向研究和项目工作的本地知识库：把可读的 Markdown、结构化实体、文件、关系、证据和可重算公式连接起来，同时保留追加式修订历史。
+Factbase 是面向研究和项目工作的本地优先、文档型本体知识库系统：把可读的 Markdown、结构化实体、文件、关系、证据和可重算公式连接起来，同时保留追加式修订历史。本体层保持轻量，当前实现提供 `type`、`property` 和 `relation` 定义，以及有界的验证与约束；不宣称实现完整的 OWL/SHACL/SPARQL 能力。
 
 参见[金融公司研究案例](docs/financial-research-case-study_CN.md)，了解从收集资料、复核证据到更新研究报告的实际工作流。
 
@@ -258,5 +258,18 @@ git diff --check
 
 - [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
 - [语义契约](docs/semantic-contract_CN.md) · [English](docs/semantic-contract.md)
-- [文档审计](docs/documentation-audit_CN.md) · [English](docs/documentation-audit.md)
 - [SDK 中文参考](references/sdk_CN.md) · [English](references/sdk.md)
+
+## 文档索引
+
+以下列出全部面向用户的维护文档；内部审计和架构评审记录不放入产品文档入口：
+
+- [产品总览](docs/product-overview_CN.md) · [English](docs/product-overview.md)
+- [API 参考](references/api-reference.md) · [CLI 中文教程](docs/cli-guide_CN.md)
+- [中文架构](docs/architecture_CN.md) · [Architecture](docs/architecture.md)
+- [中文语义契约](docs/semantic-contract_CN.md) · [Semantic contract](docs/semantic-contract.md)
+- [中文金融研究案例](docs/financial-research-case-study_CN.md) · [English case study](docs/financial-research-case-study.md)
+- [中文来源与证据指南](docs/source-evidence-guide_CN.md) · [Source and evidence guide](docs/source-evidence-guide.md)
+- [知识方法论](docs/knowledge-methodology_CN.md)
+- [Neo4j 对比](docs/comparison-neo4j.md) · [RDF 系统对比](docs/comparison-rdf-systems.md) · [Wikibase/Wikidata 对比](docs/comparison-wikibase-wikidata.md) · [本体对比](docs/ontology-comparisons.md)
+- [SDK 中文参考](references/sdk_CN.md) · [Python SDK reference](references/sdk.md)

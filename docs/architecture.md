@@ -62,7 +62,7 @@ Observation, financial observation, derived observation, provider capture, and r
 
 A **Provider** supplies a representation or a live result to the application. In the current implementation, the most concrete provider path is an OKF-declared Python source: Factbase reads its metadata and can execute the trusted local provider under explicit timeout and row/byte limits. `read` presents a live result without persisting it; `capture` materializes one result as a new `ProviderCapture` Node linked to the provider ID and provider revision. Providers run with current permissions and are not a sandbox; loading one does not establish external truth.
 
-An embedding provider is a narrower optional interface (`embed(texts)`) used only for semantic candidate recall. Without one, `semantic-search` is unavailable.
+An embedding provider is a narrower optional interface (`embed(texts)`) used only for semantic candidate recall. Without one, `search --scope semantic` contributes no semantic hits.
 
 A **Connector** is a bounded, read-only projection adapter for an external or auxiliary source. It exposes a manifest and bounded `read`, `describe`, or `query` operations. The built-in SQLite connector accepts read-only `SELECT` queries and returns budgeted rows with a `truncated` flag. Connectors do not write Factbase revisions, silently import facts, or provide federation and permissions.
 
@@ -76,7 +76,11 @@ The boundary is therefore:
 
 ## 6. Index and Reasoner
 
-An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, path/catalog indexes, views, and the SQLite vector table improve lookup without becoming a second fact store. The vector index stores `factbase://` references, text, hashes, model/version metadata, and vectors. `semantic-search` ranks candidates within `limit` and `budget`; it does not replace canonical Nodes and never writes an inferred or retrieved fact.
+An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, path/catalog indexes, views, and the SQLite vector table improve lookup without becoming a second fact store. The vector index stores `factbase://` references, text, hashes, model/version metadata, and vectors. The semantic scope of `search` ranks candidates within `limit` and `budget`; it does not replace canonical Nodes and never writes an inferred or retrieved fact.
+
+The unified `search` operation merges database, registered document, dynamic Python, and optional semantic candidates into the shared `SearchHit` envelope. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. The small `scope` option can select `all`, `database`, `document`, `python`, or `semantic` without requiring a source choice for normal searches.
+
+Lightweight ontology definitions use the same Store and revision path. `type-define`, `property-define`, and `relation-define` persist definition Nodes with kinds `TypeDefinition`, `PropertyDefinition`, and `RelationDefinition`. Matching `*-list` and `*-describe` operations expose them, while `validate` returns bounded `valid` and structured `errors`. Existing entity content remains compatible and inline. Explicit Property objects are represented by ordinary Nodes and can be linked with existing Relations and ObjectRefs when independent lifecycle, provenance, or history is needed.
 
 A **Reasoner** derives bounded results from the canonical graph and declared predicate/type rules. Current operations include graph inference (`infer`) and bounded RDFS/OWL-style entailment (`reason`) with depth/budget controls and optional explanations. Automatic edges are distinguishable from explicit edges and are rebuildable. Entailments are explainable read results, not authored Nodes or implicit writes.
 
@@ -99,3 +103,13 @@ Discovery and search return compact projections by default. Deep fields, bodies,
 This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a full semantic-web engine. HTTP/MCP plugin manifests are declarations only. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
 
 The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
+## Search source boundaries
+
+The regular `search` entry point combines three bounded sources without changing
+their matching semantics: database rows and registered Markdown/local files use
+the catalog search; registered Python knowledge is a candidate source whose
+script is executed for every search to confirm the current value. A non-matching
+execution removes that provider from the current cache and contributes no old
+hit. A matching execution replaces the provider's single current value. There
+is no TTL, expiry test, or cache history. All returned hits use the flat
+`SearchHit` shape; SQL text remains specific to the SQLite connector.

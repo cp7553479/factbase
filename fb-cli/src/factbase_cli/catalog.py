@@ -8,9 +8,21 @@ from fnmatch import fnmatchcase
 from functools import lru_cache
 from time import monotonic
 
+from .contracts import SearchHit
 from .graph import active, edges
 from .ontology import properties
 from .records import dump, require
+
+
+def make_hit(info, **extras):
+    """Convert the established result mapping into the shared serializable hit."""
+    base = {
+        key: info.get(key, extras.pop(key, None))
+        for key in SearchHit.__dataclass_fields__
+        if key != "extras"
+    }
+    base["source_kind"] = base["source_kind"] or "database"
+    return SearchHit(**base, extras=extras).to_dict()
 
 
 def identity(row):
@@ -234,6 +246,10 @@ def query(
     target=None,
     offset=0,
     limit=50,
+    type=None,
+    source_kind=None,
+    path=None,
+    sort="relevance",
 ):
     require(0 <= context <= 20, "invalid context")
     require(not target or relation, "target needs relation")
@@ -295,6 +311,12 @@ def query(
         if mode == "glob" and not row["path"]:
             continue
         if not matches(info["path"], pattern) or kind and row["type"] != kind:
+            continue
+        if type is not None and row["type"] != type:
+            continue
+        if source_kind is not None and source_kind != "database":
+            continue
+        if path is not None and row["path"] != path:
             continue
         if linked is not None and row["id"] not in linked:
             continue
@@ -383,7 +405,7 @@ def query(
                 total += 1
                 if not offset < total <= offset + limit:
                     continue
-                hit = dict(
+                hit = make_hit(
                     info,
                     field=field,
                     page=page,
@@ -412,7 +434,7 @@ def query(
             ordered, offset, offset + limit
         ):
             hits.append(
-                dict(
+                make_hit(
                     info,
                     score=score,
                     field=field,

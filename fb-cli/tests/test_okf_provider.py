@@ -1,6 +1,11 @@
 import pytest
 
-from factbase_cli.okf import parse, parse_ref, read_python, ref
+from factbase_cli.okf import (
+    parse,
+    parse_ref,
+    read_python,
+    ref,
+)
 
 
 def test_python_metadata_scan_does_not_execute(tmp_path):
@@ -22,6 +27,19 @@ def test_python_provider_read_and_budget(tmp_path):
     result = read_python(str(path), meta, params={"limit": 5}, max_rows=2)
     assert result["rows"] == [{"n": 0}, {"n": 1}]
     assert result["truncated"] is True
+
+
+def test_search_hit_has_common_location_and_refresh_fields():
+    from factbase_cli.contracts import SearchHit
+
+    hit = SearchHit(
+        "id", 1, "name", "type", "ref", "resource", "path", "/path",
+        source_kind="python", snippet="value", locator="provider.py#provider",
+        match_start=2, match_end=7, refreshed_at="2026-12-22T00:00:00Z",
+    ).to_dict()
+    assert hit["source_kind"] == "python"
+    assert hit["locator"] == "provider.py#provider"
+    assert hit["match_start"] == 2 and hit["match_end"] == 7
 
 
 def test_python_provider_error_is_near_cause(tmp_path):

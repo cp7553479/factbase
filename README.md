@@ -1,6 +1,6 @@
 # Factbase
 
-Factbase is a local-first knowledge base for research and project work. It connects human-readable Markdown, structured entities, files, relations, evidence, and reproducible formulas while preserving revision history.
+Factbase is a local-first, document-oriented ontology knowledge-base system for research and project work. It connects human-readable Markdown, structured entities, files, relations, evidence, and reproducible formulas while preserving revision history. Its ontology layer is deliberately lightweight: the current implementation provides `type`, `property`, and `relation` definitions with bounded validation and constraints, not complete OWL/SHACL/SPARQL capabilities.
 
 [中文完整指南 / Chinese guide](README_CN.md)
 
@@ -14,7 +14,7 @@ Factbase is a local-first knowledge base for research and project work. It conne
 - Markdown, structured records, and registered file representations. Entity content hashes and file-byte `sha256` hashes are separate.
 - A restricted decimal Formula Expression Language (FEL), evaluated on read and traceable to its inputs.
 - Progressive disclosure: search and views return short existing fields; `read` and `fetch` perform explicit deep reads.
-- Exact search by default, opt-in fuzzy search, and optional budgeted semantic candidate recall.
+- Unified exact/fuzzy search with optional budgeted semantic candidate recall.
 - OKF `.md`/`.py` scanning without executing Python metadata.
 - Read-only, budgeted Connector projections and bounded Turtle export.
 
@@ -143,10 +143,9 @@ $FB derive-observation 'Revenue estimate' '1 + 2' --unit million
 $FB ls
 $FB tree files --depth 2
 $FB glob '**/*.md' --limit 20
-$FB grep 'revenue' --pattern '**/*.md' --context 2
 $FB search rain --limit 20
 $FB search rain --fuzzy --limit 20
-$FB find --kind observation --where '{"value":"15"}'
+$FB search rain --scope database --limit 20
 $FB resolve rain
 $FB read rain --json
 $FB read '@rain#1' --field body --line 1 --count 20
@@ -155,8 +154,7 @@ $FB fetch resource-id --max-bytes 100000
 
 `describe` reports the definitions bound to a revision, `resolve` lists exact
 name/alias matches, and `vocabulary` reports active predicate and codec
-policies. `query` filters live nodes by exact fields; `find` adds business
-type, path, and outgoing-edge filters.
+policies. `query` filters live nodes by exact fields.
 
 ### 5. Relations, evidence, and reasoning
 
@@ -227,7 +225,7 @@ Views and Connector results are bounded projections, not facts written to the st
 ### 9. Vector search and RDF export
 
 ```sh
-$FB semantic-search revenue --limit 20 --budget 100 --json
+$FB search revenue --scope semantic --limit 20 --budget 100 --json
 $FB rdf-export --json --namespace https://example.org/factbase/
 $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 ```
@@ -255,9 +253,7 @@ $FB okf-export bundle/ --help
 ```
 
 These commands inspect/import/export OKF metadata and source nodes; they do
-not execute Python metadata. `grep`, `glob`, `ls`, and `tree` are bounded
-virtual-file browsing tools, while `edit` performs one unique literal
-replacement in a text field or Markdown body.
+not execute Python metadata. `glob`, `ls`, and `tree` are bounded virtual-file browsing tools, while `edit` performs one unique literal replacement in a text field or Markdown body.
 
 ## Python and architecture
 
@@ -282,5 +278,19 @@ git diff --check
 - [AGENTS.md](AGENTS.md)
 - [SKILL.md](SKILL.md)
 - [Semantic contract](docs/semantic-contract.md) · [中文](docs/semantic-contract_CN.md)
-- [Documentation audit](docs/documentation-audit.md) · [中文](docs/documentation-audit_CN.md)
+- [API reference](references/api-reference.md)
 - [SDK reference](references/sdk.md) · [中文](references/sdk_CN.md)
+
+## Documentation index
+
+User-facing documentation is grouped below so every maintained guide is reachable from this README:
+
+- [Product overview](docs/product-overview.md) · [产品总览](docs/product-overview_CN.md)
+- [API reference](references/api-reference.md) · [中文 CLI tutorial](docs/cli-guide_CN.md)
+- [Architecture](docs/architecture.md) · [中文架构](docs/architecture_CN.md)
+- [Semantic contract](docs/semantic-contract.md) · [中文语义契约](docs/semantic-contract_CN.md)
+- [Financial research case study](docs/financial-research-case-study.md) · [中文案例](docs/financial-research-case-study_CN.md)
+- [Source and evidence guide](docs/source-evidence-guide.md) · [中文来源与证据指南](docs/source-evidence-guide_CN.md)
+- [Knowledge methodology (中文)](docs/knowledge-methodology_CN.md)
+- [Neo4j comparison](docs/comparison-neo4j.md) · [RDF systems comparison](docs/comparison-rdf-systems.md) · [Wikibase/Wikidata comparison](docs/comparison-wikibase-wikidata.md) · [Ontology comparisons](docs/ontology-comparisons.md)
+- [Python SDK reference](references/sdk.md) · [SDK 中文参考](references/sdk_CN.md)

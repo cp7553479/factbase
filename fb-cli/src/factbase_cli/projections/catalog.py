@@ -205,9 +205,9 @@ def query(
         "invalid path pattern",
     )
     needle = phrase.casefold()
-    if mode in ("grep", "search"):
+    if mode in ("grep", "search", "entity"):
         require(phrase and len(phrase) <= 1024, "invalid phrase")
-    require(not fuzzy or mode == "search", "fuzzy matching is only supported by search")
+    require(not fuzzy or mode in {"search", "entity"}, "fuzzy matching is only supported by search")
     if regex:
         import regex as engine
 
@@ -257,7 +257,7 @@ def query(
             continue
         if type is not None and row["type"] != type:
             continue
-        if source_kind is not None and source_kind != "database":
+        if source_kind is not None and source_kind not in {"database", "document_chunk"}:
             continue
         if path is not None and row["path"] != path:
             continue
@@ -271,6 +271,24 @@ def query(
                 continue
         selected.append((info, row))
     selected.sort(key=lambda pair: (pair[0]["path"], pair[0]["id"]))
+    if mode == "entity":
+        for info, row in selected:
+            attrs = properties(row)
+            values = [info.get("name", ""), info.get("type", ""), info.get("id", "")]
+            values.extend(str(v) for v in attrs.values() if isinstance(v, (str, int, float)))
+            for edge in edges(store, []):
+                if edge.source == row["id"] or edge.target == row["id"]:
+                    values.extend((edge.relation, edge.source, edge.target))
+            text = " ".join(values).casefold()
+            pos = text.find(needle)
+            if pos < 0 and fuzzy:
+                pos = next((m.start() for m in re.finditer(r"\S+", text) if SequenceMatcher(None, needle, m.group()).ratio() >= 0.8), -1)
+            if pos >= 0:
+                score = 5 if needle == str(info.get("name", "")).casefold() else 1
+                hits.append(make_hit(info, source_kind="entity", score=score, snippet=text[max(0, pos-60):pos+len(phrase)+140]))
+        hits.sort(key=lambda h: (-h.get("score", 0), h["path"], h["id"]))
+        return paginate(hits[offset:offset + limit], offset, limit, total=len(hits), missing=missing, unindexed=[], index="structured")
+
     binaries = [
         row["seq"] for _, row in selected if row["path"] and row["body"] is None
     ]

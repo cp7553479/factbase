@@ -79,6 +79,20 @@ class RetrievalOperations:
         )
 
     @operation()
+    def full_text_search(
+        self, phrase: str, *, pattern: str = "**", fuzzy: bool = False,
+        offset: int = 0, limit: int = 50, path: str | None = None,
+    ):
+        """Search registered Markdown, PDF, and code representations by full text."""
+        require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
+        result = catalog.query(self, "search", phrase=phrase, pattern=pattern,
+                               fuzzy=fuzzy, offset=offset, limit=limit,
+                               source_kind="document_chunk", path=path)
+        for item in result["items"]:
+            item["source_kind"] = "document_chunk"
+        return result
+
+    @operation()
     def search(
         self,
         phrase: str,
@@ -95,7 +109,7 @@ class RetrievalOperations:
         sort: str = "relevance",
         scope: str = "all",
     ):
-        """Search database/documents, then confirm Python candidates live."""
+        """Search persisted knowledge entities."""
         if page_size is not None:
             require(
                 limit == 50 or limit == page_size, "conflicting limit and page_size"
@@ -103,11 +117,11 @@ class RetrievalOperations:
             limit = page_size
         require(sort in {"relevance", "ref", "name"}, "invalid search sort")
         require(
-            source_kind in {None, "database", "document", "python", "semantic"},
+            source_kind in {None, "entity", "python", "semantic"},
             "invalid source_kind",
         )
         require(
-            scope in {"all", "database", "document", "python", "semantic"},
+            scope in {"all", "entity", "python", "semantic"},
             "invalid search scope",
         )
         require(
@@ -118,7 +132,7 @@ class RetrievalOperations:
         require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
         result = catalog.query(
             self,
-            "search",
+            "entity",
             phrase=phrase,
             pattern=pattern,
             fuzzy=fuzzy,
@@ -134,7 +148,7 @@ class RetrievalOperations:
             parsed = row["data"].get("parsed", {})
             if parsed.get("kind") != "python":
                 continue
-            if source_kind not in (None, "python"):
+            if source_kind != "python":
                 continue
             metadata = parsed.get("meta", {})
             if type is not None and metadata.get("type") != type:

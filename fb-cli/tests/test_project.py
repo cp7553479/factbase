@@ -139,13 +139,14 @@ def test_graph(p):
     p.write("ref", body="[doc](notes/doc.md)", path="ref.md")
     assert p.path("ref", "a", relation="link")["path"] == ["ref", "doc", "a"]
     assert len(p.query(where={"kind": "person"})) == 3
-    assert p.search("FB:A")["items"][0]["id"] == "doc"
+    assert p.search("FB:A")["total"] == 0
+    assert p.full_text_search("FB:A")["items"][0]["source_kind"] == "document_chunk"
 
 
 def test_search_fuzzy_is_explicit(p):
     p.write("doc", body="The observability report", path="notes/doc.md")
     assert p.search("observabilty")["total"] == 0
-    assert p.search("observabilty", fuzzy=True)["total"] == 1
+    assert p.full_text_search("observabilty", fuzzy=True)["total"] == 1
 
 
 def test_search_returns_compact_entity_summary(p):
@@ -159,10 +160,9 @@ def test_search_returns_compact_entity_summary(p):
 def test_search_filters_sorts_and_paginates(p):
     p.write("zeta", path="notes/zeta.md", body="shared term")
     p.write("alpha", path="notes/alpha.md", body="shared term")
-    result = p.search("shared", sort="name", page_size=1, path="notes/alpha.md")
+    result = p.full_text_search("shared", limit=1, path="notes/alpha.md")
     assert result["total"] == 1
     assert result["items"][0]["id"] == "alpha"
-    assert result["limit"] == result["page_size"] == 1
     assert result["next_offset"] is None
 
 
@@ -188,7 +188,7 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
     assert result["items"][0]["source_kind"] == "semantic"
     assert result["items"][0]["semantic_score"] == 1.0
     with pytest.raises(ValueError, match="conflicting source_kind and scope"):
-        project.search("query", scope="semantic", source_kind="database")
+        project.search("query", scope="semantic", source_kind="entity")
 
 
 def test_lightweight_ontology_operations(p):

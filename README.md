@@ -145,7 +145,8 @@ $FB tree files --depth 2
 $FB glob '**/*.md' --limit 20
 $FB search rain --limit 20
 $FB search rain --fuzzy --limit 20
-$FB search rain --scope database --limit 20
+$FB search rain --scope entity --limit 20
+$FB full-text-search rain --limit 20
 $FB resolve rain
 $FB read rain --json
 $FB read '@rain#1' --field body --line 1 --count 20

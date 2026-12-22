@@ -53,16 +53,16 @@ $FB vocabulary --json
 $FB ls
 $FB tree files --depth 2
 $FB glob '**/*.md' --limit 20
-$FB grep 'revenue' --pattern '**/*.md' --context 2
+$FB full-text-search revenue --pattern '**/*.md'
 $FB search revenue --limit 20
 $FB search revenue --fuzzy --limit 20
-$FB semantic-search revenue --limit 20 --budget 100 --json
+$FB search revenue --scope semantic --limit 20 --budget 100 --json
 $FB find --kind observation --where '{"value":"15"}'
 $FB query --kind observation --where '{"value":"15"}'
 $FB discover revenue --view summary --limit 20 --budget 500 --json
 ```
 
-- **用途**：`read` 深读实体、路径或固定引用；`resolve` 查精确名称/别名；`describe` 查看 revision 绑定的定义；`vocabulary` 查看 predicate/codec 策略；`ls`、`tree`、`glob`、`grep` 浏览虚拟文件；`search` 做名称、ID、路径和正文的字面/模糊搜索；`semantic-search` 需要 embedding provider，只返回有预算的向量候选；`find` 支持业务类型、字段、路径和出边过滤；`query` 按精确字段过滤存活节点；`discover` 返回有界只读候选。
+- **用途**：`read` 深读实体、路径或固定引用；`resolve` 查精确名称/别名；`describe` 查看 revision 绑定的定义；`vocabulary` 查看 predicate/codec 策略；`ls`、`tree`、`glob`、`grep` 浏览虚拟文件；`search` 做实体字段、属性、关系和语义表示检索，不搜索正文；`full-text-search` 检索 Markdown、PDF 和代码正文；search 的 semantic scope 需要 embedding provider；`find` 支持业务类型、字段、路径和出边过滤；`query` 按精确字段过滤存活节点；`discover` 返回有界只读候选。
 - **输入**：查询词、实体引用、字段 JSON、路径模式、视图名及预算/限制。
 - **验证**：检查结果中的 `total`、`truncated`、`next_offset`、`missing`、`unindexed`；这些字段表明结果是否完整。搜索/视图是候选或摘要，需用 `read` 做深读。
 

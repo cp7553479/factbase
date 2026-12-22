@@ -84,7 +84,7 @@ Observation、financial observation、derived observation、provider capture 和
 
 **Provider** 向应用提供表示形式或 live 结果。当前实现中最具体的 provider 路径是 OKF 声明的 Python source：Factbase 读取其元数据，并在显式的超时、行数和字节数限制下执行受信任的本地 provider。`read` 展示 live 结果但不持久化；`capture` 把一次结果物化为新的 `ProviderCapture` Node，并记录 provider ID 和 provider revision。Provider 在当前权限下运行，不是沙箱；加载 provider 不代表外部内容已经被证明为真。
 
-Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语义候选召回。没有 provider 时，`semantic-search` 不可用。
+Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语义候选召回。没有 provider 时，`search` 的 semantic scope 不可用。
 
 **Connector** 是面向外部或辅助数据源的、有边界的只读投影适配器。它暴露 manifest 以及有界的 `read`、`describe` 或 `query` 操作。内置 SQLite connector 只接受只读 `SELECT`，返回预算内的行并带有 `truncated` 标记。Connector 不写 Factbase revision，不静默导入事实，也不提供联邦或权限系统。
 
@@ -98,7 +98,7 @@ Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语�
 
 ## 6. Index 与 Reasoner
 
-**Index** 是可重建的投影或缓存。精确搜索、模糊搜索、路径/catalog 索引、视图以及 SQLite 向量表都只是改善查找，不是第二事实库。向量索引保存 `factbase://` 引用、文本、hash、模型/版本元数据和向量。`semantic-search` 在 `limit` 与 `budget` 内对候选排序；它不会替代 canonical Node，也不会写入检索到的或推导出的事实。
+**Index** 是可重建的投影或缓存。精确搜索、模糊搜索、路径/catalog 索引、视图以及 SQLite 向量表都只是改善查找，不是第二事实库。向量索引保存 `factbase://` 引用、文本、hash、模型/版本元数据和向量。`search` 的 semantic scope 在 `limit` 与 `budget` 内对候选排序；它不会替代 canonical Node，也不会写入检索到的或推导出的事实。
 
 **Reasoner** 根据 canonical graph 以及已声明的 predicate/type 规则产生有界结果。当前操作包括图推理 `infer` 和有深度/预算限制、可选解释的有界 RDFS/OWL 风格蕴含 `reason`。自动边与显式边可区分，也可以重建。蕴含是可解释的读取结果，不是 authored Node，也不会隐式写入。
 

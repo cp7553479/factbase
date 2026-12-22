@@ -111,7 +111,7 @@ def create(db):
             "create virtual table catalog_fts using fts5(key unindexed, revision unindexed, body, pages unindexed, issue unindexed, tokenize='trigram')"
         )
     except sqlite3.OperationalError as exc:
-        if not unavailable(exc):
+        if not unavailable(exc) and "already exists" not in str(exc):
             raise
 
 

@@ -40,7 +40,6 @@ EXPECTED_COMMANDS = {
     "discover",
     "view-schema",
     "view-query",
-    "draft",
     "apply",
     "present",
     "cite",

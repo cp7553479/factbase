@@ -139,7 +139,7 @@ def test_pdf_cache_capability_and_locator(kb):
 def test_builtin_is_a_valid_instance_template(kb):
     kb.put("foo", "custom", {"value": "hello"}, id="foo")
     folder = kb.root / ".factbase/templates/output"
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "builtin.md").write_text("selected {{name}}")
     assert kb.present("foo", template="builtin", view="table")["text"] == "selected foo"
     assert (

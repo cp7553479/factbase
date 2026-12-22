@@ -94,6 +94,7 @@ class Revision(Node):
 
 
 class Store:
+    RUNTIME_DIRS = ("templates/input", "templates/output", "templates/context")
     safe: bool = False
     app: Application
     handlers: dict
@@ -110,8 +111,12 @@ class Store:
 
     def initialize(self):
         self.folder.mkdir(parents=True, exist_ok=True)
+        for relative in self.RUNTIME_DIRS:
+            (self.folder / relative).mkdir(parents=True, exist_ok=True)
+        new = not self.file.exists()
         with closing(sqlite3.connect(self.file)) as db:
-            db.executescript(SCHEMA)
+            if new:
+                db.executescript(SCHEMA)
             from .catalog import create
 
             create(db)

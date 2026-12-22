@@ -24,7 +24,14 @@ from .contracts import (
     ReviewRecord,
     SQLiteConnector,
 )
-from .entity import Content, Entity, KnowledgeObject, ObjectRef, Relation
+from .entity import (
+    Content,
+    Entity,
+    KnowledgeObject,
+    ObjectRef,
+    Relation,
+    validate_confidence,
+)
 from .fel import Engine, markdown_body
 from .finance import observation
 from .graph import active, edges, walk
@@ -495,6 +502,7 @@ class Factbase:
         self._app = None
         self.actor = actor or getpass.getuser()
         self.connector_registry = connector_registry or ConnectorRegistry()
+        Store(self.root, self.actor).initialize()
         if self.connector_registry.get("sqlite") is None:
             self.connector_registry.register(
                 SQLiteConnector(self.root / ".factbase" / "facts.sqlite")
@@ -587,6 +595,7 @@ class Factbase:
                 valid_from=entity.valid_from,
                 valid_to=entity.valid_to,
                 category=entity.category,
+                confidence=entity.confidence,
             )
 
         require(isinstance(entity, Entity), "expected entity or relation")
@@ -598,6 +607,7 @@ class Factbase:
             expected=entity.rev,
             relations=entity.relations,
             evidence=evidence,
+            confidence=entity.confidence,
         )
 
     def get(self, id, **options):
@@ -614,9 +624,11 @@ class Factbase:
         expected: int = 0,
         relations: dict | None = None,
         evidence: list | None = None,
+        confidence: str | None = None,
     ):
         """Save Content as JSON with value or expression; use strings for exact decimals."""
         require(name.strip() and isinstance(content, dict), "invalid entity")
+        validate_confidence(confidence)
         key = uuid4().hex if id is None else id
         c = Content(**content)
         data = dict(c.value) if c.value_type == "record" else {}
@@ -633,6 +645,7 @@ class Factbase:
                     "_fields",
                     "relations",
                     "expression",
+                    "confidence",
                 }
             ),
             "reserved content field",
@@ -645,6 +658,8 @@ class Factbase:
         )
         if c.format and not c.path:
             data["content_format"] = c.format
+        if confidence is not None:
+            data["confidence"] = str(confidence)
         if type in ("type", "formula", "evidence", "predicate"):
             data["kind"] = type
         require(not self.rows.get(key, {}).get("deleted"), "recover first")
@@ -1337,6 +1352,7 @@ class Factbase:
         valid_to: str | None = None,
         category: str = "semantic",
         reason: str | None = None,
+        confidence: str | None = None,
     ):
         """Save a relation by ID. Omit endpoint revisions for live references."""
         require(not self.rows.get(id, {}).get("deleted"), "recover first")
@@ -1348,6 +1364,7 @@ class Factbase:
         for ref in refs:
             self.get(ref.id, ref.rev)
         c = Content(**(content or {}))
+        validate_confidence(confidence)
         require(
             not c.path and category in ("semantic", "dependency", "reference"),
             "invalid relation content or category",
@@ -1368,6 +1385,7 @@ class Factbase:
                 "value_type",
                 "evidence",
                 "evidence_revs",
+                "confidence",
             },
             "reserved relation field",
         )
@@ -1377,6 +1395,8 @@ class Factbase:
             data = {"expression": c.expression}
         if c.format:
             data["content_format"] = c.format
+        if confidence is not None:
+            data["confidence"] = str(confidence)
         if name is not None:
             require(isinstance(name, str) and name.strip(), "invalid relation name")
             if name != id:
@@ -1545,24 +1565,19 @@ class Factbase:
             self, view, where, kind, offset, limit, depth, budget
         )
 
-    @operation()
-    def draft(self, kind: str, *, relation: bool = False, template: str | None = None):
-        """Prepare editable creation parameters without writing."""
-        return templates.draft(self, kind, relation, template)
-
     @operation("write")
-    def apply(self, draft: dict):
-        """Validate a completed creation draft through put or relate atomically."""
+    def apply(self, payload: dict):
+        """Apply completed put or relate parameters atomically."""
         require(
-            isinstance(draft, dict) and draft.get("operation") in ("put", "relate"),
-            "invalid draft",
+            isinstance(payload, dict) and payload.get("operation") in ("put", "relate"),
+            "invalid apply payload",
         )
-        params = draft.get("params")
+        params = payload.get("params")
         require(
             isinstance(params, dict) and params.get("expected") == 0,
-            "creation draft required",
+            "apply payload with expected=0 required",
         )
-        return Transaction(self, True).call(draft["operation"], **params)
+        return Transaction(self, True).call(payload["operation"], **params)
 
     @operation()
     def present(

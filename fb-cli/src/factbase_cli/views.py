@@ -86,6 +86,29 @@ def summary(entity):
                 if k in value
             }
         )
+        extra = {
+            k: value[k]
+            for k in value
+            if k not in ("value", "unit", "period", "dimensions", "q")
+        }
+        if extra:
+            row["details"] = extra
+    elif isinstance(value, dict) and any(
+        key in value
+        for key in (
+            "conclusion",
+            "business_model",
+            "competitive_advantage",
+            "market",
+            "capital_compute",
+            "governance_safety_regulation",
+            "risks",
+            "valuation_clues",
+        )
+    ):
+        # Keep structured research conclusions visible in generic views,
+        # including explicit unavailable/not_applicable states.
+        row["details"] = value
     elif isinstance(value, dict) and "text" in value:
         row["value"] = value["text"]
     else:

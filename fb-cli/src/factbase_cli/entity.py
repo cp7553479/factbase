@@ -12,6 +12,17 @@ from .records import dump, number, require
 T = TypeVar("T")
 
 
+def validate_confidence(value):
+    if value is None:
+        return
+    try:
+        parsed = Decimal(str(value))
+    except (ValueError, TypeError):
+        raise ValueError("confidence must be a number from 0 to 1") from None
+    require(Decimal(0) <= parsed <= Decimal(1) and parsed.is_finite(),
+            "confidence must be a number from 0 to 1")
+
+
 @runtime_checkable
 class KnowledgeObject(Protocol[T]):
     @property
@@ -181,6 +192,7 @@ class Entity(Generic[T]):
     type_rev: int = 0
     evidence: tuple = ()
     deleted: bool = False
+    confidence: str | int | None = None
 
     @property
     def value(self):
@@ -191,6 +203,7 @@ class Entity(Generic[T]):
         return cast(Content[T], self.content).content_hash
 
     def __post_init__(self):
+        validate_confidence(self.confidence)
         if isinstance(self.type, Entity):
             require(self.type.type == "type", "expected type entity")
             object.__setattr__(self, "type", self.type.id)
@@ -242,6 +255,7 @@ class Entity(Generic[T]):
                 data.get("valid_to"),
                 data["category"],
                 row["name"],
+                data.get("confidence"),
             )
         return Entity(
             row["name"],
@@ -253,6 +267,7 @@ class Entity(Generic[T]):
             row["type_rev"],
             evidence,
             row["deleted"],
+            data.get("confidence"),
         )
 
 
@@ -270,8 +285,10 @@ class Relation(Generic[T]):
     valid_to: str | None = None
     category: str = "semantic"
     name: str = ""
+    confidence: str | int | None = None
 
     def __post_init__(self):
+        validate_confidence(self.confidence)
         if not self.name:
             object.__setattr__(self, "name", self.id)
         for side in ("source", "target"):

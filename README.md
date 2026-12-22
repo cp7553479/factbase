@@ -4,6 +4,10 @@ Factbase is a local-first knowledge base for research and project work. It conne
 
 [中文完整指南 / Chinese guide](README_CN.md)
 
+[SDK, application service, and HTTP/MCP boundaries](references/sdk.md)
+
+[Product overview](docs/product-overview.md) · [产品总览](docs/product-overview_CN.md)
+
 ## What it provides
 
 - Stable entity and relation IDs with append-only revisions, history, diffs, snapshots, tombstones, and recovery.
@@ -230,16 +234,15 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 
 Semantic search requires an embedding provider and returns candidates only. Factbase provides bounded RDFLib/OWL-RL and RDFS reasoning with explainable entailments; it does not provide full OWL-DL, full SHACL validation, or SPARQL execution. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
 
-### 10. Drafts, atomic application, and presentation
+### 10. Atomic application and presentation
 
 ```sh
-$FB draft observation
-$FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
+$FB apply '{"operation":"put","params":{"type":"observation","name":"rain","content":{"value":"15"},"expected":0}}'
 $FB present --help
 $FB pdf --help
 ```
 
-Use `--help` to confirm draft fields and apply payloads before automation.
+Use `--help` to confirm apply payloads before automation.
 
 `present` renders a bounded snapshot projection from output/context templates.
 `pdf` inspects PDF pages or reviews mapped claims before digest approval.
@@ -260,7 +263,7 @@ replacement in a text field or Markdown body.
 
 See the [architecture map](docs/architecture.md) · [中文](docs/architecture_CN.md) for the `Locator`/`ObjectRef` model and the deliberately limited layer boundaries.
 
-The import package is `factbase_cli`; CLI and SDK share `Factbase`. See [Python SDK](references/sdk.md). Core storage is SQLite under the project’s `.factbase/facts.sqlite`. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
+The import package is `factbase_cli`. CLI and SDK share `Factbase`. See [Python SDK](references/sdk.md). Constructing `Factbase` creates `.factbase/facts.sqlite` and the empty template runtime directories `.factbase/templates/input`, `.factbase/templates/output`, and `.factbase/templates/context`; `init` remains idempotent. Plugin declarations are stored in `.factbase/plugins.json`, snapshots in the `snapshots` SQLite table, and semantic vectors in `.factbase/semantic.sqlite`—there are no separate `plugins`, `indexes`, or `snapshots` directories. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
 
 The core is headless: domain/application service, adapters, SQLite store, OKF providers, bounded views, and optional vector/Connector boundaries. Future adapters must reuse the same service and transaction semantics; they are not implemented here.
 

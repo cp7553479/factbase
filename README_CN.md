@@ -6,6 +6,8 @@ Factbase 是面向研究和项目工作的本地知识库：把可读的 Markdow
 
 [English guide / 英文指南](README.md)
 
+[SDK、应用服务与 HTTP/MCP 边界参考](references/sdk_CN.md)
+
 ## 能力与边界
 
 Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、墓碑与恢复；支持 Markdown、结构化记录和已登记文件，并严格区分实体内容 hash 与文件字节 `sha256`。FEL 是受限十进制公式语言，读取时计算，可追踪输入。搜索和视图先返回短摘要，`read`/`fetch` 才深读；精确搜索默认启用，模糊搜索需显式 `--fuzzy`。OKF 可扫描 `.md`/`.py`，但不执行 Python 元数据。
@@ -215,16 +217,15 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 
 向量搜索需要 embedding provider，只返回候选。Factbase 提供带可解释蕴含结果的有界 RDFLib/OWL-RL 与 RDFS 推理，不提供完整 OWL-DL、完整 SHACL 验证或 SPARQL 执行。RDF 导出是带 `losses` 的有限 Turtle；更广泛的标准处理交给外部工具。
 
-### 10. 草稿、原子应用与呈现
+### 10. 原子应用与呈现
 
 ```sh
-$FB draft observation
-$FB apply '{"kind":"observation","name":"rain","content":{"value":"15"}}'
+$FB apply '{"operation":"put","params":{"type":"observation","name":"rain","content":{"value":"15"},"expected":0}}'
 $FB present --help
 $FB pdf --help
 ```
 
-自动化前先用 help 核对 draft 字段和 apply payload。
+自动化前先用 help 核对 apply payload。
 
 `present` 根据 output/context 模板呈现有界快照投影；`pdf` 检查 PDF 页或在
 批准 digest 前复核映射 claim。OKF bundle 可这样操作：

@@ -17,7 +17,21 @@ def test_project_constructs_before_init(tmp_path):
     project = Factbase(tmp_path / "kb")
 
     assert project.root == tmp_path / "kb"
+    assert (project.root / ".factbase" / "facts.sqlite").exists()
     assert (project.root / ".factbase" / "semantic.sqlite").exists()
+    for relative in ("templates/input", "templates/output", "templates/context"):
+        assert (project.root / ".factbase" / relative).is_dir()
+
+
+def test_optional_confidence_on_entities_and_relations(tmp_path):
+    project = Factbase(tmp_path)
+    project.put("A", "note", {"value": "x"}, id="a", confidence="0.75")
+    project.put("B", "note", {"value": "y"}, id="b")
+    project.relate("r", "supports", "a", "b", confidence="1")
+    assert project.read("a").entity.confidence == "0.75"
+    assert project.read("r").entity.confidence == "1"
+    with pytest.raises(ValueError, match="confidence"):
+        project.put("C", "note", {"value": "z"}, id="c", confidence="1.1")
 
 
 def test_revision_lifecycle(p):

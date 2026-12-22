@@ -1,4 +1,3 @@
-import json
 import sqlite3
 
 import pytest
@@ -165,21 +164,17 @@ def test_relation_name_and_version(kb):
 
 def test_templates(kb):
     templates = kb.root / ".factbase/templates"
-    for channel in ("input", "output", "context"):
-        (templates / channel).mkdir(parents=True)
-    kb.put("Work", "type", {"value": {}}, id="work")
-    kb.put("Article", "type", {"value": {"extends": ["work"]}}, id="article")
-    (templates / "input/work.json").write_text(
-        json.dumps({"content": {"value": "draft"}})
-    )
-    d = kb.draft("article")
-    assert d["template"] == "work"
-    d["params"].update(name="A", id="art")
-    assert kb.apply(d).entity.value == "draft"
+    for channel in ("output", "context"):
+        (templates / channel).mkdir(parents=True, exist_ok=True)
+    payload = {"operation": "put", "params": {"name": "Work", "type": "type", "content": {"value": {}}, "id": "work", "expected": 0}}
+    kb.apply(payload)
+    payload = {"operation": "put", "params": {"name": "Article", "type": "type", "content": {"value": {"extends": ["work"]}}, "id": "article", "expected": 0}}
+    kb.apply(payload)
+    payload = {"operation": "put", "params": {"name": "A", "type": "article", "content": {"value": "draft"}, "id": "art", "expected": 0}}
+    assert kb.apply(payload).entity.value == "draft"
     with pytest.raises(ValueError):
-        kb.apply(d)
-    rel = kb.draft("derived_from", relation=True)
-    rel["params"].update(id="r", source="art", target="work")
+        kb.apply(payload)
+    rel = {"operation": "relate", "params": {"id": "r", "type": "derived_from", "source": "art", "target": "work", "expected": 0}}
     kb.apply(rel)
     (templates / "output/default.md").write_text("default")
     (templates / "output/work.md").write_text("{{name}} {{content.value}}")
@@ -198,6 +193,33 @@ def test_templates(kb):
         kb.present("art", template="../x")
     with pytest.raises(ValueError):
         kb.apply({"operation": "delete", "params": {"expected": 0}})
+
+
+def test_investment_research_details_remain_visible_in_generic_views(kb):
+    kb.put(
+        "Anthropic investment conclusion",
+        "investment_conclusion",
+        {
+            "value": {
+                "conclusion": {"status": "uncertain", "text": "Monitor"},
+                "business_model": {"status": "supported", "evidence": ["source-1"]},
+                "competitive_advantage": {"status": "uncertain"},
+                "market": {"status": "supported"},
+                "capital_compute": {"status": "supported"},
+                "governance_safety_regulation": {"status": "supported"},
+                "risks": {"status": "supported"},
+                "valuation_clues": {"status": "unavailable"},
+                "private_company_disclosures": {"status": "not_applicable"},
+            }
+        },
+        id="anthropic-conclusion",
+    )
+
+    result = kb.read("anthropic-conclusion")
+    row = result.to_dict()["entity"]
+    assert row["content"]["value"]["valuation_clues"]["status"] == "unavailable"
+    table = kb.present("anthropic-conclusion", view="table")["text"]
+    assert "unavailable" in table and "not_applicable" in table
 
 
 def test_resource_history(kb):

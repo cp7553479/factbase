@@ -44,19 +44,6 @@ def select(store, channel, kind, pin, template, *, view="overview"):
     return "builtin", DEFAULTS[channel]
 
 
-def draft(store, kind, relation, template):
-    key, source = select(store, "input", kind, None, template)
-    data = json.loads(source)
-    require(isinstance(data, dict), "expected JSON object")
-    base = {"id": "", "source": "", "target": ""} if relation else {"name": ""}
-    return {
-        "template": key,
-        "version": uid(source),
-        "operation": "relate" if relation else "put",
-        "params": {**base, "content": {}, **data, "type": kind, "expected": 0},
-    }
-
-
 def render(source, data):
     remaining = 2_000_000
 

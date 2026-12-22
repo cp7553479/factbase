@@ -35,21 +35,21 @@ def test_missing_optional_index(kb, old, new):
 
     swap(old, new)
     for term in ("雨", "降雨量"):
-        result = kb.search(term)
+        result = kb.full_text_search(term)
         assert result["index"] == "structured" and result["total"] == 0
     kb.snapshot("before")
     kb.edit("entry", "降雨量", "晴天数", 1)
     kb.put("Record", "note", {"value": "observation"}, id="note1")
     assert kb.reindex()["index"] == "scan"
     swap(new, old)
-    assert kb.search("降雨量")["total"] == 0
-    assert kb.search("observation")["index"] == "scan"
-    assert kb.search("晴天数")["total"] == 1
+    assert kb.full_text_search("降雨量")["total"] == 0
+    assert kb.full_text_search("observation")["index"] == "scan"
+    assert kb.full_text_search("晴天数")["total"] == 1
     assert kb.reindex()["index"] == "fts5"
-    assert kb.search("observation")["index"] == "fts5"
-    assert kb.search("observation")["total"] == 1
-    assert kb.search("降雨量", as_of="before")["total"] == 1
-    assert kb.search("降雨量")["total"] == 0
+    assert kb.full_text_search("observation")["index"] == "fts5"
+    assert kb.full_text_search("observation")["total"] == 1
+    assert kb.full_text_search("降雨量", as_of="before")["total"] == 1
+    assert kb.full_text_search("降雨量")["total"] == 0
     assert kb.check()["ok"]
 
 

@@ -45,7 +45,7 @@ def test_file_loop(kb):
                 "select key from catalog_fts where key='a'"
             ).fetchall()
             db.execute("drop table catalog_fts")
-    assert kb.search("量 16")["index"] == "scan"
+    assert kb.full_text_search("量 16")["index"] == "scan"
     kb.reindex()
     path = kb.root / "notes/b.md"
     path.write_text(path.read_text().replace("量 16", "量 98"))

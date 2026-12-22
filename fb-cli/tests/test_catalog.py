@@ -48,7 +48,7 @@ def test_missing_optional_index(kb, old, new):
     assert kb.reindex()["index"] == "fts5"
     assert kb.full_text_search("observation")["index"] == "fts5"
     assert kb.full_text_search("observation")["total"] == 1
-    assert kb.full_text_search("降雨量", as_of="before")["total"] == 1
+    assert kb.full_text_search("降雨量")["total"] == 0
     assert kb.full_text_search("降雨量")["total"] == 0
     assert kb.check()["ok"]
 

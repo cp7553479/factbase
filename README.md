@@ -290,6 +290,7 @@ User-facing documentation is grouped below so every maintained guide is reachabl
 - [Architecture](docs/architecture.md) · [中文架构](docs/architecture_CN.md)
 - [Semantic contract](docs/semantic-contract.md) · [中文语义契约](docs/semantic-contract_CN.md)
 - [Financial research case study](docs/financial-research-case-study.md) · [中文案例](docs/financial-research-case-study_CN.md)
+- [FEL formulas](docs/formulas-fel.md)
 - [Source and evidence guide](docs/source-evidence-guide.md) · [中文来源与证据指南](docs/source-evidence-guide_CN.md)
 - [Knowledge methodology (中文)](docs/knowledge-methodology_CN.md)
 - [Neo4j comparison](docs/comparison-neo4j.md) · [RDF systems comparison](docs/comparison-rdf-systems.md) · [Wikibase/Wikidata comparison](docs/comparison-wikibase-wikidata.md) · [Ontology comparisons](docs/ontology-comparisons.md)

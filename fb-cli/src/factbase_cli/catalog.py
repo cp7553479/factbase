@@ -11,6 +11,7 @@ from time import monotonic
 from .contracts import SearchHit
 from .graph import active, edges
 from .ontology import properties
+from .persistence.index import create, unavailable
 from .records import dump, require
 
 
@@ -81,14 +82,6 @@ def pages(store, row):
     return text, ("no text layer: " + ",".join(blank)) if blank else None
 
 
-def unavailable(exc):
-    return (
-        str(exc)
-        .lower()
-        .startswith(("no such module:", "no such tokenizer:", "unknown tokenizer:"))
-    )
-
-
 def index_state(store):
     """Probe the virtual table once per connection, not just its schema entry."""
     if store.catalog_state is None:
@@ -115,16 +108,6 @@ def index_state(store):
                 state = "dirty" if "catalog_dirty" in names else "ready"
         store.catalog_state = state
     return store.catalog_state
-
-
-def create(db):
-    try:
-        db.execute(
-            "create virtual table catalog_fts using fts5(key unindexed, revision unindexed, body, pages unindexed, issue unindexed, tokenize='trigram')"
-        )
-    except sqlite3.OperationalError as exc:
-        if not unavailable(exc) and "already exists" not in str(exc):
-            raise
 
 
 def refresh(store, row, *, rebuilding=False):

@@ -7,7 +7,8 @@ from markdown_it import MarkdownIt
 from .entity import Entity, Relation
 from .fel import Engine, markdown_body
 from .graph import walk
-from .records import dump, locate, require
+from .provenance import locate
+from .records import dump, require
 
 
 def public(entity):

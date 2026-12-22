@@ -191,6 +191,12 @@ def dispatch(store, spec, params):
         result = run(0)
         result = store.policy_hooks.after(context, result)
         if write:
+            from .. import catalog
+
+            baseline = store.baseline
+            for key, history in store.log.items():
+                for row in history[baseline.get(key, 0) :]:
+                    catalog.refresh(store, row)
             for item in store.app.entries["before_commit"].values():
                 item.fn(tx, name)
             require(not store.rollback_only, "transaction aborted by nested failure")

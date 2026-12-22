@@ -117,7 +117,7 @@ class Store:
         with closing(sqlite3.connect(self.file)) as db:
             if new:
                 db.executescript(SCHEMA)
-            from .catalog import create
+            from .persistence.index import create
 
             create(db)
         return str(self.folder)
@@ -530,7 +530,4 @@ class Store:
         item["seq"] = cursor.lastrowid
         self.rows[key] = item
         self.log.setdefault(key, []).append(item)
-        from .catalog import refresh
-
-        refresh(self, item)
         return item

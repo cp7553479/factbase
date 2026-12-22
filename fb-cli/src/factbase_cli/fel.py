@@ -8,7 +8,8 @@ from decimal import ROUND_HALF_UP, Context, Decimal, DecimalException, localcont
 from markdown_it import MarkdownIt
 
 from .ontology import properties
-from .records import locate, number, require, verify_binding
+from .provenance import locate
+from .records import number, require, verify_binding
 from .store import ID
 
 REF = re.compile(r"@(" + ID + r")(?:#(\d+))?\.(\w+)")

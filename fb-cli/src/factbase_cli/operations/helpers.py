@@ -11,7 +11,8 @@ from uuid import uuid4
 from .. import okf
 from ..entity import ObjectRef
 from ..graph import active
-from ..records import locate, require, verify_binding
+from ..provenance import locate
+from ..records import require, verify_binding
 from ..store import ID, content
 
 

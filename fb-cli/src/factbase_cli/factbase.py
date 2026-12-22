@@ -1,25 +1,21 @@
 import difflib
 import getpass
 import hashlib
-import inspect
 import json
 import mimetypes
 import re
 import tomllib
 from base64 import b64encode
-from copy import copy, deepcopy
 from dataclasses import asdict
 from datetime import UTC, datetime
-from functools import wraps
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 from . import catalog, documents, navigation, okf, ontology, templates
-from .application import CommittedError, OperationSpec, load
+from .application import load
 from .contracts import (
     ConnectorRegistry,
-    OperationContext,
     PolicyHooks,
     ReviewRecord,
     SQLiteConnector,
@@ -39,194 +35,18 @@ from .plugins import load_registry, manifest_from_path, save_registry, validate_
 from .rdf import export as rdf_export
 from .records import dump, locate, number, require, uid, verify_binding
 from .rules import audit_graph, derive
+from .runtime.dispatch import (
+    OPERATION_THEMES as _OPERATION_THEMES,
+    Transaction,
+    dispatch,
+    operation,
+    operation_theme,
+)
 from .semantic import EmbeddingUnavailable, SQLiteVectorIndex
 from .store import ID, Store, content, markdown
-from .views import KnowledgeResult, knowledge, project, revision_summary, summary
+from .views import knowledge, project, revision_summary, summary
 
-
-OPERATION_THEMES = {
-    "knowledge_write_revision": {"put", "write", "update", "edit", "delete", "recover", "revert", "apply", "observe", "derive-observation", "capture", "import-text", "sync"},
-    "read_audit": {"read", "resolve", "describe", "history", "diff", "snapshot", "check", "validate", "render", "present"},
-    "search_structured_query": {"search", "query", "discover", "view-schema", "view-query"},
-    "relations_evidence": {"link", "unlink", "relate", "cite", "path", "trace", "infer"},
-    "formula_reasoning": {"eval", "reason"},
-    "ontology_schema": {"vocabulary", "type-define", "type-describe", "type-list", "property-define", "property-describe", "property-list", "relation-define", "relation-describe", "relation-list"},
-    "resources_exports": {"resource", "fetch", "ls", "tree", "glob", "pdf", "reindex", "rdf-export", "okf-catalog", "okf-import", "okf-export"},
-    "plugins_connectors": {"plugin-list", "plugin-register", "plugin-remove", "connector-describe", "connector-query"},
-    "project_contract": {"init", "schema"},
-}
-
-
-def operation_theme(name):
-    for theme, names in OPERATION_THEMES.items():
-        if name in names:
-            return theme
-    # Third-party application commands are intentionally outside the curated
-    # core map but must remain schema-compatible and discoverable.
-    return "extension"
-
-
-def invoke(store, spec, params):
-    if spec.extension:
-        return spec.handler(Transaction(store, spec.mode == "write"), **params)
-    if "expected" in params:
-        expected = params["expected"]
-        require(type(expected) is int and expected >= 0, "expected revision required")
-    result = spec.handler(store, **params)
-    if not spec.entity_write:
-        return result
-    key = result["id"]
-    payload = store.db.execute(
-        "select payload from revisions where id=? and rev=?", (key, result["rev"])
-    ).fetchone()[0]
-    require(
-        json.loads(payload) == {k: v for k, v in result.items() if k != "seq"},
-        "readback mismatch",
-    )
-    return knowledge(store, key, raw=True, deleted=result["deleted"])
-
-
-class Transaction:
-    """Public operations on one connection, snapshot and write boundary."""
-
-    def __init__(self, store, write):
-        self._store = store
-        self.write = write
-
-    def call(self, name, /, **params):
-        store = self._store
-        fn = store.operations[name]
-        require(
-            fn.mode != "local" and (self.write or fn.mode == "read"),
-            "read-only transaction",
-        )
-        require(params.get("as_of") is None, "transaction snapshot already selected")
-        require(
-            not (self.write and params.get("rev") and name in ("read", "render")),
-            "historical read in write transaction",
-        )
-        target = copy(store) if fn.mode == "read" else store
-        try:
-            return deepcopy(invoke(target, fn, params))
-        except Exception:
-            if fn.mode == "write":
-                store.rollback_only = True
-            raise
-
-    def read(self, id, **options):
-        return self.call("read", id=id, **options)
-
-    def put(self, name, type, content, *, id, expected, **options):
-        return self.call(
-            "put",
-            name=name,
-            type=type,
-            content=content,
-            id=id,
-            expected=expected,
-            **options,
-        )
-
-    def parse(self, name, text):
-        return self._store.app.entries["parser"][name].fn(text)
-
-
-def dispatch(store, spec, params):
-    write = spec.mode == "write"
-    name = spec.name
-    with store.session(write, params.get("as_of")):
-        store.reason = params.get("reason")
-        store.rollback_only = False
-        tx = Transaction(store, write)
-        chain = list(store.app.entries["middleware"].values())
-
-        def run(index):
-            try:
-                if index == len(chain):
-                    return invoke(store, spec, params)
-                return chain[index].fn(tx, name, lambda: run(index + 1))
-            except Exception:
-                store.rollback_only = True
-                raise
-
-        context = OperationContext(
-            name, params.get("id") or params.get("target"), store.actor
-        )
-        context = store.policy_hooks.before(context)
-        result = run(0)
-        result = store.policy_hooks.after(context, result)
-        if write:
-            for item in store.app.entries["before_commit"].values():
-                item.fn(tx, name)
-            require(not store.rollback_only, "transaction aborted by nested failure")
-            ontology.audit(store)
-            links = edges(store, [])
-            audit_graph(store, links)
-            navigation.taxonomy(store, links)
-            dump(result.to_dict() if hasattr(result, "to_dict") else result)
-            if spec.entity_write or name == "apply":
-                require(
-                    isinstance(result, KnowledgeResult)
-                    and store.get(result.entity.id, deleted=True)["rev"]
-                    == result.entity.rev,
-                    "writeback changed by callback",
-                )
-    if write:
-        errors = []
-        for key, item in store.app.entries["after_commit"].items():
-            try:
-                item.fn(name, deepcopy(result))
-            except Exception as exc:  # noqa: BLE001 - report every post-commit failure
-                errors.append(f"{key}: {exc}")
-        if errors:
-            raise CommittedError(result, errors)
-    return result
-
-
-def operation(mode="read", *, command=None, entity_write=False):
-    def register(fn):
-        sig = inspect.signature(fn, eval_str=True)
-
-        @wraps(fn)
-        def call(self, *args, **kwargs):
-            args = sig.bind(self, *args, **kwargs)
-            args.apply_defaults()
-            store = Store(self.root, self.actor)
-            store.safe = self.safe
-            store.app = self.application
-            store.connector_registry = self.connector_registry
-            store.policy_hooks = self.policy_hooks
-            if command:
-                require(
-                    command in store.app.entries["command"]
-                    and store.app.entries["command"][command].fn is fn,
-                    "application changed during dispatch",
-                )
-            store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
-            store.operations = self._operations(store.app)
-            if mode == "local":
-                return fn(store, *args.args[1:], **args.kwargs)
-            params = dict(args.arguments)
-            params.pop(next(iter(sig.parameters)))
-            return dispatch(store, call.operation, params)
-
-        call.mode = mode
-        call.entity_write = entity_write
-        call.extension = command is not None
-        call.command = command or fn.__name__.replace("_", "-")
-        call.operation = OperationSpec.from_handler(
-            call.command,
-            fn,
-            mode=mode,
-            write=mode == "write",
-            extension=command is not None,
-        )
-        call.operation = call.operation.__class__(
-            **{**call.operation.__dict__, "handler": fn, "entity_write": entity_write}
-        )
-        return call
-
-    return register
+OPERATION_THEMES = _OPERATION_THEMES
 
 
 def attach(data, evidence):
@@ -536,7 +356,10 @@ class Factbase:
             self.root / ".factbase" / "semantic.sqlite"
         )
         Store._semantic_bindings = getattr(Store, "_semantic_bindings", {})
-        Store._semantic_bindings[str(self.root)] = (self.embedding_provider, self.semantic_index)
+        Store._semantic_bindings[str(self.root)] = (
+            self.embedding_provider,
+            self.semantic_index,
+        )
         # Operation Store instances are created per call; retain optional
         # retrieval adapters on the facade for dispatch to bind.
 
@@ -1679,21 +1502,39 @@ class Factbase:
     ):
         """Search database/documents, then confirm Python candidates live."""
         if page_size is not None:
-            require(limit == 50 or limit == page_size, "conflicting limit and page_size")
+            require(
+                limit == 50 or limit == page_size, "conflicting limit and page_size"
+            )
             limit = page_size
         require(sort in {"relevance", "ref", "name"}, "invalid search sort")
-        require(source_kind in {None, "database", "document", "python", "semantic"}, "invalid source_kind")
-        require(scope in {"all", "database", "document", "python", "semantic"}, "invalid search scope")
-        require(not (source_kind and scope != "all" and source_kind != scope), "conflicting source_kind and scope")
+        require(
+            source_kind in {None, "database", "document", "python", "semantic"},
+            "invalid source_kind",
+        )
+        require(
+            scope in {"all", "database", "document", "python", "semantic"},
+            "invalid search scope",
+        )
+        require(
+            not (source_kind and scope != "all" and source_kind != scope),
+            "conflicting source_kind and scope",
+        )
         source_kind = source_kind or (None if scope == "all" else scope)
         require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
         result = catalog.query(
-            self, "search", phrase=phrase, pattern=pattern, fuzzy=fuzzy,
+            self,
+            "search",
+            phrase=phrase,
+            pattern=pattern,
+            fuzzy=fuzzy,
             offset=(offset if sort == "relevance" else 0),
             limit=(limit if sort == "relevance" else 1000),
-            type=type, source_kind=source_kind, path=path,
+            type=type,
+            source_kind=source_kind,
+            path=path,
         )
         from .catalog import identity, make_hit
+
         for row in active(self):
             parsed = row["data"].get("parsed", {})
             if parsed.get("kind") != "python":
@@ -1706,7 +1547,9 @@ class Factbase:
             if path is not None and row["path"] != path:
                 continue
             try:
-                value = okf.read_python(str(self.asset(row["path"])), parsed.get("meta", {}))
+                value = okf.read_python(
+                    str(self.asset(row["path"])), parsed.get("meta", {})
+                )
             except (OSError, RuntimeError, TimeoutError, ValueError):
                 self._python_current_cache.pop(row["id"], None)
                 continue
@@ -1732,7 +1575,11 @@ class Factbase:
             provider, semantic_index = getattr(Store, "_semantic_bindings", {}).get(
                 str(self.root), (provider, semantic_index)
             )
-        if source_kind in (None, "semantic") and provider is not None and semantic_index is not None:
+        if (
+            source_kind in (None, "semantic")
+            and provider is not None
+            and semantic_index is not None
+        ):
             try:
                 vector_hits = semantic_index.search(
                     provider.embed([phrase])[0],
@@ -1740,9 +1587,18 @@ class Factbase:
                     budget=max(100, limit),
                     type=type,
                 )
-            except (EmbeddingUnavailable, OSError, RuntimeError, TimeoutError, ValueError, TypeError):
+            except (
+                EmbeddingUnavailable,
+                OSError,
+                RuntimeError,
+                TimeoutError,
+                ValueError,
+                TypeError,
+            ):
                 vector_hits = []
-            existing = {item.get("resource_ref") or item.get("ref") for item in result["items"]}
+            existing = {
+                item.get("resource_ref") or item.get("ref") for item in result["items"]
+            }
             for hit in vector_hits:
                 ref = hit.get("ref", "")
                 identity_ref = ref.removeprefix("factbase://")
@@ -1752,12 +1608,22 @@ class Factbase:
                 except ValueError:
                     rev = 0
                 item = make_hit(
-                    {"id": item_id, "rev": rev, "name": hit.get("name") or item_id,
-                     "type": type or "semantic", "ref": "@" + identity_ref,
-                     "resource_ref": ref, "path": "", "virtual": "/semantic/" + item_id},
-                    source_kind="semantic", snippet=hit.get("match") or hit.get("summary"),
-                    score=hit.get("score"), semantic_score=hit.get("score"),
-                    model=hit.get("model"), version=hit.get("version"),
+                    {
+                        "id": item_id,
+                        "rev": rev,
+                        "name": hit.get("name") or item_id,
+                        "type": type or "semantic",
+                        "ref": "@" + identity_ref,
+                        "resource_ref": ref,
+                        "path": "",
+                        "virtual": "/semantic/" + item_id,
+                    },
+                    source_kind="semantic",
+                    snippet=hit.get("match") or hit.get("summary"),
+                    score=hit.get("score"),
+                    semantic_score=hit.get("score"),
+                    model=hit.get("model"),
+                    version=hit.get("version"),
                 )
                 key = item.get("resource_ref") or item.get("ref")
                 if key not in existing:
@@ -1765,13 +1631,21 @@ class Factbase:
                     existing.add(key)
         items = result["items"]
         if sort == "relevance":
-            items.sort(key=lambda item: (-item.get("score", 0), item.get("path", ""), item.get("id", "")))
+            items.sort(
+                key=lambda item: (
+                    -item.get("score", 0),
+                    item.get("path", ""),
+                    item.get("id", ""),
+                )
+            )
         elif sort == "ref":
             items.sort(key=lambda item: (item.get("ref", ""), item.get("id", "")))
         else:
             items.sort(key=lambda item: (item.get("name", ""), item.get("id", "")))
         total = len(items)
-        result["items"] = items if sort == "relevance" else items[offset : offset + limit]
+        result["items"] = (
+            items if sort == "relevance" else items[offset : offset + limit]
+        )
         result["offset"] = offset
         result["limit"] = limit
         result["page_size"] = limit
@@ -1781,40 +1655,103 @@ class Factbase:
         return result
 
     @operation("write")
-    def type_define(self, name: str, *, id: str | None = None, properties: dict | None = None):
+    def type_define(
+        self, name: str, *, id: str | None = None, properties: dict | None = None
+    ):
         key = id or name
-        return save(self, key, {"kind": "TypeDefinition", "title": name, "type": "TypeDefinition", "properties": properties or {}}, None, None, 0)
+        return save(
+            self,
+            key,
+            {
+                "kind": "TypeDefinition",
+                "title": name,
+                "type": "TypeDefinition",
+                "properties": properties or {},
+            },
+            None,
+            None,
+            0,
+        )
 
     @operation()
     def type_list(self):
-        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "TypeDefinition"]
+        return [
+            {"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")}
+            for r in active(self)
+            if r["data"].get("kind") == "TypeDefinition"
+        ]
 
     @operation()
     def type_describe(self, id: str):
         return next((r for r in active(self) if r["id"] == id), None)
 
     @operation("write")
-    def property_define(self, name: str, *, domain: str | None = None, value_type: str | None = None, required: bool = False, multiple: bool = False, id: str | None = None):
+    def property_define(
+        self,
+        name: str,
+        *,
+        domain: str | None = None,
+        value_type: str | None = None,
+        required: bool = False,
+        multiple: bool = False,
+        id: str | None = None,
+    ):
         key = id or name
-        data = {"kind": "PropertyDefinition", "title": name, "type": "PropertyDefinition", "domain": domain, "value_type": value_type, "required": required, "multiple": multiple}
+        data = {
+            "kind": "PropertyDefinition",
+            "title": name,
+            "type": "PropertyDefinition",
+            "domain": domain,
+            "value_type": value_type,
+            "required": required,
+            "multiple": multiple,
+        }
         return save(self, key, data, None, None, 0)
 
     @operation()
     def property_list(self):
-        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "PropertyDefinition"]
+        return [
+            {"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")}
+            for r in active(self)
+            if r["data"].get("kind") == "PropertyDefinition"
+        ]
 
     @operation()
     def property_describe(self, id: str):
         return next((r for r in active(self) if r["id"] == id), None)
 
     @operation("write")
-    def relation_define(self, name: str, *, domain: str | None = None, range: str | None = None, id: str | None = None):
+    def relation_define(
+        self,
+        name: str,
+        *,
+        domain: str | None = None,
+        range: str | None = None,
+        id: str | None = None,
+    ):
         key = id or name
-        return save(self, key, {"kind": "RelationDefinition", "title": name, "type": "RelationDefinition", "domain": domain, "range": range}, None, None, 0)
+        return save(
+            self,
+            key,
+            {
+                "kind": "RelationDefinition",
+                "title": name,
+                "type": "RelationDefinition",
+                "domain": domain,
+                "range": range,
+            },
+            None,
+            None,
+            0,
+        )
 
     @operation()
     def relation_list(self):
-        return [{"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")} for r in active(self) if r["data"].get("kind") == "RelationDefinition"]
+        return [
+            {"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")}
+            for r in active(self)
+            if r["data"].get("kind") == "RelationDefinition"
+        ]
 
     @operation()
     def relation_describe(self, id: str):

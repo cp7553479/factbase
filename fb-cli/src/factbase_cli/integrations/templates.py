@@ -4,7 +4,7 @@ import json
 import re
 from collections import deque
 
-from .records import dump, require, uid
+from ..records import dump, require, uid
 
 DEFAULTS = {
     "input": "{}",

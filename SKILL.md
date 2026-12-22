@@ -60,6 +60,17 @@ The methodology draws on external ideas, not additional Factbase semantics: NeOn
 
 Start with candidate discovery, then inspect selected revisions and source evidence. Check pagination, truncation, missing files and indexing gaps before claiming completeness. Semantic recall requires an embedding provider. Keep logical entailments distinct from authored relations; use external tools for full RDF processing.
 
+## Implementation references
+
+Read only the reference that matches the implementation task; these are infrastructure contracts, not domain research workflows:
+
+- Modeling Nodes, Relations, ObjectRefs, Properties, Types, Revisions, or `confidence`: [knowledge-modeling](references/knowledge-modeling.md).
+- Search, query, `SearchHit`, catalog/index projections, semantic/vector recall, or dynamic Provider refresh: [retrieval-projections](references/retrieval-projections.md).
+- Store, revisions, source/evidence/locators, hashes, history/diff/check, deletion, recovery, or the unique truth boundary: [provenance-and-integrity](references/provenance-and-integrity.md).
+- Provider, Connector, Plugin, OKF, RDF, Reasoner, safe mode, trust, or adapter boundaries: [extensions-and-adapters](references/extensions-and-adapters.md).
+
+Keep the workflow above as the task procedure; do not paste these references into task reports or duplicate their full text in `SKILL.md`.
+
 ## Formula limits
 
 FEL supports decimal literals, references such as `@OBJECT.FIELD` and `@OBJECT#REV.FIELD`, arithmetic, and `sum`, `min`, `max`, `abs`, `round`, and `format`. It is not a general programming language: no strings, objects, comparisons, conditionals, exponentiation, modulo, implicit unit conversion, or host-language execution. Incompatible units, periods, or dimensions fail explicitly.

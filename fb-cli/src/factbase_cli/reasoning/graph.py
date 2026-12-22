@@ -4,10 +4,10 @@ from dataclasses import asdict, dataclass, replace
 
 from markdown_it import MarkdownIt
 
+from ..integrations.okf import resolve, resources
+from ..records import require, uid
 from .fel import REF, Engine, analyze, markdown_body
-from .okf import resolve, resources
 from .ontology import node_type, properties, relations
-from .records import require, uid
 
 
 @dataclass(frozen=True, order=True)

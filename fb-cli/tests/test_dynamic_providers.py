@@ -23,7 +23,7 @@ def observe(p, **extra):
     return p.observe(**args)
 
 
-def test_batch_d_time_states_and_relations(tmp_path):
+def test_time_states_and_relations(tmp_path):
     p = project(tmp_path)
     row = observe(
         p,
@@ -45,7 +45,7 @@ def test_batch_d_time_states_and_relations(tmp_path):
         assert observe(p, state=state).entity.content.value["state"] == state
 
 
-def test_batch_d_invalid_times_and_optional_omission(tmp_path):
+def test_invalid_times_and_optional_omission(tmp_path):
     p = project(tmp_path)
     data = observe(p).entity.content.value
     assert "valid_time" not in data
@@ -58,7 +58,7 @@ def test_batch_d_invalid_times_and_optional_omission(tmp_path):
         observe(p, state="live")
 
 
-def test_batch_d_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
+def test_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
     p = project(tmp_path)
     first = observe(p, id="price", valid_time={"type": "instant", "at": "2025-01-01"})
     p.snapshot("before")
@@ -74,7 +74,7 @@ def test_batch_d_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path
     assert "value" not in result["items"][0]
 
 
-def test_batch_d_old_observe_compatibility(tmp_path):
+def test_old_observe_compatibility(tmp_path):
     p = project(tmp_path)
     result = observe(p)
     assert result.entity.type == "Observation"

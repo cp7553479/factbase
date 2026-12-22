@@ -3,7 +3,7 @@ import json
 import pytest
 
 from factbase_cli.factbase import Factbase
-from factbase_cli.plugins import validate_manifest
+from factbase_cli.integrations.plugins import validate_manifest
 
 
 def manifest(id="demo"):

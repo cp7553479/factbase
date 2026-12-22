@@ -170,7 +170,7 @@ class Registry:
         return install
 
     def relation(self, name, *, version="1", replace=False, **options):
-        from .rules import Predicate
+        from .reasoning.rules import Predicate
 
         return self.register("predicate", name, version=version, replace=replace)(
             Predicate(**options)

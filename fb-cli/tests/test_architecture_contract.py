@@ -77,7 +77,8 @@ EXPECTED_COMMANDS = {
 def test_cli_registry_and_skill_inventory_stay_in_parity():
     assert {
         value.operation.name
-        for value in vars(Factbase).values()
+        for cls in Factbase.__mro__
+        for value in vars(cls).values()
         if hasattr(value, "operation")
     } == EXPECTED_COMMANDS
     skill = (ROOT / "SKILL.md").read_text()

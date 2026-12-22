@@ -144,15 +144,51 @@ def test_templates(kb):
     templates = kb.root / ".factbase/templates"
     for channel in ("output", "context"):
         (templates / channel).mkdir(parents=True, exist_ok=True)
-    payload = {"operation": "put", "params": {"name": "Work", "type": "type", "content": {"value": {}}, "id": "work", "expected": 0}}
+    payload = {
+        "operation": "put",
+        "params": {
+            "name": "Work",
+            "type": "type",
+            "content": {"value": {}},
+            "id": "work",
+            "expected": 0,
+        },
+    }
     kb.apply(payload)
-    payload = {"operation": "put", "params": {"name": "Article", "type": "type", "content": {"value": {"extends": ["work"]}}, "id": "article", "expected": 0}}
+    payload = {
+        "operation": "put",
+        "params": {
+            "name": "Article",
+            "type": "type",
+            "content": {"value": {"extends": ["work"]}},
+            "id": "article",
+            "expected": 0,
+        },
+    }
     kb.apply(payload)
-    payload = {"operation": "put", "params": {"name": "A", "type": "article", "content": {"value": "draft"}, "id": "art", "expected": 0}}
+    payload = {
+        "operation": "put",
+        "params": {
+            "name": "A",
+            "type": "article",
+            "content": {"value": "draft"},
+            "id": "art",
+            "expected": 0,
+        },
+    }
     assert kb.apply(payload).entity.value == "draft"
     with pytest.raises(ValueError):
         kb.apply(payload)
-    rel = {"operation": "relate", "params": {"id": "r", "type": "derived_from", "source": "art", "target": "work", "expected": 0}}
+    rel = {
+        "operation": "relate",
+        "params": {
+            "id": "r",
+            "type": "derived_from",
+            "source": "art",
+            "target": "work",
+            "expected": 0,
+        },
+    }
     kb.apply(rel)
     (templates / "output/default.md").write_text("default")
     (templates / "output/work.md").write_text("{{name}} {{content.value}}")

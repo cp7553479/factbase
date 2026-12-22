@@ -176,8 +176,13 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
 
     project = Factbase(tmp_path, embedding_provider=Provider())
     project.semantic_index.upsert(
-        "factbase://vector#1", "vector text", name="vector", kind="note",
-        vector=[1.0, 0.0], model="test", version="1",
+        "factbase://vector#1",
+        "vector text",
+        name="vector",
+        kind="note",
+        vector=[1.0, 0.0],
+        model="test",
+        version="1",
     )
     result = project.search("query", scope="semantic", limit=1)
     assert result["items"][0]["source_kind"] == "semantic"
@@ -189,8 +194,12 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
 def test_lightweight_ontology_operations(p):
     created = p.type_define("Invoice", id="invoice")
     assert created["id"] == "invoice"
-    p.property_define("total", domain="Invoice", value_type="decimal", id="invoice_total")
-    p.relation_define("issued_by", domain="Invoice", range="Company", id="invoice_issued_by")
+    p.property_define(
+        "total", domain="Invoice", value_type="decimal", id="invoice_total"
+    )
+    p.relation_define(
+        "issued_by", domain="Invoice", range="Company", id="invoice_issued_by"
+    )
     assert p.type_list()[0]["name"] == "Invoice"
     assert p.property_describe("invoice_total")["id"] == "invoice_total"
     assert p.relation_list()[0]["name"] == "issued_by"
@@ -389,7 +398,8 @@ def test_dimensions_pins_and_sources(p):
 def test_schema_and_read_only(p):
     assert set(p.schema()) == {
         value.operation.name
-        for value in vars(type(p)).values()
+        for cls in type(p).__mro__
+        for value in vars(cls).values()
         if hasattr(value, "operation")
     }
     assert p.schema()["read"]["parameters"]["depth"]["default"] == 1

@@ -4,10 +4,11 @@ from dataclasses import asdict, dataclass, replace
 
 from markdown_it import MarkdownIt
 
-from .entity import Entity, Relation
-from .fel import Engine, markdown_body
-from .graph import walk
-from .records import dump, locate, require
+from ..entity import Entity, Relation
+from ..provenance import locate
+from ..reasoning.fel import Engine, markdown_body
+from ..reasoning.graph import walk
+from ..records import dump, require
 
 
 def public(entity):
@@ -342,7 +343,7 @@ def knowledge(
             if hasattr(codec.fn, "render"):
                 context["rendered"] = codec.fn.render(native)
             if hasattr(codec.fn, "compute"):
-                from .entity import portable
+                from ..entity import portable
 
                 context["value"] = portable(codec.fn.compute(native))
                 origin = "calculated"

@@ -3,7 +3,7 @@
 import json
 from decimal import Decimal
 
-from .ontology import semantic_property
+from ..reasoning.ontology import semantic_property
 
 
 def _esc(value):

@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from .records import require
+from ..records import require
 
 KINDS = {"mcp", "http", "reasoner", "visualization"}
 TRANSPORTS = {"stdio", "http"}

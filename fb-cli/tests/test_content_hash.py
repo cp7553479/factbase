@@ -1,5 +1,5 @@
 from factbase_cli.entity import Content, Entity, ObjectRef, Relation
-from factbase_cli.views import public
+from factbase_cli.projections.views import public
 
 
 def test_content_hash_excludes_metadata_and_relation_endpoints():

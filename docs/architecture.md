@@ -29,6 +29,25 @@ Node / Relation / ObjectRef domain values
 Store, revisions, registered representations, rebuildable indexes
 ```
 
+The source tree follows the same ownership boundaries:
+
+```text
+factbase_cli/
+├── runtime/        operation specs, dispatch, transactions, trust loading
+├── operations/     grouped application commands and shared write helpers
+├── persistence/    database index structures
+├── projections/    search, navigation, views, semantic recall, text windows
+├── reasoning/      FEL, graph traversal, ontology, rules, entailment
+├── integrations/   OKF, providers, plugins, documents, templates, RDF
+├── factbase.py     stable Factbase facade and SDK entry point
+├── application.py  component registry and trusted application loader
+├── entity.py       domain values
+└── store.py        stable Store entry point
+```
+
+The top-level facade and core modules remain stable import boundaries. Feature
+implementations live in the grouped packages and are composed by `Factbase`.
+
 `Factbase` is the runtime facade. `OperationSpec` is the serializable application boundary: operation name, description, mode, parameters, and handler metadata are registered once and consumed by dispatch, the schema, and adapters. `Transaction` provides the public operation boundary on one connection and snapshot. A write runs in one Store transaction, then the application reads back the committed revision before returning the entity result. Post-commit callback failures are reported as `CommittedError`; they do not turn a committed write into an uncommitted one.
 
 Adapters translate input and output. The current adapters are the CLI and Python SDK. The repository contains plugin-manifest declarations for `http`, `mcp`, `reasoner`, and `visualization`, but registration only validates and stores JSON declarations. It does not install packages, start services, authenticate, or implement HTTP/MCP hosting.
@@ -42,7 +61,11 @@ Adapters translate input and output. The current adapters are the CLI and Python
 - tombstones, optimistic revision conflicts, and recovery/revert;
 - registered Markdown and binary-file representations;
 - SHA-256 verification, staging, atomic replacement, and interrupted-write reconciliation;
-- read-only sessions and rebuildable SQLite/catalog indexes.
+- read-only sessions and the database structures used by rebuildable SQLite/catalog indexes.
+
+The application dispatch refreshes the catalog projection for newly appended
+revisions before commit. The catalog remains rebuildable and does not become a
+second source of facts.
 
 SQLite is an implementation of Store, not the semantic model. Registered files are representations of Nodes. A file's byte hash is distinct from a Node content hash. Store reads file bytes only after verifying the registered hash; a missing or changed file is not silently treated as the historical content.
 

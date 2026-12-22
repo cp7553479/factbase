@@ -3,9 +3,9 @@ import json
 import sys
 
 from .application import CommittedError, fingerprint, trust, untrust
-from .factbase import Factbase, OPERATION_THEMES
+from .factbase import OPERATION_THEMES, Factbase
+from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
-from .views import KnowledgeResult, Projection, Renderer, describe, summary
 
 
 def _operation_help(spec):
@@ -64,8 +64,15 @@ def run():
         prog="factbase",
         allow_abbrev=False,
         epilog="\n".join(
-            ["Instance controls: fingerprint, trust DIGEST, untrust", "", "Operation themes:"]
-            + [f"  {theme}: {', '.join(sorted(names))}" for theme, names in OPERATION_THEMES.items()]
+            [
+                "Instance controls: fingerprint, trust DIGEST, untrust",
+                "",
+                "Operation themes:",
+            ]
+            + [
+                f"  {theme}: {', '.join(sorted(names))}"
+                for theme, names in OPERATION_THEMES.items()
+            ]
         ),
         description="Factbase 是一个管理实体、文件、证据与公式的项目知识库。",
     )
@@ -114,7 +121,11 @@ def run():
                     default=param["default"],
                     help=(
                         f"{param['type']} value"
-                        + (f" (default: {param['default']!r})" if not param["required"] else "")
+                        + (
+                            f" (default: {param['default']!r})"
+                            if not param["required"]
+                            else ""
+                        )
                     ),
                 )
     args = vars(parser.parse_args())

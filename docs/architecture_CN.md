@@ -29,6 +29,25 @@ Node / Relation / ObjectRef 领域值
 Store、修订、已登记表示、可重建索引
 ```
 
+源码目录按同一组所有权边界组织：
+
+```text
+factbase_cli/
+├── runtime/        操作规格、dispatch、事务、信任加载
+├── operations/     按职责分组的应用操作和共享写入辅助逻辑
+├── persistence/    数据库索引结构
+├── projections/    搜索、导航、视图、语义召回、文本窗口
+├── reasoning/      FEL、图遍历、ontology、规则、蕴含
+├── integrations/   OKF、Provider、Plugin、文档、模板、RDF
+├── factbase.py     稳定的 Factbase 门面和 SDK 入口
+├── application.py  组件注册和受信任应用加载
+├── entity.py       领域值
+└── store.py        稳定的 Store 入口
+```
+
+顶层门面和核心模块继续作为稳定导入边界。具体能力收纳在分组目录中，
+由 `Factbase` 负责组合。
+
 `Factbase` 是运行时门面。`OperationSpec` 是可序列化的应用边界：操作名、描述、模式、参数和处理器元数据只注册一次，然后由 dispatch、schema 和适配器共同消费。`Transaction` 在一个连接和快照上提供公开操作边界。写操作在一个 Store 事务中执行，随后读回已提交修订，再返回实体结果。提交后的回调失败以 `CommittedError` 报告；它不会把已经提交的写入伪装成未提交。
 
 适配器只转换输入和输出。当前适配器是 CLI 和 Python SDK。仓库支持 `http`、`mcp`、`reasoner`、`visualization` 的插件清单声明，但注册只校验并保存 JSON 声明，不安装包、不启动服务、不做认证，也不实现 HTTP/MCP 托管。
@@ -42,7 +61,10 @@ Store、修订、已登记表示、可重建索引
 - 墓碑、乐观修订冲突、恢复和回退；
 - 已登记的 Markdown 和二进制文件表示；
 - SHA-256 校验、暂存、原子替换和中断写入恢复；
-- 只读会话以及可重建的 SQLite/catalog 索引。
+- 只读会话以及可重建 SQLite/catalog 索引使用的数据库结构。
+
+应用 dispatch 会在提交前为新追加的修订刷新 catalog 投影。Catalog 仍可重建，
+不会成为第二个事实来源。
 
 SQLite 是 Store 的当前实现，不是语义模型。已登记文件是 Node 的表示形式。文件字节 hash 与 Node 内容 hash 相互独立。Store 只有在验证已登记 hash 后才读取文件字节；文件缺失或变化时，不会静默把它当作历史内容。
 

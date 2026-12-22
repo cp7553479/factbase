@@ -4,9 +4,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from .. import navigation, okf
 from ..entity import Content, validate_confidence
 from ..finance import observation
+from ..integrations import okf
+from ..projections import navigation
 from ..records import require, uid
 from ..runtime.dispatch import Transaction, operation
 from .helpers import attach, register, restore, save

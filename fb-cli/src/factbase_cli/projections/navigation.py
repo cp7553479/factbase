@@ -4,9 +4,10 @@ import re
 from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
-from .catalog import fields, identity, pages, paginate
-from .graph import active, edges
-from .records import require
+from ..reasoning.graph import active, edges
+from ..records import require
+from .catalog import identity, paginate
+from .text import fields, select_text
 
 ROOTS = ("files", "types", "topics", "entities", "relations", "views")
 VIEWS = ("overview", "table", "timeline", "dependencies", "evidence")
@@ -165,7 +166,7 @@ def virtual_item(store, key):
 
 def resolve(store, key, rev=None):
     if isinstance(key, str) and key.startswith("factbase://"):
-        from .okf import parse_ref
+        from ..integrations.okf import parse_ref
 
         key, uri_rev = parse_ref(key)
         rev = uri_rev if rev is None else rev
@@ -207,23 +208,6 @@ def resolve(store, key, rev=None):
         require(found, "missing: " + key)
         key = found[0]
     return key, rev
-
-
-def select_text(store, row, field, page):
-    if page is not None:
-        require(field in (None, "page"), "page conflicts with field")
-        text, issue = pages(store, row)
-        require(str(page) in text and text[str(page)].strip(), issue or "missing page")
-        value = text[str(page)]
-        field = "page"
-    else:
-        values = dict(fields(row))
-        field = field or (
-            "body" if "body" in values else "text" if "text" in values else "value"
-        )
-        require(field in values, "unknown field: " + field)
-        value = values[field]
-    return field, value
 
 
 def excerpt(store, row, field, page, line, count):

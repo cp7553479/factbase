@@ -11,9 +11,9 @@ from .application import (
 )
 from .entity import Content, Entity, Fact, KnowledgeObject, ObjectRef, Relation
 from .factbase import Factbase, Transaction
-from .fel import Quantity
-from .graph import Edge
-from .views import KnowledgeResult, Projection, Renderer
+from .projections.views import KnowledgeResult, Projection, Renderer
+from .reasoning.fel import Quantity
+from .reasoning.graph import Edge
 
 __all__ = [
     "Application",

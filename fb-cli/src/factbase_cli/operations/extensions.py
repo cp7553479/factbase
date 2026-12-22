@@ -1,6 +1,6 @@
 """Grouped extensions operations."""
 
-from ..plugins import (
+from ..integrations.plugins import (
     load_registry,
     manifest_from_path,
     save_registry,

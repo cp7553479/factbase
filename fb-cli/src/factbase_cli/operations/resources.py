@@ -8,10 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-from .. import catalog, documents, navigation, okf
-from ..fel import Engine
-from ..graph import active, edges
-from ..rdf import export as rdf_export
+from ..integrations import documents, okf
+from ..integrations.rdf import export as rdf_export
+from ..projections import catalog, navigation
+from ..reasoning.fel import Engine
+from ..reasoning.graph import active, edges
 from ..records import dump, number, require, uid
 from ..runtime.dispatch import operation
 from ..store import ID, content

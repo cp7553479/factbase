@@ -278,7 +278,7 @@ class Store:
 
     def get(self, key, rev=None, deleted=False) -> Revision:
         if key.startswith("auto:"):
-            from .graph import automatic
+            from .reasoning.graph import automatic
 
             return automatic(self, key, rev)
         row = self.rows.get(key)

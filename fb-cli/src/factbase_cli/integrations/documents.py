@@ -3,7 +3,7 @@
 import hashlib
 from collections import defaultdict
 
-from .records import number, require, uid
+from ..records import number, require, uid
 
 
 def layout(page, region=None):

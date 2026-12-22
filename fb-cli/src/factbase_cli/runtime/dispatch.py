@@ -5,13 +5,14 @@ import json
 from copy import copy, deepcopy
 from functools import wraps
 
-from .. import navigation, ontology
 from ..application import CommittedError, OperationSpec
 from ..contracts import OperationContext
-from ..graph import edges
+from ..projections import navigation
+from ..projections.views import KnowledgeResult, knowledge
+from ..reasoning import ontology
+from ..reasoning.graph import edges
 from ..records import dump, require
 from ..store import Store
-from ..views import KnowledgeResult, knowledge
 
 OPERATION_THEMES = {
     "knowledge_write_revision": {
@@ -191,7 +192,7 @@ def dispatch(store, spec, params):
         result = run(0)
         result = store.policy_hooks.after(context, result)
         if write:
-            from .. import catalog
+            from ..projections import catalog
 
             baseline = store.baseline
             for key, history in store.log.items():
@@ -202,7 +203,7 @@ def dispatch(store, spec, params):
             require(not store.rollback_only, "transaction aborted by nested failure")
             ontology.audit(store)
             links = edges(store, [])
-            from ..rules import audit_graph
+            from ..reasoning.rules import audit_graph
 
             audit_graph(store, links)
             navigation.taxonomy(store, links)

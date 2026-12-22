@@ -8,10 +8,10 @@ import tomllib
 from pathlib import Path
 from uuid import uuid4
 
-from .. import okf
 from ..entity import ObjectRef
-from ..graph import active
+from ..integrations import okf
 from ..provenance import locate
+from ..reasoning.graph import active
 from ..records import require, verify_binding
 from ..store import ID, content
 

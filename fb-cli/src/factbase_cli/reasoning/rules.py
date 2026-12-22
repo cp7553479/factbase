@@ -4,8 +4,8 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
 
+from ..records import instant, require
 from .graph import edges
-from .records import instant, require
 
 
 @dataclass(frozen=True)

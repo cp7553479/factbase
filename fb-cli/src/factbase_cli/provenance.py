@@ -37,7 +37,7 @@ def locate(store, citation):
         if doc["path"] and doc["body"] is None and page is None:
             store.resource(doc)
         if quoted or page is not None or "field" in locator:
-            from .navigation import select_text
+            from .projections.text import select_text
 
             field = locator.get("field")
             require(

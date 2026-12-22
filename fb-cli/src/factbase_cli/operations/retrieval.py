@@ -3,14 +3,16 @@
 import json
 from datetime import UTC, datetime
 
-from .. import catalog, okf, ontology
 from ..entity import Entity
-from ..graph import active
+from ..integrations import okf
+from ..projections import catalog, discovery
+from ..projections.semantic import EmbeddingUnavailable
+from ..projections.views import summary
+from ..reasoning import ontology
+from ..reasoning.graph import active
 from ..records import require
 from ..runtime.dispatch import operation
-from ..semantic import EmbeddingUnavailable
 from ..store import Store
-from ..views import summary
 
 
 class RetrievalOperations:
@@ -51,12 +53,12 @@ class RetrievalOperations:
         as_of: str | None = None,
     ):
         """Discover bounded candidates using a read-only allowlisted view."""
-        return ontology.discover(self, phrase, kind, view, offset, limit, budget)
+        return discovery.discover(self, phrase, kind, view, offset, limit, budget)
 
     @operation()
     def view_schema(self, view: str = "summary", *, as_of: str | None = None):
         """Show the schema of a read-only view."""
-        return ontology.view_schema(self, view)
+        return discovery.view_schema(self, view)
 
     @operation()
     def view_query(
@@ -72,7 +74,7 @@ class RetrievalOperations:
         as_of: str | None = None,
     ):
         """Query an allowlisted view without reading bodies or writing revisions."""
-        return ontology.view_query(
+        return discovery.view_query(
             self, view, where, kind, offset, limit, depth, budget
         )
 
@@ -126,7 +128,7 @@ class RetrievalOperations:
             source_kind=source_kind,
             path=path,
         )
-        from ..catalog import identity, make_hit
+        from ..projections.catalog import identity, make_hit
 
         for row in active(self):
             parsed = row["data"].get("parsed", {})

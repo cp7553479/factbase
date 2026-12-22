@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 
-from ..graph import active
+from ..reasoning.graph import active
 from ..runtime.dispatch import operation
 from .helpers import save
 

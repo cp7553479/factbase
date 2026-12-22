@@ -2,7 +2,6 @@ import getpass
 from dataclasses import asdict
 from pathlib import Path
 
-from . import navigation
 from .application import load
 from .contracts import (
     ConnectorRegistry,
@@ -17,6 +16,8 @@ from .entity import (
     ObjectRef,
     Relation,
 )
+from .projections import navigation
+from .projections.semantic import SQLiteVectorIndex
 from .records import require
 from .runtime.dispatch import OPERATION_THEMES as _OPERATION_THEMES
 from .runtime.dispatch import Transaction as _Transaction
@@ -24,7 +25,6 @@ from .runtime.dispatch import (
     dispatch,
     operation,
 )
-from .semantic import SQLiteVectorIndex
 from .store import Store
 
 OPERATION_THEMES = _OPERATION_THEMES

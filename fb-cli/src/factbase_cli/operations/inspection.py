@@ -4,14 +4,16 @@ import difflib
 import hashlib
 import json
 
-from .. import navigation, okf, ontology, templates
-from ..fel import Engine, markdown_body
-from ..graph import active, edges
+from ..integrations import okf, templates
+from ..projections import navigation
+from ..projections.views import knowledge, project, revision_summary
+from ..reasoning import ontology
+from ..reasoning.fel import Engine, markdown_body
+from ..reasoning.graph import active, edges
+from ..reasoning.rules import audit_graph
 from ..records import dump, require
-from ..rules import audit_graph
 from ..runtime.dispatch import operation
 from ..store import content, markdown
-from ..views import knowledge, project, revision_summary
 from .helpers import validate
 
 

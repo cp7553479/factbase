@@ -1,6 +1,6 @@
 import pytest
 
-from factbase_cli.okf import (
+from factbase_cli.integrations.okf import (
     parse,
     parse_ref,
     read_python,

@@ -7,10 +7,10 @@ from decimal import ROUND_HALF_UP, Context, Decimal, DecimalException, localcont
 
 from markdown_it import MarkdownIt
 
+from ..provenance import locate
+from ..records import number, require, verify_binding
+from ..store import ID
 from .ontology import properties
-from .provenance import locate
-from .records import number, require, verify_binding
-from .store import ID
 
 REF = re.compile(r"@(" + ID + r")(?:#(\d+))?\.(\w+)")
 TOKEN = re.compile(REF.pattern + r"|\d+(?:\.\d+)?|[a-zA-Z_]\w*|[-+*/(),]")

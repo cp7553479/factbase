@@ -3,11 +3,12 @@
 from dataclasses import asdict
 from uuid import uuid4
 
-from .. import navigation, ontology
 from ..entity import Content, ObjectRef, validate_confidence
-from ..graph import walk
+from ..projections import navigation
+from ..reasoning import entailment
+from ..reasoning.graph import walk
+from ..reasoning.rules import derive
 from ..records import require
-from ..rules import derive
 from ..runtime.dispatch import operation
 from .helpers import attach, edge, save
 
@@ -109,7 +110,7 @@ class RelationsOperations:
     @operation()
     def reason(self, *, budget: int = 500, depth: int = 3, explain: bool = False):
         """Compute bounded RDFS/OWL-style logical entailment over the graph."""
-        return ontology.reason(self, budget=budget, depth=depth, explain=explain)
+        return entailment.reason(self, budget=budget, depth=depth, explain=explain)
 
     @operation("write")
     def link(

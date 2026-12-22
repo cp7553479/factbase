@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 from markdown_it import MarkdownIt
 from ruamel.yaml import YAML, YAMLError
 
-from .records import instant, require
+from ..records import instant, require
 
 
 def resolve(path, href):

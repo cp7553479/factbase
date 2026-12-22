@@ -4,8 +4,8 @@ import sys
 
 from .application import CommittedError, fingerprint, trust, untrust
 from .factbase import OPERATION_THEMES, Factbase
+from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
-from .views import KnowledgeResult, Projection, Renderer, describe, summary
 
 
 def _operation_help(spec):

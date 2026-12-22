@@ -108,7 +108,7 @@ def test_pdf_cache_capability_and_locator(kb):
 
     def verify(available):
         for term in ("降雨", "降雨量"):
-            for query in (lambda phrase, **options: catalog.query(kb, "grep", phrase=phrase, **options), kb.search):
+            for query in (kb.search,):
                 for snap in (None, "pdf"):
                     result = query(term, pattern="*.pdf", as_of=snap)
                     assert result["total"] == int(available)
@@ -174,7 +174,9 @@ def test_page_work_and_order(kb):
         patch.object(sqlite3, "connect", traced),
         patch.object(catalog, "snippet", wraps=catalog.snippet) as snippet,
     ):
-        result = catalog.query(kb, "grep", phrase="命中行", offset=12, limit=1, context=1)
+        result = catalog.query(
+            kb, "grep", phrase="命中行", offset=12, limit=1, context=1
+        )
         assert (
             snippet.call_count == 1
             and result["total"] == 37

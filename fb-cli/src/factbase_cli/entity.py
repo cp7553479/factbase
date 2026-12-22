@@ -19,8 +19,10 @@ def validate_confidence(value):
         parsed = Decimal(str(value))
     except (ValueError, TypeError):
         raise ValueError("confidence must be a number from 0 to 1") from None
-    require(Decimal(0) <= parsed <= Decimal(1) and parsed.is_finite(),
-            "confidence must be a number from 0 to 1")
+    require(
+        Decimal(0) <= parsed <= Decimal(1) and parsed.is_finite(),
+        "confidence must be a number from 0 to 1",
+    )
 
 
 @runtime_checkable

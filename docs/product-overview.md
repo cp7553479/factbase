@@ -30,7 +30,6 @@ The CLI and SDK use the same `Factbase` application service. Adapters translate 
 The path is explicit and reviewable:
 
 1. **Set a bounded question.** Define the subject, time range, and type of answer the project needs. Scope belongs to the research or project workflow, not to the Factbase store.
-2. **Register source material.** Keep source files in the project and register them with `resource`, `sync`, or `import-text`. Markdown and supported metadata can be scanned; Python metadata is read as a literal declaration and is not executed. Registering a source does not verify its claims, and `cite` registers URLs without fetching them.
 3. **Choose a small model.** Create only the entities, relation types, attributes, and evidence records needed for the question. Stable IDs distinguish identities from aliases and names.
 4. **Atomize supported claims.** Store independently supportable facts as nodes or observations. Keep measurements, definitions, events, relationships, and derived values distinct. For observations, record applicable time, unit, currency where relevant, and quality status; Factbase does not perform automatic unit or currency conversion.
 5. **Attach evidence.** Use `cite` for a URL or a pinned Factbase object. Internal citations can include a quote, line, or offset. Relations and conclusions can point to evidence and to the revisions they rely on.

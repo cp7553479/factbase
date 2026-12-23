@@ -38,12 +38,10 @@ $FB cite --help
 $FB resource sources/anthropic-newsroom.html
 $FB resource sources/claude-product-docs.md
 $FB sync --directory sources
-$FB import-text sources/research-notes.txt
 $FB tree sources --depth 2
 $FB glob '**/*.md' --limit 50
 ```
 
-`resource` 登记路径，`sync` 扫描支持的本地文件，`import-text` 导入 UTF-8 文本；这些操作都不表示句子已经为真。台账中保持四种标签：
 
 1. **官方披露**——Anthropic 或伙伴关于自身行动的表述。
 2. **外部报道**——来自独立报道或公开记录、带日期和出处的表述。

@@ -38,12 +38,10 @@ Register local material only after checking what it is:
 $FB resource sources/anthropic-newsroom.html
 $FB resource sources/claude-product-docs.md
 $FB sync --directory sources
-$FB import-text sources/research-notes.txt
 $FB tree sources --depth 2
 $FB glob '**/*.md' --limit 50
 ```
 
-`resource` registers a path; `sync` scans supported local files; `import-text` ingests UTF-8 text. None of these operations says that a sentence is true. Keep four labels in the ledger:
 
 1. **Official disclosure** — a statement by Anthropic or a partner about that party's own action.
 2. **External report** — a dated, attributed statement from independent reporting or a public record.

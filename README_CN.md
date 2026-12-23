@@ -104,7 +104,6 @@ $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
 $FB sync --directory notes
 $FB resource sources/report.pdf
-$FB import-text sources/notes.txt
 $FB capture PROVIDER_ENTITY --help
 ```
 

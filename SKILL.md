@@ -22,7 +22,6 @@ Install once from the checkout: `python3.11 -m venv .venv && .venv/bin/python -m
 
 ## Build knowledge
 
-1. Keep source files in a project directory (`notes/`, `sources/`, `scripts/`). Run `init`, then `sync` to register files. OKF scans `.md` and `.py`; Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY`/`ENTITY` declaration. Scanning never executes Python.
 2. Use `put` for structured entities and `write` for Markdown. Use `update`/`edit` with the latest expected revision; read back the new revision.
 3. Use `relate` for revision-aware relations or `link` for a simple directed edge. Use `cite` for a separate evidence record; internal quotes/offsets are checked, URLs are registered but not fetched.
 4. Use inline `` `= expression` `` or a `fel` fence for FEL. `read`, `render`, and `eval` compute formulas without rewriting source. Keep raw observations distinct from derived values.
@@ -92,10 +91,6 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 
 ### Sources and files
 
-- `sync` — Reconcile project files with registered representations.
-- `resource` — Register an existing file or track a moved resource.
-- `import-text` — Ingest UTF-8 text and optionally document its collection.
-- `capture` — Preserve a live Python provider result as a versioned entity.
 - `pdf` — Inspect PDF pages and review mapped claims before approval.
 - `ls` — Browse a virtual directory.
 - `tree` — Explore the virtual directory hierarchy.

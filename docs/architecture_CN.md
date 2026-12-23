@@ -83,7 +83,6 @@ Observation、financial observation、derived observation、provider capture 和
 
 ## 5. Provider 与 Connector
 
-**Provider** 向应用提供表示形式或 live 结果。当前实现中最具体的 provider 路径是 OKF 声明的 Python source：Factbase 读取其元数据，并在显式的超时、行数和字节数限制下执行受信任的本地 provider。`read` 展示 live 结果但不持久化；`capture` 把一次结果物化为新的 `ProviderCapture` Node，并记录 provider ID 和 provider revision。Provider 在当前权限下运行，不是沙箱；加载 provider 不代表外部内容已经被证明为真。
 
 Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语义候选召回。没有 provider 时，`search` 的 semantic scope 不可用。
 

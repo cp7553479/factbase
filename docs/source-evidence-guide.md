@@ -26,7 +26,6 @@ $FB resource sources/report.md
 $FB resource sources/report.pdf --media-type application/pdf --representation-kind pdf
 ```
 
-`resource` accepts a path and optional `--id`, `--expected`, `--media-type`, `--representation-kind`, `--derived-from`, and `--locator`. Registered files are hash-verified by Store; source bytes should be changed through Factbase's managed write/sync path, not around it. A resource may be moved and re-identified, but an alias or path is not a new identity.
 
 Use `cite` when the source is an independent URL or a pinned object:
 

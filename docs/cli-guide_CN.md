@@ -33,14 +33,11 @@ $FB edit note 'Rain' 'Precipitation' 1
 $FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
 $FB derive-observation 'Revenue estimate' '1 + 2' --unit million
 $FB resource sources/report.pdf
-$FB import-text sources/notes.txt
 $FB sync --directory notes
 $FB capture PROVIDER_ENTITY
 ```
 
-- **用途**：`put` 保存 JSON 内容；`write` 创建或替换实体字段/Markdown；`update` 只替换指定数据、正文或路径字段；`edit` 对文本做一次唯一字面替换；`observe` 创建十进制财务 Observation；`derive-observation` 用 FEL 创建可追溯派生值；`resource` 登记项目文件；`import-text` 导入 UTF-8 文本；`sync` 同步 Markdown、图片、PDF 和已登记文件；`capture` 把一次 provider 结果物化为新 revision。
 - **输入**：实体 ID/名称、类型、JSON 内容、路径、文本或 provider 标识；写入时按 help 提供 `expected`/revision，避免覆盖并发更新。十进制值用字符串表达；不会自动做币种或单位换算。
-- **验证**：写入后用 `read ID --json` 读回；必要时用 `log ID` 确认新 revision。`sync` 的 missing/unindexed 结果必须处理；`capture` 是显式捕获，不是静默刷新。
 
 ## 3. 读取、浏览与发现
 

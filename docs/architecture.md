@@ -84,7 +84,6 @@ Observation, financial observation, derived observation, provider capture, and r
 
 ## 5. Provider and Connector
 
-A **Provider** supplies a representation or a live result to the application. In the current implementation, the most concrete provider path is an OKF-declared Python source: Factbase reads its metadata and can execute the trusted local provider under explicit timeout and row/byte limits. `read` presents a live result without persisting it; `capture` materializes one result as a new `ProviderCapture` Node linked to the provider ID and provider revision. Providers run with current permissions and are not a sandbox; loading one does not establish external truth.
 
 An embedding provider is a narrower optional interface (`embed(texts)`) used only for semantic candidate recall. Without one, `search --scope semantic` contributes no semantic hits.
 

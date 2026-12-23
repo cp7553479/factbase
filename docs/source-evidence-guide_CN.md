@@ -26,7 +26,6 @@ $FB resource sources/report.md
 $FB resource sources/report.pdf --media-type application/pdf --representation-kind pdf
 ```
 
-`resource` 接收路径，也支持 `--id`、`--expected`、`--media-type`、`--representation-kind`、`--derived-from` 和 `--locator`。已登记文件由 Store 做 hash 校验；不要绕过 Factbase 直接修改来源字节，应使用受管理的 write/sync 路径。文件可以移动并重新识别，但 alias 或路径不是新的身份。
 
 独立 URL 或固定对象使用 `cite`：
 

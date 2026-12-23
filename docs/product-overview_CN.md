@@ -50,6 +50,6 @@ Factbase 使用渐进式披露。`search`、`discover` 和视图返回已有的�
 
 Factbase 负责知识层和本地应用协议。它不决定项目的研究问题，不判断外部来源是否权威，不代写报告，也不编排完整的研究流程。
 
-当前仓库不提供托管 HTTP 或 MCP 服务、Postgres 存储、联邦查询、权限系统、自动冲突仲裁、自动单位换算、SPARQL 执行、完整 OWL-DL 或完整 SHACL 校验。`.factbase/plugins.json` 中的扩展是经过校验的声明；登记不会安装、认证、启动或健康检查服务。扩展使用当前进程权限运行，`--safe` 会跳过扩展。
+当前仓库不提供托管 HTTP 或 MCP 服务、Postgres 存储、联邦查询、权限系统、自动冲突仲裁、自动单位换算、SPARQL 执行、完整 OWL-DL 或完整 SHACL 校验。`.factbase/app.py` 中的可信扩展使用当前进程权限运行，`--safe` 会跳过扩展。
 
 当前操作面以 `factbase schema --json` 和各命令的 `--help` 为准。另请参阅[架构说明](architecture_CN.md)、[语义契约](semantic-contract_CN.md)和[金融研究案例](financial-research-case-study_CN.md)。

@@ -2,7 +2,7 @@
 
 [中文版本 / Chinese version](sdk_CN.md) · [Semantic contract](../docs/semantic-contract.md)
 
-This reference describes the implemented Python SDK and the shared application boundary. It does not promise an HTTP or MCP server: those are host/plugin directions described at the end.
+This reference describes the implemented Python SDK and the shared application boundary. It does not promise an HTTP or MCP server; those remain host responsibilities.
 
 ## Python SDK today
 
@@ -23,7 +23,7 @@ relation = kb.save(
 print(relation.id, relation.rev)
 ```
 
-The SDK can create and version entities, relations, observations, documents, resources, and evidence; read objects and rendered snapshots; search and discover bounded projections; inspect history, diffs, snapshots, dependencies, and diagnostics; evaluate/render FEL; run bounded graph/RDF operations; and query read-only Connector projections. Optional semantic search returns budgeted candidates and never writes facts. `resource` registers a file and `fetch` reads hash-verified bytes subject to `max_bytes`.
+The SDK can create and version entities, relations, observations, documents, resources, and evidence; read objects and rendered snapshots; search and discover bounded projections; inspect revisions through canonical `log`, compare with `diff`, restore historical or deleted objects with `restore`, and run diagnostics; evaluate/render FEL; run bounded graph/RDF operations; and query read-only Connector projections. Optional semantic search returns budgeted candidates and never writes facts. `resource` registers a file and `fetch` reads hash-verified bytes subject to `max_bytes`.
 
 The important semantics are:
 
@@ -58,7 +58,7 @@ Extensions in `.factbase/app.py` run with current process permissions and are no
 
 ## HTTP and MCP boundary
 
-There is no hosted HTTP service, MCP server, network API, authentication layer, process launcher, health checker, federation, or Postgres backend in the current repository. A plugin manifest with `kind: http` or `kind: mcp` only validates and stores a declaration in `.factbase/plugins.json`; registration does not install, start, authenticate, or check that service. Supported manifest transports are declarations (`stdio` and `http`), not proof that a transport is implemented.
+There is no hosted HTTP service, MCP server, network API, authentication layer, process launcher, health checker, federation, or Postgres backend in the current repository.
 
 HTTP/MCP are therefore future host adapters or plugin directions. If a host adds one, it should expose the existing operation specifications and call the same application service, preserving the SDK/CLI semantics above. The host remains responsible for transport, authentication, lifecycle, permissions, serialization policy, and deployment. Do not document endpoints, MCP tools, schemas, or availability until an implementation and tests exist.
 

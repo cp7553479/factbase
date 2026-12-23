@@ -144,19 +144,14 @@ $FB render note
 - **输入**：输出 namespace、bundle 目录、PDF/模板参数；具体字段以各命令 help 为准。
 - **验证**：RDF 输出中的 `losses` 必须审阅；导入/导出不执行 Python 元数据；呈现和渲染不应修改源事实。
 
-## 9. 插件与安全资源
+## 9. 本地扩展与安全检查
 
 ```sh
-$FB plugin-list
-$FB plugin-register --path plugin.json
-$FB plugin-register --manifest '{"id":"local","kind":"reasoner","transport":"stdio"}'
-$FB plugin-remove local
 $FB --safe check
 ```
 
-- **用途**：`plugin-list` 查看仓库声明；`plugin-register` 校验并持久化 manifest；`plugin-remove` 删除声明；`--safe` 绕过本地扩展以便安全检查。
-- **输入**：manifest 文件或 JSON，至少包含 `id`、`kind`、`transport`；支持 kind `mcp`、`http`、`reasoner`、`visualization`，transport `stdio`、`http`。
-- **验证**：重新运行 `plugin-list`，确认声明已写入 `.factbase/plugins.json`。注册不会安装包、启动进程、认证或健康检查服务；扩展仍以当前用户权限运行。
+- **用途**：`.factbase/app.py` 承载受信任的本地 Python 扩展；`--safe` 绕过本地扩展以便安全检查。
+- **验证**：审查扩展代码，运行 `fingerprint`，再执行 `trust DIGEST`；源文件变化会使信任失效。
 
 ## 10. 原子应用与批量边界
 

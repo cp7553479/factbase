@@ -50,6 +50,6 @@ Graph traversal and reasoning are bounded by depth or budget. RDF export produce
 
 Factbase is the knowledge layer and its local application protocol. It does not decide a project’s research question, judge whether an external source is authoritative, write a report, or orchestrate a full research workflow.
 
-The current repository does not provide a hosted HTTP or MCP service, Postgres storage, federation, permissions, automatic conflict arbitration, automatic unit conversion, SPARQL execution, full OWL-DL, or full SHACL validation. Extensions declared in `.factbase/plugins.json` are validated declarations; registration does not install, authenticate, launch, or health-check a service. Extensions run with the current process permissions, and `--safe` skips them.
+The current repository does not provide a hosted HTTP or MCP service, Postgres storage, federation, permissions, automatic conflict arbitration, automatic unit conversion, SPARQL execution, full OWL-DL, or full SHACL validation. Trusted extensions in `.factbase/app.py` run with current process permissions, and `--safe` skips them.
 
 For the current operation surface, use `factbase schema --json` and the relevant command’s `--help`. See the [architecture map](architecture.md), [semantic contract](semantic-contract.md), and [financial research case study](financial-research-case-study.md) for the implementation model and a worked path.

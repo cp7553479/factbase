@@ -32,10 +32,6 @@ See the [financial company research case study](docs/financial-research-case-stu
 
 Auto Ontology patterns that are relevant beyond database discovery include grounding terms, relationships, and metrics; validating generated queries; lineage and certification; exposing one semantic layer through CLI/API/MCP; and learning from reviewed corrections. Factbase currently provides bounded local discovery/search, explicit evidence and revision history, read-back checks, and shared application semantics through its CLI and SDK. The other patterns are comparison points or future directions, not claims about unsupported Factbase implementation; hosted API/MCP, full query validation, and automated correction learning are not current features.
 
-### Plugin declarations
-
-An instantiated repository may keep optional service declarations in `.factbase/plugins.json`; this file contains only manifests and never knowledge data. Register a local JSON manifest with `plugin-register --path MANIFEST` (or `--manifest JSON`), inspect with `plugin-list`, and remove with `plugin-remove ID`. Supported kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. These operations validate and persist declarations only. Process launch, installation, authentication, and health checks are host responsibilities and are not implemented by Factbase.
-
 ## Quick start
 
 Use the installed Skill directory and its existing Python environment. Requires Python 3.11+.
@@ -96,24 +92,20 @@ $FB --help
 
 `schema --json` is the machine-readable contract. Use it, together with
 `$FB <operation> --help`, rather than copying an old flag list into scripts.
+Use canonical `log` for revision history and `restore` for deleted or historical
+revisions; compatibility aliases remain available where documented by schema.
 The operations below are grouped by job; every operation in the CLI is named
 in one of these groups.
 
-### 2. Plugins and project resources
+### 2. Project resources
 
 ```sh
-$FB plugin-list
-$FB plugin-register --path plugin.json
-$FB plugin-register --manifest '{"id":"local","kind":"reasoner","transport":"stdio"}'
-$FB plugin-remove local
 $FB resource sources/report.pdf
 $FB fetch resource-id --max-bytes 100000
 ```
 
-Plugin commands validate and persist declarations; they do not install,
-launch, authenticate, or health-check a service. `resource` registers a
-project file and `fetch` returns hash-verified bytes. Check their help for
-the exact manifest and resource forms.
+`resource` registers a project file and `fetch` returns hash-verified bytes.
+Check their help for exact forms.
 
 ### 3. Create entities, observations, and documents
 
@@ -260,7 +252,7 @@ not execute Python metadata. `glob`, `ls`, and `tree` are bounded virtual-file b
 
 See the [architecture map](docs/architecture.md) · [中文](docs/architecture_CN.md) for the `Locator`/`ObjectRef` model and the deliberately limited layer boundaries.
 
-The import package is `factbase_cli`. CLI and SDK share `Factbase`. See [Python SDK](references/sdk.md). Constructing `Factbase` creates `.factbase/facts.sqlite` and the empty template runtime directories `.factbase/templates/input`, `.factbase/templates/output`, and `.factbase/templates/context`; `init` remains idempotent. Plugin declarations are stored in `.factbase/plugins.json`, snapshots in the `snapshots` SQLite table, and semantic vectors in `.factbase/semantic.sqlite`—there are no separate `plugins`, `indexes`, or `snapshots` directories. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
+The import package is `factbase_cli`. CLI and SDK share `Factbase`. See [Python SDK](references/sdk.md). Constructing `Factbase` creates `.factbase/facts.sqlite` and the empty template runtime directories `.factbase/templates/input`, `.factbase/templates/output`, and `.factbase/templates/context`; `init` remains idempotent. Snapshots use the `snapshots` SQLite table and semantic vectors use `.factbase/semantic.sqlite`. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
 
 The core is headless: domain/application service, adapters, SQLite store, OKF providers, bounded views, and optional vector/Connector boundaries. Future adapters must reuse the same service and transaction semantics; they are not implemented here.
 

@@ -43,7 +43,7 @@ $FB <operation> --help
 
 ## HTTP 与 MCP 边界
 
-当前仓库没有托管 HTTP 服务、MCP Server、网络 API、认证层、进程启动器、健康检查、联邦或 Postgres 后端。`kind: http` 或 `kind: mcp` 的插件清单只会在 `.factbase/plugins.json` 中校验并保存声明；登记不会安装、启动、认证或检查服务。清单中的 `stdio`/`http` 是声明字段，不代表对应传输已经实现。
+当前仓库没有托管 HTTP 服务、MCP Server、网络 API、认证层、进程启动器、健康检查、联邦或 Postgres 后端。可信扩展位于 `.factbase/app.py`，使用当前进程权限运行；`--safe` 会跳过扩展。
 
 因此 HTTP/MCP 目前只是未来的宿主适配器或插件方向。若未来宿主增加它们，应暴露现有操作规格并调用同一应用服务，保持上述 SDK/CLI 语义。传输、认证、生命周期、权限、序列化策略和部署由宿主负责。在实现与测试出现前，不要记录 endpoint、MCP tool、schema 或可用性承诺。
 

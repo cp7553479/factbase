@@ -1,8 +1,6 @@
 """Round-trip guarantees for file hits, disposable indexing and page windows."""
 
 import sqlite3
-import sys
-from unittest.mock import patch
 
 import pytest
 from factbase_cli import Factbase

@@ -32,9 +32,13 @@ def locate_file(store, locator):
     starts = [0] + [match.end() for match in re.finditer("\n", text)]
     first = line or 1
     last = first + count - 1 if count is not None else len(starts)
-    require(first <= last <= len(starts), "file locator out of range: " + locator["path"])
+    require(
+        first <= last <= len(starts), "file locator out of range: " + locator["path"]
+    )
     window = text[starts[first - 1] : starts[last] if last < len(starts) else len(text)]
-    require(quote is None or quote in window, "locator quote mismatch: " + locator["path"])
+    require(
+        quote is None or quote in window, "locator quote mismatch: " + locator["path"]
+    )
 
 
 def locate(store, citation):

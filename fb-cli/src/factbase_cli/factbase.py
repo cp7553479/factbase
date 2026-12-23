@@ -16,6 +16,12 @@ from .entity import (
     ObjectRef,
     Relation,
 )
+from .operations.extensions import ExtensionsOperations
+from .operations.inspection import InspectionOperations
+from .operations.knowledge import KnowledgeOperations
+from .operations.ontology import OntologyOperations
+from .operations.relations import RelationsOperations
+from .operations.retrieval import RetrievalOperations
 from .projections import navigation
 from .projections.semantic import SQLiteVectorIndex
 from .records import require
@@ -29,14 +35,6 @@ from .store import Store
 
 OPERATION_THEMES = _OPERATION_THEMES
 Transaction = _Transaction
-
-
-from .operations.extensions import ExtensionsOperations
-from .operations.inspection import InspectionOperations
-from .operations.knowledge import KnowledgeOperations
-from .operations.ontology import OntologyOperations
-from .operations.relations import RelationsOperations
-from .operations.retrieval import RetrievalOperations
 
 
 class Factbase(

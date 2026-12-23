@@ -71,5 +71,3 @@ def test_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
     result = p.search("price")
     assert result["total"] >= 1
     assert "value" not in result["items"][0]
-
-

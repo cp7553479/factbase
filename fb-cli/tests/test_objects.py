@@ -291,7 +291,8 @@ def test_declared_fact_and_intervals(tmp_path, monkeypatch):
             Relation("r" + start, "slot", "item", "r", valid_from=start, valid_to=end)
         )
     assert kb.trace("item", relation="slot")["edges"][0]["id"] in {
-        "r2020-01-01", "r2021-01-01"
+        "r2020-01-01",
+        "r2021-01-01",
     }
     with pytest.raises(ValueError, match="cardinality"):
         kb.save(Relation("conflict", "slot", "item", "r"))

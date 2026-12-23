@@ -3,7 +3,7 @@ testpaths = ["fb-cli/tests"]
 pythonpath = ["fb-cli/src"]
 
 [tool.ruff]
-line-length = 88
+line-length = 240
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

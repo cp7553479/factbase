@@ -63,5 +63,3 @@ def test_view_query_pagination_depth_budget_and_unknown(project):
         project.view_schema("missing")
     with pytest.raises(ValueError, match="unknown view"):
         project.discover(view="missing")
-
-

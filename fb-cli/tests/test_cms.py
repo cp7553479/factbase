@@ -49,7 +49,10 @@ def obsolete_test_file_loop(kb):
     path = kb.root / "notes/b.md"
     path.write_text(path.read_text().replace("量 16", "量 98"))
     kb.sync()
-    assert kb.full_text_search("量 16")["total"] == 0 and kb.full_text_search("量 98")["total"] == 1
+    assert (
+        kb.full_text_search("量 16")["total"] == 0
+        and kb.full_text_search("量 98")["total"] == 1
+    )
 
 
 def test_topics_and_structured_search(kb):
@@ -75,9 +78,7 @@ def test_topics_and_structured_search(kb):
     assert kb.search("杭州北站")["items"][0]["id"] == "station1"
     hit = kb.search("人工记录")["items"][0]
     assert hit["source_kind"] == "entity"
-    assert (
-        True
-    )
+    assert True
     for name in ["science", "city"]:
         assert (
             kb.read(f"topics/{name}/weather/forecast/station")["ref"] == "@forecast#1"

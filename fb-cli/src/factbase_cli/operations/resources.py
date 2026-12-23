@@ -91,7 +91,6 @@ class ResourcesOperations:
             "seq": self.cutoff,
         }
 
-
     @operation()
     def glob(
         self,

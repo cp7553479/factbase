@@ -80,14 +80,28 @@ class RetrievalOperations:
 
     @operation()
     def full_text_search(
-        self, phrase: str, *, pattern: str = "**", fuzzy: bool = False,
-        offset: int = 0, limit: int = 50, path: str | None = None,
+        self,
+        phrase: str,
+        *,
+        pattern: str = "**",
+        fuzzy: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+        path: str | None = None,
     ):
         """Search registered Markdown, PDF, and code representations by full text."""
         require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
-        result = catalog.query(self, "search", phrase=phrase, pattern=pattern,
-                               fuzzy=fuzzy, offset=offset, limit=limit,
-                               source_kind="document_chunk", path=path)
+        result = catalog.query(
+            self,
+            "search",
+            phrase=phrase,
+            pattern=pattern,
+            fuzzy=fuzzy,
+            offset=offset,
+            limit=limit,
+            source_kind="document_chunk",
+            path=path,
+        )
         for item in result["items"]:
             item["source_kind"] = "document_chunk"
         return result

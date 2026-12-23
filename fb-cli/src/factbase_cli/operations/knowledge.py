@@ -216,7 +216,6 @@ class KnowledgeOperations:
             header=old.get("header", ""),
         )
 
-
     @operation("write", entity_write=True)
     def update(
         self, id: str, expected: int, changes: dict, *, reason: str | None = None
@@ -311,4 +310,3 @@ class KnowledgeOperations:
             else {"data": dict(row["data"], **{field: value})}
         )
         return self.operations["write"].handler(self, key, expected=expected, **changes)
-

@@ -17,8 +17,13 @@ kb.init()
 kb.save(Entity("Alice", "person", "Alice", id="a"))
 kb.save(Entity("Acme", "company", "Acme", id="b"))
 relation = kb.save(
-    Relation("stake", "holding", ObjectRef("a", 1), ObjectRef("b"),
-             {"share": Decimal("0.125")})
+    Relation(
+        "stake",
+        "holding",
+        ObjectRef("a", 1),
+        ObjectRef("b"),
+        {"share": Decimal("0.125")},
+    )
 ).entity
 print(relation.id, relation.rev)
 ```

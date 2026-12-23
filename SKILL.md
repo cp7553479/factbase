@@ -150,7 +150,6 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 - `path` — Locate a shortest connection within traversal bounds.
 - `trace` — Follow dependencies or downstream consumers.
 - `infer` — Derive inverse, symmetric or transitive links or assess reverse impact.
-- `reason` — Compute bounded RDFS/OWL entailments over structured relations.
 
 ### Revision control and integrity
 

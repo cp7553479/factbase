@@ -26,7 +26,7 @@ See the [financial company research case study](docs/financial-research-case-stu
 
 - Storage: local SQLite with project files; Git remains an optional external collaboration tool.
 - Integrations: bounded Turtle export, read-only budgeted Connectors, and optional vector candidate recall.
-- Deliberate limits: no hosted HTTP/MCP service, Postgres backend, full OWL-DL engine, full SHACL validation, SPARQL execution, silent external refresh, automatic unit conversion, or automatic conflict resolution. Factbase does provide bounded RDFLib/OWL-RL and RDFS reasoning.
+- Deliberate limits: no hosted HTTP/MCP service, Postgres backend, OWL reasoning engine, full SHACL validation, SPARQL execution, silent external refresh, automatic unit conversion, or automatic conflict resolution. Factbase stores structured relations, supports bounded traversal, and exports RDF/OWL for external processors.
 
 ### Auto Ontology comparison
 
@@ -223,7 +223,7 @@ $FB rdf-export --json --namespace https://example.org/factbase/
 $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 ```
 
-Semantic search requires an embedding provider and returns candidates only. Factbase provides bounded RDFLib/OWL-RL and RDFS reasoning with explainable entailments; it does not provide full OWL-DL, full SHACL validation, or SPARQL execution. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
+Semantic search requires an embedding provider and returns candidates only. Relation queries and bounded paths are core retrieval; OWL reasoning belongs to external processors. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
 
 ### 10. Atomic application and presentation
 

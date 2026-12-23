@@ -5,7 +5,6 @@ from uuid import uuid4
 
 from ..entity import Content, ObjectRef, validate_confidence
 from ..projections import navigation
-from ..reasoning import entailment
 from ..reasoning.graph import walk
 from ..reasoning.rules import derive
 from ..records import require
@@ -106,11 +105,6 @@ class RelationsOperations:
     ):
         """Derive inverse, symmetric or transitive links, or follow reverse impact."""
         return derive(self, id, relation, impact, valid_at, budget)
-
-    @operation()
-    def reason(self, *, budget: int = 500, depth: int = 3, explain: bool = False):
-        """Compute bounded RDFS/OWL-style logical entailment over the graph."""
-        return entailment.reason(self, budget=budget, depth=depth, explain=explain)
 
     @operation("write")
     def link(

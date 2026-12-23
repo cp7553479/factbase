@@ -28,13 +28,10 @@ relation = kb.save(
 print(relation.id, relation.rev)
 ```
 
-The SDK can create and version entities, relations, observations, documents, resources, and evidence; read objects and rendered snapshots; search and discover bounded projections; inspect revisions through canonical `log`, compare with `diff`, restore historical or deleted objects with `restore`, and run diagnostics; evaluate/render FEL; run bounded graph/RDF operations; and query read-only Connector projections. Optional semantic search returns budgeted candidates and never writes facts. `resource` registers a file and `fetch` reads hash-verified bytes subject to `max_bytes`.
 
 The important semantics are:
 
-- `Factbase.get` returns a stored object. `Factbase.read` reads/render a snapshot and supports explicit deep reads.
 - Writes preserve the object `id` and use `rev`/expected revision for optimistic concurrency. Read back the committed revision after a write.
-- `ObjectRef(id)` follows the selected snapshot; `ObjectRef(id, rev)` fixes a revision. `as_of` selects a revision or snapshot; it is not observation `valid_time`.
 - Entity `content_hash` covers normalized knowledge content. A file resource `sha256` covers original bytes. Exact values use `Decimal`; `float` is rejected.
 - Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `summary`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`/`fetch`.
 - OKF scans `.md` and `.py` metadata without executing Python. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping with an `id`. Stable references use `factbase://ID#REV`.
@@ -55,7 +52,6 @@ $FB <operation> --help
 
 ## Shared application service and adapters
 
-`Factbase`/dispatch is the single application boundary over the Store, revisions, snapshots, file registration, indexes, and transaction/read-back rules. Entity and relation objects remain domain objects; observations, evidence, resources, views, and bounded reasoning are operations over that same model. A CLI command and a Python call are two adapters over this service, not two independently defined domain models or transaction systems.
 
 An adapter may translate input and serialize output, but it must preserve operation identity, revision/concurrency checks, explicit budgets, progressive disclosure, absent-field behavior, bounded diagnostics, and committed-write/read-back semantics. It must not invent placeholders, silently fetch URLs, turn Connector rows/vector candidates/formula results into original facts, or add a parallel persistence/truth layer.
 

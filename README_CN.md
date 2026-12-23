@@ -59,11 +59,9 @@ $FB search 降水量 --limit 20
 $FB search 降水量 --fuzzy --limit 20
 $FB discover 降水量 --view summary --json
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
-$FB sync --directory notes
 $FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
 $FB log rain
 $FB diff rain 1 2
-$FB snapshot baseline
 $FB read rain --as-of baseline
 $FB view-query relation --limit 20 --budget 100 --json
 $FB rdf-export --json --namespace https://example.org/factbase/
@@ -90,8 +88,6 @@ $FB --help
 ### 2. 插件与项目资源
 
 ```sh
-$FB resource sources/report.pdf
-$FB fetch resource-id --max-bytes 100000
 ```
 
 插件命令只校验并持久化声明，不安装、启动、认证或健康检查服务。
@@ -102,9 +98,6 @@ $FB fetch resource-id --max-bytes 100000
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
-$FB sync --directory notes
-$FB resource sources/report.pdf
-$FB capture PROVIDER_ENTITY --help
 ```
 
 OKF 目录可同时放 `.md` 和 `.py`。Markdown 必须有 YAML `type`；Python 必须有字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据。扫描不执行 Python。`okf-import`、`okf-catalog`、`okf-export` 的字段先查 help。
@@ -129,7 +122,6 @@ $FB find --kind observation --where '{"value":"15"}'
 $FB resolve rain
 $FB read rain --json
 $FB read '@rain#1' --field body --line 1 --count 20
-$FB fetch resource-id --max-bytes 100000
 ```
 
 `describe` 报告 revision 绑定的类型定义，`resolve` 列出精确名称/别名匹配，
@@ -150,7 +142,6 @@ $FB unlink edge1
 $FB query --kind observation --where '{"value":"15"}'
 ```
 
-`relate`/`link` 创建边，`unlink` 将手工边写成 tombstone。
 关系路径与影响遍历使用 `path`/`trace`；RDF/OWL 结果交由外部处理器计算。
 `path` 与 `trace` 是有预算的图遍历；URL 或固定对象引用用 `cite`。
 
@@ -174,18 +165,12 @@ $FB update rain 1 '{"value":"16"}' --reason correction
 $FB edit note '15' '16' 1
 $FB log rain
 $FB diff rain 1 2
-$FB snapshot baseline
 $FB read rain --as-of baseline
-$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB restore rain --expected 2
-$FB reindex
 ```
 
 `expected` 应使用最近读到的 revision；冲突时重新读取并明确决定，不要强行覆盖。
 
-`reindex` 重建文档路径索引，不改变 revision。Observation 的 `valid_time`
-与 revision/snapshot 的 `--as-of` 不同；这些命令不会联网刷新外部数据。
 
 ### 8. 只读视图与 Connector
 
@@ -212,14 +197,10 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 ### 10. 原子应用与呈现
 
 ```sh
-$FB apply '{"operation":"put","params":{"type":"observation","name":"rain","content":{"value":"15"},"expected":0}}'
-$FB present --help
 $FB pdf --help
 ```
 
-自动化前先用 help 核对 apply payload。
 
-`present` 根据 output/context 模板呈现有界快照投影；`pdf` 检查 PDF 页或在
 批准 digest 前复核映射 claim。OKF bundle 可这样操作：
 
 ```sh

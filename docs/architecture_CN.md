@@ -58,7 +58,6 @@ factbase_cli/
 `Store` 负责 SQLite 持久化和文件系统边界，包括：
 
 - 追加式 `revisions` 表和不可变修订行；
-- 当前行查找、历史读取、snapshot 与 `as_of` 截止点；
 - 墓碑、乐观修订冲突、恢复和回退；
 - 已登记的 Markdown 和二进制文件表示；
 - SHA-256 校验、暂存、原子替换和中断写入恢复；
@@ -69,7 +68,6 @@ factbase_cli/
 
 SQLite 是 Store 的当前实现，不是语义模型。已登记文件是 Node 的表示形式。文件字节 hash 与 Node 内容 hash 相互独立。Store 只有在验证已登记 hash 后才读取文件字节；文件缺失或变化时，不会静默把它当作历史内容。
 
-`as_of` 和显式 revision 都是历史选择器。它们冻结选定边界，不刷新 provider，不重新解释动态元数据，也不生成新修订。只有显式 capture/write 操作才能把 live provider 结果变成持久状态。
 
 ## 4. 表示形式、Evidence 与引用
 
@@ -79,7 +77,6 @@ Node 内容由可移植的 `Content` 包络表示，可以承载结构化记录�
 
 Evidence 是已存声明的来源信息，不等于证明外部来源为真。Evidence 也不是 Relation：Relation 可以携带 evidence 引用，而 evidence Node 保存支持材料或引用本身。
 
-Observation、financial observation、derived observation、provider capture 和 review record 都复用 Node、Relation、ObjectRef 与 Revision。它们是应用层数据形状，不是独立存储系统。Observation 保留精确 decimal 字符串以及时间/来源字段；实现不会自动做币种或单位换算、冲突裁决或重新计算。
 
 ## 5. Provider 与 Connector
 
@@ -92,7 +89,6 @@ Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语�
 
 | 组件 | 产生什么 | 持久化权威 | 主要限制 |
 |---|---|---|---|
-| Provider | live 或已捕获的表示/结果 | 只有显式 capture 时由 Store 保存 | 受信任代码、超时、行数/字节数预算 |
 | Connector | 外部只读投影 | 外部数据源，而非 Factbase | allowlist/manifest 与行数预算 |
 | Embedding provider | 查询/索引使用的向量 | 不代表语义事实 | 可选依赖 |
 

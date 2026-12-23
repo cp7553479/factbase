@@ -15,15 +15,11 @@ $FB <command> --help
 
 A record is ready to write only when the claim has a supported subject (and object, for a relation), applicable time/version where relevant, and evidence that can be inspected. Registering a source is not proof that its claims are true. Do not silently select a winner when source-backed claims conflict.
 
-## Source representations
 
-A source representation is the carrier from which a fact can be inspected: a registered Markdown/file resource, a record, PDF, image, URL citation, or another supported representation. It is not the same thing as the entity or assertion extracted from it. Entity content hashes and file-byte `sha256` values are separate.
 
 Register an existing project file with:
 
 ```sh
-$FB resource sources/report.md
-$FB resource sources/report.pdf --media-type application/pdf --representation-kind pdf
 ```
 
 
@@ -34,13 +30,11 @@ $FB cite 'https://example.test/report' --locator 'page=3' \\
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
 
-`cite` captures the citation, locator, and collection metadata. It registers a URL; it does **not** fetch or verify the URL's external contents. A citation therefore records where a claim is said to come from, not external truth.
 
 ## Citation and locator
 
 A citation is a separate evidence record. Attach or reference it per fact or relation rather than using one citation for an unbounded paragraph. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
 
-Keep source identity, citation identity, and the claim's Factbase revision distinct. When a source representation changes, the old revision remains the historical evidence context; do not rewrite history to make an old citation point at new bytes.
 
 ## Writing and read-back
 
@@ -66,17 +60,13 @@ $FB describe COMPANY --rev 2 --json
 
 ## Revisions, history, and conflicts
 
-A revision is an immutable append-only change envelope. The current object is only one revision, not the whole record. Deletes append a tombstone; restore creates a new revision. A live provider result becomes persistent only when explicitly captured:
 
 ```sh
-$FB capture PROVIDER_ID --name captured-name
 ```
 
-Inspect all revisions, including tombstones:
 
 ```sh
 $FB log COMPANY --json
-$FB log COMPANY --as-of SNAPSHOT_NAME --json
 ```
 
 Compare two revisions of one object:
@@ -90,10 +80,8 @@ $FB diff COMPANY 1 2 --json
 Name the last committed sequence for a stable read boundary:
 
 ```sh
-$FB snapshot before-import --json
 ```
 
-A snapshot names a committed sequence. It is a selector for repeatable inspection, not a copy of every object and not a new source of truth. Use explicit revisions or `--as-of` when a claim must remain pinned.
 
 ## Trace and dependency inspection
 
@@ -104,7 +92,6 @@ $FB trace COMPANY --direction upstream --depth 3 --limit 50 --budget 1000 --json
 $FB trace COMPANY --relation supports --kind evidence --json
 ```
 
-Available bounds are `--direction`, `--relation`, `--kind`, `--depth`, `--limit`, `--budget`, and `--as-of`. Read and trace output is bounded; retain diagnostics such as `truncated`, `missing`, or `next_offset` when present. Formula/source/revision dependencies can be exposed through `read --trace`; a derived result remains distinct from an authored observation.
 
 ## Quality checks
 

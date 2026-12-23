@@ -8,7 +8,6 @@ Wikibase models entities with stable IDs, statements, qualifiers, references, an
 
 ## Neo4j
 
-Neo4j presents a property-graph model of nodes and relationships and provides transactional database APIs plus Cypher query. Factbase uses a revisioned local graph model and operation boundary; its search and bounded graph operations are application contracts rather than a general Cypher engine. Factbase content remains source-backed and evidence-aware instead of treating arbitrary graph properties as authored facts.
 
 ## Apache Jena and Fuseki
 

@@ -10,8 +10,6 @@ Factbase is a local-first, document-oriented ontology knowledge-base system for 
 
 ## What it provides
 
-- Stable entity and relation IDs with append-only revisions, logs, diffs, snapshots, tombstones, and restore.
-- Markdown, structured records, and registered file representations. Entity content hashes and file-byte `sha256` hashes are separate.
 - A restricted decimal Formula Expression Language (FEL), evaluated on read and traceable to its inputs.
 - Progressive disclosure: search and views return short existing fields; `read` and `fetch` perform explicit deep reads.
 - Unified exact/fuzzy search with optional budgeted semantic candidate recall.
@@ -66,11 +64,9 @@ $FB search rain --limit 20
 $FB search rain --fuzzy --limit 20
 $FB discover rain --view summary --json
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
-$FB sync --directory notes
 $FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
 $FB log rain
 $FB diff rain 1 2
-$FB snapshot baseline
 $FB read rain --as-of baseline
 $FB view-query relation --limit 20 --budget 100 --json
 $FB rdf-export --json --namespace https://example.org/factbase/
@@ -92,7 +88,6 @@ $FB --help
 
 `schema --json` is the machine-readable contract. Use it, together with
 `$FB <operation> --help`, rather than copying an old flag list into scripts.
-Use canonical `log` for revision history and `restore` for deleted or historical
 revisions; the schema is the canonical operation contract.
 The operations below are grouped by job; every operation in the CLI is named
 in one of these groups.
@@ -100,8 +95,6 @@ in one of these groups.
 ### 2. Project resources
 
 ```sh
-$FB resource sources/report.pdf
-$FB fetch resource-id --max-bytes 100000
 ```
 
 Check their help for exact forms.
@@ -111,9 +104,6 @@ Check their help for exact forms.
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
-$FB sync --directory notes
-$FB resource sources/report.pdf
-$FB capture PROVIDER_ENTITY --help
 ```
 
 An OKF directory may contain Markdown and Python metadata. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping. Scanning does not execute Python. Use `okf-import`, `okf-catalog`, and `okf-export` only after checking their help output.
@@ -139,7 +129,6 @@ $FB full-text-search rain --limit 20
 $FB resolve rain
 $FB read rain --json
 $FB read '@rain#1' --field body --line 1 --count 20
-$FB fetch resource-id --max-bytes 100000
 ```
 
 `describe` reports the definitions bound to a revision, `resolve` lists exact
@@ -159,7 +148,6 @@ $FB unlink edge1
 $FB query --kind observation --where '{"value":"15"}'
 ```
 
-`relate` and `link` create edges; `unlink` tombstones a manual edge. `path` and
 `trace` are bounded relation traversals. Use `cite` for URLs or pinned object
 references; export RDF/OWL for external reasoning tools.
 
@@ -176,25 +164,18 @@ $FB check
 
 FEL is decimal arithmetic with object-field references and a small function set; it is not general-purpose code.
 
-### 7. Revisions, snapshots, indexing, and restore
 
 ```sh
 $FB update rain 1 '{"value":"16"}' --reason correction
 $FB edit note '15' '16' 1
 $FB log rain
 $FB diff rain 1 2
-$FB snapshot baseline
 $FB read rain --as-of baseline
-$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB restore rain --expected 2
-$FB reindex
 ```
 
 Always use the latest revision as `expected`; on conflict, read again and decide explicitly.
 
-`reindex` rebuilds the document-path index without changing revisions.
-`valid_time` on observations is distinct from revision/snapshot `--as-of`;
 these commands do not fetch or refresh external data.
 
 ### 8. Read-only views and Connector data
@@ -219,17 +200,12 @@ $FB rdf-export --json --namespace https://example.org/factbase/ --include-body
 
 Semantic search requires an embedding provider and returns candidates only. Relation queries and bounded paths are core retrieval; OWL reasoning belongs to external processors. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
 
-### 10. Atomic application and presentation
 
 ```sh
-$FB apply '{"operation":"put","params":{"type":"observation","name":"rain","content":{"value":"15"},"expected":0}}'
-$FB present --help
 $FB pdf --help
 ```
 
-Use `--help` to confirm apply payloads before automation.
 
-`present` renders a bounded snapshot projection from output/context templates.
 `pdf` inspects PDF pages or reviews mapped claims before digest approval.
 For Open Knowledge Format (OKF) bundles:
 
@@ -246,7 +222,6 @@ not execute Python metadata. `glob`, `ls`, and `tree` are bounded virtual-file b
 
 See the [architecture map](docs/architecture.md) · [中文](docs/architecture_CN.md) for the `Locator`/`ObjectRef` model and the deliberately limited layer boundaries.
 
-The import package is `factbase_cli`. CLI and SDK share `Factbase`. See [Python SDK](references/sdk.md). Constructing `Factbase` creates `.factbase/facts.sqlite` and the empty template runtime directories `.factbase/templates/input`, `.factbase/templates/output`, and `.factbase/templates/context`; `init` remains idempotent. Snapshots use the `snapshots` SQLite table and semantic vectors use `.factbase/semantic.sqlite`. Extensions live in `.factbase/app.py`, run with current permissions, and require review plus `fingerprint`/`trust`; `--safe` bypasses them.
 
 The core is headless: domain/application service, adapters, SQLite store, OKF providers, bounded views, and optional vector/Connector boundaries. Future adapters must reuse the same service and transaction semantics; they are not implemented here.
 

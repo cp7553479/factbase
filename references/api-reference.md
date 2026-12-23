@@ -4,7 +4,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 
 ## Curated operation map
 
-- **Reading and audit:** `read`, `resolve`, `describe`, `log`, `diff`, `snapshot`, `check`, `validate`, `render`, `present`
 - **Unified search and structured query:** `search`, `query`, `discover`, `view-schema`, `view-query`
 - **Relations and evidence:** `link`, `unlink`, `relate`, `cite`, `path`, `trace`
 - **Formula evaluation:** `eval`
@@ -17,7 +16,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 
 ### Shared identity and revision selectors
 - `id` identifies a node, relation, resource, type, or property according to the operation. Agent-facing stable references use `factbase://ID#REV`; a bare ID selects the current object. `rev` pins a historical revision where supported.
-- `expected` is the optimistic-concurrency revision for writes; `0` means creation is expected when the operation documents that convention. `as_of` selects a fixed historical snapshot and prevents live refresh.
 - `source` and `target` are relation endpoints. `source_rev` and `target_rev` pin endpoint revisions; omitting them keeps a live endpoint reference.
 
 ### Bounds and progressive disclosure
@@ -27,7 +25,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 ### Content, evidence, and time
 - `content`/`data` carry structured values; `body` carries text; `path` identifies a registered document or virtual path. `evidence` records supporting references and is distinct from a relation.
 - Decimal financial values are strings. `valid_at`, `valid_from`, `valid_to`, `period`, `observed`, `collected`, and `fetched` preserve temporal meaning; Factbase does not silently convert units or currencies.
-- Read operations have no revision side effect. Write operations append revisions or tombstones through the transaction boundary and verify the stored result. Local operations manage declarations or project state.
 
 ## 核心知识写入与读取
 
@@ -50,7 +47,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `delete`
-**职责。** Append a tombstone and remove a clean managed document.
 **何时使用。** 使用 `delete` 处理该 operation 所描述的单一任务。
 **关键参数。** 必填入口为 `id`。其他常用参数：`expected`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
@@ -79,9 +75,7 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `snapshot`
 **职责。** Name the last committed sequence.
-**何时使用。** 使用 `snapshot` 处理该 operation 所描述的单一任务。
 **关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
@@ -103,9 +97,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `rev`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `present`
-**职责。** Render a snapshot projection using output or context data templates.
-**何时使用。** 使用 `present` 处理该 operation 所描述的单一任务。
 **关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `channel`, `template`, `view`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
@@ -165,9 +156,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `expression`。其他常用参数：`as_of`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `apply`
-**职责。** Apply completed put or relate parameters atomically.
-**何时使用。** 使用 `apply` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
 **关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
@@ -190,7 +178,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `unlink`
-**职责。** Tombstone a manual edge.
 **何时使用。** 使用 `unlink` 处理该 operation 所描述的单一任务。
 **关键参数。** 必填入口为 `relation, source, target`。其他常用参数：`expected`, `pin`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
@@ -202,7 +189,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `cite`
-**职责。** Capture an independent URL or pinned object citation with locator and collection metadata.
 **何时使用。** 使用 `cite` 处理该 operation 所描述的单一任务。
 **关键参数。** 必填入口为 `source`。其他常用参数：`id`, `locator`, `metadata`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
@@ -286,7 +272,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 ### `pdf`
 **职责。** Inspect PDF pages or review mapped claims before digest approval.
 **何时使用。** 使用 `pdf` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `file`。其他常用参数：`apply`, `mapping`, `pages`, `source`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `connector-describe`
@@ -300,9 +285,7 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `statement`。其他常用参数：`budget`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `reindex`
 **职责。** Rebuild the SQLite document path index without changing any revision.
-**何时使用。** 使用 `reindex` 处理该 operation 所描述的单一任务。
 **关键参数。** 无。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
@@ -311,7 +294,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 ## 导出与视图
 
 ### `rdf-export`
-**职责。** Export the current snapshot as Turtle with an explicit loss report.
 **何时使用。** 使用 `rdf-export` 处理该 operation 所描述的单一任务。
 **关键参数。** `include_body`, `namespace`；结合通用边界和快照语义使用。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。

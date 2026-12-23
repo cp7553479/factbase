@@ -35,9 +35,6 @@ $FB cite --help
 Register local material only after checking what it is:
 
 ```sh
-$FB resource sources/anthropic-newsroom.html
-$FB resource sources/claude-product-docs.md
-$FB sync --directory sources
 $FB tree sources --depth 2
 $FB glob '**/*.md' --limit 50
 ```
@@ -185,7 +182,6 @@ $FB log claude-3
 $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
 $FB diff claude-3 1 2
-$FB snapshot before-q2-update
 $FB read claude-3 --as-of before-q2-update
 $FB check
 ```
@@ -195,5 +191,3 @@ For every important conclusion, read back source, locator, fact or edge, revisio
 ## 11. The final research memo
 
 Organize the finished memo into **observed**, **externally reported**, **inferred**, **undisclosed**, **investment hypotheses**, and **next tests**. The reader should be able to move from a judgment to its premises, from each premise to an atomized fact, and from that fact to an exact source passage. The private-company boundary should remain visible throughout: missing numbers stay missing, and uncertainty becomes a question to test rather than a number to manufacture.
-
-This workflow assumes the current local CLI: revisioned local entities and files, citations, bounded graph traversal, FEL, snapshots, integrity checks, optional vector recall, read-only connectors, and bounded RDF/RDFS/OWL-style reasoning. It does not assume hosted services, silent web refresh, automatic unit conversion, full OWL-DL/SHACL validation, or automatic conflict resolution.

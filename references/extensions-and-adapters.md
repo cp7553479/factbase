@@ -4,7 +4,6 @@ Factbase extensions add bounded capabilities around the existing application ser
 
 ## Provider and Connector
 
-A **Provider** supplies live or captured representations. Trusted Python providers run with current process permissions and explicit timeout, row, and byte limits; they are not sandboxes. `read` may present a live result, while `capture` materializes a revisioned Node. A live result is not a durable fact until explicitly captured or written.
 
 A **Connector** exposes a bounded, read-only projection of an external or auxiliary source. It may describe or query an allowlisted schema and return budgeted rows. It does not write Factbase revisions, silently import rows, provide federation, or establish source truth.
 
@@ -16,7 +15,6 @@ CLI, SDK, and any future HTTP/MCP host are adapters. They translate inputs and o
 
 ## OKF and RDF
 
-OKF metadata, catalogs, imports, exports, and Python source declarations are bounded interchange/representation paths. `okf-import` creates versioned source Nodes; `okf-export` reproduces or publishes bounded data. RDF/Turtle export is an interoperability projection with loss reporting, not a replacement graph store or full semantic-web engine.
 
 ## External reasoning and safe/trust
 

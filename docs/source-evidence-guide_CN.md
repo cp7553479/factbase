@@ -15,15 +15,12 @@ $FB <command> --help
 
 只有在主张具有受支持的主体（关系还需要受支持的客体）、适用的时间/版本（如相关）以及可检查的证据时，才应写入。登记来源不等于证明来源中的主张为真。多个来源冲突时，不要静默选择一个作为胜者。
 
-## 来源表示（source representation）
 
 来源表示是事实可以回查的载体：已登记的 Markdown/文件资源、记录、PDF、图片、URL citation 或其他受支持的表示。它不同于从来源抽取的实体或主张。实体内容 hash 与文件字节的 `sha256` 是两种不同的值。
 
 登记项目中的已有文件：
 
 ```sh
-$FB resource sources/report.md
-$FB resource sources/report.pdf --media-type application/pdf --representation-kind pdf
 ```
 
 
@@ -66,17 +63,13 @@ $FB describe COMPANY --rev 2 --json
 
 ## Revision、history 与冲突
 
-Revision 是追加式、不可变的变更封套。当前对象只是其中一个 revision，不是完整历史。删除会追加 tombstone；恢复会产生新的 revision。实时 provider 结果只有在显式 capture 后才成为持久数据：
 
 ```sh
-$FB capture PROVIDER_ID --name captured-name
 ```
 
-查看全部 revision，包括 tombstone：
 
 ```sh
 $FB log COMPANY --json
-$FB log COMPANY --as-of SNAPSHOT_NAME --json
 ```
 
 比较同一对象的两个 revision：
@@ -90,10 +83,8 @@ $FB diff COMPANY 1 2 --json
 为最近一次已提交序列命名，以建立稳定的读取边界：
 
 ```sh
-$FB snapshot before-import --json
 ```
 
-Snapshot 为已提交序列命名。它是可重复检查的选择器，不是所有对象的副本，也不是新的真相来源。需要把主张固定在某一时点时，应使用明确的 revision 或 `--as-of`。
 
 ## Trace 与依赖检查
 

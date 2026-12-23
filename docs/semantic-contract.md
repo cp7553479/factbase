@@ -6,7 +6,6 @@ This contract defines Factbase's minimum semantics. It does not require a full o
 
 ## Architecture and boundaries
 
-Factbase is a local-first, headless knowledge layer. Every knowledge entity is a **Node**; **Relation** connects Nodes and **Locator/ObjectRef** identifies a Node as `factbase://ID#REV`. The **Application Service** (`Factbase`/`dispatch`) is the single domain boundary; the **CLI** and **SDK** are adapters. An HTTP API or MCP adapter, if added by a host, must reuse it. The **Store** owns SQLite revisions, snapshots, file registration, indexes, atomic replacement, and read-back checks. **Entity/Relation** are domain objects. **Ontology/RDF/OWL** mappings remain bounded. The **Vector candidate index** returns budgeted candidates only. **Connector** adapters are read-only, budgeted projections. **OKF providers** scan Markdown/Python metadata without executing Python. Observation, source, and evidence are application extensions over Nodes/Relations, not independent subsystems. All layers preserve progressive disclosure (渐进式披露) and explicit `budget` limits.
 
 The standard boundary is intentionally limited. Entities and relations can map to RDF/Turtle; types and predicates can map to RDFS/OWL; Factbase stores and retrieves these structures without requiring an OWL reasoning engine. Relation queries and bounded path traversal are core retrieval. Domain/range constraints and provenance can map to SHACL/PROV concepts, while OWL reasoning, full SHACL validation, SPARQL execution, hosted HTTP/MCP service, and Postgres backend remain external or out of scope.
 
@@ -18,12 +17,9 @@ Factbase supports trusted local Python extensions through `.factbase/app.py`. Ex
 
 - **Resource**: a stable referenceable object, including entities, relations, or file resources.
 - **Entity**: a typed knowledge resource with fields/body, relations, and revision history.
-- **Representation**: a carrier such as Markdown, a record, PDF, image, or registered codec. Entity content hash and file-byte `sha256` are independent.
 - **Assertion/Observation**: an authored statement or time/provenance-bearing measurement. **Derived** values remain distinct and are reproducible from inputs and FEL.
-- **Revision**: an append-only immutable change. `expected` detects optimistic conflicts; delete writes a tombstone; restore creates a new revision.
 - **Provenance/Audit**: optional source/locator records and verifiable transaction, constraint, hash, read-back, and citation checks. They do not prove external truth or impose a review gate.
 
-Stable local references use `factbase://ID#REV`. Local file URLs are implementation details. `valid_time` describes when an observation is true; `as_of` selects a revision or snapshot and does not refresh or reinterpret it. Dynamic metadata is descriptive: no network refresh, automatic conflict resolution, or dependency recomputation occurs.
 
 ## Disclosure and operation rules
 
@@ -35,14 +31,9 @@ All writes use one transaction and return read-back data. Relations use `ObjectR
 
 | Contract | Minimum acceptance | Current status |
 |---|---|---|
-| Resource/entity/representation | Stable IDs; structured and file representations distinct; hashes separate | Implemented |
 | Assertion/observation/derived | Original and derived values distinguishable and traceable | Implemented in the current observation/FEL surface |
-| Revision/dynamic | Append-only revisions, expected conflicts, fixed revision, snapshots/as-of | Implemented |
 | Provenance/audit | Optional evidence, internal quote/offset checks, transaction read-back | Implemented; external URL content is not fetched |
 | Progressive disclosure | Short summaries; explicit deep reads; pagination diagnostics | Implemented |
 | Standards | Bounded Turtle export with namespace and losses | Implemented; full engines are out of scope |
 | Views/connectors | Read-only allowlisted views and bounded external projections | Implemented; no federation or permission system |
 | Financial observations | Decimal value, period, currency, unit, quality/provenance fields | Implemented by observation tests; no conversion or arbitration |
-| Multimodal resources | Byte hash, representation metadata, locator, derived chain | Implemented by representation tests |
-
-Evidence for the current implementation is in `fb-cli/tests/test_architecture_contract.py`, `test_batch_b_observation.py`, `test_batch_c_representation.py`, `test_batch_d_dynamic.py`, `test_batch_e_rdf.py`, and `test_batch_f_views.py`. Exact operation names and parameters come from `schema --json` and operation help.

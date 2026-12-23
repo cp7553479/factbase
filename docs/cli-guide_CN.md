@@ -32,9 +32,6 @@ $FB update rain 1 '{"value":"16"}' --reason correction
 $FB edit note 'Rain' 'Precipitation' 1
 $FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
 $FB derive-observation 'Revenue estimate' '1 + 2' --unit million
-$FB resource sources/report.pdf
-$FB sync --directory notes
-$FB capture PROVIDER_ENTITY
 ```
 
 - **输入**：实体 ID/名称、类型、JSON 内容、路径、文本或 provider 标识；写入时按 help 提供 `expected`/revision，避免覆盖并发更新。十进制值用字符串表达；不会自动做币种或单位换算。
@@ -75,7 +72,6 @@ $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
 ```
 
-- **用途**：`relate`/`link` 写入关系边；`unlink` 为手工边追加 tombstone；`cite` 保存 URL 或固定 ObjectRef 的证据及 locator；`path` 查有界最短路径；`trace` 按依赖/消费者方向遍历。
 - **输入**：节点 ID、predicate、证据 URL 或 `factbase://ID#REV`/`@ID#REV` 引用，以及深度、预算和定位信息。
 - **验证**：用 `read`/`query` 读回边和引文；固定 revision 的证据不要改写成 live 引用。遍历结果受预算限制，须检查 `truncated`。
 
@@ -97,17 +93,11 @@ $FB read note --trace
 ```sh
 $FB log rain
 $FB diff rain 1 2
-$FB snapshot baseline
 $FB read rain --as-of baseline
-$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB restore rain --expected 2
-$FB reindex
 ```
 
-- **用途**：`log` 列出不可变 revisions（含 tombstone）；`diff` 比较两个 revision；`snapshot` 命名最近提交序列；`--as-of` 在历史边界读取；`restore` 追加选定历史 revision 或恢复 tombstone；`delete` 追加 tombstone 并清理受管文档；`reindex` 重建文档路径索引。
 - **输入**：实体、revision、快照名及最近读到的 `expected` revision。`valid_time` 是 Observation 时间，不等同于 `--as-of`。
-- **验证**：每次写操作后用 `read`/`log` 读回；冲突时重新读取并明确选择，不强行覆盖。`reindex` 不应改变 revision；这些操作不会联网刷新外部数据。
 
 ## 7. 只读视图与 Connector 资源
 
@@ -116,7 +106,6 @@ $FB view-schema relation --json
 $FB view-query relation --limit 20 --budget 100 --json
 $FB connector-describe --json
 $FB connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
-$FB fetch resource-id --max-bytes 100000
 ```
 
 - **用途**：`view-schema`/`view-query` 查询 allowlisted 只读视图；`connector-describe` 描述内置 SQLite 的有界 schema；`connector-query` 执行有预算的只读 `SELECT`；`fetch` 读取经 hash 校验的已登记资源字节（base64）。
@@ -132,11 +121,9 @@ $FB okf-catalog bundle/
 $FB okf-import bundle/
 $FB okf-export bundle/ --help
 $FB pdf --help
-$FB present --help
 $FB render note
 ```
 
-- **用途**：`rdf-export` 导出当前快照的有界 Turtle；`okf-catalog` 检查 OKF 元数据、链接、信任和新鲜度；`okf-import` 导入版本化源节点；`okf-export` 原样导出已导入 bundle 或发布当前节点；`pdf` 检查 PDF 页面或复核映射 claim；`present` 用 output/context 模板呈现有界快照投影。
 - **输入**：输出 namespace、bundle 目录、PDF/模板参数；具体字段以各命令 help 为准。
 - **验证**：RDF 输出中的 `losses` 必须审阅；导入/导出不执行 Python 元数据；呈现和渲染不应修改源事实。
 
@@ -152,11 +139,8 @@ $FB --safe check
 ## 10. 原子应用与批量边界
 
 ```sh
-$FB apply '{"operation":"put","params":{"type":"observation","name":"rain","content":{"value":"15"},"expected":0}}'
-$FB apply --help
 ```
 
-`apply` 以一个完成的 `write` 或 `relate` 参数对象原子执行操作。自动化前必须用 `apply --help` 和 `schema --json` 核对 payload；执行后用 `read`/`log` 读回目标，确认 revision 和内容。
 
 ## 参考边界
 

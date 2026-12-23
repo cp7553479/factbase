@@ -2,7 +2,6 @@
 
 Factbase is a local-first knowledge base for research and project work. It keeps human-readable Markdown, structured entities, registered files, relations, evidence, formulas, and revision history in one project-local fact layer.
 
-It is useful when a project needs to move from a folder of source material to a set of inspectable claims: each claim has an identity, a revision or time context, and a trace to the source representation or evidence that supports it.
 
 ## Where it fits
 
@@ -19,9 +18,7 @@ It runs against a selected project directory. The current store is SQLite under 
 
 ## The core model
 
-A **Node** is a persisted knowledge unit. It can represent a structured entity, an observation, a source, evidence, or a Markdown representation. A **Relation** is a typed directed edge between nodes. An **ObjectRef** identifies a node and, where needed, a specific revision using the form `factbase://ID#REV`.
 
-The Store owns persistence and immutable, append-only revisions. Updates create new revisions; logs, diffs, snapshots, tombstones, restore, and read-back checks operate on that same store. Registered files are represented with verified byte hashes. Entity content hashes and file-byte `sha256` hashes remain separate.
 
 The CLI and SDK use the same `Factbase` application service. Adapters translate input and output; they do not define a second domain model or transaction system.
 
@@ -35,15 +32,12 @@ The path is explicit and reviewable:
 5. **Attach evidence.** Use `cite` for a URL or a pinned Factbase object. Internal citations can include a quote, line, or offset. Relations and conclusions can point to evidence and to the revisions they rely on.
 6. **Add relations and formulas.** `relate` and `link` create edges. FEL formulas reference recorded fields and use decimal arithmetic. Formulas are evaluated on read and can be inspected with their dependencies; they do not rewrite the source record.
 7. **Read back and validate.** Search or discover candidates first, then use `read`, `fetch`, `trace`, or a bounded graph operation for detail. Writes use revision checks, commit through the Store, and are read back before a result is returned. `check` validates the project’s references, formulas, and related consistency rules.
-8. **Preserve change over time.** Use `log`, `diff`, snapshots, and `restore` to inspect or repair revisions.
 
 This path keeps acquisition, source judgment, authored facts, evidence, and derived conclusions distinguishable. A search hit, connector row, vector candidate, or logical entailment is returned with its status; it is not silently written as an authored fact.
 
-## Retrieval and presentation
 
 Factbase uses progressive disclosure. `search`, `discover`, and views return compact existing fields and bounded diagnostics. `read` and `fetch` are explicit deep reads for bodies, fields, evidence, or registered file bytes. Exact search is the default; fuzzy search is opt-in. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
 
-Graph traversal and reasoning are bounded by depth or budget. RDF export produces bounded Turtle and reports losses where the representation is incomplete. Connectors expose read-only, budgeted projections; their rows are not persisted automatically. These features help inspect and navigate the fact layer without creating a competing source of truth.
 
 ## Core boundaries
 

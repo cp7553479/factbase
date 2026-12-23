@@ -35,9 +35,6 @@ $FB cite --help
 确认文件类型后再登记：
 
 ```sh
-$FB resource sources/anthropic-newsroom.html
-$FB resource sources/claude-product-docs.md
-$FB sync --directory sources
 $FB tree sources --depth 2
 $FB glob '**/*.md' --limit 50
 ```
@@ -178,7 +175,6 @@ $FB log claude-3
 $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
 $FB diff claude-3 1 2
-$FB snapshot before-q2-update
 $FB read claude-3 --as-of before-q2-update
 $FB check
 ```

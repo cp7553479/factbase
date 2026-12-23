@@ -49,7 +49,6 @@ The built-in functions are:
 - `max(a, b, ...)` returns the largest value.
 - `abs(a)` returns the absolute value.
 - `round(a, places)` rounds to the requested decimal places.
-- `format(a, places)` keeps the requested display precision for the rendered result. It is represented as a decimal quantity, not a string formatting language.
 
 `places` must be an integer literal from 0 through 18. `sum`, `min`, and `max` require the same compatibility rules as their corresponding arithmetic operations. A trusted local extension may register a FEL function or aggregate; such components are resolved by the application registry, included in `components`, and remain subject to the engine's `Quantity` contract. Unregistered names fail as unknown functions. FEL does not load arbitrary code from an expression.
 
@@ -87,7 +86,6 @@ Each resolved field adds a trace entry with object ID, revision, field, type, ty
 
 ```sh
 $FB eval '@rain.value * 2' --json
-$FB eval '@rain#1.value + 3' --as-of SNAPSHOT --json
 ```
 
 `eval` evaluates one expression without creating a revision. Its JSON result contains `value`, `unit`, `period`, `dimensions`, `trace`, and `components`. The expression may use explicit object references and cannot rely on a Markdown document's local named formulas unless it is evaluated in that row's context.
@@ -99,11 +97,9 @@ $FB render note --json
 $FB render note --rev 2
 ```
 
-`render` evaluates the named FEL blocks and inline `` `= ...` `` spans in the selected Markdown entity and returns the resulting body plus formula values and trace. It computes a presentation result in memory; it does not rewrite the Markdown source or create a revision. `render` is strict by default: an invalid formula fails the operation rather than silently inserting a placeholder.
 
 ### `read`
 
-`read` is the normal inspection operation and follows the entity's presentation/read path. A read of a Markdown entity can expose the entity and its rendered context according to the selected output mode; `read --trace` requests provenance details. `read` is not a formula authoring operation. Historical selectors such as `--rev` or `--as-of` pin the read and must not refresh a provider or reinterpret a historical formula. Use `eval` for one expression, `render` for a complete Markdown rendering, and `read` for the entity's ordinary progressive-disclosure view.
 
 ## What creates a revision
 
@@ -135,7 +131,6 @@ FEL also does not perform network access, provider refresh, database queries, gr
 1. Confirm the operation and parameter shape with `$FB schema --json`, `$FB eval --help`, `$FB render --help`, and `$FB derive-observation --help`.
 2. Run a small expression with `--json` and inspect `value`, `unit`, `period`, `dimensions`, and every `trace` entry.
 3. Pin references with `#REV` when a reproducible historical calculation is required.
-4. Use `render --json` to inspect the computed body, named `values`, and trace before presenting Markdown.
 5. Run `$FB check` after changing formula-bearing entities. It validates formulas, references, evidence, and document integrity.
 6. Check revision history separately with `$FB log ID`; a successful `eval` or `render` does not appear as a new revision.
 

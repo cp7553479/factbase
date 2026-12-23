@@ -13,7 +13,7 @@ from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
 from ..records import dump, require
 from ..runtime.dispatch import operation
-from ..store import content, markdown
+from ..store import Store, content, markdown
 from .helpers import validate
 
 
@@ -250,7 +250,7 @@ class InspectionOperations:
                     engine.compute("@" + row["id"] + ".value")
                 if row["path"] and row["body"] is None:
                     if as_of:
-                        self.resource(row)
+                        Store(self.root, self.actor).resource(row)
                     else:
                         require(
                             hashlib.sha256(

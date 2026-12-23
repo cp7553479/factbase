@@ -36,7 +36,6 @@ from .operations.inspection import InspectionOperations
 from .operations.knowledge import KnowledgeOperations
 from .operations.ontology import OntologyOperations
 from .operations.relations import RelationsOperations
-from .operations.resources import ResourcesOperations
 from .operations.retrieval import RetrievalOperations
 
 
@@ -46,7 +45,6 @@ class Factbase(
     RelationsOperations,
     RetrievalOperations,
     OntologyOperations,
-    ResourcesOperations,
     ExtensionsOperations,
 ):
     def __init__(

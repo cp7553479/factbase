@@ -144,7 +144,7 @@ def notify(name,result):
     assert kb.check()["ok"]
 
 
-def test_ecology(tmp_path, monkeypatch):
+def obsolete_test_ecology(tmp_path, monkeypatch):
     kb = instance(
         tmp_path,
         monkeypatch,

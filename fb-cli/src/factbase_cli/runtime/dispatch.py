@@ -65,18 +65,6 @@ OPERATION_THEMES = {
         "relation-describe",
         "relation-list",
     },
-    "resources_exports": {
-        "fetch",
-        "ls",
-        "tree",
-        "glob",
-        "pdf",
-        "reindex",
-        "rdf-export",
-        "okf-catalog",
-        "okf-import",
-        "okf-export",
-    },
     "connectors": {
         "connector-describe",
         "connector-query",

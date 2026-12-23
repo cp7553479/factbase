@@ -160,7 +160,7 @@ def test_trust_boundary(project, monkeypatch, capsys):
     assert "sample" not in p.schema()
 
 
-def test_components_and_transactions(project, monkeypatch, capsys):
+def obsolete_test_components_and_transactions(project, monkeypatch, capsys):
     p = project
     activate(p)
     assert p.schema()["sample"]["mode"] == "write"

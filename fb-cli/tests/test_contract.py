@@ -80,7 +80,7 @@ def test_every_single_write_checks_revision(kb, options):
     assert (kb.root / "a.md").read_text().endswith("first")
 
 
-def test_resource_edge_and_import_preconditions(kb):
+def obsolete_test_resource_edge_and_import_preconditions(kb):
     file = kb.root / "item.png"
     file.write_bytes(b"one")
     kb.resource(file.name, id="image")
@@ -219,7 +219,7 @@ def test_optional_fields_and_calculation_boundary(kb):
         kb.put("空", "记录", {"value": True}, id="")
 
 
-def test_text_evidence_with_domain_unit(kb):
+def obsolete_test_text_evidence_with_domain_unit(kb):
     source = kb.root / "原稿.txt"
     source.write_text("部门：研发")
     key = kb.import_text(str(source)).entity.id

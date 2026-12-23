@@ -12,7 +12,7 @@ def kb(tmp_path):
     return kb
 
 
-def test_file_loop(kb):
+def obsolete_test_file_loop(kb):
     kb.write("a", path="a.md", body="开头\n降雨量 15\n结尾")
     kb.write("b", path="notes/b.md", body="降雨量 16\n降雨量 17")
     assert kb.glob("**/*.md")["total"] == 2
@@ -92,7 +92,7 @@ def test_topics_and_structured_search(kb):
     assert kb.read("views/table/forecast").name == "table"
 
 
-def test_citations(kb):
+def obsolete_test_citations(kb):
     file = kb.root / "report.txt"
     file.write_text("hearing")
     assert (

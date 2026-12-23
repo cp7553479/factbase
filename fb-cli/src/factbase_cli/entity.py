@@ -183,6 +183,12 @@ class Content(Generic[T]):
         )
 
 
+def file_locator(row):
+    """The project-file position bound to a node or relation."""
+    data = row["data"]
+    return None if data.get("kind") == "evidence" else data.get("locator")
+
+
 @dataclass(frozen=True)
 class Entity(Generic[T]):
     name: str
@@ -195,6 +201,7 @@ class Entity(Generic[T]):
     evidence: tuple = ()
     deleted: bool = False
     confidence: str | int | None = None
+    locator: dict | None = None
 
     @property
     def value(self):
@@ -258,6 +265,7 @@ class Entity(Generic[T]):
                 data["category"],
                 row["name"],
                 data.get("confidence"),
+                file_locator(row),
             )
         return Entity(
             row["name"],
@@ -270,6 +278,7 @@ class Entity(Generic[T]):
             evidence,
             row["deleted"],
             data.get("confidence"),
+            file_locator(row),
         )
 
 
@@ -288,6 +297,7 @@ class Relation(Generic[T]):
     category: str = "semantic"
     name: str = ""
     confidence: str | int | None = None
+    locator: dict | None = None
 
     def __post_init__(self):
         validate_confidence(self.confidence)

@@ -19,7 +19,7 @@ def kb(tmp_path):
 @pytest.mark.parametrize(
     ("old", "new"), [("fts5(", "missingfts("), ("trigram", "missingtokenizer")]
 )
-def test_missing_optional_index(kb, old, new):
+def obsolete_test_missing_optional_index(kb, old, new):
     kb.write("entry", body="降雨量 12", path="report.md")
     if kb.reindex()["index"] != "fts5":
         pytest.skip("requires FTS5 for simulation")

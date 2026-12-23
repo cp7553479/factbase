@@ -4,9 +4,9 @@ This reference defines how durable state, source representations, and evidence r
 
 ## Store and revisions
 
-`Store` is the only persistence and version authority. Node and Relation writes append immutable `Revision` records through the existing transaction boundary, optimistic revision checks, and read-back verification. `history` includes tombstones; `diff` compares revisions; `snapshot` names a committed state; `as_of` and explicit revisions freeze reads.
+`Store` is the only persistence and version authority. Node and Relation writes append immutable `Revision` records through the existing transaction boundary, optimistic revision checks, and read-back verification. `log` includes tombstones; `diff` compares revisions; `snapshot` names a committed state; `as_of` and explicit revisions freeze reads.
 
-Deletion appends `status=deleted` and removes a clean managed document when applicable. `recover` and `revert` append new revisions; they do not rewrite or erase history. Indexes, exports, caches, files, and integrations are projections or representations, never an alternate source of facts.
+Deletion appends `status=deleted` and removes a clean managed document when applicable. `restore` appends a new revision from the tombstone or selected historical revision; it does not rewrite or erase history. Indexes, exports, caches, files, and integrations are projections or representations, never an alternate source of facts.
 
 ## Source, evidence, and locator
 

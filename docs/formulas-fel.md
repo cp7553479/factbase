@@ -111,7 +111,7 @@ $FB render note --rev 2
 - `render` creates no revision and never modifies the source body.
 - `read` and `check` are audit/read operations and do not author formula results.
 - Writing or editing a Markdown body creates a revision through the normal write transaction; a later render computes its formulas from that revision.
-- `derive-observation` creates a revisioned derived entity. Updating, deleting, recovering, or reverting that entity follows the ordinary revision rules.
+- `derive-observation` creates a revisioned derived entity. Updating, deleting, or restoring that entity follows the ordinary revision rules.
 - `observe` writes an observation revision. It does not make FEL evaluation implicit; use `derive-observation` when the value is formula-derived.
 
 ## Failures and unsupported expressions
@@ -137,7 +137,7 @@ FEL also does not perform network access, provider refresh, database queries, gr
 3. Pin references with `#REV` when a reproducible historical calculation is required.
 4. Use `render --json` to inspect the computed body, named `values`, and trace before presenting Markdown.
 5. Run `$FB check` after changing formula-bearing entities. It validates formulas, references, evidence, and document integrity.
-6. Check revision history separately with `$FB history ID`; a successful `eval` or `render` does not appear as a new revision.
+6. Check revision history separately with `$FB log ID`; a successful `eval` or `render` does not appear as a new revision.
 
 A compact end-to-end example:
 
@@ -147,7 +147,7 @@ $FB put factor observation '{"value":"2","value_type":"decimal"}' --id factor
 $FB eval '@rain.value * @factor.value' --json
 $FB derive-observation 'Double rain' '@rain.value * @factor.value' --unit mm --id double-rain --json
 $FB read double-rain --json
-$FB history double-rain
+$FB log double-rain
 ```
 
-The final `history` command verifies that the explicit derived-observation write created a revision; the preceding `eval` did not.
+The final `log` command verifies that the explicit derived-observation write created a revision; the preceding `eval` did not.

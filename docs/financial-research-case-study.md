@@ -183,7 +183,7 @@ The edges expose reasoning; they do not certify the conclusion. A useful hypothe
 Research changes when a source is corrected, a model is superseded, or a report clarifies an earlier statement. Read the current revision before editing:
 
 ```sh
-$FB history claude-3
+$FB log claude-3
 $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
 $FB diff claude-3 1 2

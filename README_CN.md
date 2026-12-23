@@ -61,7 +61,7 @@ $FB discover 降水量 --view summary --json
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
 $FB sync --directory notes
 $FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
-$FB history rain
+$FB log rain
 $FB diff rain 1 2
 $FB snapshot baseline
 $FB read rain --as-of baseline
@@ -176,13 +176,13 @@ FEL 是十进制算术和对象字段引用组成的受限语言，不是通用�
 ```sh
 $FB update rain 1 '{"value":"16"}' --reason correction
 $FB edit note '15' '16' 1
-$FB history rain
+$FB log rain
 $FB diff rain 1 2
 $FB snapshot baseline
 $FB read rain --as-of baseline
-$FB revert rain 1 --expected 2
+$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB recover rain
+$FB restore rain --expected 2
 $FB reindex
 ```
 

@@ -26,7 +26,7 @@ Install once from the checkout: `python3.11 -m venv .venv && .venv/bin/python -m
 2. Use `put` for structured entities and `write` for Markdown. Use `update`/`edit` with the latest expected revision; read back the new revision.
 3. Use `relate` for revision-aware relations or `link` for a simple directed edge. Use `cite` for a separate evidence record; internal quotes/offsets are checked, URLs are registered but not fetched.
 4. Use inline `` `= expression` `` or a `fel` fence for FEL. `read`, `render`, and `eval` compute formulas without rewriting source. Keep raw observations distinct from derived values.
-5. Use `history`, `diff`, `snapshot`, `revert`, `recover`, and `check` to inspect and validate revisions, references, formulas, and drift.
+5. Use `log`, `diff`, `snapshot`, `restore`, and `check` to inspect and validate revisions, references, formulas, and drift.
 
 ### Knowledge methodology and storage boundary
 
@@ -66,7 +66,7 @@ Read only the reference that matches the implementation task; these are infrastr
 
 - Modeling Nodes, Relations, ObjectRefs, Properties, Types, Revisions, or `confidence`: [knowledge-modeling](references/knowledge-modeling.md).
 - Search, query, `SearchHit`, catalog/index projections, semantic/vector recall, or dynamic Provider refresh: [retrieval-projections](references/retrieval-projections.md).
-- Store, revisions, source/evidence/locators, hashes, history/diff/check, deletion, recovery, or the unique truth boundary: [provenance-and-integrity](references/provenance-and-integrity.md).
+- Store, revisions, source/evidence/locators, hashes, log/diff/check, deletion, restore, or the unique truth boundary: [provenance-and-integrity](references/provenance-and-integrity.md).
 - Provider, Connector, OKF, RDF, safe mode, trust, or adapter boundaries: [extensions-and-adapters](references/extensions-and-adapters.md).
 
 Keep the workflow above as the task procedure; do not paste these references into task reports or duplicate their full text in `SKILL.md`.
@@ -152,12 +152,10 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 
 ### Revision control and integrity
 
-- `history` — Review immutable revisions, including tombstones.
+- `log` — Review immutable revisions, including tombstones.
 - `diff` — Compare content and metadata across revisions.
 - `snapshot` — Name the latest committed state for reproducible reads.
-- `revert` — Append an earlier live version as the current revision.
 - `delete` — Tombstone an object and remove its clean managed document.
-- `recover` — Revive a deleted node and its document.
 - `check` — Audit project integrity, references, citations, formulas and document drift.
 
 ### Exchange and external data

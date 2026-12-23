@@ -33,7 +33,7 @@ class RelationsOperations:
         confidence: str | None = None,
     ):
         """Save a relation by ID. Omit endpoint revisions for live references."""
-        require(not self.rows.get(id, {}).get("deleted"), "recover first")
+        require(not self.rows.get(id, {}).get("deleted"), "restore first")
         require(
             type not in ("type", "evidence", "predicate", "formula", "okf"),
             "reserved predicate",

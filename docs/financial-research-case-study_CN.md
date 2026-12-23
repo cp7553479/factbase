@@ -176,7 +176,7 @@ $FB relate rel-risk-hypothesis tests risk-compute-dependence hypothesis-infrastr
 来源被更正、模型被替代或报道澄清早期表述时，研究会改变。编辑前先读当前修订：
 
 ```sh
-$FB history claude-3
+$FB log claude-3
 $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
 $FB diff claude-3 1 2

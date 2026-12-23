@@ -64,7 +64,7 @@ class KnowledgeOperations:
             data["confidence"] = str(confidence)
         if type in ("type", "formula", "evidence", "predicate"):
             data["kind"] = type
-        require(not self.rows.get(key, {}).get("deleted"), "recover first")
+        require(not self.rows.get(key, {}).get("deleted"), "restore first")
         require(
             self.rows.get(key, {}).get("data", {}).get("kind") != "okf",
             "refresh bundle with okf-import",
@@ -198,7 +198,7 @@ class KnowledgeOperations:
             and not {"_fields", "_ends"}.intersection(data or {}),
             "use relate",
         )
-        require(not old.get("deleted"), "recover first")
+        require(not old.get("deleted"), "restore first")
         require(
             old.get("data", {}).get("kind") != "okf", "refresh bundle with okf-import"
         )

@@ -28,7 +28,7 @@ Factbase 是本地优先、带 revision 的知识层，不是研究流程编排�
 - 通过 Store 保存追加式不可变 Revision、快照、墓碑和读回结果；
 - 通过 `cite` 记录来源/证据关系，并检查内部引用的 quote、offset 等定位；URL 可以登记，但 Factbase 不负责抓取 URL 内容；
 - 提供精确/模糊查找、受限查询、图路径、公式依赖追踪和有界推理；
-- 通过事务、`expected` revision、`check`、`history`、`diff` 等机制支持版本检查和维护。
+- 通过事务、`expected` revision、`check`、`log`、`diff` 等机制支持版本检查和维护。
 
 以下能力不属于 Factbase 核心边界：判断外部来源是否真实、联网研究、研究范围编排、开放式冲突裁决、完整 OWL-DL/SHACL/SPARQL、联邦、权限系统、HTTP/MCP 托管服务、自动单位换算，以及把检索候选或连接器结果自动写成事实。向量搜索只提供有预算的候选召回；Connector 只提供有预算的只读投影，不持久化查询结果。
 
@@ -190,7 +190,7 @@ Factbase 的 revision 是追加式不可变版本。更新不是覆盖历史，�
 1. 写入使用了期望 revision，避免并发更新覆盖；
 2. 返回的对象已读回，身份、字段和关系与提交内容一致；
 3. 证据引用仍能解析，内部定位仍在来源版本中；
-4. `history`/`diff` 能说明本次变化及其前一版本；
+4. `log`/`diff` 能说明本次变化及其前一版本；
 5. 依赖该事实的公式、派生结论和关系没有出现断链；
 6. `check` 的诊断已处理，不能把 `missing`、`truncated` 或 `unindexed` 当成完整结果；
 7. 对历史查询使用显式 revision 或 snapshot，不让 `as_of` 重新刷新动态资源。

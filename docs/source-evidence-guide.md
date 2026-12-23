@@ -67,7 +67,7 @@ $FB describe COMPANY --rev 2 --json
 
 ## Revisions, history, and conflicts
 
-A revision is an immutable append-only change envelope. The current object is only one revision, not the whole record. Deletes append a tombstone; recovery creates a new revision. A live provider result becomes persistent only when explicitly captured:
+A revision is an immutable append-only change envelope. The current object is only one revision, not the whole record. Deletes append a tombstone; restore creates a new revision. A live provider result becomes persistent only when explicitly captured:
 
 ```sh
 $FB capture PROVIDER_ID --name captured-name
@@ -76,8 +76,8 @@ $FB capture PROVIDER_ID --name captured-name
 Inspect all revisions, including tombstones:
 
 ```sh
-$FB history COMPANY --json
-$FB history COMPANY --as-of SNAPSHOT_NAME --json
+$FB log COMPANY --json
+$FB log COMPANY --as-of SNAPSHOT_NAME --json
 ```
 
 Compare two revisions of one object:

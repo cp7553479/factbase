@@ -9,7 +9,7 @@ This document describes the implementation in this repository. The executable op
 - A **Node** is the persisted knowledge unit. It has a stable `id`, a current revision, a type, a name, structured content or a text/file representation, optional metadata, optional `confidence`, and a deleted flag expressed as `status=deleted`. `store.Node` is the persistence envelope; `Entity` is the Python domain value used for ordinary nodes.
 - A **Relation** is a typed, directed edge stored as its own revisioned object. It has a source and target `ObjectRef`, a relation type, optional content, evidence, validity bounds, category, and optional `confidence`. Relations are not merely fields on the source node, even though an Entity may expose convenient relation data.
 - An **ObjectRef** is an endpoint reference: an object ID with an optional pinned revision. The canonical external locator is `factbase://ID#REV`; an omitted revision means the live/current object. Paths, aliases, and metadata IDs are resolution inputs, not alternative identities.
-- A **Revision** is an immutable version of one Node or Relation. Writes append revisions; updates use optimistic `expected` checks; deletion appends a tombstone; recovery and revert append new revisions rather than changing history.
+- A **Revision** is an immutable version of one Node or Relation. Writes append revisions; updates use optimistic `expected` checks; deletion appends a tombstone; restore appends a new revision rather than changing history.
 
 A useful distinction is: Node and Relation are semantic objects; ObjectRef identifies them; Revision makes their history addressable; Store makes that state durable.
 
@@ -59,7 +59,7 @@ Adapters translate input and output. The current adapters are the CLI and Python
 
 - the append-only `revisions` table and immutable revision rows;
 - current-row lookup, historical reads, snapshots and `as_of` cutoffs;
-- tombstones, optimistic revision conflicts, and recovery/revert;
+- tombstones, optimistic revision conflicts, and restore;
 - registered Markdown and binary-file representations;
 - SHA-256 verification, staging, atomic replacement, and interrupted-write reconciliation;
 - read-only sessions and the database structures used by rebuildable SQLite/catalog indexes.

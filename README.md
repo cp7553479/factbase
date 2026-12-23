@@ -10,7 +10,7 @@ Factbase is a local-first, document-oriented ontology knowledge-base system for 
 
 ## What it provides
 
-- Stable entity and relation IDs with append-only revisions, history, diffs, snapshots, tombstones, and recovery.
+- Stable entity and relation IDs with append-only revisions, logs, diffs, snapshots, tombstones, and restore.
 - Markdown, structured records, and registered file representations. Entity content hashes and file-byte `sha256` hashes are separate.
 - A restricted decimal Formula Expression Language (FEL), evaluated on read and traceable to its inputs.
 - Progressive disclosure: search and views return short existing fields; `read` and `fetch` perform explicit deep reads.
@@ -68,7 +68,7 @@ $FB discover rain --view summary --json
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
 $FB sync --directory notes
 $FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
-$FB history rain
+$FB log rain
 $FB diff rain 1 2
 $FB snapshot baseline
 $FB read rain --as-of baseline
@@ -179,18 +179,18 @@ $FB check
 
 FEL is decimal arithmetic with object-field references and a small function set; it is not general-purpose code.
 
-### 7. Revisions, snapshots, indexing, and recovery
+### 7. Revisions, snapshots, indexing, and restore
 
 ```sh
 $FB update rain 1 '{"value":"16"}' --reason correction
 $FB edit note '15' '16' 1
-$FB history rain
+$FB log rain
 $FB diff rain 1 2
 $FB snapshot baseline
 $FB read rain --as-of baseline
-$FB revert rain 1 --expected 2
+$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB recover rain
+$FB restore rain --expected 2
 $FB reindex
 ```
 

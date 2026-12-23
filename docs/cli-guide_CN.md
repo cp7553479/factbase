@@ -99,19 +99,19 @@ $FB read note --trace
 ## 6. 历史、快照、删除与恢复
 
 ```sh
-$FB history rain
+$FB log rain
 $FB diff rain 1 2
 $FB snapshot baseline
 $FB read rain --as-of baseline
-$FB revert rain 1 --expected 2
+$FB restore rain --rev 1 --expected 2
 $FB delete rain --expected 2
-$FB recover rain
+$FB restore rain --expected 2
 $FB reindex
 ```
 
-- **用途**：`history` 列出不可变 revisions（含 tombstone）；`diff` 比较两个 revision；`snapshot` 命名最近提交序列；`--as-of` 在历史边界读取；`revert` 把选定 live revision 追加为当前版本；`delete` 追加 tombstone 并清理受管文档；`recover` 恢复已删除节点及文档；`reindex` 重建文档路径索引。
+- **用途**：`log` 列出不可变 revisions（含 tombstone）；`diff` 比较两个 revision；`snapshot` 命名最近提交序列；`--as-of` 在历史边界读取；`restore` 追加选定历史 revision 或恢复 tombstone；`delete` 追加 tombstone 并清理受管文档；`reindex` 重建文档路径索引。
 - **输入**：实体、revision、快照名及最近读到的 `expected` revision。`valid_time` 是 Observation 时间，不等同于 `--as-of`。
-- **验证**：每次写操作后用 `read`/`history` 读回；冲突时重新读取并明确选择，不强行覆盖。`reindex` 不应改变 revision；这些操作不会联网刷新外部数据。
+- **验证**：每次写操作后用 `read`/`log` 读回；冲突时重新读取并明确选择，不强行覆盖。`reindex` 不应改变 revision；这些操作不会联网刷新外部数据。
 
 ## 7. 只读视图与 Connector 资源
 
@@ -160,7 +160,7 @@ $FB apply '{"operation":"put","params":{"type":"observation","name":"rain","cont
 $FB apply --help
 ```
 
-`apply` 以一个完成的 `put` 或 `relate` 参数对象原子执行操作。自动化前必须用 `apply --help` 和 `schema --json` 核对 payload；执行后用 `read`/`history` 读回目标，确认 revision 和内容。
+`apply` 以一个完成的 `write` 或 `relate` 参数对象原子执行操作。自动化前必须用 `apply --help` 和 `schema --json` 核对 payload；执行后用 `read`/`log` 读回目标，确认 revision 和内容。
 
 ## 参考边界
 

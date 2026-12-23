@@ -20,7 +20,7 @@ Factbase supports trusted local Python extensions through `.factbase/app.py`. Ex
 - **Entity**: a typed knowledge resource with fields/body, relations, and revision history.
 - **Representation**: a carrier such as Markdown, a record, PDF, image, or registered codec. Entity content hash and file-byte `sha256` are independent.
 - **Assertion/Observation**: an authored statement or time/provenance-bearing measurement. **Derived** values remain distinct and are reproducible from inputs and FEL.
-- **Revision**: an append-only immutable change. `expected` detects optimistic conflicts; delete writes a tombstone; recovery creates a new revision.
+- **Revision**: an append-only immutable change. `expected` detects optimistic conflicts; delete writes a tombstone; restore creates a new revision.
 - **Provenance/Audit**: optional source/locator records and verifiable transaction, constraint, hash, read-back, and citation checks. They do not prove external truth or impose a review gate.
 
 Stable local references use `factbase://ID#REV`. Local file URLs are implementation details. `valid_time` describes when an observation is true; `as_of` selects a revision or snapshot and does not refresh or reinterpret it. Dynamic metadata is descriptive: no network refresh, automatic conflict resolution, or dependency recomputation occurs.

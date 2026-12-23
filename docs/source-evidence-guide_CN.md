@@ -76,8 +76,8 @@ $FB capture PROVIDER_ID --name captured-name
 查看全部 revision，包括 tombstone：
 
 ```sh
-$FB history COMPANY --json
-$FB history COMPANY --as-of SNAPSHOT_NAME --json
+$FB log COMPANY --json
+$FB log COMPANY --as-of SNAPSHOT_NAME --json
 ```
 
 比较同一对象的两个 revision：

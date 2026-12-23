@@ -21,8 +21,6 @@ Collect permitted copies or notes from Anthropic's newsroom and product document
 ```sh
 FACTBASE=/path/to/factbase
 FB="$FACTBASE/bin/factbase"
-PYTHON="$FACTBASE/.venv/bin/python"
-export PYTHON
 mkdir -p /tmp/anthropic-research && cd /tmp/anthropic-research
 $FB init
 $FB schema --json
@@ -35,8 +33,7 @@ $FB cite --help
 Register local material only after checking what it is:
 
 ```sh
-$FB tree sources --depth 2
-$FB glob '**/*.md' --limit 50
+$FB search source --scope entity --limit 50
 ```
 
 
@@ -112,7 +109,7 @@ Start with candidates, then inspect selected objects:
 ```sh
 $FB search Anthropic --limit 20
 $FB discover compute --view summary --limit 20 --budget 500 --json
-$FB find --kind observation --where '{"company":"anthropic"}' --limit 50
+$FB query --kind observation --where '{"company":"anthropic"}'
 $FB read anthropic --json
 $FB read '@claude-3#1' --field body --line 1 --count 20
 $FB path anthropic partner-aws --depth 3 --budget 100
@@ -181,7 +178,8 @@ Research changes when a source is corrected, a model is superseded, or a report 
 $FB log claude-3
 $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
-$FB diff claude-3 1 2
+$FB read claude-3 --rev 2 --json
+$FB log claude-3 --json
 $FB read claude-3 --as-of before-q2-update
 $FB check
 ```

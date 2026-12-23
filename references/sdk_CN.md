@@ -6,9 +6,9 @@
 
 ## 当前 Python SDK
 
-`fb-cli` 提供 `factbase_cli` Python 包。用 `Factbase(project)` 指向本地项目，首次使用先调用 `init()`。SDK 与 CLI 读写同一份本地 SQLite/项目文件状态。核心对象包括 `Entity`、`Relation` 和 `ObjectRef`。
+`fb-cli` 提供 `factbase_cli` Python 包。用 `Factbase(project)` 指向本地项目，首次使用先调用 `init()`。需要本地 Git 时可调用 `init(git=True)`，它只尝试 `git init` 并记录结果，不管理 Git 后续操作。SDK 与 CLI 读写同一份本地 SQLite/项目文件状态。核心对象包括 `Entity`、`Relation` 和 `ObjectRef`。
 
-SDK 当前可以创建并版本化实体、关系、观测、文档、资源和证据；读取对象与渲染快照；搜索和发现有界投影；检查历史、差异、快照、依赖和诊断；计算/渲染 FEL；执行有界图与 RDF 操作；查询只读 Connector 投影。可选语义搜索只返回有预算的候选，不写入事实。`resource` 登记文件，`fetch` 在 `max_bytes` 限制下读取经哈希校验的字节。
+SDK 当前可以创建并版本化实体、关系、观测、Markdown 文档和证据；读取对象；搜索和发现有界投影；检查变更记录、依赖和诊断；计算/渲染 FEL；执行有界图操作；查询只读 Connector 投影。可选语义搜索只返回有预算的候选，不写入事实。Markdown 文件路径由 `write` 绑定并由 Store 校验。
 
 关键语义如下：
 
@@ -16,7 +16,7 @@ SDK 当前可以创建并版本化实体、关系、观测、文档、资源和�
 - 写入保留对象 `id`，使用 `rev`/expected revision 做乐观并发检查；写入后应读取提交后的修订。
 - `ObjectRef(id)` 跟随所选快照；`ObjectRef(id, rev)` 固定修订。`as_of` 选择修订或快照，不等于观测的 `valid_time`。
 - 实体 `content_hash` 描述规范化知识内容；文件资源的 `sha256` 描述原始字节。精确值使用 `Decimal`，`float` 会被拒绝。
-- `search` 默认精确匹配，`fuzzy=True` 才启用模糊匹配。`discover`、`view_schema`、`view_query` 是有界只读视图。紧凑结果只含已有短字段（`name`、可选 `summary`、`id`、`type`、`ref`）；缺失字段保持缺失，正文必须通过 `read`/`fetch` 明确读取。
+- `search` 默认精确匹配，`fuzzy=True` 才启用模糊匹配。`discover`、`view_schema`、`view_query` 是有界只读视图。紧凑结果只含已有短字段（`name`、可选 `summary`、`id`、`type`、`ref`）；缺失字段保持缺失，正文必须通过 `read` 明确读取。
 - OKF 扫描 `.md` 和 `.py` 元数据但不执行 Python。Markdown 需要 YAML `type`；Python 需要含 `id` 的字面量 `FACTBASE_ENTITY`/`ENTITY` 映射。稳定引用为 `factbase://ID#REV`。
 - `observe` 保存原始观测，`derive_observation` 单独保存 FEL 派生观测。Connector 结果是有界投影，不会自动持久化。`rdf_export` 输出带损失报告的有限 Turtle，不是完整 RDF/OWL/SHACL/SPARQL 引擎。
 

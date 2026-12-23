@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import tempfile
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
@@ -121,6 +122,50 @@ class Store:
 
             create(db)
         return str(self.folder)
+
+    def record_event(self, operation, **fields):
+        event = {
+            "at": datetime.now(UTC).isoformat(timespec="microseconds"),
+            "operation": operation,
+            **fields,
+        }
+        try:
+            with (self.folder / "activity.jsonl").open(
+                "a", encoding="utf-8"
+            ) as stream:
+                stream.write(dump(event) + "\n")
+        except OSError:
+            return False
+        return True
+
+    def initialize_git(self, folder):
+        result = {
+            "requested": True,
+            "initialized": False,
+        }
+        try:
+            completed = subprocess.run(
+                ["git", "init"],
+                cwd=self.root,
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+        except OSError as exc:
+            result.update(error=str(exc))
+        else:
+            result.update(
+                initialized=completed.returncode == 0,
+                returncode=completed.returncode,
+            )
+            if completed.stdout.strip():
+                result["stdout"] = completed.stdout.strip()
+            if completed.stderr.strip():
+                result["stderr"] = completed.stderr.strip()
+            if completed.returncode:
+                result["error"] = "git init failed"
+        self.record_event("git-init", **result)
+        return {"folder": folder, "git": result}
 
     def local(self, name):
         p = Path(name)

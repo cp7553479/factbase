@@ -60,6 +60,7 @@ def run():
             untrust(root)
         return 0
     project = Factbase(root, options.actor, safe=options.safe)
+    public_schema = project.schema()
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
@@ -70,8 +71,9 @@ def run():
                 "Operation themes:",
             ]
             + [
-                f"  {theme}: {', '.join(sorted(names))}"
+                f"  {theme}: {', '.join(sorted(names & public_schema.keys()))}"
                 for theme, names in OPERATION_THEMES.items()
+                if names & public_schema.keys()
             ]
         ),
         description="Factbase 是一个管理实体、文件、证据与公式的项目知识库。",
@@ -80,7 +82,7 @@ def run():
     parser.add_argument("--actor")
     parser.add_argument("--safe", action="store_true")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, spec in project.schema().items():
+    for name, spec in public_schema.items():
         cmd = commands.add_parser(
             name,
             help=spec["description"],

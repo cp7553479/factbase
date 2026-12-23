@@ -5,9 +5,12 @@ from ..runtime.dispatch import operation, operation_theme
 
 class ExtensionsOperations:
     @operation("local")
-    def init(self):
-        """Initialize an empty project."""
-        return self.initialize()
+    def init(self, *, git: bool = False):
+        """Initialize project storage and optionally attempt local Git setup."""
+        result = self.initialize()
+        if not git:
+            return result
+        return self.initialize_git(result)
 
     @operation("local")
     def schema(self):
@@ -30,6 +33,7 @@ class ExtensionsOperations:
                 },
             }
             for name, spec in operations.items()
+            if spec.public
         }
 
     @operation()

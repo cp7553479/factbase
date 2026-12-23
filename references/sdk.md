@@ -32,14 +32,14 @@ print(relation.id, relation.rev)
 The important semantics are:
 
 - Writes preserve the object `id` and use `rev`/expected revision for optimistic concurrency. Read back the committed revision after a write.
-- Entity `content_hash` covers normalized knowledge content. A file resource `sha256` covers original bytes. Exact values use `Decimal`; `float` is rejected.
-- Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `summary`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`/`fetch`.
-- OKF scans `.md` and `.py` metadata without executing Python. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping with an `id`. Stable references use `factbase://ID#REV`.
-- `observe` stores original observations; `derive_observation` stores FEL-derived observations separately. Connector results are bounded projections and are not persisted automatically. `rdf_export` is bounded Turtle with loss reporting, not a full RDF/OWL/SHACL/SPARQL engine.
+- Entity content hashes cover normalized knowledge content and file-backed Markdown is written through the Store. Exact values use `Decimal`; `float` is rejected.
+- Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `summary`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`.
+- Stable references use `factbase://ID#REV`. `cite` records URL or pinned object evidence with a locator and does not fetch URL content.
+- `observe` stores original observations; `derive_observation` stores FEL-derived observations separately. Connector results are bounded projections and are not persisted automatically.
 
 ## The operation contract
 
-The public operation surface is defined by methods marked `@operation` on `Factbase`. The CLI and SDK dispatch through these same operation specifications; do not infer a second API from examples or from an adapter's argument spelling.
+The public operation surface is defined by methods marked `@operation` with the public flag on `Factbase`. The CLI and SDK dispatch through these same operation specifications; do not infer a second API from examples or from an adapter's argument spelling.
 
 Use the installed checkout as the authority for exact names, parameters, defaults, modes, and JSON shapes:
 

@@ -1,259 +1,82 @@
 # Factbase
 
-Factbase is a local-first, document-oriented ontology knowledge-base system for research and project work. It connects human-readable Markdown, structured entities, files, relations, evidence, and reproducible formulas while preserving revision history. Its ontology layer is deliberately lightweight: the current implementation provides `type`, `property`, and `relation` definitions with bounded validation and constraints, not complete OWL/SHACL/SPARQL capabilities.
+Factbase is a local-first, file-bound knowledge layer. It stores typed nodes and subject-predicate-object relations in project files, keeps an append-only SQLite index under `.factbase`, records evidence and file locations, and exposes bounded search, reads, writes, and change history. Git is an optional external collaboration tool.
 
-[中文完整指南 / Chinese guide](README_CN.md)
-
-[SDK, application service, and HTTP/MCP boundaries](references/sdk.md)
-
-[Product overview](docs/product-overview.md) · [产品总览](docs/product-overview_CN.md)
+[中文完整指南 / Chinese guide](README_CN.md) · [SDK and application boundaries](references/sdk.md)
 
 ## What it provides
 
-- A restricted decimal Formula Expression Language (FEL), evaluated on read and traceable to its inputs.
-- Progressive disclosure: search and views return short existing fields; `read` and `fetch` perform explicit deep reads.
-- Unified exact/fuzzy search with optional budgeted semantic candidate recall.
-- OKF `.md`/`.py` scanning without executing Python metadata.
-- Read-only, budgeted Connector projections and bounded Turtle export.
+- Structured node and relation modeling with stable IDs, evidence, file locations, and revisions.
+- Markdown and structured file writes through one Store boundary with hash-verified reads.
+- Separate entity search and document full-text search. Entity search does not fall back to document bodies.
+- Exact decimal observations and bounded FEL evaluation.
+- A rebuildable SQLite index and read-only connector projection. The index is not a second fact store.
 
-Factbase stores project knowledge locally and provides a readable, searchable, revisioned fact layer.
-
-See the [financial company research case study](docs/financial-research-case-study.md) for a practical workflow from source collection through evidence review and report updates.
-
-### Current scope
-
-- Storage: local SQLite with project files; Git remains an optional external collaboration tool.
-- Integrations: bounded Turtle export, read-only budgeted Connectors, and optional vector candidate recall.
-- Deliberate limits: no hosted HTTP/MCP service, Postgres backend, OWL reasoning engine, full SHACL validation, SPARQL execution, silent external refresh, automatic unit conversion, or automatic conflict resolution. Factbase stores structured relations, supports bounded traversal, and exports RDF/OWL for external processors.
-
-### Auto Ontology comparison
-
-Auto Ontology patterns that are relevant beyond database discovery include grounding terms, relationships, and metrics; validating generated queries; lineage and certification; exposing one semantic layer through CLI/API/MCP; and learning from reviewed corrections. Factbase currently provides bounded local discovery/search, explicit evidence and revision history, read-back checks, and shared application semantics through its CLI and SDK. The other patterns are comparison points or future directions, not claims about unsupported Factbase implementation; hosted API/MCP, full query validation, and automated correction learning are not current features.
+Factbase does not manage Git history. `init --git` only attempts local `git init`, records the result in `.factbase/activity.jsonl`, and leaves all later Git work to the user or consuming project. It never stages, commits, pushes, or manages branches or remotes.
 
 ## Quick start
 
-Use the installed Skill directory and its existing Python environment. Requires Python 3.11+.
+The checkout launcher selects an available Python 3.11+ interpreter. It does not require a repository-local virtual environment or a manual `PYTHONPATH`.
 
 ```sh
 FACTBASE=/path/to/factbase
 export FB="$FACTBASE/bin/factbase"
-export PYTHON=/path/to/factbase/.venv/bin/python
 mkdir -p /tmp/factbase-demo
 cd /tmp/factbase-demo
-$FB init
+$FB init --git
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+$FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
 $FB read rain
+$FB log rain
 $FB check
 ```
 
-For a developer checkout, install from source in a separate setup step:
+For a source checkout, the module entry point also works directly from either the repository root or `fb-cli` directory without setting `PYTHONPATH`:
 
 ```sh
-git clone https://github.com/cp7553479/factbase.git
-cd factbase
-python3.11 -m venv .venv
-.venv/bin/python -m pip install ./fb-cli
+cd /path/to/factbase
+python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
+cd fb-cli
+python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
 ```
+
+Install dependencies separately when needed with `python3.11 -m venv .venv && .venv/bin/python -m pip install './fb-cli'`.
 
 Use `--project DIR` to select a project. Confirm current commands with `$FB schema --json` and `$FB <command> --help`.
 
 ## Common operations
 
 ```sh
-$FB search rain --limit 20
-$FB search rain --fuzzy --limit 20
-$FB discover rain --view summary --json
-$FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
-$FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
-$FB log rain
-$FB diff rain 1 2
-$FB read rain --as-of baseline
-$FB view-query relation --limit 20 --budget 100 --json
-$FB rdf-export --json --namespace https://example.org/factbase/
-```
-
-Agent references use `factbase://ID#REV`. Results can include `total`, `truncated`, `next_offset`, `missing`, and `unindexed`; inspect them before claiming completeness.
-
-## CLI tutorial
-
-All commands use `$FB [global options] <operation> ...`. Global options include `--project DIR`, `--safe`, and JSON output where supported. The authoritative complete parameter list is `$FB schema --json` and `$FB <operation> --help`.
-
-### 1. Initialize and inspect
-
-```sh
-$FB init
-$FB schema --json
-$FB --help
-```
-
-`schema --json` is the machine-readable contract. Use it, together with
-`$FB <operation> --help`, rather than copying an old flag list into scripts.
-revisions; the schema is the canonical operation contract.
-The operations below are grouped by job; every operation in the CLI is named
-in one of these groups.
-
-### 2. Project resources
-
-```sh
-```
-
-Check their help for exact forms.
-
-### 3. Create entities, observations, and documents
-
-```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
-```
-
-An OKF directory may contain Markdown and Python metadata. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping. Scanning does not execute Python. Use `okf-import`, `okf-catalog`, and `okf-export` only after checking their help output.
-
-not a silent refresh. `observe` and `derive-observation` are the explicit
-financial/derived-value flows:
-
-```sh
-$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
-$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
-```
-
-### 4. Search, inspect, and read
-
-```sh
-$FB ls
-$FB tree files --depth 2
-$FB glob '**/*.md' --limit 20
-$FB search rain --limit 20
-$FB search rain --fuzzy --limit 20
 $FB search rain --scope entity --limit 20
-$FB full-text-search rain --limit 20
-$FB resolve rain
+$FB full-text-search rain --pattern '**/*.md' --limit 20
+$FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
 $FB read rain --json
-$FB read '@rain#1' --field body --line 1 --count 20
+$FB log rain --json
+$FB apply '{"operation":"put","params":{"name":"wind","type":"observation","content":{"value":"3","value_type":"decimal"},"id":"wind","expected":0}}'
 ```
 
-`describe` reports the definitions bound to a revision, `resolve` lists exact
-name/alias matches, and `vocabulary` reports active predicate and codec
-policies. `query` filters live nodes by exact fields.
+`search` returns structured entity candidates. `full-text-search` handles Markdown, PDF, and code bodies. Read `total`, `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness.
 
-### 5. Relations, evidence, and reasoning
+## CLI contract
 
-```sh
-$FB relate edge1 observes rain station
-$FB link rain station observes
-$FB cite 'https://example.org/source' --id proof
-$FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
-$FB path rain station --depth 3 --budget 100
-$FB trace rain --direction out --relation observes
-$FB unlink edge1
-$FB query --kind observation --where '{"value":"15"}'
-```
-
-`trace` are bounded relation traversals. Use `cite` for URLs or pinned object
-references; export RDF/OWL for external reasoning tools.
-
-### 6. Formulas, rendering, and validation
-
-```sh
-$FB eval '@rain.value * 2'
-$FB render note
-$FB read note --trace
-$FB describe rain
-$FB vocabulary --json
-$FB check
-```
-
-FEL is decimal arithmetic with object-field references and a small function set; it is not general-purpose code.
-
-
-```sh
-$FB update rain 1 '{"value":"16"}' --reason correction
-$FB edit note '15' '16' 1
-$FB log rain
-$FB diff rain 1 2
-$FB read rain --as-of baseline
-$FB delete rain --expected 2
-```
-
-Always use the latest revision as `expected`; on conflict, read again and decide explicitly.
-
-these commands do not fetch or refresh external data.
-
-### 8. Read-only views and Connector data
-
-```sh
-$FB discover revenue --view summary --limit 20 --budget 500 --json
-$FB view-schema relation --json
-$FB view-query relation --limit 20 --budget 100 --json
-$FB connector-describe --json
-$FB connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
-```
-
-Views and Connector results are bounded projections, not facts written to the store.
-
-### 9. Vector search and RDF export
-
-```sh
-$FB search revenue --scope semantic --limit 20 --budget 100 --json
-$FB rdf-export --json --namespace https://example.org/factbase/
-$FB rdf-export --json --namespace https://example.org/factbase/ --include-body
-```
-
-Semantic search requires an embedding provider and returns candidates only. Relation queries and bounded paths are core retrieval; OWL reasoning belongs to external processors. RDF export is bounded Turtle with `losses`; broader standards processing belongs to external tools.
-
-
-```sh
-$FB pdf --help
-```
-
-
-`pdf` inspects PDF pages or reviews mapped claims before digest approval.
-For Open Knowledge Format (OKF) bundles:
-
-```sh
-$FB okf-catalog bundle/
-$FB okf-import bundle/
-$FB okf-export bundle/ --help
-```
-
-These commands inspect/import/export OKF metadata and source nodes; they do
-not execute Python metadata. `glob`, `ls`, and `tree` are bounded virtual-file browsing tools, while `edit` performs one unique literal replacement in a text field or Markdown body.
-
-## Python and architecture
-
-See the [architecture map](docs/architecture.md) · [中文](docs/architecture_CN.md) for the `Locator`/`ObjectRef` model and the deliberately limited layer boundaries.
-
-
-The core is headless: domain/application service, adapters, SQLite store, OKF providers, bounded views, and optional vector/Connector boundaries. Future adapters must reuse the same service and transaction semantics; they are not implemented here.
+All commands use `$FB [global options] <operation> ...`. The authoritative operation list is `$FB schema --json`, and each operation's `--help` is authoritative for parameters and errors. The public surface covers project initialization, node and relation writes, evidence, search, reads, batch write, and a simple change log, with bounded ontology, formula, view, and connector support.
 
 ## Development
 
 ```sh
 cd fb-cli
-python -m pip install -e '.[pdf]' pytest ruff
-pytest
-ruff check src tests
-ruff format --check src tests
+python3.11 -m pip install -e '.[pdf]' pytest ruff
 cd ..
-git diff --check
+.venv/bin/python -m pytest -q
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests --output-format concise
+.venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
 ```
 
-- [AGENTS.md](AGENTS.md)
-- [SKILL.md](SKILL.md)
-- [Semantic contract](docs/semantic-contract.md) · [中文](docs/semantic-contract_CN.md)
-- [API reference](references/api-reference.md)
-- [SDK reference](references/sdk.md) · [中文](references/sdk_CN.md)
-
-## Documentation index
-
-User-facing documentation is grouped below so every maintained guide is reachable from this README:
-
-- [Product overview](docs/product-overview.md) · [产品总览](docs/product-overview_CN.md)
-- [API reference](references/api-reference.md) · [中文 CLI tutorial](docs/cli-guide_CN.md)
-- [Architecture](docs/architecture.md) · [中文架构](docs/architecture_CN.md)
-- [Semantic contract](docs/semantic-contract.md) · [中文语义契约](docs/semantic-contract_CN.md)
-- [Financial research case study](docs/financial-research-case-study.md) · [中文案例](docs/financial-research-case-study_CN.md)
-- [FEL formulas](docs/formulas-fel.md)
-- [Source and evidence guide](docs/source-evidence-guide.md) · [中文来源与证据指南](docs/source-evidence-guide_CN.md)
-- [Knowledge methodology (中文)](docs/knowledge-methodology_CN.md)
-- [Neo4j comparison](docs/comparison-neo4j.md) · [RDF systems comparison](docs/comparison-rdf-systems.md) · [Wikibase/Wikidata comparison](docs/comparison-wikibase-wikidata.md) · [Ontology comparisons](docs/ontology-comparisons.md)
-- [Python SDK reference](references/sdk.md) · [SDK 中文参考](references/sdk_CN.md)
+- [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
+- [API reference](references/api-reference.md) · [SDK reference](references/sdk.md)
+- [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md)
+- [Chinese guide](README_CN.md) · [中文架构](docs/architecture_CN.md)

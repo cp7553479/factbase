@@ -13,7 +13,6 @@ Factbase is a local, revisioned knowledge base. The CLI and SDK share one applic
 
 ```sh
 FB=/path/to/factbase/bin/factbase
-export PYTHON=/path/to/factbase/.venv/bin/python
 $FB --project DIR --safe schema --json
 $FB --project DIR init
 ```
@@ -70,79 +69,50 @@ FEL supports decimal literals, references such as `@OBJECT.FIELD` and `@OBJECT#R
 
 ## Choose an operation by responsibility
 
-Use `<operation> --help` as the authority for inputs, outputs and error behavior. Describe only what is documented; omit empty parameter, return and error sections. See the [API reference](references/api-reference.md) for context.
+Use `<operation> --help` as the authority for inputs, outputs and error behavior. The public schema is the supported CLI contract. Historical revision helpers remain available to the Python implementation for consistency, but they are not public CLI operations.
 
-### Project extensions
+### Project and contract
 
-- `init` — Initialize local project storage.
-- `schema` — Inspect the installed operation contract.
+- `init` initializes `.factbase` storage. `init --git` may attempt `git init` in the project and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
+- `schema` reports the public operation contract.
 
-### Sources and files
+### Authoring and revision reads
 
-- `pdf` — Inspect PDF pages and review mapped claims before approval.
-- `ls` — Browse a virtual directory.
-- `tree` — Explore the virtual directory hierarchy.
-- `glob` — Match registered paths by pattern.
-- `fetch` — Retrieve hash-verified resource bytes.
+- `put` writes a structured node.
+- `write` creates or replaces structured fields or a Markdown file.
+- `update` revises selected fields against an expected revision.
+- `edit` replaces one unique literal in text or Markdown.
+- `delete` appends a tombstone and removes a managed Markdown file.
+- `apply` executes one completed `put` or `relate` write atomically.
+- `read` reads a node, relation, file excerpt, or fixed revision.
+- `log` lists the immutable change history for one object.
+- `check` audits references, evidence, formulas, and file drift.
 
-### Discovery and inspection
+### Search and relations
 
-- `search` — Locate candidates across stored records, documents, Python providers and available semantic indexes.
-- `query` — Filter live nodes by exact field matches.
-- `discover` — Explore candidates through an approved read-only view.
-- `view-schema` — Inspect a view before querying it.
-- `view-query` — Filter an approved projection without loading document bodies.
-- `resolve` — Disambiguate exact names and aliases.
-- `read` — Inspect an object, document excerpt or historical revision.
-- `describe` — Inspect the type and inherited definitions bound to a revision.
-- `validate` — Check that an object is active and matches the intended kind.
+- `search` retrieves structured entity candidates and optional semantic candidates. It does not search document bodies.
+- `full-text-search` searches registered Markdown, PDF, and code bodies.
+- `query` filters live nodes by exact fields.
+- `discover`, `view-schema`, and `view-query` expose bounded read-only projections.
+- `resolve` finds exact names and aliases. `describe` reads definitions bound to a revision. `validate` checks object kind.
+- `relate` writes a subject-predicate-object relation with live or pinned endpoints.
+- `link` and `unlink` manage simple directed edges. `cite` writes evidence with a URL or file/object locator.
+- `path` and `trace` traverse bounded relation paths.
 
-### Authoring and evidence
+### Vocabulary and formulas
 
-- `put` — Save typed structured content as a value or expression.
-- `write` — Create or replace structured fields or Markdown content.
-- `update` — Revise selected fields against a known revision.
-- `edit` — Replace a unique literal in text or Markdown.
-- `relate` — Maintain an independently versioned relation with live or pinned endpoints.
-- `link` — Add a simple typed directed edge.
-- `unlink` — Retire a manual edge while preserving its history.
-- `cite` — Record independent evidence from a URL or pinned object.
+- `type-define`, `type-list`, and `type-describe` manage lightweight type definitions.
+- `property-define`, `property-list`, and `property-describe` manage property definitions.
+- `relation-define`, `relation-list`, and `relation-describe` manage relation definitions.
+- `vocabulary` inspects active predicate and codec policies.
+- `observe` writes exact decimal observations. `derive-observation` writes an expression-backed observation.
+- `eval` evaluates FEL without writing. `render` computes Markdown formulas without changing the source.
 
-### Vocabulary and constraints
+### SQLite connector
 
-- `vocabulary` — Inspect active predicate policies and content codecs.
-- `type-list` — Check existing entity types before adding one.
-- `type-describe` — Inspect a specific entity type definition.
-- `type-define` — Define an entity type and its properties.
-- `property-list` — Review available property definitions.
-- `property-describe` — Inspect one property's constraints.
-- `property-define` — Define a property's domain, value type and cardinality.
-- `relation-list` — Review available relation types.
-- `relation-describe` — Inspect a relation type's endpoint constraints.
-- `relation-define` — Define a relation type and its domain and range.
+- `connector-describe` exposes the built-in SQLite projection schema.
+- `connector-query` runs a bounded read-only `SELECT`. Connector output is a projection and never a second fact store.
 
-### Computation and reasoning
+### Complete public operation inventory
 
-- `observe` — Record an exact decimal financial observation in its original units.
-- `derive-observation` — Persist a traceable observation derived with FEL.
-- `eval` — Evaluate one FEL expression without recording a new observation.
-- `render` — Compute formulas in Markdown without changing the source.
-- `path` — Locate a shortest connection within traversal bounds.
-- `trace` — Follow dependencies or downstream consumers.
-
-### Revision control and integrity
-
-- `diff` — Compare content and metadata across revisions.
-- `check` — Audit project integrity, references, citations, formulas and document drift.
-
-### Exchange and external data
-
-- `connector-describe` — Inspect the built-in SQLite source schema.
-- `connector-query` — Run a bounded read-only SQLite query without importing rows.
-- `okf-catalog` — Review OKF metadata, links, trust and freshness.
-- `okf-import` — Register OKF bundle contents as versioned source nodes.
-- `okf-export` — Reproduce an imported bundle or publish current nodes as OKF.
-
-### Complete operation inventory
-
-The installed registry includes `full-text-search`, `put`, `observe`, `derive-observation`, `describe`, `vocabulary`, `init`, `schema`, `write`, `read`, `resolve`, `update`, `delete`, `restore`, `log`, `diff`, `snapshot`, `relate`, `link`, `unlink`, `path`, `trace`, `query`, `connector-describe`, `connector-query`, `discover`, `view-schema`, `view-query`, `apply`, `present`, `cite`, `search`, `edit`, `eval`, `render`, `check`, `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list`, `relation-describe`, and `validate`.
+The current public registry contains `apply`, `check`, `cite`, `connector-describe`, `connector-query`, `delete`, `derive-observation`, `describe`, `discover`, `edit`, `eval`, `full-text-search`, `init`, `link`, `log`, `observe`, `path`, `property-define`, `property-describe`, `property-list`, `put`, `query`, `read`, `relate`, `relation-define`, `relation-describe`, `relation-list`, `render`, `resolve`, `schema`, `search`, `trace`, `type-define`, `type-describe`, `type-list`, `unlink`, `update`, `validate`, `view-query`, `view-schema`, `vocabulary`, `write`. Verify the exact parameters with `schema --json` and each operation's `--help`.

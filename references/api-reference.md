@@ -1,350 +1,451 @@
-# API reference
+# Factbase API reference
 
-This document describes the 63 operations exposed by the current `schema --json`. It is a user-facing guide to choosing an operation; the schema and each command’s `--help` remain authoritative for the complete machine-readable parameter contract.
+This document is generated from the public `schema --json` contract. The schema and each operation's `--help` remain authoritative.
 
-## Curated operation map
+## Public operations
 
-- **Unified search and structured query:** `search`, `query`, `discover`, `view-schema`, `view-query`
-- **Relations and evidence:** `link`, `unlink`, `relate`, `cite`, `path`, `trace`
-- **Formula evaluation:** `eval`
-- **Ontology definitions (schema):** `vocabulary`, `type-*`, `property-*`, `relation-*`
-- **Connectors:** `connector-describe`, `connector-query`
+### `apply`
 
-`search` is candidate discovery across supported sources (including optional semantic recall); `query` is exact field filtering over live nodes. Use `read`/`fetch` for progressive disclosure. `type-*`, `property-*`, and `relation-*` define and inspect the lightweight ontology schema; they do not change the existing ontology/evidence boundary.
+Apply completed put or relate parameters atomically.
 
-## Before you call an operation
-
-### Shared identity and revision selectors
-- `id` identifies a node, relation, resource, type, or property according to the operation. Agent-facing stable references use `factbase://ID#REV`; a bare ID selects the current object. `rev` pins a historical revision where supported.
-- `source` and `target` are relation endpoints. `source_rev` and `target_rev` pin endpoint revisions; omitting them keeps a live endpoint reference.
-
-### Bounds and progressive disclosure
-- `limit` and `offset` page bounded results; `depth` limits traversal; `budget` limits work; `max_bytes`, `max_rows`, and `timeout` bound resource reads. Responses may expose `truncated`, `next_offset`, `missing`, or `unindexed`; inspect these before claiming completeness.
-- Search, discovery, and views return compact existing fields. Use `read`, `fetch`, `render`, or an explicit expansion for deep content. Empty optional fields are omitted.
-
-### Content, evidence, and time
-- `content`/`data` carry structured values; `body` carries text; `path` identifies a registered document or virtual path. `evidence` records supporting references and is distinct from a relation.
-- Decimal financial values are strings. `valid_at`, `valid_from`, `valid_to`, `period`, `observed`, `collected`, and `fetched` preserve temporal meaning; Factbase does not silently convert units or currencies.
-
-## 核心知识写入与读取
-
-### `put`
-**职责。** Save Content as JSON with value or expression; use strings for exact decimals.
-**何时使用。** 使用 `put` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `content, name, type`。其他常用参数：`confidence`, `evidence`, `expected`, `id`, `relations`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `write`
-**职责。** Replace supplied fields; expected=0 requires creation.
-**何时使用。** 使用 `write` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `id`。其他常用参数：`body`, `data`, `expected`, `path`, `reason`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `update`
-**职责。** Replace only named data/body/path fields and verify the stored revision.
-**何时使用。** 使用 `update` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `changes, expected, id`。其他常用参数：`reason`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `delete`
-**何时使用。** 使用 `delete` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`expected`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `read`
-**职责。** Read ID, path or @ID#REV; line/page are one-based, count controls excerpts.
-**何时使用。** 使用 `read` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `budget`, `count`, `depth`, `diagnostics`, `direction`, `expand`, `field`, `format`, `kind`, `limit`, `line`, `max_bytes`, `max_rows`, `page`, `params`, `raw`, `relation`, `rev`, `timeout`, `trace`, `view`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `describe`
-**职责。** Read the exact type and inherited definitions bound to a revision.
-**何时使用。** 使用 `describe` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `rev`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `resolve`
-**职责。** List all exact name and alias matches with stable ID and revision.
-**何时使用。** 使用 `resolve` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `name`。其他常用参数：`as_of`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `diff`
-**职责。** Compare content and metadata of two revisions.
-**何时使用。** 使用 `diff` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-**职责。** Name the last committed sequence.
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Parameters
+- `payload` (dict, required)
 
 ### `check`
-**职责。** Audit integrity, references, citations, formulas and document drift.
-**何时使用。** 使用 `check` 处理该 operation 所描述的单一任务。
-**关键参数。** `as_of`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `validate`
-**职责。** （无描述）
-**何时使用。** 使用 `validate` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`kind`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Audit integrity, references, citations, formulas and document drift.
 
-### `render`
-**职责。** Compute Markdown without modifying source.
-**何时使用。** 使用 `render` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `rev`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `channel`, `template`, `view`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `edit`
-**职责。** Replace one unique literal in an existing text field or Markdown body.
-**何时使用。** 使用 `edit` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `expected, id, new, old`。其他常用参数：`field`, `reason`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-## 搜索查询与图谱
-
-### `search`
-**职责。** Search database/documents, then confirm Python candidates live.
-**何时使用。** 使用 `search` 处理该 operation 所描述的单一任务；需要完整正文时转到 `read`/`fetch`。
-**关键参数。** 必填入口为 `phrase`。其他常用参数：`as_of`, `fuzzy`, `limit`, `offset`, `page_size`, `path`, `pattern`, `scope`, `sort`, `source_kind`, `type`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `query`
-**职责。** Filter live nodes by exact data fields.
-**何时使用。** 使用 `query` 处理该 operation 所描述的单一任务；需要完整正文时转到 `read`/`fetch`。
-**关键参数。** `as_of`, `kind`, `where`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `discover`
-**职责。** Discover bounded candidates using a read-only allowlisted view.
-**何时使用。** 使用 `discover` 处理该 operation 所描述的单一任务；需要完整正文时转到 `read`/`fetch`。
-**关键参数。** `as_of`, `budget`, `kind`, `limit`, `offset`, `phrase`, `view`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `fetch`
-**职责。** Read hash-verified resource bytes as base64.
-**何时使用。** 使用 `fetch` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `max_bytes`, `rev`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `tree`
-**职责。** Browse virtual levels independently of graph traversal budgets.
-**何时使用。** 使用 `tree` 处理该 operation 所描述的单一任务。
-**关键参数。** `as_of`, `depth`, `limit`, `offset`, `path`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `path`
-**职责。** Find a shortest bounded path.
-**何时使用。** 使用 `path` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `source, target`。其他常用参数：`as_of`, `budget`, `depth`, `direction`, `limit`, `relation`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `trace`
-**职责。** Traverse dependencies or consumers.
-**何时使用。** 使用 `trace` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `budget`, `depth`, `direction`, `kind`, `limit`, `relation`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `eval`
-**职责。** Evaluate one FEL expression with provenance.
-**何时使用。** 使用 `eval` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `expression`。其他常用参数：`as_of`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `observe`
-**职责。** Create a Decimal financial Observation; no currency or unit conversion is performed.
-**何时使用。** 使用 `observe` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `currency, metric, name, period, subject, unit, value`。其他常用参数：`accounting_basis`, `as_of`, `collected`, `dependencies`, `evidence`, `expected`, `fetched`, `id`, `observed`, `precision_policy`, `quality_status`, `source_revision`, `state`, `superseded_by`, `valid_time`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `derive-observation`
-**职责。** Create a traceable derived result using the existing closed FEL engine.
-**何时使用。** 使用 `derive-observation` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `expression, name`。其他常用参数：`currency`, `expected`, `id`, `period`, `unit`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `link`
-**职责。** Add a typed directed edge.
-**何时使用。** 使用 `link` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `relation, source, target`。其他常用参数：`expected`, `pin`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `unlink`
-**何时使用。** 使用 `unlink` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `relation, source, target`。其他常用参数：`expected`, `pin`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `relate`
-**职责。** Save a relation by ID. Omit endpoint revisions for live references.
-**何时使用。** 使用 `relate` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
-**关键参数。** 必填入口为 `id, source, target, type`。其他常用参数：`category`, `confidence`, `content`, `evidence`, `expected`, `name`, `reason`, `source_rev`, `target_rev`, `valid_from`, `valid_to`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Parameters
+- `as_of` (str, default `None`)
 
 ### `cite`
-**何时使用。** 使用 `cite` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `source`。其他常用参数：`id`, `locator`, `metadata`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-## 类型/关系/属性词汇
+Capture an independent URL or pinned object citation with locator and collection metadata.
 
-### `type-define`
-**职责。** （无描述）
-**何时使用。** 使用 `type-define` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `name`。其他常用参数：`id`, `properties`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `type-describe`
-**职责。** （无描述）
-**何时使用。** 使用 `type-describe` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `type-list`
-**职责。** （无描述）
-**何时使用。** 使用 `type-list` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `relation-define`
-**职责。** （无描述）
-**何时使用。** 使用 `relation-define` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `name`。其他常用参数：`domain`, `id`, `range`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `relation-describe`
-**职责。** （无描述）
-**何时使用。** 使用 `relation-describe` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `relation-list`
-**职责。** （无描述）
-**何时使用。** 使用 `relation-list` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `property-define`
-**职责。** （无描述）
-**何时使用。** 使用 `property-define` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `name`。其他常用参数：`domain`, `id`, `multiple`, `required`, `value_type`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `property-describe`
-**职责。** （无描述）
-**何时使用。** 使用 `property-describe` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `property-list`
-**职责。** （无描述）
-**何时使用。** 使用 `property-list` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `vocabulary`
-**职责。** Discover active predicate policies and content codecs.
-**何时使用。** 使用 `vocabulary` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-## 文件与连接器
-
-### `ls`
-**职责。** List a virtual directory, default one level.
-**何时使用。** 使用 `ls` 处理该 operation 所描述的单一任务。
-**关键参数。** `as_of`, `depth`, `limit`, `offset`, `path`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `glob`
-**职责。** Match registered paths; ** spans zero or more directories.
-**何时使用。** 使用 `glob` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `pattern`。其他常用参数：`as_of`, `limit`, `offset`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `pdf`
-**职责。** Inspect PDF pages or review mapped claims before digest approval.
-**何时使用。** 使用 `pdf` 处理该 operation 所描述的单一任务。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Parameters
+- `id` (str, default `None`)
+- `locator` (dict, default `None`)
+- `metadata` (dict, default `None`)
+- `source` (str, required)
 
 ### `connector-describe`
-**职责。** Describe the bounded schema of the built-in SQLite source.
-**何时使用。** 使用 `connector-describe` 处理该 operation 所描述的单一任务。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+
+Describe the bounded schema of the built-in SQLite source.
+
+Parameters
+- `resource` (str, default ``)
 
 ### `connector-query`
-**职责。** Run a bounded, read-only SELECT against the built-in SQLite source.
-**何时使用。** 使用 `connector-query` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `statement`。其他常用参数：`budget`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-**职责。** Rebuild the SQLite document path index without changing any revision.
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Run a bounded, read-only SELECT against the built-in SQLite source.
 
-## 插件
+Parameters
+- `budget` (int, default `20`)
+- `statement` (str, required)
 
-## 导出与视图
+### `delete`
 
-### `rdf-export`
-**何时使用。** 使用 `rdf-export` 处理该 operation 所描述的单一任务。
-**关键参数。** `include_body`, `namespace`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Append a tombstone and remove a clean managed document.
 
-### `okf-catalog`
-**职责。** Inspect OKF metadata, links, trust and freshness.
-**何时使用。** 使用 `okf-catalog` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `bundle`。其他常用参数：`as_of`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Parameters
+- `expected` (int, default `0`)
+- `id` (str, required)
 
-### `okf-export`
-**职责。** Export an imported bundle byte-for-byte or publish current nodes.
-**何时使用。** 使用 `okf-export` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `directory`。其他常用参数：`as_of`, `bundle`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+### `derive-observation`
 
-### `okf-import`
-**职责。** Import an OKF bundle as versioned source nodes.
-**何时使用。** 使用 `okf-import` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Create a traceable derived result using the existing closed FEL engine.
 
-### `view-query`
-**职责。** Query an allowlisted view without reading bodies or writing revisions.
-**何时使用。** 使用 `view-query` 处理该 operation 所描述的单一任务；需要完整正文时转到 `read`/`fetch`。
-**关键参数。** `as_of`, `budget`, `depth`, `kind`, `limit`, `offset`, `view`, `where`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+Parameters
+- `currency` (str, default `None`)
+- `expected` (int, default `0`)
+- `expression` (str, required)
+- `id` (str, default `None`)
+- `name` (str, required)
+- `period` (dict, default `None`)
+- `unit` (str, default ``)
 
-### `view-schema`
-**职责。** Show the schema of a read-only view.
-**何时使用。** 使用 `view-schema` 处理该 operation 所描述的单一任务；需要完整正文时转到 `read`/`fetch`。
-**关键参数。** `as_of`, `view`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+### `describe`
 
-## 项目与元数据
+Read the exact type and inherited definitions bound to a revision.
+
+Parameters
+- `as_of` (str, default `None`)
+- `id` (str, required)
+- `rev` (int, default `None`)
+
+### `discover`
+
+Discover bounded candidates using a read-only allowlisted view.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `500`)
+- `kind` (str, default `None`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `phrase` (str, default ``)
+- `view` (str, default `summary`)
+
+### `edit`
+
+Replace one unique literal in an existing text field or Markdown body.
+
+Parameters
+- `expected` (int, required)
+- `field` (str, default `None`)
+- `id` (str, required)
+- `new` (str, required)
+- `old` (str, required)
+- `reason` (str, default `None`)
+
+### `eval`
+
+Evaluate one FEL expression with provenance.
+
+Parameters
+- `as_of` (str, default `None`)
+- `expression` (str, required)
+
+### `full-text-search`
+
+Search registered Markdown, PDF, and code representations by full text.
+
+Parameters
+- `fuzzy` (bool, default `False`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `path` (str, default `None`)
+- `pattern` (str, default `**`)
+- `phrase` (str, required)
 
 ### `init`
-**职责。** Initialize an empty project.
-**何时使用。** 使用 `init` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
+
+Initialize project storage and optionally attempt local Git setup.
+
+Parameters
+- `git` (bool, default `False`)
+
+### `link`
+
+Add a typed directed edge.
+
+Parameters
+- `expected` (int, default `0`)
+- `pin` (int, default `0`)
+- `relation` (str, required)
+- `source` (str, required)
+- `target` (str, required)
+
+### `log`
+
+List immutable revisions including tombstones.
+
+Parameters
+- `as_of` (str, default `None`)
+- `id` (str, required)
+
+### `observe`
+
+Create a Decimal financial Observation; no currency or unit conversion is performed.
+
+Parameters
+- `accounting_basis` (str, default `None`)
+- `as_of` (str, default `None`)
+- `collected` (str, default `None`)
+- `currency` (str, required)
+- `dependencies` (list, default `None`)
+- `evidence` (list, default `None`)
+- `expected` (int, default `0`)
+- `fetched` (str, default `None`)
+- `id` (str, default `None`)
+- `metric` (str, required)
+- `name` (str, required)
+- `observed` (str, default `None`)
+- `period` (dict, required)
+- `precision_policy` (dict, default `None`)
+- `quality_status` (str, default `unverified`)
+- `source_revision` (dict, default `None`)
+- `state` (str, default `None`)
+- `subject` (str, required)
+- `superseded_by` (str, default `None`)
+- `unit` (str, required)
+- `valid_time` (str, default `None`)
+- `value` (str, required)
+
+### `path`
+
+Find a shortest bounded path.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `500`)
+- `depth` (int, default `20`)
+- `direction` (str, default `both`)
+- `limit` (int, default `100`)
+- `relation` (str, default `None`)
+- `source` (str, required)
+- `target` (str, required)
+
+### `property-define`
+
+No description provided.
+
+Parameters
+- `domain` (str, default `None`)
+- `id` (str, default `None`)
+- `multiple` (bool, default `False`)
+- `name` (str, required)
+- `required` (bool, default `False`)
+- `value_type` (str, default `None`)
+
+### `property-describe`
+
+No description provided.
+
+Parameters
+- `id` (str, required)
+
+### `property-list`
+
+No description provided.
+
+### `put`
+
+Save Content as JSON with value or expression; use strings for exact decimals.
+
+Parameters
+- `confidence` (str, default `None`)
+- `content` (dict, required)
+- `evidence` (list, default `None`)
+- `expected` (int, default `0`)
+- `id` (str, default `None`)
+- `name` (str, required)
+- `relations` (dict, default `None`)
+- `type` (str, required)
+
+### `query`
+
+Filter live nodes by exact data fields.
+
+Parameters
+- `as_of` (str, default `None`)
+- `kind` (str, default `None`)
+- `where` (dict, default `None`)
+
+### `read`
+
+Read ID, path or @ID#REV; line/page are one-based, count controls excerpts.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `100`)
+- `count` (int, default `None`)
+- `depth` (int, default `1`)
+- `diagnostics` (bool, default `False`)
+- `direction` (str, default `both`)
+- `expand` (bool, default `False`)
+- `field` (str, default `None`)
+- `format` (str, default `json`)
+- `id` (str, required)
+- `kind` (str, default `None`)
+- `limit` (int, default `20`)
+- `line` (int, default `None`)
+- `max_bytes` (int, default `1000000`)
+- `max_rows` (int, default `1000`)
+- `page` (int, default `None`)
+- `params` (dict, default `None`)
+- `raw` (bool, default `False`)
+- `relation` (str, default `None`)
+- `rev` (int, default `None`)
+- `timeout` (int, default `10`)
+- `trace` (bool, default `False`)
+- `view` (str, default `None`)
+
+### `relate`
+
+Save a relation by ID. Omit endpoint revisions for live references.
+
+Parameters
+- `category` (str, default `semantic`)
+- `confidence` (str, default `None`)
+- `content` (dict, default `None`)
+- `evidence` (list, default `None`)
+- `expected` (int, default `0`)
+- `id` (str, required)
+- `name` (str, default `None`)
+- `reason` (str, default `None`)
+- `source` (str, required)
+- `source_rev` (int, default `None`)
+- `target` (str, required)
+- `target_rev` (int, default `None`)
+- `type` (str, required)
+- `valid_from` (str, default `None`)
+- `valid_to` (str, default `None`)
+
+### `relation-define`
+
+No description provided.
+
+Parameters
+- `domain` (str, default `None`)
+- `id` (str, default `None`)
+- `name` (str, required)
+- `range` (str, default `None`)
+
+### `relation-describe`
+
+No description provided.
+
+Parameters
+- `id` (str, required)
+
+### `relation-list`
+
+No description provided.
+
+### `render`
+
+Compute Markdown without modifying source.
+
+Parameters
+- `as_of` (str, default `None`)
+- `id` (str, required)
+- `rev` (int, default `None`)
+
+### `resolve`
+
+List all exact name and alias matches with stable ID and revision.
+
+Parameters
+- `as_of` (str, default `None`)
+- `name` (str, required)
 
 ### `schema`
-**职责。** Describe Python operations and CLI parameters.
-**何时使用。** 使用 `schema` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-## Related documentation
+Describe Python operations and CLI parameters.
 
-- [Architecture](../docs/architecture.md) — storage, revisions, providers, connectors, indexes, and retrieval.
-- [Semantic contract](../docs/semantic-contract.md) — identity, progressive disclosure, and adapter boundaries.
-- [SDK reference](sdk.md) — Python application and domain contracts.
-- [README](../README.md) — installation and CLI quick start.
+### `search`
+
+Search persisted knowledge entities.
+
+Parameters
+- `as_of` (str, default `None`)
+- `fuzzy` (bool, default `False`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `page_size` (int, default `None`)
+- `path` (str, default `None`)
+- `pattern` (str, default `**`)
+- `phrase` (str, required)
+- `scope` (str, default `all`)
+- `sort` (str, default `relevance`)
+- `source_kind` (str, default `None`)
+- `type` (str, default `None`)
+
+### `trace`
+
+Traverse dependencies or consumers.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `500`)
+- `depth` (int, default `5`)
+- `direction` (str, default `both`)
+- `id` (str, required)
+- `kind` (str, default `None`)
+- `limit` (int, default `100`)
+- `relation` (str, default `None`)
+
+### `type-define`
+
+No description provided.
+
+Parameters
+- `id` (str, default `None`)
+- `name` (str, required)
+- `properties` (dict, default `None`)
+
+### `type-describe`
+
+No description provided.
+
+Parameters
+- `id` (str, required)
+
+### `type-list`
+
+No description provided.
+
+### `unlink`
+
+Tombstone a manual edge.
+
+Parameters
+- `expected` (int, default `0`)
+- `pin` (int, default `0`)
+- `relation` (str, required)
+- `source` (str, required)
+- `target` (str, required)
+
+### `update`
+
+Replace only named data/body/path fields and verify the stored revision.
+
+Parameters
+- `changes` (dict, required)
+- `expected` (int, required)
+- `id` (str, required)
+- `reason` (str, default `None`)
+
+### `validate`
+
+No description provided.
+
+Parameters
+- `id` (str, required)
+- `kind` (str, default `None`)
+
+### `view-query`
+
+Query an allowlisted view without reading bodies or writing revisions.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `500`)
+- `depth` (int, default `0`)
+- `kind` (str, default `None`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `view` (str, default `summary`)
+- `where` (dict, default `None`)
+
+### `view-schema`
+
+Show the schema of a read-only view.
+
+Parameters
+- `as_of` (str, default `None`)
+- `view` (str, default `summary`)
+
+### `vocabulary`
+
+Discover active predicate policies and content codecs.
+
+### `write`
+
+Replace supplied fields; expected=0 requires creation.
+
+Parameters
+- `body` (str, default `None`)
+- `data` (dict, default `None`)
+- `expected` (int, default `0`)
+- `id` (str, required)
+- `path` (str, default `None`)
+- `reason` (str, default `None`)
+
+## Boundaries
+
+- Nodes and relations are authored through the Store and project files. SQLite is a rebuildable index and connector projection.
+- `search` retrieves structured entity candidates. `full-text-search` independently searches registered document bodies.
+- `init --git` only attempts local `git init` and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
+- Historical helpers for snapshots, diffs, presentation, and restore remain internal Python consistency behavior and are excluded from the public CLI schema.

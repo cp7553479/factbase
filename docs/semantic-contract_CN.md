@@ -25,7 +25,7 @@ Factbase 支持通过 `.factbase/app.py` 加载受信任的本地 Python 扩展�
 
 ## 披露与操作规则
 
-搜索、发现和视图只返回已有的短字段（`name`、可选 `summary`、`id`、`type`、`ref`）及有界诊断；缺失字段保持缺失。`read` 和 `fetch` 才是显式深读。`limit`、`depth`、`budget`、`next_offset`、`truncated`、`missing`、`unindexed` 都是边界的一部分。
+搜索、发现和视图只返回已有的短字段（`name`、可选 `summary`、`id`、`type`、`ref`）及有界诊断；缺失字段保持缺失。`read` 是显式深读。`limit`、`depth`、`budget`、`next_offset`、`truncated`、`missing`、`unindexed` 都是边界的一部分。
 
 所有写入走统一事务并返回读回结果。关系使用 `ObjectRef`；精确值使用 Decimal 或十进制字符串，拒绝 float。公式语言封闭且有界。扩展以当前权限运行，不是沙箱；`--safe` 可跳过扩展。
 
@@ -36,7 +36,7 @@ Factbase 支持通过 `.factbase/app.py` 加载受信任的本地 Python 扩展�
 | Assertion/observation/derived | 原始与派生值可区分且可追踪 | 当前 observation/FEL 已实现 |
 | Provenance/audit | 可选证据、内部 quote/offset 检查、事务读回 | 已实现；URL 内容不抓取 |
 | 渐进披露 | 短摘要、显式深读、分页诊断 | 已实现 |
-| 标准 | 带 namespace/losses 的有限 Turtle 导出 | 已实现；完整引擎不在范围 |
+| 标准 | 结构化关系检索和外部互操作边界 | 已实现；完整引擎不在范围 |
 | View/Connector | 只读 allowlist 视图、有界外部投影 | 已实现；无联邦或权限系统 |
 | 金融 Observation | Decimal、期间、币种、单位和质量/来源字段 | 测试已覆盖；无自动换算或裁决 |
 | 多模态资源 | 字节 hash、表示元数据、定位和派生链 | 表示测试已覆盖 |

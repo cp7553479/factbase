@@ -100,10 +100,19 @@ class Factbase(
 
     def call(self, command, **options):
         operations = self._operations(self.application)
-        require(command in operations, "unknown command: " + command)
+        require(
+            command in operations and operations[command].public,
+            "unknown command: " + command,
+        )
         spec = operations[command]
         if spec.mode == "local":
-            return spec.handler(self, **options)
+            store = Store(self.root, self.actor)
+            store.safe = self.safe
+            store.app = self.application
+            store.connector_registry = self.connector_registry
+            store.policy_hooks = self.policy_hooks
+            store.operations = operations
+            return spec.handler(store, **options)
         store = Store(self.root, self.actor)
         store.safe = self.safe
         store.app = self.application

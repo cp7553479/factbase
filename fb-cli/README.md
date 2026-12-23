@@ -9,7 +9,7 @@ This directory contains the standalone Factbase CLI package. The project-level d
 Install from the repository root with:
 
 ```sh
-python -m pip install ./fb-cli
+python3.11 -m pip install ./fb-cli
 factbase --help
 ```
 

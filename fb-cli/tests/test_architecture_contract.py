@@ -1,7 +1,11 @@
 """Independent acceptance checks; these are not Factbase product features."""
 
+import subprocess
 from pathlib import Path
 
+import pytest
+
+from factbase_cli import store
 from factbase_cli.factbase import Factbase
 
 ROOT = Path(__file__).parents[2]
@@ -19,10 +23,7 @@ EXPECTED_COMMANDS = {
     "resolve",
     "update",
     "delete",
-    "restore",
     "log",
-    "diff",
-    "snapshot",
     "relate",
     "link",
     "unlink",
@@ -35,7 +36,6 @@ EXPECTED_COMMANDS = {
     "view-schema",
     "view-query",
     "apply",
-    "present",
     "cite",
     "search",
     "edit",
@@ -60,11 +60,40 @@ def test_cli_registry_and_skill_inventory_stay_in_parity():
         value.operation.name
         for cls in Factbase.__mro__
         for value in vars(cls).values()
-        if hasattr(value, "operation")
+        if hasattr(value, "operation") and value.operation.public
     } == EXPECTED_COMMANDS
     skill = (ROOT / "SKILL.md").read_text()
     for command in EXPECTED_COMMANDS:
         assert f"`{command}`" in skill
+
+
+def test_private_revision_helpers_are_not_application_commands(tmp_path):
+    project = Factbase(tmp_path / "private-helpers")
+    for command in ("diff", "present", "restore", "snapshot"):
+        with pytest.raises(ValueError, match="unknown command"):
+            project.call(command)
+
+
+def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
+    project = Factbase(tmp_path / "git-project")
+    result = project.init(git=True)
+    assert result["git"]["requested"] is True
+    assert result["git"]["initialized"] is True
+    assert (project.root / ".git").is_dir()
+    events = (project.root / ".factbase" / "activity.jsonl").read_text()
+    assert '"operation":"git-init"' in events
+
+    project.put("item", "note", {"value": "kept"}, id="item")
+    assert project.read("item").entity.content.value == "kept"
+
+    failed = Factbase(tmp_path / "failed-git")
+    subprocess_result = subprocess.CompletedProcess(
+        ["git", "init"], returncode=1, stdout="", stderr="blocked"
+    )
+    monkeypatch.setattr(store.subprocess, "run", lambda *args, **kwargs: subprocess_result)
+    result = failed.init(git=True)
+    assert result["git"]["initialized"] is False
+    failed.put("item", "note", {"value": "kept"}, id="item")
 
 
 def test_architecture_contract_names_all_adapters_and_boundaries():

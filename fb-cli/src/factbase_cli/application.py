@@ -69,6 +69,7 @@ class OperationSpec:
     write: bool = False
     entity_write: bool = False
     extension: bool = False
+    public: bool = True
 
     @classmethod
     def from_handler(cls, name, handler, *, mode="read", write=False, extension=False):

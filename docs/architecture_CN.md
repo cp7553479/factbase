@@ -110,7 +110,7 @@ Factbase 可以导出带显式 loss report 的有界 Turtle 视图。RDF/Turtle 
 4. 写操作运行图/完整性检查，以追加方式原子提交 revision 和文件变化，并执行写后读回核验。
 5. 适配器序列化结果，保留适用的 `limit`、`depth`、`budget`、`offset`、`next_offset`、`truncated`、`missing`、`unindexed` 等有界诊断。
 
-发现和搜索默认返回紧凑投影。深层字段、正文、证据、trace 和资源必须显式 read/fetch/expand。缺失的可选字段保持缺失；适配器不能自行发明占位值或第二份契约。
+发现和搜索默认返回紧凑投影。深层字段、正文、证据和 trace 必须显式 read/expand。缺失的可选字段保持缺失；适配器不能自行发明占位值或第二份契约。
 
 ## 8. 明确不在范围内
 

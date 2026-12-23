@@ -17,12 +17,6 @@ A record is ready to write only when the claim has a supported subject (and obje
 
 
 
-Register an existing project file with:
-
-```sh
-```
-
-
 Use `cite` when the source is an independent URL or a pinned object:
 
 ```sh
@@ -69,18 +63,7 @@ $FB describe COMPANY --rev 2 --json
 $FB log COMPANY --json
 ```
 
-Compare two revisions of one object:
-
-```sh
-$FB diff COMPANY 1 2 --json
-```
-
-`diff` compares content and metadata; it is not a semantic conflict arbiter. If two sources disagree, preserve both source-backed assertions with their provenance, scope, and dates. A reconciliation may be stored only as a separate conclusion whose premises and rule are explicit.
-
-Name the last committed sequence for a stable read boundary:
-
-```sh
-```
+Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log` lists the immutable revisions for one object. These operations do not arbitrate semantic conflicts. If two sources disagree, preserve both source-backed assertions with their provenance, scope, and dates. A reconciliation may be stored only as a separate conclusion whose premises and rule are explicit.
 
 
 ## Trace and dependency inspection

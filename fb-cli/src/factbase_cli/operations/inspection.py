@@ -142,7 +142,7 @@ class InspectionOperations:
             self.get(id, deleted=True)
         return [revision_summary(row) for row in self.history(id)]
 
-    @operation()
+    @operation(public=False)
     def diff(self, id: str, left: int, right: int):
         """Compare content and metadata of two revisions."""
 
@@ -153,7 +153,7 @@ class InspectionOperations:
 
         return list(difflib.unified_diff(lines(left), lines(right), lineterm=""))
 
-    @operation("write")
+    @operation("write", public=False)
     def snapshot(self, name: str):
         """Name the last committed sequence."""
         require(name.strip(), "empty name")
@@ -167,7 +167,7 @@ class InspectionOperations:
         )
         return {"name": name, "seq": self.cutoff}
 
-    @operation()
+    @operation(public=False)
     def present(
         self,
         id: str,

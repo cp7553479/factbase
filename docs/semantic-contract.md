@@ -23,7 +23,7 @@ Factbase supports trusted local Python extensions through `.factbase/app.py`. Ex
 
 ## Disclosure and operation rules
 
-Search, discovery, and views return existing short fields (`name`, optional `summary`, `id`, `type`, `ref`) plus bounded diagnostics. Missing fields remain absent. `read` and `fetch` are explicit deep reads. Limits, depth, budgets, `next_offset`, `truncated`, `missing`, and `unindexed` are part of the boundary.
+Search, discovery, and views return existing short fields (`name`, optional `summary`, `id`, `type`, `ref`) plus bounded diagnostics. Missing fields remain absent. `read` is the explicit deep read. Limits, depth, budgets, `next_offset`, `truncated`, `missing`, and `unindexed` are part of the boundary.
 
 All writes use one transaction and return read-back data. Relations use `ObjectRef`; exact values use Decimal strings or `Decimal`, never floats. Formula evaluation is closed and bounded. Extensions run with current user permissions, are not a sandbox, and are bypassed by `--safe`.
 
@@ -34,7 +34,7 @@ All writes use one transaction and return read-back data. Relations use `ObjectR
 | Assertion/observation/derived | Original and derived values distinguishable and traceable | Implemented in the current observation/FEL surface |
 | Provenance/audit | Optional evidence, internal quote/offset checks, transaction read-back | Implemented; external URL content is not fetched |
 | Progressive disclosure | Short summaries; explicit deep reads; pagination diagnostics | Implemented |
-| Standards | Bounded Turtle export with namespace and losses | Implemented; full engines are out of scope |
+| Standards | Structured relation retrieval and external interoperability boundary | Implemented; full engines are out of scope |
 | Views/connectors | Read-only allowlisted views and bounded external projections | Implemented; no federation or permission system |
 | Financial observations | Decimal value, period, currency, unit, quality/provenance fields | Implemented by observation tests; no conversion or arbitration |
 

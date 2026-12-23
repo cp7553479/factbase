@@ -1,248 +1,76 @@
 # Factbase 中文指南
 
-Factbase 是面向研究和项目工作的本地优先、文档型本体知识库系统：把可读的 Markdown、结构化实体、文件、关系、证据和可重算公式连接起来，同时保留追加式修订历史。本体层保持轻量，当前实现提供 `type`、`property` 和 `relation` 定义，以及有界的验证与约束；不宣称实现完整的 OWL/SHACL/SPARQL 能力。
+Factbase 是本地优先、文件绑定的知识层。它在项目文件中保存带类型的节点和主语—谓词—宾语关系，在 `.factbase` 下维护可重建的 SQLite 索引，记录证据与文件位置，并提供有界搜索、读取、写入和变更记录。Git 是外部协作工具。
 
-参见[金融公司研究案例](docs/financial-research-case-study_CN.md)，了解从收集资料、复核证据到更新研究报告的实际工作流。
-
-[English guide / 英文指南](README.md)
-
-[SDK、应用服务与 HTTP/MCP 边界参考](references/sdk_CN.md)
+[English guide / 英文指南](README.md) · [SDK 中文参考](references/sdk_CN.md)
 
 ## 能力与边界
 
-Factbase 提供稳定实体/关系 ID、revision、历史、差异、快照、墓碑与恢复；支持 Markdown、结构化记录和已登记文件，并严格区分实体内容 hash 与文件字节 `sha256`。FEL 是受限十进制公式语言，读取时计算，可追踪输入。搜索和视图先返回短摘要，`read`/`fetch` 才深读；精确搜索默认启用，模糊搜索需显式 `--fuzzy`。OKF 可扫描 `.md`/`.py`，但不执行 Python 元数据。
+- 节点、关系、证据和文件位置使用稳定 ID，并保留追加式修订历史。
+- 结构化内容和 Markdown 通过同一 Store 边界写入，文件读取会校验哈希。
+- `search` 只检索结构化实体和可选语义候选，`full-text-search` 独立检索 Markdown、PDF 与代码正文。
+- `observe` 使用精确十进制，`eval` 与 `render` 使用受限 FEL。
+- SQLite 只是可重建索引和只读 Connector 投影，不是第二事实库。
 
-`semantic-search` 提供需要 embedding provider 的有预算向量候选召回；Connector 只读且有预算；`rdf-export` 输出有限 Turtle。Factbase 将知识保存在项目目录中，提供可读、可检索、带修订历史的事实层。
-
-`.factbase/app.py` 支持受信任的本地 Python 扩展。扩展使用当前进程权限运行，需先审查并信任；`--safe` 会跳过扩展。HTTP/MCP 托管属于宿主职责，不在 Factbase 实现范围内。
-
-### 当前范围
-
-- 存储：项目文件与本地 SQLite；Git 是可选的外部协作工具。
-- 集成：有限 Turtle 导出、只读有预算 Connector、可选向量候选召回。
-- 明确限制：当前范围不包括 HTTP/MCP 托管服务、Postgres 后端、OWL 推理引擎、完整 SHACL 验证、SPARQL 执行、静默刷新外部数据、自动单位换算和自动冲突裁决。Factbase 保存结构化关系，支持有界路径遍历，并向外部处理器导出 RDF/OWL。
-
-### 与 Auto Ontology 的比较
-
-除数据库发现外，Auto Ontology 中与 Factbase 相关的模式还包括：为术语、关系和指标建立 grounding；校验生成的查询；记录 lineage 并进行 certification；通过 CLI/API/MCP 暴露同一语义层；以及从人工评审的修正中学习。Factbase 当前提供有界的本地发现/搜索、显式证据与修订历史、读回校验，并由 CLI 与 SDK 共享应用语义。其余内容是比较维度或未来方向，不代表 Factbase 已实现；托管 API/MCP、完整查询校验和自动学习修正目前都不是现有功能。
+`init --git` 只会在项目中尝试本地 `git init`，把结果记录到 `.factbase/activity.jsonl`，不会执行暂存、提交、推送，也不会管理分支或远端。Factbase 不管理 Git 历史。
 
 ## 快速开始
 
-在已安装的 Skill 目录中运行，直接使用其中的入口和现有 Python 环境。需要 Python 3.11+：
+仓库入口会选择可用的 Python 3.11+，不依赖仓库内虚拟环境，也不要求手动设置 `PYTHONPATH`。
 
 ```sh
 FACTBASE=/path/to/factbase
 export FB="$FACTBASE/bin/factbase"
-export PYTHON=/path/to/factbase/.venv/bin/python
 mkdir -p /tmp/factbase-demo && cd /tmp/factbase-demo
-$FB init
+$FB init --git
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
 $FB read rain
+$FB log rain
 $FB check
 ```
 
-开发者如需从源码获取，可单独执行：
+源码 checkout 也支持直接模块入口：
 
 ```sh
-git clone https://github.com/cp7553479/factbase.git
-cd factbase
-python3.11 -m venv .venv
-.venv/bin/python -m pip install ./fb-cli
+cd /path/to/factbase
+python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
+cd fb-cli
+python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
 ```
 
-`--project DIR` 指定项目目录。命令和参数以 `$FB schema --json` 及 `$FB <command> --help` 为准。
+需要安装依赖时执行 `python3.11 -m venv .venv && .venv/bin/python -m pip install ./fb-cli`。使用 `--project DIR` 指定项目，具体操作以 `$FB schema --json` 和 `$FB <操作> --help` 为准。
 
 ## 常用操作
 
 ```sh
-$FB search 降水量 --limit 20
-$FB search 降水量 --fuzzy --limit 20
-$FB discover 降水量 --view summary --json
-$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
-$FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
-$FB log rain
-$FB diff rain 1 2
-$FB read rain --as-of baseline
-$FB view-query relation --limit 20 --budget 100 --json
-$FB rdf-export --json --namespace https://example.org/factbase/
-```
-
-Agent 稳定引用是 `factbase://ID#REV`。结果可能包含 `total`、`truncated`、`next_offset`、`missing`、`unindexed`，必须检查后再判断结果是否完整。
-
-## CLI 完整使用教程
-
-所有命令形式为 `$FB [全局参数] <操作> ...`。常用全局参数是 `--project DIR`、`--safe`；支持 JSON 的操作可使用 `--json`。完整参数必须以 `$FB schema --json` 和 `$FB <操作> --help` 为准。
-
-### 1. 初始化
-
-```sh
-$FB init
-$FB schema --json
-$FB --help
-```
-
-`schema --json` 是机器可读的契约。脚本应结合 `$FB <操作> --help`
-使用它，而不要复制可能过期的完整参数表。下面按任务分组，覆盖 CLI
-中的全部操作。
-
-### 2. 插件与项目资源
-
-```sh
-```
-
-插件命令只校验并持久化声明，不安装、启动、认证或健康检查服务。
-的具体形式以 help 为准。
-
-### 3. 创建实体、Observation 与文档
-
-```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
-```
-
-OKF 目录可同时放 `.md` 和 `.py`。Markdown 必须有 YAML `type`；Python 必须有字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据。扫描不执行 Python。`okf-import`、`okf-catalog`、`okf-export` 的字段先查 help。
-
-`observe` 与 `derive-observation` 是显式的财务值/派生值流程：
-
-```sh
-$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million --quality-status verified
-$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
-```
-
-### 4. 搜索、检查与读取
-
-```sh
-$FB ls
-$FB tree files --depth 2
-$FB glob '**/*.md' --limit 20
-$FB grep 'revenue' --pattern '**/*.md' --context 2
-$FB search 降水量 --limit 20
-$FB search 降水量 --fuzzy --limit 20
-$FB find --kind observation --where '{"value":"15"}'
-$FB resolve rain
+$FB search 降水量 --scope entity --limit 20
+$FB full-text-search 降水量 --pattern '**/*.md' --limit 20
+$FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
 $FB read rain --json
-$FB read '@rain#1' --field body --line 1 --count 20
+$FB log rain --json
 ```
 
-`describe` 报告 revision 绑定的类型定义，`resolve` 列出精确名称/别名匹配，
-`vocabulary` 报告当前 predicate 和 codec 策略。`query` 按精确字段过滤存活节点；
-`find` 还支持业务类型、路径和出边条件。
+`search` 返回结构化实体候选，`full-text-search` 负责 Markdown、PDF 和代码正文。判断结果是否完整前，先检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。
 
-### 5. 关系、证据与推理
+## CLI 契约
 
-```sh
-$FB relate edge1 observes rain station
-$FB link rain station observes
-$FB cite 'https://example.org/source' --id proof
-$FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
-$FB path rain station --depth 3 --budget 100
-$FB trace rain --direction out --relation observes
-$FB trace rain --direction downstream --budget 100
-$FB unlink edge1
-$FB query --kind observation --where '{"value":"15"}'
-```
+所有命令形式为 `$FB [全局参数] <操作> ...`。`$FB schema --json` 是公开操作清单，每个操作的 `--help` 是参数和错误契约。公共操作覆盖项目初始化、节点和关系写入、证据、搜索、读取、批量写入与简单变更记录，并提供有界的本体、公式、视图和 Connector 支持。
 
-关系路径与影响遍历使用 `path`/`trace`；RDF/OWL 结果交由外部处理器计算。
-`path` 与 `trace` 是有预算的图遍历；URL 或固定对象引用用 `cite`。
-
-### 6. 公式、渲染与检查
-
-```sh
-$FB eval '@rain.value * 2'
-$FB render note
-$FB read note --trace
-$FB describe rain
-$FB vocabulary --json
-$FB check
-```
-
-FEL 是十进制算术和对象字段引用组成的受限语言，不是通用代码执行器。
-
-### 7. 版本、快照、索引与恢复
-
-```sh
-$FB update rain 1 '{"value":"16"}' --reason correction
-$FB edit note '15' '16' 1
-$FB log rain
-$FB diff rain 1 2
-$FB read rain --as-of baseline
-$FB delete rain --expected 2
-```
-
-`expected` 应使用最近读到的 revision；冲突时重新读取并明确决定，不要强行覆盖。
-
-
-### 8. 只读视图与 Connector
-
-```sh
-$FB discover revenue --view summary --limit 20 --budget 500 --json
-$FB view-schema relation --json
-$FB view-query relation --limit 20 --budget 100 --json
-$FB connector-describe --json
-$FB connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
-```
-
-视图和 Connector 结果是有边界的只读投影，不会自动写成事实。
-
-### 9. 向量搜索与 RDF 导出
-
-```sh
-$FB semantic-search revenue --limit 20 --budget 100 --json
-$FB rdf-export --json --namespace https://example.org/factbase/
-$FB rdf-export --json --namespace https://example.org/factbase/ --include-body
-```
-
-向量搜索需要 embedding provider，只返回候选。关系查询和有界路径遍历属于核心检索；OWL 推理交给外部处理器。RDF 导出是带 `losses` 的有限 Turtle；更广泛的标准处理交给外部工具。
-
-### 10. 原子应用与呈现
-
-```sh
-$FB pdf --help
-```
-
-
-批准 digest 前复核映射 claim。OKF bundle 可这样操作：
-
-```sh
-$FB okf-catalog bundle/
-$FB okf-import bundle/
-$FB okf-export bundle/ --help
-```
-
-这些命令检查、导入或导出 OKF 元数据和源节点，不执行 Python 元数据。
-`grep`、`glob`、`ls`、`tree` 是有界的虚拟文件浏览工具；`edit` 只在文本字段
-或 Markdown 正文中替换一个唯一字面量。
-
-## Python、扩展与验证
-
-参见[架构图](docs/architecture_CN.md) · [English](docs/architecture.md)，了解 `Locator`/`ObjectRef` 模型和有意保留的分层边界。
-
-Python 包名为 `factbase_cli`，CLI 与 SDK 共用 `Factbase`，详见 [SDK 中文参考](references/sdk_CN.md)。项目数据位于 `.factbase/facts.sqlite`。`.factbase/app.py` 扩展以当前用户权限运行，不是沙箱；审阅后执行 `fingerprint`/`trust`，排障用 `--safe`。
+## 开发验证
 
 ```sh
 cd fb-cli
-python -m pip install -e '.[pdf]' pytest ruff
-pytest
-ruff check src tests
-ruff format --check src tests
+python3.11 -m pip install -e '.[pdf]' pytest ruff
 cd ..
+.venv/bin/python -m pytest -q
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
+.venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
 git diff --check
 ```
 
 - [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
-- [语义契约](docs/semantic-contract_CN.md) · [English](docs/semantic-contract.md)
-- [SDK 中文参考](references/sdk_CN.md) · [English](references/sdk.md)
-
-## 文档索引
-
-以下列出全部面向用户的维护文档；内部审计和架构评审记录不放入产品文档入口：
-
-- [产品总览](docs/product-overview_CN.md) · [English](docs/product-overview.md)
-- [API 参考](references/api-reference.md) · [CLI 中文教程](docs/cli-guide_CN.md)
-- [中文架构](docs/architecture_CN.md) · [Architecture](docs/architecture.md)
-- [中文语义契约](docs/semantic-contract_CN.md) · [Semantic contract](docs/semantic-contract.md)
-- [中文金融研究案例](docs/financial-research-case-study_CN.md) · [English case study](docs/financial-research-case-study.md)
-- [中文来源与证据指南](docs/source-evidence-guide_CN.md) · [Source and evidence guide](docs/source-evidence-guide.md)
-- [知识方法论](docs/knowledge-methodology_CN.md)
-- [Neo4j 对比](docs/comparison-neo4j.md) · [RDF 系统对比](docs/comparison-rdf-systems.md) · [Wikibase/Wikidata 对比](docs/comparison-wikibase-wikidata.md) · [本体对比](docs/ontology-comparisons.md)
-- [SDK 中文参考](references/sdk_CN.md) · [Python SDK reference](references/sdk.md)
+- [API 参考](references/api-reference.md) · [SDK 中文参考](references/sdk_CN.md)
+- [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md)

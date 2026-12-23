@@ -2,6 +2,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+
 from factbase_cli import Factbase, store
 
 
@@ -315,7 +316,7 @@ def test_schema_and_read_only(p):
         value.operation.name
         for cls in type(p).__mro__
         for value in vars(cls).values()
-        if hasattr(value, "operation")
+        if hasattr(value, "operation") and value.operation.public
     }
     assert p.schema()["read"]["parameters"]["depth"]["default"] == 1
     p.write("a", path="a.md", body="`= 1 + 1`")

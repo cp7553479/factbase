@@ -1,147 +1,90 @@
 # Factbase CLI 使用指南
 
-本指南按任务组织 CLI，而不是复制一份容易过时的参数表。命令以仓库内已安装入口为例：
+本指南只描述当前公开 CLI 契约。入口和参数以仓库内的 `schema --json` 与每个操作的 `--help` 为准。
 
 ```sh
-FB=/path/to/factbase/fb-cli/.venv/bin/factbase
-$FB --help
-$FB schema --json
-$FB <operation> --help
+FB=/path/to/factbase/bin/factbase
+$FB --project DIR schema --json
+$FB --project DIR <operation> --help
 ```
 
-`schema --json` 是机器可读的操作契约；每次写脚本前，应同时查看目标命令的 `--help`。全局参数包括 `--project DIR`、`--actor ACTOR` 和 `--safe`。支持 JSON 输出的命令可按各自 help 使用 `--json`。
-
-## 1. 初始化与契约检查
+## 初始化与 Git 边界
 
 ```sh
 $FB init
+$FB init --git
 $FB schema --json
 $FB check
 ```
 
-- **用途**：`init` 创建空项目；`schema` 检查当前操作与参数；`check` 审计完整性、引用、引文、公式和文档漂移。
-- **输入**：当前目录，或通过 `--project DIR` 指定项目。
-- **验证**：`init` 后确认项目可被 `check` 读取；自动化应保存 `schema --json`，而不是假设参数永久不变。
+`init` 创建 `.factbase` 存储。`init --git` 只尝试在项目目录执行一次本地 `git init`，无论成功还是失败都会尽量把请求和结果追加到 `.factbase/activity.jsonl`。Git 失败不会阻止 Factbase 存储和索引写入，Factbase 也不会执行 add、commit、push、分支、合并或远端管理。
 
-## 2. 写入实体、观察值、文档与资源
+## 节点、文件与批量写入
 
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
 $FB update rain 1 '{"value":"16"}' --reason correction
-$FB edit note 'Rain' 'Precipitation' 1
-$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
-$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
+$FB edit note '15' '16' 1
+$FB apply '{"operation":"put","params":{"name":"wind","type":"observation","content":{"value":"3","value_type":"decimal"},"id":"wind","expected":0}}'
+$FB delete note --expected 2
 ```
 
-- **输入**：实体 ID/名称、类型、JSON 内容、路径、文本或 provider 标识；写入时按 help 提供 `expected`/revision，避免覆盖并发更新。十进制值用字符串表达；不会自动做币种或单位换算。
+`expected` 使用最近读取的 revision。`write` 的 `path` 把 Markdown 绑定到项目文件，Store 负责原子替换和哈希检查。`apply` 只接受一个已完成的 `put` 或 `relate` 参数包，并在同一写事务中执行。
 
-## 3. 读取、浏览与发现
-
-```sh
-$FB read rain --json
-$FB read '@rain#1' --field body --line 1 --count 20
-$FB resolve rain
-$FB describe rain
-$FB vocabulary --json
-$FB ls
-$FB tree files --depth 2
-$FB glob '**/*.md' --limit 20
-$FB full-text-search revenue --pattern '**/*.md'
-$FB search revenue --limit 20
-$FB search revenue --fuzzy --limit 20
-$FB search revenue --scope semantic --limit 20 --budget 100 --json
-$FB find --kind observation --where '{"value":"15"}'
-$FB query --kind observation --where '{"value":"15"}'
-$FB discover revenue --view summary --limit 20 --budget 500 --json
-```
-
-- **用途**：`read` 深读实体、路径或固定引用；`resolve` 查精确名称/别名；`describe` 查看 revision 绑定的定义；`vocabulary` 查看 predicate/codec 策略；`ls`、`tree`、`glob`、`grep` 浏览虚拟文件；`search` 做实体字段、属性、关系和语义表示检索，不搜索正文；`full-text-search` 检索 Markdown、PDF 和代码正文；search 的 semantic scope 需要 embedding provider；`find` 支持业务类型、字段、路径和出边过滤；`query` 按精确字段过滤存活节点；`discover` 返回有界只读候选。
-- **输入**：查询词、实体引用、字段 JSON、路径模式、视图名及预算/限制。
-- **验证**：检查结果中的 `total`、`truncated`、`next_offset`、`missing`、`unindexed`；这些字段表明结果是否完整。搜索/视图是候选或摘要，需用 `read` 做深读。
-
-## 4. 关系、证据与图遍历
+## 关系与证据
 
 ```sh
-$FB relate edge1 observes rain station
+$FB relate edge1 observes rain station --evidence '[{"id":"proof","rev":1}]'
 $FB link rain station observes
-$FB unlink edge1
-$FB cite 'https://example.org/source' --id proof
-$FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
+$FB unlink rain station observes
+$FB cite '@rain#1' --id proof --locator '{"offset":0,"quote":"15","line":1}'
 $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
 ```
 
-- **输入**：节点 ID、predicate、证据 URL 或 `factbase://ID#REV`/`@ID#REV` 引用，以及深度、预算和定位信息。
-- **验证**：用 `read`/`query` 读回边和引文；固定 revision 的证据不要改写成 live 引用。遍历结果受预算限制，须检查 `truncated`。
+`relate` 保存独立版本的主语—谓词—宾语关系，可以固定端点 revision。`cite` 保存 URL 或固定对象的证据与定位信息。路径和遍历有预算限制。
 
-## 5. 关系遍历与公式
+## 搜索、读取与变更记录
 
 ```sh
-$FB trace rain --direction downstream --budget 100
+$FB search rain --scope entity --limit 20
+$FB full-text-search rain --pattern '**/*.md' --limit 20
+$FB query --kind observation --where '{"value":"15"}'
+$FB discover rain --view summary --limit 20 --budget 500 --json
+$FB resolve rain
+$FB describe rain
+$FB read '@rain#1' --field body --line 1 --count 20
+$FB log rain --json
+```
+
+`search` 只检索实体字段、属性和关系候选。正文检索使用 `full-text-search`。`read` 可以读取当前或固定 revision。`log` 是简单的对象变更记录。结果中的 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed` 必须保留并检查。
+
+## 公式、本体与 Connector
+
+```sh
+$FB observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
+$FB derive-observation 'Revenue estimate' '1 + 2' --unit million
 $FB eval '@rain.value * 2'
 $FB render note
-$FB read note --trace
-```
-
-- **用途**：`path`/`trace` 做有界关系路径与影响遍历；RDF/OWL 结果交由外部处理器；`eval` 计算 FEL 并返回 provenance；`render` 计算 Markdown 但不改源文件；`read --trace` 展开公式依赖。
-- **输入**：节点/表达式、路径方向和预算。FEL 只允许受限十进制算术、字段引用和已定义函数，不执行通用代码。
-- **验证**：确认路径结果带预算信息；路径和搜索都不会隐式写入 canonical facts。用 `check` 检查公式与引用。
-
-## 6. 历史、快照、删除与恢复
-
-```sh
-$FB log rain
-$FB diff rain 1 2
-$FB read rain --as-of baseline
-$FB delete rain --expected 2
-```
-
-- **输入**：实体、revision、快照名及最近读到的 `expected` revision。`valid_time` 是 Observation 时间，不等同于 `--as-of`。
-
-## 7. 只读视图与 Connector 资源
-
-```sh
-$FB view-schema relation --json
-$FB view-query relation --limit 20 --budget 100 --json
+$FB type-define Company
+$FB property-define revenue --domain Company --value-type decimal
+$FB relation-define owns --domain Company --range Company
 $FB connector-describe --json
 $FB connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
 ```
 
-- **用途**：`view-schema`/`view-query` 查询 allowlisted 只读视图；`connector-describe` 描述内置 SQLite 的有界 schema；`connector-query` 执行有预算的只读 `SELECT`；`fetch` 读取经 hash 校验的已登记资源字节（base64）。
-- **输入**：视图名、只读 SQL、行/字节预算或资源 ID。
-- **验证**：确认输出的预算、截断和 hash 信息；这些结果是投影，不会写成事实。不要把 Connector 当成第二事实存储。
+FEL 只提供受限十进制运算。类型、属性和关系定义仍是轻量约束。Connector 只读访问 SQLite 投影，永远不写入事实。
 
-## 8. 导出、OKF、PDF 与呈现
+## Python 模块入口
 
-```sh
-$FB rdf-export --json --namespace https://example.org/factbase/
-$FB rdf-export --json --namespace https://example.org/factbase/ --include-body
-$FB okf-catalog bundle/
-$FB okf-import bundle/
-$FB okf-export bundle/ --help
-$FB pdf --help
-$FB render note
-```
-
-- **输入**：输出 namespace、bundle 目录、PDF/模板参数；具体字段以各命令 help 为准。
-- **验证**：RDF 输出中的 `losses` 必须审阅；导入/导出不执行 Python 元数据；呈现和渲染不应修改源事实。
-
-## 9. 本地扩展与安全检查
+源码 checkout 支持：
 
 ```sh
-$FB --safe check
+cd /path/to/factbase
+python3.11 -m factbase_cli.cli --project DIR --safe schema --json
+cd fb-cli
+python3.11 -m factbase_cli.cli --project DIR --safe schema --json
 ```
 
-- **用途**：`.factbase/app.py` 承载受信任的本地 Python 扩展；`--safe` 绕过本地扩展以便安全检查。
-- **验证**：审查扩展代码，运行 `fingerprint`，再执行 `trust DIGEST`；源文件变化会使信任失效。
-
-## 10. 原子应用与批量边界
-
-```sh
-```
-
-
-## 参考边界
-
-CLI 是 Factbase 应用语义的适配器。Python SDK/API/MCP 的接口请分别查阅 [SDK 参考](../references/sdk_CN.md) 与仓库对应参考文档；本指南不复制这些 API 的参数清单。Factbase 当前不提供托管 HTTP/MCP 服务、完整 OWL-DL、完整 SHACL、SPARQL 执行、静默外部刷新或自动冲突裁决。
+两个入口都不要求手动 `PYTHONPATH`。仓库根目录的 `bin/factbase` 会选择可用的 Python 3.11+，也不依赖被忽略的 `.venv`。

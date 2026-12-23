@@ -2,4 +2,20 @@
 # Launch the bundled standalone CLI package from this skill checkout.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../fb-cli" && pwd)
-PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec "${PYTHON:-$ROOT/.venv/bin/python}" -m factbase_cli.cli "$@"
+if [ -n "${PYTHON:-}" ]; then
+    PYTHON_BIN=$PYTHON
+else
+    PYTHON_BIN=
+    for candidate in python3.11 python3.12 python3.13 python3.14 python3; do
+        if command -v "$candidate" >/dev/null 2>&1 \
+            && "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 11))'; then
+            PYTHON_BIN=$candidate
+            break
+        fi
+    done
+    if [ -z "$PYTHON_BIN" ]; then
+        echo "Factbase requires Python 3.11 or newer" >&2
+        exit 127
+    fi
+fi
+PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec "$PYTHON_BIN" -m factbase_cli.cli "$@"

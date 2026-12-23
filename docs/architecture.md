@@ -91,9 +91,9 @@ An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, p
 `search` retrieves knowledge entities through structured fields and bounded graph-aware matching. `full_text_search` independently retrieves Markdown, PDF, and code text as `document_chunk` hits. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. Entity search scope selects `all`, `entity`, `python`, or `semantic` without requiring a source choice for normal searches.
 
 
-Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations; RDF/OWL export is available for external graph and reasoning tools. External derived results are not authored Nodes or implicit writes.
+Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations. Structured relations can be consumed by external RDF/OWL tools, but the public CLI does not provide an export operation. External derived results are not authored Nodes or implicit writes.
 
-Factbase can export a bounded Turtle view with an explicit loss report. RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provenance concepts are interoperability features. The repository does not implement complete OWL-DL reasoning, a general SPARQL engine, full SHACL validation, or runtime PROV behavior.
+RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provenance concepts are interoperability features outside the public CLI surface. The repository does not implement complete OWL-DL reasoning, a general SPARQL engine, full SHACL validation, or runtime PROV behavior.
 
 ## 7. Operation and Adapter boundaries
 
@@ -105,11 +105,11 @@ The normal path is:
 4. Write operations run graph/integrity checks, commit append-only revisions and file changes atomically, and perform read-back verification.
 5. The adapter serializes the result, preserving bounded diagnostics such as `limit`, `depth`, `budget`, `offset`, `next_offset`, `truncated`, `missing`, and `unindexed` where applicable.
 
-Discovery and search return compact projections by default. Deep fields, bodies, evidence, traces, and resources require explicit read/fetch/expansion. Missing optional fields remain absent; adapters must not invent placeholders or infer a second contract.
+Discovery and search return compact projections by default. Deep fields, bodies, evidence, and traces require explicit read/expansion. Missing optional fields remain absent; adapters must not invent placeholders or infer a second contract.
 
 ## 8. Explicit non-goals
 
-This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a semantic reasoning engine. Relation traversal and structured queries are core retrieval; RDF/OWL export is available for external graph and reasoning tools. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
+This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a semantic reasoning engine. Relation traversal and structured queries are core retrieval. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
 
 The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
 ## Search source boundaries

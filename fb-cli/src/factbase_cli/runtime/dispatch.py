@@ -205,7 +205,7 @@ def dispatch(store, spec, params):
     return result
 
 
-def operation(mode="read", *, command=None, entity_write=False):
+def operation(mode="read", *, command=None, entity_write=False, public=True):
     def register(fn):
         sig = inspect.signature(fn, eval_str=True)
 
@@ -235,6 +235,7 @@ def operation(mode="read", *, command=None, entity_write=False):
         call.mode = mode
         call.entity_write = entity_write
         call.extension = command is not None
+        call.public = public
         call.command = command or fn.__name__.replace("_", "-")
         call.operation = OperationSpec.from_handler(
             call.command,
@@ -244,7 +245,12 @@ def operation(mode="read", *, command=None, entity_write=False):
             extension=command is not None,
         )
         call.operation = call.operation.__class__(
-            **{**call.operation.__dict__, "handler": fn, "entity_write": entity_write}
+            **{
+                **call.operation.__dict__,
+                "handler": fn,
+                "entity_write": entity_write,
+                "public": public,
+            }
         )
         return call
 

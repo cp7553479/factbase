@@ -249,7 +249,7 @@ class KnowledgeOperations:
             binding=r,
         )
 
-    @operation("write", entity_write=True)
+    @operation("write", entity_write=True, public=False)
     def restore(self, id: str, rev: int | None = None, *, expected: int = 0):
         """Restore the tombstone or append a selected historical revision."""
         if rev is None:

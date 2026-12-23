@@ -136,16 +136,11 @@ class InspectionOperations:
         ]
 
     @operation()
-    def history(self, id: str, *, as_of: str | None = None):
+    def log(self, id: str, *, as_of: str | None = None):
         """List immutable revisions including tombstones."""
         if not id.startswith("auto:"):
             self.get(id, deleted=True)
         return [revision_summary(row) for row in self.history(id)]
-
-    @operation()
-    def log(self, id: str, *, as_of: str | None = None):
-        """List immutable revisions; canonical Git-style name for history."""
-        return self.operations["history"].handler(self, id, as_of=as_of)
 
     @operation()
     def diff(self, id: str, left: int, right: int):

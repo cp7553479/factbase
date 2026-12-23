@@ -49,11 +49,11 @@ def test_revision_lifecycle(p):
     assert not (p.root / "papers/a.md").exists()
     with pytest.raises(ValueError):
         p.read("paper")
-    assert p.history("paper")[-1]["deleted"]
+    assert p.log("paper")[-1]["deleted"]
     assert p.recover("paper", expected=3).entity.content.value == "edited"
     p.revert("paper", 1, expected=4)
     assert (p.root / "papers/a.md").read_text().endswith("original")
-    assert [r["actor"] for r in p.history("paper")] == ["tester"] * 5
+    assert [r["actor"] for r in p.log("paper")] == ["tester"] * 5
     with sqlite3.connect(p.root / ".factbase/facts.sqlite") as db:
         for sql in ["delete from revisions", "update revisions set at=0"]:
             with pytest.raises(sqlite3.IntegrityError):
@@ -101,7 +101,7 @@ def test_conflict_and_rollback(p, monkeypatch):
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
         p.write("a", path="b.md", expected=1)
-    assert a.read_bytes() == original and len(p.history("a")) == 1
+    assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
         p.write("b", path="../b.md", body="unsafe")
@@ -356,7 +356,7 @@ def test_failed_commit_and_interrupted_write(p, monkeypatch):
         )
         with pytest.raises(sqlite3.OperationalError):
             p.write("a", body="new", expected=1)
-    assert file.read_text() == old and len(p.history("a")) == 1
+    assert file.read_text() == old and len(p.log("a")) == 1
     pending = p.root / ".factbase/pending.json"
     pending.write_text(store.dump(["aborted", {"a.md": [old, "uncommitted"]}]))
     file.write_text("uncommitted")
@@ -492,9 +492,9 @@ def test_native_okf_ontology_and_independent_facts(p):
         == "daily"
     )
     assert p.path("sample", "north", direction="out")["path"] == ["sample", "north"]
-    before = p.history("sample")
+    before = p.log("sample")
     assert p.reindex()["documents"] == 2 and p.sync()["changed"] == []
-    assert p.history("sample") == before and p.check()["ok"]
+    assert p.log("sample") == before and p.check()["ok"]
     p.write("daily", body="changed", expected=1)
     p.revert("daily", 1, expected=2)
     assert report.read_bytes() == original
@@ -522,4 +522,4 @@ def test_header_without_id_and_broken_yaml(p):
     f.write_text("---\nid: [\n---\ncontent")
     with pytest.raises(ValueError):
         p.sync()
-    assert len(p.history(key)) == 1
+    assert len(p.log(key)) == 1

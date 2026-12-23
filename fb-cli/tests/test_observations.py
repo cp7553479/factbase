@@ -63,7 +63,7 @@ def test_financial_observation_preserves_decimal_and_optional_provenance(p):
     assert data["evidence_revs"] == {proof.id: proof.rev}
     assert data["quality_status"] == "verified"
     assert p.read(result.entity.id).entity.rev == result.entity.rev
-    assert p.history(result.entity.id)[0]["rev"] == result.entity.rev
+    assert p.log(result.entity.id)[0]["rev"] == result.entity.rev
     assert p.trace(result.entity.id)
 
 

@@ -134,7 +134,7 @@ def test_resource_lifecycle(db):
     assert db.check()["ok"]
 
 
-def test_bundle_rename_and_history(db):
+def test_bundle_rename_and_log(db):
     folder = db.root / "bundle"
     folder.mkdir()
     doc = folder / "entry.md"
@@ -162,7 +162,7 @@ def test_ambiguous_move_requires_id(db):
     (db.root / "copy.jpg").write_bytes(b"same")
     with pytest.raises(ValueError, match="ambiguous"):
         db.sync()
-    assert len(db.history(key)) == 1
+    assert len(db.log(key)) == 1
     db.resource("two.jpg", id=key, expected=1)
     db.sync()
     assert db.read(key).entity.content.path == "two.jpg"

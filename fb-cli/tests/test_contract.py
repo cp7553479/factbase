@@ -35,7 +35,7 @@ def test_public_results_and_readback(kb):
     for result in (
         kb.query(),
         kb.search("world"),
-        kb.history("item"),
+        kb.log("item"),
         kb.describe("item"),
         kb.diff("item", 1, 2),
     ):
@@ -74,7 +74,7 @@ def test_every_single_write_checks_revision(kb, options):
     assert deleted.context["deleted"] and deleted.entity.rev == 3
     with pytest.raises(ValueError):
         kb.recover("a", **options)
-    assert not (kb.root / "a.md").exists() and kb.history("a")[-1]["deleted"]
+    assert not (kb.root / "a.md").exists() and kb.log("a")[-1]["deleted"]
     assert kb.recover("a", expected=3) == Factbase(kb.root).get("a")
     assert kb.revert("a", 1, expected=4).entity.content.value == "first"
     assert (kb.root / "a.md").read_text().endswith("first")
@@ -137,7 +137,7 @@ def setup_app(p, op, label):
     return helper
 
 
-def test_local_python_tree_isolation_and_history(kb):
+def test_local_python_tree_isolation_and_log(kb):
     helper = setup_app(kb, "+", "one")
     other = Factbase(kb.root.parent / "two")
     other.init()

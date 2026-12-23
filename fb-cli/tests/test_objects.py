@@ -203,7 +203,7 @@ class Point:
     with pytest.raises(ValueError):
         kb.get(first["id"])
     assert kb.get(first["id"], rev=1).entity.rev == 1
-    assert [r["rev"] for r in kb.history(first["id"])] == [1, 2]
+    assert [r["rev"] for r in kb.log(first["id"])] == [1, 2]
     kb.save(Entity("x", "number", 1, id="x"))
     kb.save(Entity("y", "number", Content(expression="@x.value"), id="y"))
     with pytest.raises(ValueError, match="cycle"):

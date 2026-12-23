@@ -25,7 +25,6 @@ EXPECTED_COMMANDS = {
     "recover",
     "restore",
     "revert",
-    "history",
     "log",
     "diff",
     "snapshot",

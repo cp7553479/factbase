@@ -75,12 +75,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `name`。其他常用参数：`as_of`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `history`
-**职责。** List immutable revisions including tombstones.
-**何时使用。** 使用 `history` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`as_of`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
 ### `diff`
 **职责。** Compare content and metadata of two revisions.
 **何时使用。** 使用 `diff` 处理该 operation 所描述的单一任务。

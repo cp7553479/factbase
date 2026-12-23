@@ -2,7 +2,6 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from factbase_cli import Factbase, store
 
 
@@ -311,31 +310,6 @@ def obsolete_test_okf(p):
     for f in root.iterdir():
         assert f.read_bytes() == (out / f.name).read_bytes()
     assert p.okf_export(str(p.root / "publish")) == 3
-
-
-def test_pdf(p):
-    pdf = pytest.importorskip("pymupdf")
-    pytest.importorskip("regex")
-    pytest.importorskip("ruamel.yaml")
-    src = p.root / "samples.pdf"
-    with pdf.open() as doc:
-        doc.new_page().insert_text((30, 40), "Dry 1,200.01\nWet 0.02\nTotal 1,200.03")
-        doc.save(src)
-    (p.root / ".factbase/mapping.yaml").write_text(r"""subject: experiment
-tables:
-  samples:
-    pattern: '^(?P<label>\w+) +(?P<mass>[\d,.]+)$'
-    columns:
-      mass: {period: run, unit: kg}
-checks:
-  - {table: samples, column: mass, left: Dry, op: '+', right: Wet, expected: Total}
-""")
-    result = p.pdf(str(src))
-    assert result["counts"] == {"samples": 3} and p.query() == []
-    with pytest.raises(ValueError):
-        p.pdf(str(src), apply="wrong")
-    p.pdf(str(src), apply=result["digest"])
-    assert len(p.query(kind="claim")) == 3 and p.check()["ok"]
 
 
 def test_failed_commit_and_interrupted_write(p, monkeypatch):

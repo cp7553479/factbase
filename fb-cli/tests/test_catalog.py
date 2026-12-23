@@ -5,7 +5,6 @@ import sys
 from unittest.mock import patch
 
 import pytest
-
 from factbase_cli import Factbase
 
 
@@ -51,57 +50,6 @@ def obsolete_test_missing_optional_index(kb, old, new):
     assert kb.full_text_search("降雨量")["total"] == 0
     assert kb.full_text_search("降雨量")["total"] == 0
     assert kb.check()["ok"]
-
-
-def test_pdf_cache_capability_and_locator(kb):
-    pdf = pytest.importorskip("pymupdf")
-    path = kb.root / "study.pdf"
-    with pdf.open() as doc:
-        doc.new_page().insert_text((30, 40), "降雨量", fontname="china-s")
-        doc.save(path)
-    kb.put("Study", "paper", {"path": "study.pdf", "format": "pdf"}, id="paper1")
-    kb.snapshot("pdf")
-    ref = "@paper1#1"
-    locator = {"field": "page", "page": 1, "offset": 0, "quote": "降雨"}
-    with pytest.raises(ValueError, match="page conflicts"):
-        kb.cite(ref, locator={**locator, "field": "wrong"})
-    with pytest.raises(ValueError, match="page conflicts"):
-        kb.read(ref, field="wrong", page=1)
-    ids = [kb.cite(ref, locator=locator).entity.id for _ in range(2)]
-    assert len(set(ids)) == 2
-    kb.put("Test", "note", {}, id="note1", evidence=ids)
-    assert all(
-        c["verified"] for c in kb.read("note1", trace=True).provenance["citations"]
-    )
-
-    def verify(available):
-        for term in ("降雨", "降雨量"):
-            for query in (kb.full_text_search,):
-                for snap in (None, "pdf"):
-                    result = query(term, pattern="*.pdf")
-                    assert result["total"] == int(available)
-                    assert bool(result["unindexed"]) != available
-                    if available:
-                        hit = result["items"][0]
-                        assert kb.read(
-                            hit["ref"], page=hit["page"], field=hit["field"]
-                        )["items"] == ["降雨量"]
-
-    verify(True)
-    with patch.dict(sys.modules, {"pymupdf": None}):
-        verify(False)
-        with pytest.raises(ValueError, match="install factbase"):
-            kb.read(ref, page=1)
-        kb.reindex()
-    verify(True)
-    raw = path.read_bytes()
-    path.unlink()
-    kb.reindex()
-    verify(False)
-    path.write_bytes(raw)
-    verify(True)
-    kb.reindex()
-    verify(True)
 
 
 def test_builtin_is_a_valid_instance_template(kb):

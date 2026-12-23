@@ -1,0 +1,9 @@
+[tool.pytest.ini_options]
+testpaths = ["fb-cli/tests"]
+pythonpath = ["fb-cli/src"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

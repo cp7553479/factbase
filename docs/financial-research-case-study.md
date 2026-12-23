@@ -180,7 +180,6 @@ $FB read claude-3 --json
 $FB update claude-3 1 '{"description":"corrected description"}' --reason correction
 $FB read claude-3 --rev 2 --json
 $FB log claude-3 --json
-$FB read claude-3 --as-of before-q2-update
 $FB check
 ```
 

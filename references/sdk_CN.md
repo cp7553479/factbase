@@ -18,7 +18,7 @@ SDK 当前可以创建并版本化实体、关系、观测、Markdown 文档和�
 - 实体 `content_hash` 描述规范化知识内容；文件资源的 `sha256` 描述原始字节。精确值使用 `Decimal`，`float` 会被拒绝。
 - `search` 默认精确匹配，`fuzzy=True` 才启用模糊匹配。`discover`、`view_schema`、`view_query` 是有界只读视图。紧凑结果只含已有短字段（`name`、可选 `summary`、`id`、`type`、`ref`）；缺失字段保持缺失，正文必须通过 `read` 明确读取。
 - OKF 扫描 `.md` 和 `.py` 元数据但不执行 Python。Markdown 需要 YAML `type`；Python 需要含 `id` 的字面量 `FACTBASE_ENTITY`/`ENTITY` 映射。稳定引用为 `factbase://ID#REV`。
-- `observe` 保存原始观测，`derive_observation` 单独保存 FEL 派生观测。Connector 结果是有界投影，不会自动持久化。`rdf_export` 输出带损失报告的有限 Turtle，不是完整 RDF/OWL/SHACL/SPARQL 引擎。
+- `observe` 保存原始观测，`derive_observation` 单独保存 FEL 派生观测。Connector 结果是有界投影，不会自动持久化。
 
 ## 如何查操作契约
 

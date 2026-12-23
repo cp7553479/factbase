@@ -15,14 +15,7 @@ $FB <command> --help
 
 只有在主张具有受支持的主体（关系还需要受支持的客体）、适用的时间/版本（如相关）以及可检查的证据时，才应写入。登记来源不等于证明来源中的主张为真。多个来源冲突时，不要静默选择一个作为胜者。
 
-
 来源表示是事实可以回查的载体：已登记的 Markdown/文件资源、记录、PDF、图片、URL citation 或其他受支持的表示。它不同于从来源抽取的实体或主张。实体内容 hash 与文件字节的 `sha256` 是两种不同的值。
-
-登记项目中的已有文件：
-
-```sh
-```
-
 
 独立 URL 或固定对象使用 `cite`：
 
@@ -63,11 +56,6 @@ $FB describe COMPANY --rev 2 --json
 
 ## Revision、history 与冲突
 
-
-```sh
-```
-
-
 ```sh
 $FB log COMPANY --json
 ```
@@ -80,12 +68,6 @@ $FB log COMPANY --json
 ```
 
 使用带 `--rev` 的 `read` 检查固定历史修订，使用 `log` 查看对象的追加式变更记录。这些操作都不是语义冲突裁决器。来源之间不一致时，应保留带有各自来源、范围和日期的两条有来源主张。只有当前提和规则明确时，才能把协调结果作为独立结论保存。
-
-为最近一次已提交序列命名，以建立稳定的读取边界：
-
-```sh
-```
-
 
 ## Trace 与依赖检查
 
@@ -104,7 +86,7 @@ $FB trace COMPANY --relation supports --kind evidence --json
 
 ```sh
 $FB check --json
-$FB check --as-of before-import --json
+$FB check --as-of 2026-12-22 --json
 ```
 
 `check` 审计完整性、引用、citation、公式和文档漂移。它的审计结果不是应该写回 Factbase 的事实，也不能替代对外部来源权威性的判断。检查报告中的断裂引用、无效内部 locator、公式错误、hash/文档漂移和有界诊断；然后通过新的明确 revision 或关系变更修复，并读回确认。

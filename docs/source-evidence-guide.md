@@ -15,15 +15,12 @@ $FB <command> --help
 
 A record is ready to write only when the claim has a supported subject (and object, for a relation), applicable time/version where relevant, and evidence that can be inspected. Registering a source is not proof that its claims are true. Do not silently select a winner when source-backed claims conflict.
 
-
-
 Use `cite` when the source is an independent URL or a pinned object:
 
 ```sh
 $FB cite 'https://example.test/report' --locator 'page=3' \\
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
-
 
 ## Citation and locator
 
@@ -54,17 +51,11 @@ $FB describe COMPANY --rev 2 --json
 
 ## Revisions, history, and conflicts
 
-
-```sh
-```
-
-
 ```sh
 $FB log COMPANY --json
 ```
 
 Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log` lists the immutable revisions for one object. These operations do not arbitrate semantic conflicts. If two sources disagree, preserve both source-backed assertions with their provenance, scope, and dates. A reconciliation may be stored only as a separate conclusion whose premises and rule are explicit.
-
 
 ## Trace and dependency inspection
 
@@ -75,14 +66,13 @@ $FB trace COMPANY --direction upstream --depth 3 --limit 50 --budget 1000 --json
 $FB trace COMPANY --relation supports --kind evidence --json
 ```
 
-
 ## Quality checks
 
 Run the integrity audit after writing and before treating a record as ready:
 
 ```sh
 $FB check --json
-$FB check --as-of before-import --json
+$FB check --as-of 2026-12-22 --json
 ```
 
 `check` audits integrity, references, citations, formulas, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, invalid internal locators, formula errors, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.

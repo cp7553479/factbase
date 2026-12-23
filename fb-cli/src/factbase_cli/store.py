@@ -441,7 +441,7 @@ class Store:
         )
         rev = old.get("rev", 0)
         if expected is None:
-            # Batch imports compare against the snapshot locked by BEGIN IMMEDIATE.
+            # Unpinned writes compare against the revisions locked by BEGIN IMMEDIATE.
             expected = self.baseline.get(key, 0)
         require(type(expected) is int and expected == rev, "revision conflict")
         fields = (meta or {}) | data

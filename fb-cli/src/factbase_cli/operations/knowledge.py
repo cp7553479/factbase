@@ -64,7 +64,7 @@ class KnowledgeOperations:
         require(not self.rows.get(key, {}).get("deleted"), "restore first")
         require(
             self.rows.get(key, {}).get("data", {}).get("kind") != "okf",
-            "refresh bundle with okf-import",
+            "okf bundle member",
         )
         if c.path:
             self.local(c.path)
@@ -197,7 +197,7 @@ class KnowledgeOperations:
         )
         require(not old.get("deleted"), "restore first")
         require(
-            old.get("data", {}).get("kind") != "okf", "refresh bundle with okf-import"
+            old.get("data", {}).get("kind") != "okf", "okf bundle member"
         )
         if old.get("path") and old["body"] is None:
             if path:

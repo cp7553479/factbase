@@ -24,9 +24,6 @@ OPERATION_THEMES = {
         "apply",
         "observe",
         "derive-observation",
-        "capture",
-        "import-text",
-        "sync",
     },
     "read_audit": {
         "read",
@@ -69,7 +66,6 @@ OPERATION_THEMES = {
         "relation-list",
     },
     "resources_exports": {
-        "resource",
         "fetch",
         "ls",
         "tree",

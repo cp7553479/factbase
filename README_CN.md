@@ -95,7 +95,6 @@ $FB fetch resource-id --max-bytes 100000
 ```
 
 插件命令只校验并持久化声明，不安装、启动、认证或健康检查服务。
-`resource` 登记项目文件，`fetch` 返回经过 hash 校验的字节；清单和资源
 的具体形式以 help 为准。
 
 ### 3. 创建实体、Observation 与文档
@@ -111,7 +110,6 @@ $FB capture PROVIDER_ENTITY --help
 
 OKF 目录可同时放 `.md` 和 `.py`。Markdown 必须有 YAML `type`；Python 必须有字面量 `FACTBASE_ENTITY`/`ENTITY` 元数据。扫描不执行 Python。`okf-import`、`okf-catalog`、`okf-export` 的字段先查 help。
 
-`capture` 将一次 provider 结果物化为带 revision 的实体，不是静默刷新。
 `observe` 与 `derive-observation` 是显式的财务值/派生值流程：
 
 ```sh

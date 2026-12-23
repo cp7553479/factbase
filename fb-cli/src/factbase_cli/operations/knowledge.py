@@ -1,14 +1,11 @@
 """Grouped knowledge operations."""
 
-from datetime import UTC, datetime
-from pathlib import Path
 from uuid import uuid4
 
 from ..entity import Content, validate_confidence
 from ..finance import observation
-from ..integrations import okf
 from ..projections import navigation
-from ..records import require, uid
+from ..records import require
 from ..runtime.dispatch import Transaction, operation
 from .helpers import attach, register, save
 from .helpers import restore as restore_revision
@@ -219,51 +216,6 @@ class KnowledgeOperations:
             header=old.get("header", ""),
         )
 
-    @operation("write", entity_write=True)
-    def capture(
-        self,
-        id: str,
-        *,
-        params: dict | None = None,
-        name: str | None = None,
-        rev: int | None = None,
-        timeout: int = 10,
-        max_rows: int = 1000,
-        max_bytes: int = 1_000_000,
-        expected: int = 0,
-    ):
-        """Materialize one live Python provider result as a revisioned entity."""
-        source_id, source_rev = navigation.resolve(self, id, rev)
-        provider = self.get(source_id, rev=source_rev)
-        parsed = provider.get("data", {}).get("parsed", {})
-        require(
-            provider.get("data", {}).get("kind") == "okf"
-            and parsed.get("kind") == "python",
-            "capture requires a Python provider",
-        )
-        payload = okf.read_python(
-            str(self.asset(provider["path"])),
-            parsed.get("meta", {}),
-            params=params,
-            timeout=timeout,
-            max_rows=max_rows,
-            max_bytes=max_bytes,
-        )
-        data = {
-            "kind": "provider_capture",
-            "provider": {"id": source_id, "rev": provider["rev"]},
-            "captured_at": datetime.now(UTC).isoformat(),
-            "payload": payload,
-        }
-        if params:
-            data["params"] = params
-        data.update(
-            title=name or parsed.get("meta", {}).get("name") or source_id,
-            type="ProviderCapture",
-            relations={},
-            value_type="record",
-        )
-        return save(self, uuid4().hex, data, None, None, expected)
 
     @operation("write", entity_write=True)
     def update(
@@ -360,31 +312,3 @@ class KnowledgeOperations:
         )
         return self.operations["write"].handler(self, key, expected=expected, **changes)
 
-    @operation("write", entity_write=True)
-    def import_text(
-        self,
-        file: str,
-        *,
-        source: str | None = None,
-        metadata: dict | None = None,
-        capture: bool = False,
-    ):
-        """Ingest UTF-8; capture or metadata creates a separate collection event."""
-        p = Path(file).resolve()
-        data = {
-            "kind": "document",
-            "url": source or p.as_uri(),
-            "text": p.read_text(encoding="utf8"),
-        }
-        if capture or metadata is not None:
-            require(metadata is None or isinstance(metadata, dict), "invalid metadata")
-            data.update(title=p.name, metadata=metadata or {}, collected=self.timestamp)
-            return save(self, uuid4().hex, data, None, None, expected=0)
-        key = uid(data)
-        if key in self.rows:
-            existing = self.get(key)
-            require(
-                existing["data"] == data and not existing["path"], "source ID conflict"
-            )
-            return existing
-        return save(self, key, data, None, None, expected=0)

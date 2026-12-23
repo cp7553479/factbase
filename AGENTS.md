@@ -55,3 +55,9 @@ These layers reinforce one another: modeling defines what can be stored, deep di
 - `docs/` 只存放用户手册、开发手册和使用案例。API 参考、CLI 指南、架构说明、长期有效的比较文章和案例研究属于这三类。
 - 任务结果、临时评估、审计过程、worker 状态、验证流水和交付报告不得写入 `docs/`；删除或迁移后同步 README 索引与链接。
 - 代码变更后检查受影响文档；需要同步就同步；确认无需同步再完成提交。
+
+## Product positioning
+
+Factbase is a local file-first knowledge modeling, indexing, and location layer. Nodes, relations, evidence references, type and property definitions, and observations belong in project files. SQLite is a rebuildable index and location layer. Factbase provides explicit manual file binding, structured retrieval, and location lookup. Agents read project files themselves and use Git directly for history.
+
+Factbase does not manage Git history, remotes, branches, commits, or synchronization. It does not silently import, capture, or assert external content as knowledge.

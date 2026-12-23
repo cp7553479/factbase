@@ -104,7 +104,6 @@ $FB resource sources/report.pdf
 $FB fetch resource-id --max-bytes 100000
 ```
 
-`resource` registers a project file and `fetch` returns hash-verified bytes.
 Check their help for exact forms.
 
 ### 3. Create entities, observations, and documents
@@ -120,7 +119,6 @@ $FB capture PROVIDER_ENTITY --help
 
 An OKF directory may contain Markdown and Python metadata. Markdown needs YAML `type`; Python needs a literal `FACTBASE_ENTITY` or `ENTITY` mapping. Scanning does not execute Python. Use `okf-import`, `okf-catalog`, and `okf-export` only after checking their help output.
 
-`capture` materializes one live provider result as a revisioned entity; it is
 not a silent refresh. `observe` and `derive-observation` are the explicit
 financial/derived-value flows:
 

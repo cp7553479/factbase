@@ -1,12 +1,9 @@
 """Grouped resources operations."""
 
-import hashlib
 import json
-import re
 from base64 import b64encode
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import uuid4
 
 from ..integrations import documents, okf
 from ..integrations.rdf import export as rdf_export
@@ -15,12 +12,10 @@ from ..reasoning.fel import Engine
 from ..reasoning.graph import active, edges
 from ..records import dump, number, require, uid
 from ..runtime.dispatch import operation
-from ..store import ID, content
 from .helpers import bundle_file, register, save
 
 
 class ResourcesOperations:
-    @operation("write", entity_write=True)
     def resource(
         self,
         path: str,
@@ -96,131 +91,6 @@ class ResourcesOperations:
             "seq": self.cutoff,
         }
 
-    @operation("write")
-    def sync(self, *, directory: str = "."):
-        """Sync Markdown, images, PDF and registered files; report missing paths."""
-        root = self.root if directory == "." else self.local(directory)
-        require(root.is_dir(), "invalid directory")
-        found = {}
-        paths = {r["path"]: r["id"] for r in active(self) if r["path"]}
-        deleted_paths = {r["path"] for r in self.rows.values() if r["deleted"]}
-        bundles = {}
-        for row in active(self):
-            if row["data"].get("kind") == "okf":
-                base = self.asset(row["path"]).parents[
-                    len(Path(row["data"]["name"]).parts) - 1
-                ]
-                bundles[base] = row["data"]["bundle"]
-        assets = []
-        changed = []
-        for p in sorted(root.rglob("*")):
-            if {".factbase", ".git"} & set(p.relative_to(self.root).parts):
-                continue
-            name = p.relative_to(self.root).as_posix()
-            if p.is_dir() or any(x.startswith(".") for x in Path(name).parts):
-                continue
-            if "sources" in Path(name).parts:
-                # Source material is registered as a raw resource only; it is
-                # never promoted into the entity search index.
-                if p.suffix.lower()[1:] in {
-                    "pdf",
-                    "png",
-                    "jpeg",
-                    "jpg",
-                    "gif",
-                    "webp",
-                    "svg",
-                }:
-                    assets.append(name)
-                continue
-            if name not in paths and name in deleted_paths:
-                continue
-            base = next((parent for parent in p.parents if parent in bundles), None)
-            if base and (
-                name not in paths or self.rows[paths[name]]["data"].get("kind") == "okf"
-            ):
-                self.local(name)
-                key = bundle_file(
-                    self, p, bundles[base], p.relative_to(base).as_posix()
-                )
-                if self.rows[key]["seq"] > self.cutoff:
-                    changed.append(key)
-                paths[name] = key
-                continue
-            if not name.endswith(".md"):
-                if name.endswith(".py"):
-                    parsed = okf.parse(name, p.read_bytes())
-                    if parsed.get("kind") == "python":
-                        key = bundle_file(self, p, p.parent.name, p.name)
-                        if self.rows[key]["seq"] > self.cutoff:
-                            changed.append(key)
-                        paths[name] = key
-                        continue
-                if name in paths or p.suffix.lower()[1:] in {
-                    "pdf",
-                    "png",
-                    "jpeg",
-                    "jpg",
-                    "gif",
-                    "webp",
-                    "svg",
-                    *self.handlers,
-                }:
-                    assets.append(name)
-                continue
-            text = content(self.local(name))
-            _, meta, _ = okf.split(text)
-            key = meta.get("id", paths.get(name, uuid4().hex))
-            require(
-                isinstance(key, str) and re.fullmatch(ID, key), "invalid document ID"
-            )
-            require(key not in found, "duplicate ID: " + key)
-            old = self.rows.get(key, {})
-            require(
-                not old or old.get("path") and not old["deleted"],
-                "ID collision: " + key,
-            )
-            if old and old["path"] != name:
-                require(not self.local(old["path"]).exists(), "duplicate ID: " + key)
-            require(paths.get(name, key) == key, "path collision: " + name)
-            found[key] = (name, text, text)
-        for key, (name, text, body) in found.items():
-            row = save(
-                self,
-                key,
-                self.rows.get(key, {}).get("data", {}),
-                body,
-                name,
-                external=text,
-            )
-            if row["seq"] > self.cutoff:
-                changed.append(key)
-        missing_hashes = {
-            r["sha256"]
-            for r in active(self)
-            if r["path"] and r["body"] is None and not self.asset(r["path"]).exists()
-        }
-        moving = set()
-        for name in assets:
-            if missing_hashes and name not in paths:
-                digest = hashlib.sha256(self.local(name).read_bytes()).hexdigest()
-                if digest in missing_hashes:
-                    require(digest not in moving, "ambiguous resource move")
-                    moving.add(digest)
-            row = register(self, name)
-            found[row["id"]] = name
-            if row["seq"] > self.cutoff:
-                changed.append(row["id"])
-        return {
-            "changed": changed,
-            "missing": [
-                p
-                for p, k in paths.items()
-                if k not in found
-                and self.rows[k]["path"] == p
-                and not self.asset(p).exists()
-            ],
-        }
 
     @operation()
     def glob(

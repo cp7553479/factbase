@@ -9,6 +9,7 @@ from functools import lru_cache
 from time import monotonic
 
 from ..contracts import SearchHit
+from ..integrations.okf import is_python
 from ..persistence.index import create, unavailable
 from ..reasoning.graph import active, edges
 from ..reasoning.ontology import properties
@@ -18,27 +19,37 @@ from .text import fields, pages
 
 def make_hit(info, **extras):
     """Convert the established result mapping into the shared serializable hit."""
-    base = {
-        key: info.get(key, extras.pop(key, None))
-        for key in SearchHit.__dataclass_fields__
-        if key != "extras"
-    }
+    fields = SearchHit.__dataclass_fields__
+    base = {key: info.get(key, extras.pop(key, None)) for key in fields if key != "extras"}
     base["source_kind"] = base["source_kind"] or "database"
-    return SearchHit(**base, extras=extras).to_dict()
+    declared = {key: value for key, value in info.items() if key not in fields}
+    return SearchHit(**base, extras=declared | extras).to_dict()
+
+
+def group(row):
+    """The navigation root that lists the row."""
+    if "_ends" in row["data"]:
+        return "relations"
+    return "types" if row["type"] in ("type", "predicate") else "entities"
 
 
 def identity(row):
-    group = "relations" if "_ends" in row["data"] else "entities"
+    root = group(row)
     result = {
         **{k: row[k] for k in ("id", "rev", "name", "type")},
         "ref": f"@{row['id']}#{row['rev']}",
         "resource_ref": f"factbase://{row['id']}#{row['rev']}",
-        "path": row["path"] or f"{group}/{row['id']}",
-        "virtual": "/files/" + row["path"] if row["path"] else f"/{group}/{row['id']}",
+        "path": row["path"] or f"{root}/{row['id']}",
+        "virtual": "/files/" + row["path"] if row["path"] else f"/{root}/{row['id']}",
     }
-    summary = properties(row).get("summary")
-    if summary:
-        result["summary"] = summary
+    declared = properties(row)
+    for key in ("summary", "description", "keywords", "aliases"):
+        if declared.get(key):
+            result[key] = declared[key]
+    if row["path"]:
+        result["url"] = row["path"]
+    if is_python(row):
+        result["source_kind"] = "python"
     return result
 
 
@@ -260,10 +271,8 @@ def query(
             continue
         if type is not None and row["type"] != type:
             continue
-        if source_kind is not None and source_kind not in {
-            "database",
-            "document_chunk",
-        }:
+        family = "python" if is_python(row) else "entity"
+        if source_kind not in (None, "database", "document_chunk", family):
             continue
         if path is not None and row["path"] != path:
             continue
@@ -282,7 +291,10 @@ def query(
             attrs = properties(row)
             values = [info.get("name", ""), info.get("type", ""), info.get("id", "")]
             values.extend(
-                str(v) for v in attrs.values() if isinstance(v, (str, int, float))
+                str(item)
+                for v in attrs.values()
+                for item in (v if isinstance(v, list) else [v])
+                if isinstance(item, (str, int, float))
             )
             for edge in edges(store, []):
                 if edge.source == row["id"] or edge.target == row["id"]:

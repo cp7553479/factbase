@@ -8,7 +8,8 @@ Factbase 是本地优先、文件绑定的知识层。它在项目文件中保�
 
 - 节点、关系、证据和文件位置使用稳定 ID，并保留追加式修订历史。
 - 结构化内容和 Markdown 通过同一 Store 边界写入，文件读取会校验哈希。
-- `search` 只检索结构化实体和可选语义候选，`full-text-search` 独立检索 Markdown、PDF 与代码正文。
+- Python 知识实体是已登记的项目文件，实时 `read` 时执行 `get(context, params)` 返回动态数据，例如项目数据库的查询结果。
+- `search` 只检索结构化实体和可选语义候选，`full-text-search` 独立检索 Markdown 与 PDF 正文。
 - `observe` 使用精确十进制，`eval` 与 `render` 使用受限 FEL。
 - SQLite 只是可重建索引和只读 Connector 投影，不是第二事实库。
 
@@ -48,12 +49,15 @@ $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
 $FB search 降水量 --scope entity --limit 20
 $FB full-text-search 降水量 --pattern '**/*.md' --limit 20
+$FB list /files --json
 $FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
 $FB read rain --json
+$FB register entities/sqlite_example.py
+$FB read sqlite_example --params '{"limit": 5}' --json
 $FB log rain --json
 ```
 
-`search` 返回结构化实体候选，`full-text-search` 负责 Markdown、PDF 和代码正文。判断结果是否完整前，先检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。
+`search` 返回结构化实体候选，`list` 按目录层级列出已登记知识。`register` 登记声明了 `FACTBASE_ENTITY` 的 Python 知识实体，实时 `read` 通过 `--params` 执行它；把[参考模板](references/templates/research-project/)复制进项目即可运行 `sqlite_example`。`full-text-search` 负责 Markdown 与 PDF 正文。判断结果是否完整前，先检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。
 
 ## CLI 契约
 
@@ -66,11 +70,12 @@ cd fb-cli
 python3.11 -m pip install -e '.[pdf]' pytest ruff
 cd ..
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
 .venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
 git diff --check
 ```
 
 - [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
 - [API 参考](references/api-reference.md) · [SDK 中文参考](references/sdk_CN.md)
+- [Python 知识实体](references/python-entities.md) · [数据库示例](references/database-examples.md) · [模板导出](references/template-export.md)
 - [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md)

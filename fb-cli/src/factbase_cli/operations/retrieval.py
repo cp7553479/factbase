@@ -1,11 +1,7 @@
 """Grouped retrieval operations."""
 
-import json
-from datetime import UTC, datetime
-
 from ..entity import Entity
-from ..integrations import okf
-from ..projections import catalog, discovery
+from ..projections import catalog, discovery, navigation
 from ..projections.semantic import EmbeddingUnavailable
 from ..projections.views import summary
 from ..reasoning import ontology
@@ -79,6 +75,19 @@ class RetrievalOperations:
         )
 
     @operation()
+    def list(
+        self,
+        path: str = "/",
+        *,
+        depth: int = 1,
+        offset: int = 0,
+        limit: int = 50,
+        as_of: str | None = None,
+    ):
+        """List one directory level of registered knowledge; each child shows name, description and url."""
+        return navigation.browse(self, path, depth, offset, limit)
+
+    @operation()
     def full_text_search(
         self,
         phrase: str,
@@ -89,7 +98,7 @@ class RetrievalOperations:
         limit: int = 50,
         path: str | None = None,
     ):
-        """Search registered Markdown, PDF, and code representations by full text."""
+        """Search registered Markdown and PDF representations by full text."""
         require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
         result = catalog.query(
             self,
@@ -156,42 +165,8 @@ class RetrievalOperations:
             source_kind=source_kind,
             path=path,
         )
-        from ..projections.catalog import identity, make_hit
+        from ..projections.catalog import make_hit
 
-        for row in active(self):
-            parsed = row["data"].get("parsed", {})
-            if parsed.get("kind") != "python":
-                continue
-            if source_kind != "python":
-                continue
-            metadata = parsed.get("meta", {})
-            if type is not None and metadata.get("type") != type:
-                continue
-            if path is not None and row["path"] != path:
-                continue
-            try:
-                value = okf.read_python(
-                    str(self.asset(row["path"])), parsed.get("meta", {})
-                )
-            except (OSError, RuntimeError, TimeoutError, ValueError):
-                self._python_current_cache.pop(row["id"], None)
-                continue
-            self._python_current_cache[row["id"]] = value
-            text = json.dumps(value, ensure_ascii=False, default=str)
-            start = text.casefold().find(phrase.casefold())
-            if start >= 0:
-                result["items"].append(
-                    make_hit(
-                        identity(row),
-                        source_kind="python",
-                        snippet=text[max(0, start - 60) : start + len(phrase) + 140],
-                        locator=f"{row['path']}#provider",
-                        match_start=start,
-                        match_end=start + len(phrase),
-                        refreshed_at=datetime.now(UTC).isoformat(),
-                        payload=value,
-                    )
-                )
         provider = getattr(self, "embedding_provider", None)
         semantic_index = getattr(self, "semantic_index", None)
         if provider is None or semantic_index is None:

@@ -122,6 +122,7 @@ def restore(store, r, expected):
             r["data"],
             path=r["path"],
             expected=expected,
+            meta=r["meta"],
             resource=r,
             binding=r,
         )
@@ -208,9 +209,24 @@ def register(
             old["path"] == path or not store.asset(old["path"]).exists(),
             "duplicate resource ID",
         )
+    declared = okf.declaration(path, raw) if path.endswith(".py") else None
+    inherited = data is None
     data = dict(
         data if data is not None else old["data"] if old else {"kind": "resource"}
     )
+    meta = None
+    if declared:
+        # The file owns a declared entity's name and metadata; explicit data
+        # may only agree with it, inherited data follows a later declaration.
+        require(declared["url"] == path, "entity url mismatch: " + declared["url"])
+        require(
+            inherited or data.get("title") in (None, declared["name"]),
+            "entity name mismatch: " + declared["name"],
+        )
+        data.update(title=declared["name"], provider="python")
+        meta = declared
+    else:
+        data.pop("provider", None)
     fmt = (
         fmt
         or (old and old["format"] if old and old["path"] == path else None)
@@ -252,6 +268,7 @@ def register(
         data,
         path=path,
         expected=expected,
+        meta=meta,
         resource={"format": fmt, "sha256": digest},
     )
 

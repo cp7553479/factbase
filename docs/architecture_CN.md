@@ -83,6 +83,8 @@ Evidence 是已存声明的来源信息，不等于证明外部来源为真。Ev
 
 Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语义候选召回。没有 provider 时，`search` 的 semantic scope 不可用。
 
+**Python 知识实体**是动态 Provider 路径：一个已登记的项目文件，其 `FACTBASE_ENTITY` 声明提供元数据，`get(context, params)` 只在实时读取该实体时执行。见 [python-entities](../references/python-entities.md)。
+
 **Connector** 是面向外部或辅助数据源的、有边界的只读投影适配器。它暴露 manifest 以及有界的 `read`、`describe` 或 `query` 操作。内置 SQLite connector 只接受只读 `SELECT`，返回预算内的行并带有 `truncated` 标记。Connector 不写 Factbase revision，不静默导入事实，也不提供联邦或权限系统。
 
 因此边界是：
@@ -91,6 +93,7 @@ Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语�
 |---|---|---|---|
 | Connector | 外部只读投影 | 外部数据源，而非 Factbase | allowlist/manifest 与行数预算 |
 | Embedding provider | 查询/索引使用的向量 | 不代表语义事实 | 可选依赖 |
+| Python 知识实体 | `get(context, params)` 的实时结果 | 无；结果是动态表示 | 已登记的声明与读取限制 |
 
 ## 6. Index 与关系遍历
 

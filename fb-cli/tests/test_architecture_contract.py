@@ -52,6 +52,8 @@ EXPECTED_COMMANDS = {
     "relation-list",
     "relation-describe",
     "validate",
+    "register",
+    "list",
 }
 
 

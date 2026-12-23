@@ -1,8 +1,8 @@
 import ast
-import importlib.util
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -92,27 +92,52 @@ def resources(meta):
     return links
 
 
+ENTITY = "FACTBASE_ENTITY"
+
+
+def assignment(tree):
+    """The top-level `FACTBASE_ENTITY = literal` statement, if the file has one."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == ENTITY for t in node.targets
+        ):
+            return node
+
+
+def declaration(path, raw):
+    """Read a Python entity's literal metadata without executing the file."""
+    try:
+        node = assignment(ast.parse(raw, filename=path))
+    except (SyntaxError, ValueError):
+        return None
+    if node is None:
+        return None
+    try:
+        value = ast.literal_eval(node.value)
+    except (SyntaxError, TypeError, ValueError):
+        value = None
+    require(
+        isinstance(value, dict)
+        and all(
+            isinstance(value.get(k), str) and value[k].strip()
+            for k in ("name", "description")
+        )
+        and isinstance(value.get("url"), str),
+        ENTITY + " needs a literal name, description and url",
+    )
+    return json.loads(json.dumps(value, default=str, allow_nan=False))
+
+
+def is_python(row):
+    """Whether a row is a registered Python entity. Only a file resource qualifies:
+    `register` sets its marker from the declaration, while Markdown and records
+    hold user data that may carry a field of the same name."""
+    return bool(
+        row["path"] and row["body"] is None and row["data"].get("provider") == "python"
+    )
+
+
 def parse(path, raw):
-    if path.endswith(".py"):
-        # Metadata is deliberately literal-only: importing a provider during a
-        # scan would make search execute arbitrary project code.
-        tree = ast.parse(raw.decode("utf8"), filename=path)
-        metadata = None
-        for node in tree.body:
-            if isinstance(node, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id in {"FACTBASE_ENTITY", "ENTITY"}
-                for t in node.targets
-            ):
-                try:
-                    value = ast.literal_eval(node.value)
-                except (ValueError, TypeError):
-                    continue
-                if isinstance(value, dict) and isinstance(value.get("id"), str):
-                    metadata = value
-                    break
-        if metadata is None:
-            return {"kind": "asset"}
-        return {"kind": "python", "meta": metadata, "entry": "get"}
     if not path.endswith(".md"):
         return {"kind": "asset"}
     _, meta, body = split(raw.decode("utf8"))
@@ -135,45 +160,99 @@ def parse(path, raw):
     }
 
 
-def read_python(
-    path, metadata, *, params=None, timeout=10, max_rows=1000, max_bytes=1_000_000
-):
-    """Execute an explicitly declared provider only at read time.
+# The child reserves stdout for the result: descriptor 1 becomes stderr, so
+# print(), native libraries and spawned processes cannot corrupt it. -P keeps
+# the runner's own imports on the standard library; the entity then runs as a
+# fresh module with the project root first on sys.path, so it imports project
+# helpers like any script of the project. Its bytes come from stdin: the
+# Store-verified content of the registered revision. The limits travel with the
+# call, so the parent never receives more than one bounded result.
+RUNNER = """
+import datetime
+import json
+import os
+import sys
+import traceback
+import types
 
-    Import and invocation are intentionally outside scanning.  This is a local
-    trust boundary, not a sandbox; the limits provide predictable disclosure
-    and failure semantics rather than security isolation.
-    """
-    entry = metadata.get("entry", "get")
-    require(entry in {"get", "read"}, "unsupported provider entry")
-    module_name = "factbase_provider_" + re.sub(r"\W+", "_", path)
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    require(spec and spec.loader, "cannot load provider")
+path, (context, params, limits) = sys.argv[1], json.loads(sys.argv[2])
+module = types.ModuleType("factbase_entity")
+module.__file__ = path
+sys.modules[module.__name__] = module
+sys.argv = [path]
+sys.path.insert(0, context["project"])
 
-    def invoke():
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        fn = getattr(module, entry, None)
-        require(callable(fn), f"provider missing {entry}()")
-        return fn(**(params or {}))
 
-    try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            value = pool.submit(invoke).result(timeout=timeout)
-    except TimeoutError as exc:
-        raise TimeoutError(f"provider timeout after {timeout}s") from exc
-    except Exception as exc:
-        raise RuntimeError(
-            f"provider {metadata.get('id', path)} failed: {exc}"
-        ) from exc
-    result = value if isinstance(value, dict) else {"data": value}
+def jsonable(value):
+    if isinstance(value, (datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=str)
+    return str(value)
+
+
+out, status = os.dup(1), 0
+os.dup2(2, 1)
+sys.stdout = sys.stderr
+try:
+    exec(compile(sys.stdin.buffer.read(), path, "exec"), module.__dict__)
+    get = getattr(module, "get", None)
+    if not callable(get):
+        raise TypeError("python entity needs get(context, params)")
+    result = get(context, params)
+    if not isinstance(result, dict):
+        result = {"data": result}
+    max_rows, max_bytes = limits
     rows = result.get("rows")
     if isinstance(rows, list) and len(rows) > max_rows:
         result = {**result, "rows": rows[:max_rows], "truncated": True}
-    encoded = json.dumps(result, ensure_ascii=False, default=str)
-    if len(encoded.encode("utf8")) > max_bytes:
-        raise ValueError(f"provider response exceeds max_bytes={max_bytes}")
-    return result
+    body = '{"data": ' + json.dumps(result, ensure_ascii=False, default=jsonable, allow_nan=False) + "}"
+    if len(body.encode("utf8")) > max_bytes:
+        raise ValueError(f"result exceeds max_bytes={max_bytes}")
+except BaseException as exc:
+    traceback.print_exc()
+    body = json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+    status = 1
+sys.stderr.flush()
+with os.fdopen(out, "wb") as result:
+    result.write(body.encode("utf8"))
+os._exit(status)
+"""
+
+
+def read_python(
+    store, row, *, params=None, timeout=10, max_rows=1000, max_bytes=1_000_000
+):
+    """Run a registered Python entity once in a fresh interpreter.
+
+    Only the Store-verified bytes of the registered revision are executed. This
+    is a local trust boundary, not a sandbox: the limits bound waiting time and
+    disclosure, they do not isolate the entity's code.
+    """
+    require(params is None or isinstance(params, dict), "params must be a JSON object")
+    context = {"id": row["id"], "project": str(store.root)}
+    call = json.dumps([context, params or {}, (max_rows, max_bytes)])
+    try:
+        process = subprocess.run(
+            [sys.executable, "-P", "-c", RUNNER, str(store.asset(row["path"])), call],
+            input=store.resource(row),
+            stdout=subprocess.PIPE,
+            cwd=store.root,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"provider {row['id']} timeout after {timeout}s") from exc
+    try:
+        value = json.loads(process.stdout)
+    except ValueError:
+        value = None
+    if not isinstance(value, dict) or "data" not in value:
+        error = value.get("error") if isinstance(value, dict) else None
+        raise RuntimeError(
+            f"provider {row['id']} failed: "
+            + str(error or f"exit code {process.returncode}")
+        )
+    return value["data"]
 
 
 def ref(id, rev=None, *, namespace=None, path=None):

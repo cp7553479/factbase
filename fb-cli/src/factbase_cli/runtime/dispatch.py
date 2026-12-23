@@ -24,6 +24,7 @@ OPERATION_THEMES = {
         "apply",
         "observe",
         "derive-observation",
+        "register",
     },
     "read_audit": {
         "read",
@@ -43,6 +44,7 @@ OPERATION_THEMES = {
         "discover",
         "view-schema",
         "view-query",
+        "list",
     },
     "relations_evidence": {
         "link",

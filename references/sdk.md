@@ -33,7 +33,8 @@ The important semantics are:
 
 - Writes preserve the object `id` and use `rev`/expected revision for optimistic concurrency. Read back the committed revision after a write.
 - Entity content hashes cover normalized knowledge content and file-backed Markdown is written through the Store. Exact values use `Decimal`; `float` is rejected.
-- Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `summary`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`.
+- Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `description`, `summary`, `keywords`, `aliases`, `url`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`.
+- `register` registers a declared Python entity file and `read(id, params={...})` executes it live in a child process, bounded by `timeout`, `max_rows`, and `max_bytes`; `raw=True`, `rev`, or `as_of` return the stored record without running code. `list` lists one directory level. See [python-entities](python-entities.md).
 - Stable references use `factbase://ID#REV`. `cite` records URL or pinned object evidence with a locator and does not fetch URL content.
 - `observe` stores original observations; `derive_observation` stores FEL-derived observations separately. Connector results are bounded projections and are not persisted automatically.
 

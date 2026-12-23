@@ -3,6 +3,7 @@
 import difflib
 import hashlib
 import json
+from datetime import UTC, datetime
 
 from ..integrations import okf, templates
 from ..projections import navigation
@@ -57,7 +58,7 @@ class InspectionOperations:
         max_rows: int = 1000,
         max_bytes: int = 1_000_000,
     ):
-        """Read ID, path or @ID#REV; line/page are one-based, count controls excerpts."""
+        """Read ID, path or @ID#REV; line/page are one-based, count controls excerpts. A live read of a Python entity runs `get(context, params)` under `timeout`, `max_rows` and `max_bytes`; `raw`, `rev` or `as_of` never run it."""
         virtual = id.removeprefix("/")
         item = navigation.virtual_item(self, id)
         if item:
@@ -69,14 +70,22 @@ class InspectionOperations:
             id = item["ref"] if "/@" in virtual else item["id"]
         id, rev = navigation.resolve(self, id, rev)
         provider = self.get(id, rev=rev)
-        parsed = provider.get("data", {}).get("parsed", {})
-        if (
-            provider.get("data", {}).get("kind") == "okf"
-            and parsed.get("kind") == "python"
-        ):
+        live = okf.is_python(provider) and rev is None and as_of is None and not raw
+        require(
+            params is None or live,
+            "params applies only to a live read of a Python entity",
+        )
+        if live:
+            # Only a live read runs the entity; revisions, snapshots and raw
+            # reads return the stored registration. Safe mode refuses, because
+            # the entity is project code.
+            require(
+                not self.safe,
+                "python entity execution is skipped by --safe; add --raw for the stored registration",
+            )
             result = okf.read_python(
-                str(self.asset(provider["path"])),
-                parsed.get("meta", {}),
+                self,
+                provider,
                 params=params,
                 timeout=timeout,
                 max_rows=max_rows,
@@ -85,8 +94,10 @@ class InspectionOperations:
             return {
                 "id": id,
                 "ref": okf.ref(id, provider["rev"]),
-                "type": parsed.get("meta", {}).get("type"),
-                "name": parsed.get("meta", {}).get("name"),
+                "name": provider["name"],
+                "type": provider["type"],
+                "url": provider["path"],
+                "refreshed_at": datetime.now(UTC).isoformat(),
                 "data": result,
             }
         if any(x is not None for x in (field, page, line, count)):
@@ -131,7 +142,7 @@ class InspectionOperations:
             and (
                 r["id"] in aliases
                 or r["name"] == name
-                or name in r["data"].get("aliases", [])
+                or name in ontology.properties(r).get("aliases", [])
             )
         ]
 

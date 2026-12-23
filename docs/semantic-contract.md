@@ -40,4 +40,4 @@ All writes use one transaction and return read-back data. Relations use `ObjectR
 
 ## Adapter boundary
 
-The Application Service is shared by the CLI and SDK. HTTP API and MCP hosting remain adapter responsibilities. Store owns persistence, while Entity/Relation values form the semantic layer. Ontology/RDF/OWL export is bounded interoperability. A Vector candidate index and Connector are rebuildable or read-only projections. OKF providers are trusted adapters. Progressive disclosure (渐进式披露) keeps deep fields explicit, and every operation reports bounded budget diagnostics.
+The Application Service is shared by the CLI and SDK. HTTP API and MCP hosting remain adapter responsibilities. Store owns persistence, while Entity/Relation values form the semantic layer. Ontology/RDF/OWL export is bounded interoperability. A Vector candidate index and Connector are rebuildable or read-only projections. OKF providers are trusted adapters; a Python knowledge entity executes only when it is read live. Progressive disclosure (渐进式披露) keeps deep fields explicit, and every operation reports bounded budget diagnostics.

@@ -8,6 +8,7 @@ Factbase is a local-first, file-bound knowledge layer. It stores typed nodes and
 
 - Structured node and relation modeling with stable IDs, evidence, file locations, and revisions.
 - Markdown and structured file writes through one Store boundary with hash-verified reads.
+- Python knowledge entities: a registered project file whose `get(context, params)` returns live data, such as query results from a project database, when the entity is read.
 - Separate entity search and document full-text search. Entity search does not fall back to document bodies.
 - Exact decimal observations and bounded FEL evaluation.
 - A rebuildable SQLite index and read-only connector projection. The index is not a second fact store.
@@ -51,13 +52,16 @@ $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 $FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
 $FB search rain --scope entity --limit 20
 $FB full-text-search rain --pattern '**/*.md' --limit 20
+$FB list /files --json
 $FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
 $FB read rain --json
+$FB register entities/sqlite_example.py
+$FB read sqlite_example --params '{"limit": 5}' --json
 $FB log rain --json
 $FB apply '{"operation":"put","params":{"name":"wind","type":"observation","content":{"value":"3","value_type":"decimal"},"id":"wind","expected":0}}'
 ```
 
-`search` returns structured entity candidates. `full-text-search` handles Markdown, PDF, and code bodies. Read `total`, `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness.
+`search` returns structured entity candidates and `list` returns one directory level. `register` registers a declared Python entity and a live `read` runs it with `--params`; copy the [reference template](references/templates/research-project/) into the project to try `sqlite_example`. `full-text-search` handles Markdown and PDF bodies. Read `total`, `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness.
 
 ## CLI contract
 
@@ -70,13 +74,14 @@ cd fb-cli
 python3.11 -m pip install -e '.[pdf]' pytest ruff
 cd ..
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests --output-format concise
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates --output-format concise
 .venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
 ```
 
 - [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
 - [API reference](references/api-reference.md) · [SDK reference](references/sdk.md)
+- [Python entities](references/python-entities.md) · [Database examples](references/database-examples.md) · [Template export](references/template-export.md)
 - [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md)
 - [Chinese guide](README_CN.md) · [中文架构](docs/architecture_CN.md)

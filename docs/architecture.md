@@ -75,6 +75,8 @@ Evidence is provenance for a stored claim, not a proof that an external source i
 
 An embedding provider is a narrower optional interface (`embed(texts)`) used only for semantic candidate recall. Without one, `search --scope semantic` contributes no semantic hits.
 
+A **Python entity** is the live Provider path: a registered project file whose `FACTBASE_ENTITY` declaration supplies its metadata and whose `get(context, params)` runs only when the entity is read live. See [python-entities](../references/python-entities.md).
+
 A **Connector** is a bounded, read-only projection adapter for an external or auxiliary source. It exposes a manifest and bounded `read`, `describe`, or `query` operations. The built-in SQLite connector accepts read-only `SELECT` queries and returns budgeted rows with a `truncated` flag. Connectors do not write Factbase revisions, silently import facts, or provide federation and permissions.
 
 The boundary is therefore:
@@ -83,12 +85,13 @@ The boundary is therefore:
 |---|---|---|---|
 | Connector | read-only external projection | external source, not Factbase | allowlist/manifest and row budget |
 | Embedding provider | vectors for query/indexing | no semantic truth | optional dependency |
+| Python entity | live result of `get(context, params)` | none; the result is a dynamic representation | registered declaration and read limits |
 
 ## 6. Index and relation traversal
 
 An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, path/catalog indexes, views, and the SQLite vector table improve lookup without becoming a second fact store. The vector index stores `factbase://` references, text, hashes, model/version metadata, and vectors. The semantic scope of `search` ranks candidates within `limit` and `budget`; it does not replace canonical Nodes and never writes an inferred or retrieved fact.
 
-`search` retrieves knowledge entities through structured fields and bounded graph-aware matching. `full_text_search` independently retrieves Markdown, PDF, and code text as `document_chunk` hits. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. Entity search scope selects `all`, `entity`, `python`, or `semantic` without requiring a source choice for normal searches.
+`search` retrieves knowledge entities through structured fields and bounded graph-aware matching. `full_text_search` independently retrieves Markdown and PDF text as `document_chunk` hits. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. Entity search scope selects `all`, `entity`, `python`, or `semantic` without requiring a source choice for normal searches; Python entities are matched by declared metadata and are never executed by search.
 
 
 Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations. Structured relations can be consumed by external RDF/OWL tools, but the public CLI does not provide an export operation. External derived results are not authored Nodes or implicit writes.
@@ -112,13 +115,7 @@ Discovery and search return compact projections by default. Deep fields, bodies,
 This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a semantic reasoning engine. Relation traversal and structured queries are core retrieval. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
 
 The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
+
 ## Search source boundaries
 
-The regular `search` entry point combines three bounded sources without changing
-their matching semantics: database rows and registered Markdown/local files use
-the catalog search; registered Python knowledge is a candidate source whose
-script is executed for every search to confirm the current value. A non-matching
-execution removes that provider from the current cache and contributes no old
-hit. A matching execution replaces the provider's single current value. There
-is no TTL, expiry test, or cache history. All returned hits use the flat
-`SearchHit` shape; SQL text remains specific to the SQLite connector.
+The regular `search` entry point combines bounded sources without changing their matching semantics: records and registered Markdown files use the catalog search, and registered Python entities are catalog rows matched by their declared metadata. No search source executes code. A Python entity runs only when `read` is called on it live, and its result is a dynamic representation that is never stored as a search hit. All returned hits use the flat `SearchHit` shape; SQL text remains specific to the SQLite connector.

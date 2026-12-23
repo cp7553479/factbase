@@ -1,9 +1,11 @@
 """Grouped knowledge operations."""
 
+from pathlib import PurePosixPath
 from uuid import uuid4
 
 from ..entity import Content, validate_confidence
 from ..finance import observation
+from ..integrations import okf
 from ..projections import navigation
 from ..records import require
 from ..runtime.dispatch import Transaction, operation
@@ -87,6 +89,26 @@ class KnowledgeOperations:
         elif c.value_type != "record":
             data["value"] = c.value
         return save(self, key, data, None, None, expected)
+
+    @operation("write", entity_write=True)
+    def register(
+        self,
+        path: str,
+        *,
+        id: str | None = None,
+        type: str | None = None,
+        expected: int = 0,
+    ):
+        """Register a declared Python entity file; name and metadata come from the file."""
+        row = register(
+            self,
+            path,
+            id or PurePosixPath(path).stem,
+            {"type": type} if type else {},
+            expected,
+        )
+        require(okf.is_python(row), "not a declared Python entity: " + path)
+        return row
 
     @operation("write", entity_write=True)
     def observe(

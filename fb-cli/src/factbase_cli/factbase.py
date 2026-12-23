@@ -67,7 +67,6 @@ class Factbase(
             )
         self.policy_hooks = policy_hooks or PolicyHooks()
         self.embedding_provider = embedding_provider
-        self._python_current_cache = {}
         self.semantic_index = SQLiteVectorIndex(
             self.root / ".factbase" / "semantic.sqlite"
         )

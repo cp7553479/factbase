@@ -108,7 +108,7 @@ Parameters
 
 ### `full-text-search`
 
-Search registered Markdown, PDF, and code representations by full text.
+Search registered Markdown and PDF representations by full text.
 
 Parameters
 - `fuzzy` (bool, default `False`)
@@ -135,6 +135,17 @@ Parameters
 - `relation` (str, required)
 - `source` (str, required)
 - `target` (str, required)
+
+### `list`
+
+List one directory level of registered knowledge; each child shows name, description and url.
+
+Parameters
+- `as_of` (str, default `None`)
+- `depth` (int, default `1`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `path` (str, default `/`)
 
 ### `log`
 
@@ -234,7 +245,7 @@ Parameters
 
 ### `read`
 
-Read ID, path or @ID#REV; line/page are one-based, count controls excerpts.
+Read ID, path or @ID#REV; line/page are one-based, count controls excerpts. A live read of a Python entity runs `get(context, params)` under `timeout`, `max_rows` and `max_bytes`; `raw`, `rev` or `as_of` never run it.
 
 Parameters
 - `as_of` (str, default `None`)
@@ -260,6 +271,16 @@ Parameters
 - `timeout` (int, default `10`)
 - `trace` (bool, default `False`)
 - `view` (str, default `None`)
+
+### `register`
+
+Register a declared Python entity file; name and metadata come from the file.
+
+Parameters
+- `expected` (int, default `0`)
+- `id` (str, default `None`)
+- `path` (str, required)
+- `type` (str, default `None`)
 
 ### `relate`
 
@@ -446,6 +467,6 @@ Parameters
 ## Boundaries
 
 - Nodes and relations are authored through the Store and project files. SQLite is a rebuildable index and connector projection.
-- `search` retrieves structured entity candidates. `full-text-search` independently searches registered document bodies.
+- `search` retrieves structured entity candidates and never executes a Python entity; only a live `read` does. `full-text-search` independently searches registered document bodies.
 - `init --git` only attempts local `git init` and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
 - Historical helpers for snapshots, diffs, presentation, and restore remain internal Python consistency behavior and are excluded from the public CLI schema.

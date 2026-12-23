@@ -4,6 +4,7 @@ Factbase extensions add bounded capabilities around the existing application ser
 
 ## Provider and Connector
 
+A **Provider** supplies a live representation without persisting a fact. The public Provider path is the Python entity: a registered file whose `FACTBASE_ENTITY` declaration is read at registration and whose `get(context, params)` runs only on a live `read`. It imports project-local helper modules for database or network access under the current permissions; Factbase adds no connector registry, credential store, or plugin loader for it. See [python-entities](python-entities.md).
 
 A **Connector** exposes a bounded, read-only projection of an external or auxiliary source. It may describe or query an allowlisted schema and return budgeted rows. It does not write Factbase revisions, silently import rows, provide federation, or establish source truth.
 

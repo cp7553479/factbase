@@ -5,12 +5,32 @@ from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
 from ..reasoning.graph import active, edges
+from ..reasoning.ontology import properties
 from ..records import require
-from .catalog import identity, paginate
+from .catalog import group, identity, paginate
 from .text import fields, select_text
 
-ROOTS = ("files", "types", "topics", "entities", "relations", "views")
+ROOTS = {
+    "files": "Registered files in their project directories",
+    "entities": "Knowledge nodes by ID; type definitions are under types",
+    "relations": "Relations by ID",
+    "types": "Type definitions and the nodes of each type",
+    "topics": "Topic hierarchy and members",
+    "views": "Read-only projections of every node",
+}
 VIEWS = ("overview", "table", "timeline", "dependencies", "evidence")
+
+
+def directory_summary(row):
+    """A directory README's declared description, else its first text line."""
+    declared = properties(row).get("description")
+    if declared:
+        return declared
+    for line in row["body"].splitlines():
+        text = line.strip()
+        if text and not text.startswith(("#", "<", "|", "!", "`")):
+            return text[:200]
+    return ""
 
 
 def taxonomy(store, links=None):
@@ -52,7 +72,19 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
 
     def add(base, key, row=None, field=None):
         full = (base + "/" + key).strip("/")
-        tree[base][key] = dict(identity(row) if row else {}, virtual=full, field=field)
+        if row:
+            item = dict(identity(row), directory=False)
+        else:
+            readme = (
+                readmes.get(full.removeprefix("files/")) if base.startswith("files") else None
+            )
+            description = (
+                ROOTS.get(key, "") if not base else directory_summary(readme) if readme else ""
+            )
+            item = {"name": key, "url": "/" + full, "directory": True}
+            if description:
+                item["description"] = description
+        tree[base][key] = dict(item, virtual=full, field=field)
         return full
 
     leaves = {}
@@ -71,6 +103,11 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
     for key in ROOTS:
         add("", key)
     rows = active(store)
+    readmes = {
+        r["path"].removesuffix("README.md").rstrip("/"): r
+        for r in rows
+        if r["path"] and r["path"].endswith("README.md") and r["body"] is not None
+    }
 
     def descend(base):
         """Only populate ancestors and directories inside the depth window."""
@@ -98,13 +135,13 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
                     break
             else:
                 add(base, parts[-1], row)
-        group = "relations" if "_ends" in row["data"] else "entities"
-        if descend(group):
-            leaf(group, row)
-        if not descend("types"):
-            continue
-        if row["type"] in ("type", "predicate"):
-            add("types", row["id"], row)
+        root = group(row)
+        if descend(root):
+            if root == "types":
+                # A type lists its members, so the definition is not expanded into fields.
+                add(root, row["id"], row)
+            else:
+                leaf(root, row)
         if descend("types/" + row["type"]):
             leaf("types/" + row["type"], row)
     parents, children, members, warnings = taxonomy(store)
@@ -186,7 +223,7 @@ def resolve(store, key, rev=None):
                 candidates = [
                     r
                     for r in active(store)
-                    if r["id"] == path or path in r["data"].get("aliases", [])
+                    if r["id"] == path or path in properties(r).get("aliases", [])
                 ]
                 require(len(candidates) == 1, "missing: factbase://" + key)
                 key = candidates[0]["id"]

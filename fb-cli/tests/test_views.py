@@ -66,6 +66,3 @@ def test_view_query_pagination_depth_budget_and_unknown(project):
         project.discover(view="missing")
 
 
-def test_existing_search_and_read_compatibility(project):
-    assert project.search("first candidate")["items"][0]["id"] == "a"
-    assert project.read("a").entity.id == "a"

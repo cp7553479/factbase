@@ -117,8 +117,7 @@ def parse(path, raw):
         return {"kind": "asset"}
     _, meta, body = split(raw.decode("utf8"))
     # index/log are bundle control documents, not entities unless they opt in
-    # with a type.  Plain Markdown remains importable for compatibility but is
-    # deliberately marked non-searchable.
+    # with a type. Plain Markdown without a type is a non-searchable asset.
     kind = {"index.md": "index", "log.md": "log"}.get(
         PurePosixPath(path).name, "concept" if meta.get("type") else "other"
     )

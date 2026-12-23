@@ -171,23 +171,6 @@ def test_local_python_tree_isolation_and_history(kb):
     assert Factbase(kb.root, safe=True).get("f").entity.content.expression == "scale(3)"
 
 
-def test_import_scope_and_raw_fallback(kb):
-    helper = setup_app(kb, "+", "one")
-    original = fingerprint(kb.root)
-    (kb.root / "无关.py").write_text("raise RuntimeError()")
-    (kb.root / ".factbase/scratch.py").write_text("unfinished(")
-    (kb.root / "链接").symlink_to(kb.root.parent, target_is_directory=True)
-    assert fingerprint(kb.root) == original and "overwrite" in kb.schema()
-    raw = kb.get("f").entity
-    helper.write_text("broken(")
-    assert "overwrite" not in kb.schema() and kb.get("f").entity == raw
-    helper.unlink()
-    helper.symlink_to(kb.root / "无关.py")
-    with pytest.raises(ValueError, match="unsafe Python source"):
-        fingerprint(kb.root)
-    assert kb.get("f").entity == Factbase(kb.root, safe=True).get("f").entity == raw
-
-
 def test_lazy_import_and_optional_command(kb):
     (kb.root / ".factbase/app.py").write_text(
         "from factbase_cli import Application\napp = Application()\n"

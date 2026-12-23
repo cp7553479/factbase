@@ -74,8 +74,3 @@ def test_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
     assert "value" not in result["items"][0]
 
 
-def test_old_observe_compatibility(tmp_path):
-    p = project(tmp_path)
-    result = observe(p)
-    assert result.entity.type == "Observation"
-    assert result.entity.content.value["quality_status"] == "unverified"

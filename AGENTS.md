@@ -6,7 +6,7 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 
 - `Factbase` is the runtime infrastructure facade; `Operation` is the serializable application command/result boundary. A business `Project` is the consuming repository context, not a Factbase domain object.
 - `Node` is the persisted knowledge unit; `Relation` is a typed edge between nodes; `ObjectRef`/`Locator` identify a node or bounded source position. `evidence` and `source` are distinct representations/claims, not synonyms for `Relation`.
-- `Store` owns persistence; a revision is an immutable historical record of a Node or Relation. `Provider` supplies live or captured representations, `Connector` exposes bounded read-only projections, and `Index` is a rebuildable search/cache projection. OWL/RDFS reasoning belongs to external extensions; Factbase retains structured relation retrieval and RDF/OWL export.
+- `Store` owns persistence; a revision is an immutable historical record of a Node or Relation. `Provider` supplies live representations, `Connector` exposes bounded read-only projections, and `Index` is a rebuildable search/cache projection. OWL/RDFS reasoning belongs to external extensions; Factbase retains structured relation retrieval and RDF/OWL export.
 
 ## Product design philosophy
 
@@ -17,7 +17,7 @@ Factbase follows one compact mental model: **write knowledge → read knowledge 
 - **Knowledge modeling** gives the layer its shape: `Node`, `Relation`, `Property`, `Type`, evidence, and `Revision` make knowledge identifiable, connected, inspectable, and historically traceable. Keep the ontology light; use existing primitives and provenance rather than adding parallel schemas.
 - **Deep-dive knowledge mining** starts with search candidates and proceeds through explicit reads, evidence/locator inspection, relation expansion, and bounded validation before forming traceable knowledge. Search discovers; reads and evidence establish what can be understood or written. Candidates, projections, and entailments are not authored facts by themselves.
 - **Self-evolution** means revising knowledge when new evidence arrives: preserve history, adjust `confidence` where appropriate, and update models or relations through explicit revisions. It does not mean autonomous truth-making or unsupervised self-rewriting.
-- **Dynamic knowledge entities** let a trusted Python `Provider` refresh the current result on each call. A live result is a dynamic representation, not a persisted fact; only explicit capture/write creates a revisioned Factbase record. Historical reads must remain pinned and must not refresh the provider.
+- **Dynamic knowledge entities** let a trusted Python `Provider` refresh the current result on each call. A live result is a dynamic representation, not a persisted fact; Historical reads must remain pinned and must not refresh the provider.
 
 These layers reinforce one another: modeling defines what can be stored, deep dives turn bounded discovery into inspectable understanding, revisions make change accountable, and providers extend the current view without erasing the boundary between live results and durable facts.
 
@@ -26,7 +26,7 @@ These layers reinforce one another: modeling defines what can be stored, deep di
 - Treat `Node`, `Relation`, and `ObjectRef` as the shared semantic primitives. In the current Python implementation, `store.Node`/`store.Revision` are persistence envelopes, `Entity` and `Relation` are domain values, `KnowledgeObject` is the protocol, and `ObjectRef` is the endpoint reference. Do not introduce a parallel object or identity model.
 - `Store` and its append-only revision history are the only persistence and version source. SQLite, registered files, snapshots, tombstones, atomic replacement, and read-back checks are Store concerns; indexes and exports are projections or caches, never a second truth store. Deletion is represented directly by `status=deleted`; a change reason is audit/history data, not deletion state.
 - Route business behavior through `Factbase` operations and `dispatch`/`Transaction`. A write must use the existing transaction boundary, optimistic revision checks, rollback behavior, and read-back verification; post-commit failures must remain distinguishable as `CommittedError`.
-- Keep `Provider`, `Connector`, and `Index` as adapters/extensions over the same model. Providers may produce live or captured nodes; connectors are bounded read-only projections; vector indexes are optional candidate caches. External processors must not create an independent persistence system or silently assert retrieved content as authored fact.
+- Keep `Provider`, `Connector`, and `Index` as adapters/extensions over the same model. Providers may produce live nodes; connectors are bounded read-only projections; vector indexes are optional candidate caches. External processors must not create an independent persistence system or silently assert retrieved content as authored fact.
 - Model observations, sources, evidence, financial profiles, and representations with Nodes, Relations, and Revisions. Extend the existing operation/data shapes rather than adding a storage subsystem, identity scheme, or revision mechanism.
 
 ## Boundaries and operation protocol
@@ -46,7 +46,7 @@ These layers reinforce one another: modeling defines what can be stored, deep di
 - Keep limits, depth, offsets, row/byte/time budgets, `truncated`, `next_offset`, `missing`, and `unindexed` diagnostics visible and bounded. Fail near the operation or adapter boundary that owns the invalid input, with stable actionable errors; do not add broad defensive layers that obscure the source.
 - Preserve exact numeric semantics: use `Decimal` or decimal strings, never floats for business quantities. Keep content hashes separate from source-file byte hashes, and keep evidence/reference revisions pinned when the contract requires them.
 - Treat `factbase://ID#REV` and resolved `ObjectRef` values as canonical identity. Aliases, paths, and metadata IDs are resolution inputs, not new identities; provider parameters are execution inputs and must not alter identity.
-- Treat `as_of` and explicit revisions as fixed historical selectors. They must not refresh resources, reinterpret dynamic metadata, or resolve aliases/components beyond the selected boundary; live provider output must be captured as a new revision when persistence is intended.
+- Treat `as_of` and explicit revisions as fixed historical selectors. They must not refresh resources, reinterpret dynamic metadata, or resolve aliases/components beyond the selected boundary; persistence occurs through explicit writes.
 - Treat registered Markdown and external files as representations whose bytes are hash-verified by the Store. Do not read around the Store, mutate source files outside its staging/atomic replacement path, or conflate a file representation with a second entity model.
 - Treat extensions as trusted code under current permissions, not as a sandbox. Preserve review/fingerprint/trust behavior and the safe mode; do not imply that loading a provider proves external truth.
 
@@ -60,4 +60,4 @@ These layers reinforce one another: modeling defines what can be stored, deep di
 
 Factbase is a local file-first knowledge modeling, indexing, and location layer. Nodes, relations, evidence references, type and property definitions, and observations belong in project files. SQLite is a rebuildable index and location layer. Factbase provides explicit manual file binding, structured retrieval, and location lookup. Agents read project files themselves and use Git directly for history.
 
-Factbase does not manage Git history, remotes, branches, commits, or synchronization. It does not silently import, capture, or assert external content as knowledge.
+Factbase does not manage Git history, remotes, branches, or commits. External content becomes knowledge only through explicit, source-backed writes.

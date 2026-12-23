@@ -156,7 +156,7 @@ class Store:
 
     def stage(self, name, before, after):
         require(name not in self.changes, "duplicate destination")
-        require(content(self.local(name)) == before, "unsynced or occupied: " + name)
+        require(content(self.local(name)) == before, "changed or occupied: " + name)
         if before != after:
             self.changes[name] = [before, after]
         else:

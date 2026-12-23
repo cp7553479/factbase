@@ -218,6 +218,7 @@ def register(
     if declared is not None:
         # The file owns a declared entity's name and metadata: the Store names
         # the node after the declared name, and explicit data may only agree.
+        require("kind" not in declared, "declare type, not kind, in " + okf.ENTITY)
         require(
             declared.get("url") in (None, path),
             f"entity url mismatch: {declared.get('url')}",

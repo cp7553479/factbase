@@ -85,10 +85,10 @@ def test_declaration_is_literal_metadata_and_never_executes():
         "description": "D",
         "url": "n.py",
     }
-    # Only a name or url that is a string with content counts.
+    # Only a name, description or url that is a string with content counts.
     assert declaration(
-        "n.py", b"FACTBASE_ENTITY = {'name': '  N  ', 'url': 7, 'description': ''}\n"
-    ) == {"name": "N", "description": ""}
+        "n.py", b"FACTBASE_ENTITY = {'name': '  N  ', 'url': 7, 'description': ' '}\n"
+    ) == {"name": "N"}
     # Ordinary scripts, sources Python cannot parse and nested or non-literal
     # declarations are plain resources: nothing is imported, executed or
     # rejected at scan time.
@@ -133,6 +133,14 @@ def test_register_binds_declared_metadata_and_revisions(p, tmp_path):
     typed = p.register("entities/notes.py", id="notes-2024", type="dataset")
     assert (typed.entity.id, typed.entity.type) == ("notes-2024", "dataset")
 
+    # A declared semantic type is used like a Markdown header's; --type overrides it.
+    write(p, "entities/typed.py", "FACTBASE_ENTITY = {'name': 'Typed', 'type': 'dataset'}\n")
+    assert p.register("entities/typed.py").entity.type == "dataset"
+    write(
+        p, "entities/typed.py", "FACTBASE_ENTITY = {'name': 'Typed', 'type': 'dataset'}\n# edited\n"
+    )
+    assert p.register("entities/typed.py", type="table", expected=1).entity.type == "table"
+
     write(p, "entities/revenue.py", ENTITY + "\n# edited\n")
     with pytest.raises(ValueError, match="revision conflict"):
         p.register("entities/revenue.py")
@@ -158,6 +166,9 @@ def test_register_rejects_files_that_are_not_declared_entities(p):
         p.register("entities/other.py")
     with pytest.raises(ValueError, match="entity name mismatch: Apple China Revenue"):
         p.put("Other", "entity", {"path": "entities/revenue.py"}, id="revenue")
+    write(p, "entities/kind.py", "FACTBASE_ENTITY = {'name': 'Kinded', 'kind': 'python'}\n")
+    with pytest.raises(ValueError, match="declare type, not kind"):
+        p.register("entities/kind.py")
 
 
 def test_missing_metadata_never_blocks_writing_reading_or_search(p):
@@ -171,13 +182,17 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
         ),
         "unlocated": ("{'name': 'No url', 'description': 'Without url'}", "No url", "Without url"),
         "blank": ("{'name': '', 'description': '', 'url': ''}", "blank", None),
-        "padded": ("{'name': '  ', 'url': '  '}", "padded", None),
-        "numbered": ("{'name': 7, 'url': True}", "numbered", None),
-        "listed": ("{'name': ['a'], 'url': ['entities/listed.py']}", "listed", None),
-        "trimmed": (
-            "{'name': '  Trimmed  ', 'url': ' entities/trimmed.py '}",
-            "Trimmed",
+        "padded": ("{'name': '  ', 'url': '  ', 'description': '   '}", "padded", None),
+        "numbered": ("{'name': 7, 'url': True, 'description': 7}", "numbered", None),
+        "listed": (
+            "{'name': ['a'], 'url': ['entities/listed.py'], 'description': ['a']}",
+            "listed",
             None,
+        ),
+        "trimmed": (
+            "{'name': '  Trimmed  ', 'url': ' entities/trimmed.py ', 'description': ' Padded around '}",
+            "Trimmed",
+            "Padded around",
         ),
         "signed": ("{'author': 'research-team'}", "signed", None),
     }
@@ -203,7 +218,7 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
             assert ("description" in hit) == (description is not None)
             assert hit.get("description") == description
     assert p.read("signed", raw=True).provenance["meta"] == {"author": "research-team"}
-    assert p.read("blank", raw=True).provenance["meta"] == {"description": ""}
+    assert p.read("blank", raw=True).provenance["meta"] == {}
 
     # A file without a declared name keeps the name it is written with.
     write(p, "entities/nameless.py", "FACTBASE_ENTITY = {}\n")

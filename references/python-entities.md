@@ -26,8 +26,9 @@ def get(context, params):
     return {"sql": sql, "rows": db.query(context["project"], "sqlite", sql, (params["year"],))}
 ```
 
-- `name`, `description`, and `url` are recommended and may be left out or empty. A declared `name` names the entity; without one the ID does. Results always report the registered path as `url`, and a declared `url` must equal that path.
-- `description` says what knowledge the entity provides; `search` and `list` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity. Do not add a `type` or `kind` that describes the runtime: the entity's semantic `type` comes from `register --type` and defaults to `entity`.
+- `name`, `description`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `name` names the entity; without one the ID does. Results always report the registered path as `url`, and a declared `url` must equal that path.
+- `description` says what knowledge the entity provides; `search` and `list` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
+- A declared `type` is the entity's semantic type, as in a Markdown header, and `register --type` overrides it. Without one the type is `entity`. Do not declare `kind`: the Store would read it as the type, so `register` rejects it with `declare type, not kind, in FACTBASE_ENTITY`.
 - The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
 ## Register and revise

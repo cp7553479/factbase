@@ -60,6 +60,6 @@ Extensions in `.factbase/app.py` run with current process permissions and are no
 
 There is no hosted HTTP service, MCP server, network API, authentication layer, process launcher, health checker, federation, or Postgres backend in the current repository.
 
-HTTP/MCP are therefore future host adapters or plugin directions. If a host adds one, it should expose the existing operation specifications and call the same application service, preserving the SDK/CLI semantics above. The host remains responsible for transport, authentication, lifecycle, permissions, serialization policy, and deployment. Do not document endpoints, MCP tools, schemas, or availability until an implementation and tests exist.
+HTTP/MCP are future host adapters. If a host adds one, it should expose the existing operation specifications and call the same application service, preserving the SDK/CLI semantics above. The host remains responsible for transport, authentication, lifecycle, permissions, serialization policy, and deployment. Do not document endpoints, MCP tools, schemas, or availability until an implementation and tests exist.
 
 For the semantic model and non-goals, see [Semantic contract](../docs/semantic-contract.md) and [architecture](../docs/architecture.md).

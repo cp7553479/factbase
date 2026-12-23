@@ -8,9 +8,9 @@ A **Provider** supplies live or captured representations. Trusted Python provide
 
 A **Connector** exposes a bounded, read-only projection of an external or auxiliary source. It may describe or query an allowlisted schema and return budgeted rows. It does not write Factbase revisions, silently import rows, provide federation, or establish source truth.
 
-## Plugin and adapters
+## Trusted extensions and adapters
 
-Trusted Python extensions load from `.factbase/app.py` with current process permissions. Review and fingerprint extensions before trusting them; `--safe` skips them. Service hosting and plugin lifecycle declarations remain outside Factbase.
+Trusted Python extensions load from `.factbase/app.py` with current process permissions. Review and fingerprint extensions before trusting them; `--safe` skips them. Service hosting and lifecycle management remain outside Factbase.
 
 CLI, SDK, and any future HTTP/MCP host are adapters. They translate inputs and outputs but must reuse the registered `OperationSpec`, dispatch, transaction, validation, concurrency, budgets, progressive disclosure, and read-back semantics. Hosting concerns such as transport, authentication, lifecycle, permissions, and deployment remain outside the core.
 

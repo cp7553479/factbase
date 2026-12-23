@@ -92,9 +92,9 @@ $FB render note
 $FB read note --trace
 ```
 
-- **用途**：`infer` 做有界逆向、对称、传递链接或影响遍历；`reason` 计算有界 RDFS/OWL 风格蕴含；`eval` 计算 FEL 并返回 provenance；`render` 计算 Markdown 但不改源文件；`read --trace` 展开公式依赖。
-- **输入**：节点/表达式、推理方向和预算。FEL 只允许受限十进制算术、字段引用和已定义函数，不执行通用代码。
-- **验证**：确认推理结果带解释/预算信息；推理和搜索都不会隐式写入 canonical facts。用 `check` 检查公式与引用。
+- **用途**：`path`/`trace` 做有界关系路径与影响遍历；RDF/OWL 结果交由外部处理器；`eval` 计算 FEL 并返回 provenance；`render` 计算 Markdown 但不改源文件；`read --trace` 展开公式依赖。
+- **输入**：节点/表达式、路径方向和预算。FEL 只允许受限十进制算术、字段引用和已定义函数，不执行通用代码。
+- **验证**：确认路径结果带预算信息；路径和搜索都不会隐式写入 canonical facts。用 `check` 检查公式与引用。
 
 ## 6. 历史、快照、删除与恢复
 

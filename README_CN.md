@@ -154,8 +154,8 @@ $FB unlink edge1
 $FB query --kind observation --where '{"value":"15"}'
 ```
 
-`relate`/`link` 创建边，`unlink` 将手工边写成 tombstone。`infer` 做有界的
-逆向/对称/传递推导或影响遍历；`reason` 计算有界 RDFS/OWL 风格蕴含。
+`relate`/`link` 创建边，`unlink` 将手工边写成 tombstone。
+关系路径与影响遍历使用 `path`/`trace`；RDF/OWL 结果交由外部处理器计算。
 `path` 与 `trace` 是有预算的图遍历；URL 或固定对象引用用 `cite`。
 
 ### 6. 公式、渲染与检查

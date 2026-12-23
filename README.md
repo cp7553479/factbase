@@ -61,7 +61,7 @@ $FB apply '{"operation":"put","params":{"name":"wind","type":"observation","cont
 
 ## CLI contract
 
-All commands use `$FB [global options] <operation> ...`. The authoritative operation list is `$FB schema --json`, and each operation's `--help` is authoritative for parameters and errors. The public surface covers project initialization, node and relation writes, evidence, search, reads, batch write, and a simple change log, with bounded ontology, formula, view, and connector support.
+All commands use `$FB [global options] <operation> ...`. The authoritative operation list is `$FB schema --json`, and each operation's `--help` is authoritative for parameters and errors. The public surface covers project initialization, node and relation writes, evidence, search, reads, single-payload `apply`, and a simple change log, with bounded ontology, formula, view, and connector support.
 
 ## Development
 

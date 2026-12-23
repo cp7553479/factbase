@@ -2,6 +2,7 @@ import json
 from dataclasses import replace
 
 import pytest
+
 from factbase_cli import Entity, Factbase, KnowledgeResult, fingerprint, trust
 
 

@@ -78,7 +78,7 @@ $FB trace COMPANY --relation supports --kind evidence --json
 
 ## Quality checks
 
-Run the integrity audit after a write batch and before treating a record as ready:
+Run the integrity audit after writing and before treating a record as ready:
 
 ```sh
 $FB check --json

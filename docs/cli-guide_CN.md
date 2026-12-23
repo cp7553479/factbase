@@ -19,7 +19,7 @@ $FB check
 
 `init` 创建 `.factbase` 存储。`init --git` 只尝试在项目目录执行一次本地 `git init`，无论成功还是失败都会尽量把请求和结果追加到 `.factbase/activity.jsonl`。Git 失败不会阻止 Factbase 存储和索引写入，Factbase 也不会执行 add、commit、push、分支、合并或远端管理。
 
-## 节点、文件与批量写入
+## 节点、文件与写入
 
 ```sh
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain

@@ -100,7 +100,7 @@ $FB trace COMPANY --relation supports --kind evidence --json
 
 ## 质量检查（check）
 
-每批写入后、把记录视为可用前，运行完整性审计：
+写入后、把记录视为可用前，运行完整性审计：
 
 ```sh
 $FB check --json

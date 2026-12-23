@@ -2,6 +2,7 @@ import json
 import sys
 
 import pytest
+
 from factbase_cli import (
     Entity,
     Factbase,

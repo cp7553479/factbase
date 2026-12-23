@@ -185,12 +185,6 @@ This document describes the 65 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `id`。其他常用参数：`as_of`, `budget`, `impact`, `relation`, `valid_at`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `reason`
-**职责。** Compute bounded RDFS/OWL-style logical entailment over the graph.
-**何时使用。** 使用 `reason` 处理该 operation 所描述的单一任务。
-**关键参数。** `budget`, `depth`, `explain`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
 ### `trace`
 **职责。** Traverse dependencies or consumers.
 **何时使用。** 使用 `trace` 处理该 operation 所描述的单一任务。

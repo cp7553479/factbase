@@ -18,8 +18,8 @@ CLI, SDK, and any future HTTP/MCP host are adapters. They translate inputs and o
 
 OKF metadata, catalogs, imports, exports, and Python source declarations are bounded interchange/representation paths. `okf-import` creates versioned source Nodes; `okf-export` reproduces or publishes bounded data. RDF/Turtle export is an interoperability projection with loss reporting, not a replacement graph store or full semantic-web engine.
 
-## Reasoner and safe/trust
+## External reasoning and safe/trust
 
-A **Reasoner** computes bounded, explainable inverse, symmetric, transitive, or RDFS/OWL-style entailments from canonical graph data. Results are distinguishable and rebuildable; reasoning does not implicitly write authored edges or nodes. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, and conflict arbitration are outside the implementation.
+External reasoning tools may consume RDF/OWL exports. Factbase core provides structured relation retrieval and bounded traversal, not entailment or logical inference.
 
 Extensions in `.factbase/app.py` run with current permissions and are not sandboxed. Review code, run `fingerprint`, then `trust DIGEST`; source changes invalidate trust. Global `--safe` skips extensions. Trust permits execution; it does not validate external truth.

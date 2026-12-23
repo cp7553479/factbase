@@ -97,7 +97,7 @@ The boundary is therefore:
 | Connector | read-only external projection | external source, not Factbase | allowlist/manifest and row budget |
 | Embedding provider | vectors for query/indexing | no semantic truth | optional dependency |
 
-## 6. Index and Reasoner
+## 6. Index and relation traversal
 
 An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, path/catalog indexes, views, and the SQLite vector table improve lookup without becoming a second fact store. The vector index stores `factbase://` references, text, hashes, model/version metadata, and vectors. The semantic scope of `search` ranks candidates within `limit` and `budget`; it does not replace canonical Nodes and never writes an inferred or retrieved fact.
 
@@ -105,7 +105,7 @@ An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, p
 
 Lightweight ontology definitions use the same Store and revision path. `type-define`, `property-define`, and `relation-define` persist definition Nodes with kinds `TypeDefinition`, `PropertyDefinition`, and `RelationDefinition`. Matching `*-list` and `*-describe` operations expose them, while `validate` returns bounded `valid` and structured `errors`. Existing entity content remains compatible and inline. Explicit Property objects are represented by ordinary Nodes and can be linked with existing Relations and ObjectRefs when independent lifecycle, provenance, or history is needed.
 
-A **Reasoner** derives bounded results from the canonical graph and declared predicate/type rules. Current operations include graph inference (`infer`) and bounded RDFS/OWL-style entailment (`reason`) with depth/budget controls and optional explanations. Automatic edges are distinguishable from explicit edges and are rebuildable. Entailments are explainable read results, not authored Nodes or implicit writes.
+Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations; RDF/OWL export is available for external graph and reasoning tools. External entailments are not authored Nodes or implicit writes.
 
 Factbase can export a bounded Turtle view with an explicit loss report. RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provenance concepts are interoperability features. The repository does not implement complete OWL-DL reasoning, a general SPARQL engine, full SHACL validation, or runtime PROV behavior.
 

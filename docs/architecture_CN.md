@@ -96,11 +96,11 @@ Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语�
 | Connector | 外部只读投影 | 外部数据源，而非 Factbase | allowlist/manifest 与行数预算 |
 | Embedding provider | 查询/索引使用的向量 | 不代表语义事实 | 可选依赖 |
 
-## 6. Index 与 Reasoner
+## 6. Index 与关系遍历
 
 **Index** 是可重建的投影或缓存。精确搜索、模糊搜索、路径/catalog 索引、视图以及 SQLite 向量表都只是改善查找，不是第二事实库。向量索引保存 `factbase://` 引用、文本、hash、模型/版本元数据和向量。`search` 的 semantic scope 在 `limit` 与 `budget` 内对候选排序；它不会替代 canonical Node，也不会写入检索到的或推导出的事实。
 
-**Reasoner** 根据 canonical graph 以及已声明的 predicate/type 规则产生有界结果。当前操作包括图推理 `infer` 和有深度/预算限制、可选解释的有界 RDFS/OWL 风格蕴含 `reason`。自动边与显式边可区分，也可以重建。蕴含是可解释的读取结果，不是 authored Node，也不会隐式写入。
+关系遍历基于 canonical graph 边产生有界路径。`path` 和 `trace` 属于检索操作；RDF/OWL 导出供外部图工具和推理引擎使用。外部蕴含不是 authored Node，也不会隐式写入。
 
 Factbase 可以导出带显式 loss report 的有界 Turtle 视图。RDF/Turtle 导出、RDFS/OWL 风格规则以及 domain/range 或 provenance 概念的映射属于互操作功能。仓库没有实现完整 OWL-DL 推理、通用 SPARQL 引擎、完整 SHACL 校验或运行时 PROV 行为。
 

@@ -158,16 +158,13 @@ $FB cite 'https://example.org/source' --id proof
 $FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
 $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
-$FB infer rain --impact --budget 100
-$FB reason --budget 100 --json
 $FB unlink edge1
 $FB query --kind observation --where '{"value":"15"}'
 ```
 
-`relate` and `link` create edges; `unlink` tombstones a manual edge. `infer`
-derives bounded inverse/symmetric/transitive links or impact traversal, while
-`reason` computes bounded RDFS/OWL-style entailments. `path` and `trace` are
-bounded graph traversals. Use `cite` for URLs or pinned object references.
+`relate` and `link` create edges; `unlink` tombstones a manual edge. `path` and
+`trace` are bounded relation traversals. Use `cite` for URLs or pinned object
+references; export RDF/OWL for external reasoning tools.
 
 ### 6. Formulas, rendering, and validation
 

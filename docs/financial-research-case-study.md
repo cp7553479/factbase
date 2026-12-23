@@ -124,7 +124,7 @@ $FB path anthropic partner-aws --depth 3 --budget 100
 $FB trace claude-3 --direction out --relation supported-by
 ```
 
-Before calling a result complete, inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed`. Semantic search, when configured, is candidate recall rather than evidence. `connector-query` is bounded and read-only. `reason --json` computes bounded logical entailments; it is not an analyst and does not resolve conflicting sources.
+Before calling a result complete, inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed`. Semantic search, when configured, is candidate recall rather than evidence. `connector-query` is bounded and read-only. OWL reasoning belongs to external tools; Factbase does not resolve conflicting sources.
 
 ## 6. Commercial model: follow the evidence chain
 

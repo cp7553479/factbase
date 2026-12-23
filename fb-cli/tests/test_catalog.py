@@ -1,6 +1,5 @@
 """Round-trip guarantees for file hits, disposable indexing and page windows."""
 
-import sqlite3
 
 import pytest
 from factbase_cli import Factbase
@@ -11,43 +10,6 @@ def kb(tmp_path):
     project = Factbase(tmp_path)
     project.init()
     return project
-
-
-@pytest.mark.parametrize(
-    ("old", "new"), [("fts5(", "missingfts("), ("trigram", "missingtokenizer")]
-)
-def obsolete_test_missing_optional_index(kb, old, new):
-    kb.write("entry", body="降雨量 12", path="report.md")
-    if kb.reindex()["index"] != "fts5":
-        pytest.skip("requires FTS5 for simulation")
-
-    def swap(before, after):
-        # Only the disposable fixture database is modified, with no open reader.
-        with sqlite3.connect(kb.root / ".factbase/facts.sqlite") as db:
-            db.execute("pragma writable_schema=on")
-            db.execute(
-                "update sqlite_master set sql=replace(sql,?,?) where name='catalog_fts'",
-                (before, after),
-            )
-
-    swap(old, new)
-    for term in ("雨", "降雨量"):
-        result = kb.full_text_search(term)
-        assert result["index"] == "scan" and result["total"] == 1
-    kb.snapshot("before")
-    kb.edit("entry", "降雨量", "晴天数", 1)
-    kb.put("Record", "note", {"value": "observation"}, id="note1")
-    assert kb.reindex()["index"] == "scan"
-    swap(new, old)
-    assert kb.full_text_search("降雨量")["total"] == 0
-    assert kb.full_text_search("observation")["index"] == "scan"
-    assert kb.full_text_search("晴天数")["total"] == 1
-    assert kb.reindex()["index"] == "fts5"
-    assert kb.full_text_search("observation")["index"] == "fts5"
-    assert kb.full_text_search("observation")["total"] == 1
-    assert kb.full_text_search("降雨量")["total"] == 0
-    assert kb.full_text_search("降雨量")["total"] == 0
-    assert kb.check()["ok"]
 
 
 def test_builtin_is_a_valid_instance_template(kb):

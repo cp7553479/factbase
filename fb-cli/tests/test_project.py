@@ -59,26 +59,6 @@ def test_revision_lifecycle(p):
                 db.execute(sql)
 
 
-def obsolete_test_sync(p):
-    a = p.root / "α.md"
-    a.write_text("first")
-    (key,) = p.sync()["changed"]
-    assert p.sync()["changed"] == []
-    b = p.root / "β.md"
-    a.rename(b)
-    b.write_text(b.read_text() + " second")
-    assert p.sync()["changed"] == [key] and p.read(key).entity.content.path == "β.md"
-    a.write_bytes(b.read_bytes())
-    c = p.root / "c.md"
-    c.write_text("pending")
-    with pytest.raises(ValueError, match="duplicate"):
-        p.sync()
-    assert c.read_text() == "pending"
-    a.unlink()
-    b.unlink()
-    assert p.sync()["missing"] == ["β.md"]
-    assert p.read(key).entity.content.value == "first second"
-    assert not p.check()["ok"]
 
 
 def test_conflict_and_rollback(p, monkeypatch):
@@ -276,40 +256,8 @@ def test_closed_language(p, expr):
     assert p.query() == []
 
 
-def obsolete_test_provenance(p):
-    src = p.root / "source.txt"
-    src.write_text("Rain: 20 mm")
-    key = p.import_text(str(src)).entity.id
-    data = {
-        "kind": "evidence",
-        "source": key,
-        "quote": "20",
-        "url": src.as_uri(),
-        "offset": 6,
-        "binding": {"value": 20, "unit": "mm"},
-    }
-    with pytest.raises(ValueError):
-        p.write("proof", data=data | {"offset": 1})
-    p.write("proof", data=data)
-    fact = {"kind": "fact", "value": 20, "unit": "mm", "evidence": ["proof"]}
-    p.write("rain", data=fact)
-    with pytest.raises(ValueError):
-        p.write("rain", data=fact | {"unit": "cm"}, expected=1)
-    assert p.eval("@rain.value")["trace"][0]["evidence"] == ["proof"]
 
 
-def obsolete_test_okf(p):
-    pytest.importorskip("ruamel.yaml")
-    root = p.root / "bundle"
-    root.mkdir()
-    (root / "index.md").write_bytes(b'---\r\nokf_version: "0.3"\r\n---\r\n# Welcome')
-    (root / "asset").write_bytes(bytes(range(256)))
-    assert len(p.okf_import(str(root))) == 2
-    out = p.root / "export"
-    assert p.okf_export(str(out), bundle="bundle") == 2
-    for f in root.iterdir():
-        assert f.read_bytes() == (out / f.name).read_bytes()
-    assert p.okf_export(str(p.root / "publish")) == 3
 
 
 def test_failed_commit_and_interrupted_write(p, monkeypatch):
@@ -378,122 +326,5 @@ def test_schema_and_read_only(p):
     assert before == [x.read_bytes() for x in (file, db)]
 
 
-def obsolete_test_native_okf_ontology_and_independent_facts(p):
-    p.write("asset", data={"kind": "type", "required": ["title"]})
-    p.write("station", data={"kind": "type", "extends": ["asset"]})
-    p.write(
-        "observes", data={"kind": "predicate", "domain": "report", "range": "station"}
-    )
-    p.write(
-        "rain",
-        data={
-            "kind": "predicate",
-            "domain": "station",
-            "range": "decimal",
-            "min": "0",
-            "unit": "mm",
-        },
-    )
-    station = p.root / "station.md"
-    station.write_text("---\nid: north\ntype: station\ntitle: North\n---\n# North\n")
-    report = p.root / "report.md"
-    original = (
-        (
-            "---\nid: daily\ntype: report\ntitle: Daily\nsources:\n  - resource: station.md\nrelations:\n  observes: [north]\nx-lab: {instrument: A01} # keep\n---\n# Daily\n[North](station.md)\n`= @sample.value` vs `= @sample#1.value`\n"
-        )
-        .replace("\n", "\r\n")
-        .encode()
-    )
-    report.write_bytes(original)
-    p.sync()
-    assert report.read_bytes() == original
-    assert p.query(kind="station")[0]["id"] == "north"
-    assert p.read("daily", raw=True).provenance["meta"]["x-lab"] == {
-        "instrument": "A01"
-    }
-    assert p.path("daily", "north", direction="out", relation="observes")["path"] == [
-        "daily",
-        "north",
-    ]
-    with pytest.raises(ValueError, match="domain"):
-        p.link("north", "daily", "observes")
-    with pytest.raises(ValueError, match="missing title"):
-        p.write("broken", data={"type": "station"})
-    with pytest.raises(ValueError):
-        p.write("asset", data={"kind": "type", "extends": ["station"]}, expected=1)
-    src = p.root / "log.txt"
-    src.write_text("10 and 20")
-    source = p.import_text(str(src)).entity.id
-    for n, value in enumerate(["10", "20"]):
-        binding = {
-            "s": "north",
-            "p": "rain",
-            "q": {"scope": "field"},
-            "value": value,
-            "unit": "mm",
-            "period": "day",
-        }
-        proof = f"proof{n}"
-        p.write(
-            proof,
-            data={
-                "kind": "evidence",
-                "source": source,
-                "url": src.as_uri(),
-                "offset": n * 7,
-                "quote": value,
-                "binding": binding,
-            },
-        )
-        p.write(
-            "sample", data={"kind": "fact", "evidence": [proof], **binding}, expected=n
-        )
-        if n == 0:
-            p.snapshot("first")
-    with pytest.raises(ValueError, match="unit mismatch"):
-        p.write("wrong", data={**binding, "unit": "kg"})
-    assert (
-        "20 vs 10" in p.read("daily").entity.content.value
-        and "10 vs 10" in p.read("daily", as_of="first").entity.content.value
-    )
-    assert {e["category"] for e in p.read("daily", expand=True).relations} == {
-        "semantic",
-        "reference",
-        "dependency",
-    }
-    assert (
-        p.trace("sample", direction="in", relation="depends")["nodes"][0]["id"]
-        == "daily"
-    )
-    assert p.path("sample", "north", direction="out")["path"] == ["sample", "north"]
-    before = p.log("sample")
-    assert p.reindex()["documents"] == 2 and p.sync()["changed"] == []
-    assert p.log("sample") == before and p.check()["ok"]
-    p.write("daily", body="changed", expected=1)
-    p.restore("daily", 1, expected=2)
-    assert report.read_bytes() == original
-    out = p.root / "published"
-    p.okf_export(str(out))
-    assert (out / "report.md").read_bytes() == original
-    p.okf_import(str(out))
-    again = p.root / "again"
-    p.okf_export(str(again), bundle="published")
-    assert (again / "report.md").read_bytes() == original
 
 
-def obsolete_test_header_without_id_and_broken_yaml(p):
-    f = p.root / "free.md"
-    f.write_text("---\ntype: note\nx-custom: 1 # comment\n---\ncontent")
-    (key,) = p.sync()["changed"]
-    assert (
-        f.read_text().startswith("---\nid:")
-        and "x-custom: 1 # comment" in f.read_text()
-    )
-    assert (
-        p.read(key, raw=True).provenance["meta"]["type"] == "note"
-        and p.sync()["changed"] == []
-    )
-    f.write_text("---\nid: [\n---\ncontent")
-    with pytest.raises(ValueError):
-        p.sync()
-    assert len(p.log(key)) == 1

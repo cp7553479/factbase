@@ -33,7 +33,6 @@ class ResourcesOperations:
         elif isinstance(locator, str):
             locator = json.loads(locator)
         self.local(path)
-        require(not path.endswith(".md"), "use sync for Markdown")
         return register(
             self,
             path,

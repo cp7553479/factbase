@@ -79,32 +79,6 @@ def test_every_single_write_checks_revision(kb, options):
     assert (kb.root / "a.md").read_text().endswith("first")
 
 
-def obsolete_test_resource_edge_and_import_preconditions(kb):
-    file = kb.root / "item.png"
-    file.write_bytes(b"one")
-    kb.resource(file.name, id="image")
-    file.write_bytes(b"two")
-    kb.resource(file.name, id="image", expected=1)
-    file.write_bytes(b"three")
-    for args in ({}, {"expected": 1}):
-        with pytest.raises(ValueError, match="revision conflict"):
-            kb.resource(file.name, **args)
-    assert kb.get("image").entity.rev == 2
-    assert kb.sync()["changed"] == ["image"]
-    assert kb.get("image").entity.rev == 3
-    source = kb.import_text(str(file))
-    key = source.entity.id
-    assert kb.import_text(str(file)) == source
-    kb.link(key, "image", "asset")
-    with pytest.raises(ValueError, match="revision conflict"):
-        kb.unlink(key, "image", "asset")
-    assert kb.unlink(key, "image", "asset", expected=1)["rev"] == 2
-    with pytest.raises(ValueError, match="revision conflict"):
-        kb.link(key, "image", "asset", expected=1)
-    kb.write(key, data={"value": "edited"}, expected=1)
-    with pytest.raises(ValueError, match="conflict"):
-        kb.import_text(str(file))
-    assert kb.get(key).entity.rev == 2
 
 
 APP = """from factbase_cli import Application
@@ -218,27 +192,3 @@ def test_optional_fields_and_calculation_boundary(kb):
         kb.put("空", "记录", {"value": True}, id="")
 
 
-def obsolete_test_text_evidence_with_domain_unit(kb):
-    source = kb.root / "原稿.txt"
-    source.write_text("部门：研发")
-    key = kb.import_text(str(source)).entity.id
-    binding = {"unit": "部门", "value": "研发"}
-    kb.write(
-        "证据",
-        data={
-            "kind": "evidence",
-            "source": key,
-            "url": source.as_uri(),
-            "offset": 3,
-            "quote": "研发",
-            "binding": binding,
-        },
-    )
-    data = binding | {"evidence": ["证据"]}
-    kb.write("记录", data=data)
-    assert kb.read("记录", trace=True).provenance["citations"][0]["quote"] == "研发"
-    with pytest.raises(ValueError, match="evidence mismatch"):
-        kb.write("记录", data=data | {"value": "销售"}, expected=1)
-    with pytest.raises(ValueError, match="decimal"):
-        kb.eval("@记录.value")
-    assert kb.check()["ok"]

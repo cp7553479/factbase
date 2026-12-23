@@ -2,4 +2,4 @@
 # Launch the bundled standalone CLI package from this skill checkout.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../fb-cli" && pwd)
-PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec "${PYTHON:-python3}" -m factbase_cli.cli "$@"
+PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec "${PYTHON:-$ROOT/.venv/bin/python}" -m factbase_cli.cli "$@"

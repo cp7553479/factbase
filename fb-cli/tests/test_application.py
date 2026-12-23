@@ -3,7 +3,6 @@ import sys
 
 import pytest
 from factbase_cli import (
-    CommittedError,
     Entity,
     Factbase,
     KnowledgeResult,
@@ -159,39 +158,6 @@ def test_trust_boundary(project, monkeypatch, capsys):
     assert "sample" not in p.schema()
 
 
-def obsolete_test_components_and_transactions(project, monkeypatch, capsys):
-    p = project
-    activate(p)
-    assert p.schema()["sample"]["mode"] == "write"
-    assert json.loads(cli(p, monkeypatch, capsys, "sample", "a", "11", "--json")) == {
-        "value": 11
-    }
-    assert p.call("sample", key="a", text="12", expected=1) == {"value": 12}
-    for text in ("-1", "101"):
-        with pytest.raises(ValueError):
-            p.call("sample", key="a", text=text, expected=2)
-    assert p.get("a").entity.rev == 2
-    with pytest.raises(ValueError, match="read-only"):
-        p.call("illegal")
-    with pytest.raises(ValueError, match="aborted"):
-        p.call("abort")
-    assert not (p.root / "draft.md").exists() and not p.query(where={"id": "draft"})
-    with pytest.raises(CommittedError, match="offline") as error:
-        p.call("notify")
-    assert (
-        error.value.result == {"value": 5} and p.get("done").entity.content.value == 5
-    )
-    assert p.eval("total(scale(@a.value), @done.value)")["value"] == "29"
-    (p.root / "sample.xyz").write_text("raw")
-    (key,) = p.sync()["changed"]
-    assert p.read(key).context["extracted"] == "RAW"
-    assert (
-        cli(
-            p, monkeypatch, capsys, "read", "a", "--view", "card", "--format", "label"
-        ).strip()
-        == "reading=12"
-    )
-    assert Factbase(p.root, safe=True).read("a", raw=True).entity.content.value == 12
 
 
 def test_operation_spec_is_schema_and_dispatch_contract(project):

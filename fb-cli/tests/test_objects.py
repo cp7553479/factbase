@@ -1,7 +1,6 @@
 import json
 import sys
 from dataclasses import replace
-from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -143,71 +142,6 @@ def notify(name,result):
     assert kb.check()["ok"]
 
 
-def obsolete_test_ecology(tmp_path, monkeypatch):
-    kb = instance(
-        tmp_path,
-        monkeypatch,
-        """
-app.relation('inside',acyclic=True,transitive=True)
-app.relation('near',symmetric=True)
-@app.codec('point')
-class Point:
-    encode=staticmethod(list)
-    decode=staticmethod(tuple)
-    @staticmethod
-    def validate(raw):
-        if len(raw)!=2: raise ValueError('coordinates')
-    render=staticmethod(str)
-    compute=staticmethod(sum)
-    @staticmethod
-    def dependencies(raw): return [ObjectRef('a')]
-""",
-    )
-    for key in "abc":
-        kb.save(Entity(key, "area", key, id=key))
-    kb.save(Relation("ab", "inside", "a", "b"))
-    kb.save(Relation("bc", "inside", "b", "c"))
-    with pytest.raises(ValueError, match="cycle"):
-        kb.save(Relation("ca", "inside", "c", "a"))
-    assert kb.path("a", "c", relation="inside")["path"] == ["a", "b", "c"]
-    kb.save(Relation("adj", "near", "c", "a"))
-    assert kb.trace("a", relation="near")["edges"][0]["id"] == "adj"
-    with pytest.raises(ValueError, match="coordinates"):
-        kb.save(Entity("bad", "site", kb.encode("point", (1,))))
-    point = kb.save(
-        Entity("site", "siteType", kb.encode("point", (2, 3)), id="site")
-    ).entity
-    assert kb.vocabulary()["codecs"] == ["point"]
-    assert kb.decode(point.content) == (2, 3)
-    assert kb.read("site").context["value"] == 5
-    assert kb.read("site", view="overview").rows[0]["value"] == "(2, 3)"
-    assert kb.trace("site", relation="depends")["nodes"][0]["id"] == "a"
-    safe = Factbase(kb.root, safe=True)
-    assert safe.get("site").entity.value == [2, 3]
-    safe.save(Entity("plain", "fact", False))
-    for val in [date(2025, 1, 1), {"x", "y"}, Decimal("1234567890123456789.01"), False]:
-        assert kb.save(Entity("sample", "sampleType", val)).entity.value == val
-    kb.write("doc", path="doc.md", body="[a](fb:a)")
-    kb.write("a", data={"relations": {"link": "doc"}}, expected=1)
-    first = kb.read("doc", direction="out", relation="link").relations[0]
-    assert kb.get(first["id"]).entity.target == ObjectRef("a")
-    assert kb.reindex() == kb.reindex()
-    assert kb.reindex()["digest"] == Factbase(kb.root).reindex()["digest"]
-    kb.write("doc", body="new [a](fb:a)", expected=1)
-    assert (
-        kb.read("doc", direction="out", relation="link").relations[0]["id"]
-        == first["id"]
-    )
-    kb.write("doc", body="gone", expected=2)
-    with pytest.raises(ValueError):
-        kb.get(first["id"])
-    assert kb.get(first["id"], rev=1).entity.rev == 1
-    assert [r["rev"] for r in kb.log(first["id"])] == [1, 2]
-    kb.save(Entity("x", "number", 1, id="x"))
-    kb.save(Entity("y", "number", Content(expression="@x.value"), id="y"))
-    with pytest.raises(ValueError, match="cycle"):
-        kb.put("x", "number", {"expression": "@y.value"}, id="x", expected=1)
-    assert kb.get("x").entity.value == 1
 
 
 def test_relation_content_and_pins(tmp_path):

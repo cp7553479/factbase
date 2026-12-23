@@ -1,4 +1,3 @@
-import sqlite3
 
 import pytest
 from factbase_cli import Factbase
@@ -11,48 +10,6 @@ def kb(tmp_path):
     return kb
 
 
-def obsolete_test_file_loop(kb):
-    kb.write("a", path="a.md", body="开头\n降雨量 15\n结尾")
-    kb.write("b", path="notes/b.md", body="降雨量 16\n降雨量 17")
-    assert kb.glob("**/*.md")["total"] == 2
-    assert kb.glob("*.md")["total"] == 1
-    assert kb.ls("files")["total"] == 2
-    assert kb.tree("files", depth=2)["total"] == 3
-    assert kb.tree(depth=0)["items"] == []
-    assert kb.full_text_search("降雨")["total"] == 2
-    assert kb.search("降雨量")["index"] == "structured"
-    with pytest.raises(ValueError):
-        kb.edit("b", "降雨量", "雨", 1)
-    with pytest.raises(ValueError):
-        kb.edit("a", "不存在", "雨", 1)
-    kb.snapshot("initial")
-    assert kb.edit("files/a.md", "15", "99", 1).entity.rev == 2
-    with pytest.raises(ValueError):
-        kb.write("@a#1", body="oops", expected=2)
-    assert kb.read("a.md", line=2, count=1)["items"] == ["降雨量 99"]
-    assert kb.search("量 15")["total"] == 0
-    assert kb.full_text_search("量 15")["total"] == 0
-    kb.delete("a", expected=2)
-    assert kb.search("量 99")["total"] == 0
-    assert kb.read("@a#1", line=2, count=1)["items"] == ["降雨量 15"]
-    assert kb.reindex() == kb.reindex()
-    with sqlite3.connect(kb.root / ".factbase/facts.sqlite") as db:
-        if db.execute(
-            "select 1 from sqlite_master where name='catalog_fts'"
-        ).fetchone():
-            assert not db.execute(
-                "select key from catalog_fts where key='a'"
-            ).fetchall()
-            db.execute("drop table catalog_fts")
-    assert kb.full_text_search("量 16")["index"] == "scan"
-    kb.reindex()
-    path = kb.root / "notes/b.md"
-    path.write_text(path.read_text().replace("量 16", "量 98"))
-    kb.sync()
-    assert (
-        kb.full_text_search("量 16")["total"] == 0
-        and kb.full_text_search("量 98")["total"] == 1
-    )
 
 
 def test_topics_and_structured_search(kb):
@@ -92,43 +49,6 @@ def test_topics_and_structured_search(kb):
     assert kb.read("views/table/forecast").name == "table"
 
 
-def obsolete_test_citations(kb):
-    file = kb.root / "report.txt"
-    file.write_text("hearing")
-    assert (
-        kb.import_text(str(file), capture=True).entity.id
-        != kb.import_text(str(file), capture=True).entity.id
-    )
-    kb.put("Court", "tribunal", {}, id="court")
-    kb.put("Case", "case", {}, id="case1")
-    kb.relate(
-        "decision", "decided", "court", "case1", content={"value": "order granted"}
-    )
-    loc = {"quote": "granted", "offset": 6, "line": 1}
-    one = kb.cite("@decision#1", locator=loc, metadata={"collector": "Lee"}).entity
-    two = kb.cite("@decision#1", locator=loc).entity
-    assert one.id != two.id
-    with pytest.raises(ValueError):
-        kb.cite("@decision#1", locator={**loc, "line": 2})
-    with pytest.raises(ValueError):
-        kb.cite("file:///secret")
-    web = kb.cite("https://example.org/opinion", locator={"page": 2}).entity
-    kb.put(
-        "Summary", "note", {"value": "granted"}, id="note1", evidence=[one.id, web.id]
-    )
-    kb.relate(
-        "decision",
-        "decided",
-        "court",
-        "case1",
-        content={"value": "amended"},
-        expected=1,
-    )
-    citations = kb.read("note1", trace=True).provenance["citations"]
-    assert citations[0]["verified"] and citations[0]["source_rev"] == 1
-    assert not citations[1]["verified"]
-    assert kb.read("entities/note1/@" + one.id).entity.id == one.id
-    assert kb.check()["ok"]
 
 
 def test_relation_name_and_version(kb):

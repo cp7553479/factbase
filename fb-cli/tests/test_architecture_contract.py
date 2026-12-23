@@ -7,11 +7,9 @@ from factbase_cli.factbase import Factbase
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {
     "full-text-search",
-    "capture",
     "put",
     "observe",
     "derive-observation",
-    "resource",
     "fetch",
     "describe",
     "vocabulary",
@@ -27,7 +25,6 @@ EXPECTED_COMMANDS = {
     "diff",
     "snapshot",
     "reindex",
-    "sync",
     "relate",
     "link",
     "unlink",
@@ -50,7 +47,6 @@ EXPECTED_COMMANDS = {
     "eval",
     "render",
     "check",
-    "import-text",
     "pdf",
     "okf-import",
     "okf-catalog",

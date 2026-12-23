@@ -4,13 +4,11 @@ This document describes the 63 operations exposed by the current `schema --json`
 
 ## Curated operation map
 
-- **Knowledge writing and revision:** `put`, `write`, `update`, `edit`, `delete`, `restore`, `apply`, `observe`, `derive-observation`, `capture`, `import-text`, `sync`
 - **Reading and audit:** `read`, `resolve`, `describe`, `log`, `diff`, `snapshot`, `check`, `validate`, `render`, `present`
 - **Unified search and structured query:** `search`, `query`, `discover`, `view-schema`, `view-query`
 - **Relations and evidence:** `link`, `unlink`, `relate`, `cite`, `path`, `trace`
 - **Formula evaluation:** `eval`
 - **Ontology definitions (schema):** `vocabulary`, `type-*`, `property-*`, `relation-*`
-- **Resources and export:** `resource`, `fetch`, `ls`, `tree`, `glob`, `pdf`, `reindex`, `rdf-export`, `okf-*`
 - **Connectors:** `connector-describe`, `connector-query`
 
 `search` is candidate discovery across supported sources (including optional semantic recall); `query` is exact field filtering over live nodes. Use `read`/`fetch` for progressive disclosure. `type-*`, `property-*`, and `relation-*` define and inspect the lightweight ontology schema; they do not change the existing ontology/evidence boundary.
@@ -99,12 +97,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **关键参数。** 必填入口为 `id`。其他常用参数：`kind`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
-### `resource`
-**职责。** Register an existing project file or identify a moved resource.
-**何时使用。** 使用 `resource` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `path`。其他常用参数：`derived_from`, `expected`, `id`, `locator`, `media_type`, `representation_kind`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
 ### `render`
 **职责。** Compute Markdown without modifying source.
 **何时使用。** 使用 `render` 处理该 operation 所描述的单一任务。
@@ -189,18 +181,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 **职责。** Create a traceable derived result using the existing closed FEL engine.
 **何时使用。** 使用 `derive-observation` 处理该 operation 所描述的单一任务；完成后再用 `read` 或 `log` 验证结果。
 **关键参数。** 必填入口为 `expression, name`。其他常用参数：`currency`, `expected`, `id`, `period`, `unit`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `capture`
-**职责。** Materialize one live Python provider result as a revisioned entity.
-**何时使用。** 使用 `capture` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `id`。其他常用参数：`expected`, `max_bytes`, `max_rows`, `name`, `params`, `rev`, `timeout`。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `import-text`
-**职责。** Ingest UTF-8; capture or metadata creates a separate collection event.
-**何时使用。** 使用 `import-text` 处理该 operation 所描述的单一任务。
-**关键参数。** 必填入口为 `file`。其他常用参数：`capture`, `metadata`, `source`。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `link`
@@ -291,12 +271,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 
 ## 文件与连接器
 
-### `sync`
-**职责。** Sync Markdown, images, PDF and registered files; report missing paths.
-**何时使用。** 使用 `sync` 处理该 operation 所描述的单一任务。
-**关键参数。** `directory`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
 ### `ls`
 **职责。** List a virtual directory, default one level.
 **何时使用。** 使用 `ls` 处理该 operation 所描述的单一任务。
@@ -318,7 +292,6 @@ This document describes the 63 operations exposed by the current `schema --json`
 ### `connector-describe`
 **职责。** Describe the bounded schema of the built-in SQLite source.
 **何时使用。** 使用 `connector-describe` 处理该 operation 所描述的单一任务。
-**关键参数。** `resource`；结合通用边界和快照语义使用。
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`log`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ### `connector-query`

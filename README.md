@@ -93,7 +93,7 @@ $FB --help
 `schema --json` is the machine-readable contract. Use it, together with
 `$FB <operation> --help`, rather than copying an old flag list into scripts.
 Use canonical `log` for revision history and `restore` for deleted or historical
-revisions; compatibility aliases remain available where documented by schema.
+revisions; the schema is the canonical operation contract.
 The operations below are grouped by job; every operation in the CLI is named
 in one of these groups.
 

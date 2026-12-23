@@ -1,6 +1,6 @@
 # API reference
 
-This document describes the 65 operations exposed by the current `schema --json`. It is a user-facing guide to choosing an operation; the schema and each command’s `--help` remain authoritative for the complete machine-readable parameter contract. The runtime keeps all operations for compatibility; this thematic index is the curated entry point, not a replacement facade.
+This document describes the 63 operations exposed by the current `schema --json`. It is a user-facing guide to choosing an operation; the schema and each command’s `--help` remain authoritative for the complete machine-readable parameter contract.
 
 ## Curated operation map
 
@@ -13,7 +13,7 @@ This document describes the 65 operations exposed by the current `schema --json`
 - **Resources and export:** `resource`, `fetch`, `ls`, `tree`, `glob`, `pdf`, `reindex`, `rdf-export`, `okf-*`
 - **Connectors:** `connector-describe`, `connector-query`
 
-`search` is candidate discovery across supported sources (including optional semantic recall); `query` is exact field filtering over live nodes. Use `read`/`fetch` for progressive disclosure. `type-*`, `property-*`, and `relation-*` define and inspect the lightweight ontology schema; they do not change the existing ontology/evidence boundary. The machine-readable `mode` field remains in schema for compatibility and is not a user-facing selection axis.
+`search` is candidate discovery across supported sources (including optional semantic recall); `query` is exact field filtering over live nodes. Use `read`/`fetch` for progressive disclosure. `type-*`, `property-*`, and `relation-*` define and inspect the lightweight ontology schema; they do not change the existing ontology/evidence boundary.
 
 ## Before you call an operation
 

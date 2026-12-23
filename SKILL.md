@@ -40,7 +40,7 @@ Apply this workflow:
 4. **Atomize facts.** Split compound prose into the smallest independently supportable assertions. Separate observation, measurement, definition, event, relationship, and derived value. Give each fact its own evidence locator and provenance rather than one citation covering an unbounded paragraph.
 5. **Resolve entity identity.** Reuse stable canonical IDs; distinguish aliases from identities, and do not merge entities on name similarity alone. Do not write an entity or relation until its identity is supported.
 6. **Pin time and version.** Capture valid time, publication/effective time, observation period, source version, and Factbase revision where relevant. Treat later corrections as new revisions; do not overwrite historical context.
-7. **Separate assertion levels.** Store direct facts/relations as authored assertions. Store an inference only with explicit premises, method, optional `confidence`, or limitations where applicable, and links to every supporting fact and evidence record. `confidence` is a simple optional attribute available on both Nodes and Relations; do not introduce an `epistemic_status`/`evidence_strength` taxonomy unless a later contract explicitly requires it. Do not store candidates, retrieval hits, tentative leads, or unverified hypotheses.
+7. **Separate assertion levels.** Store direct facts/relations as authored assertions. External derived results remain outside the core fact layer. `confidence` is a simple optional attribute available on both Nodes and Relations; do not introduce an `epistemic_status`/`evidence_strength` taxonomy unless a later contract explicitly requires it. Do not store candidates, retrieval hits, tentative leads, or unverified hypotheses.
 8. **Keep conflicts visible.** Preserve materially conflicting source-backed assertions with their provenance, scope, and dates. Do not silently choose a winner or encode an arbitration as fact; a reconciliation is a separate conclusion only when its premises and rule are explicit.
 9. **Expand incrementally.** Add only the next ontology term, source, relation, or fact needed by the goal. After each batch, read back revisions, evidence links, identities, and diagnostics; never bulk-import unreviewed prose into the core.
 10. **Enforce a quality gate.** Before writing, reject any record that lacks a supported claim, clear subject/object identity, applicable time/version, or per-fact provenance. Reject placeholders, empty-value markers, unsupported absence claims, and conclusions without inspectable premises. After writing, run `check` and read back the exact revision and evidence chain.
@@ -53,12 +53,12 @@ The methodology draws on external ideas, not additional Factbase semantics: NeOn
 ## Agent use by responsibility
 
 1. A human gives the Agent a research goal, project directory, source material or source locations, and the desired fact, relation, or conclusion to inspect or record. The human or consuming project decides research scope, source trust, and report audience.
-2. The Agent first discovers the installed operation surface with `schema --json` and the relevant command's `--help`. It registers or syncs bounded source representations, writes or updates entities through the application operations, adds relations and evidence, reads back revisions, and reports bounded diagnostics. It keeps retrieved candidates, connector rows, formula results, and logical entailments labeled by their status.
-3. Factbase can persist and version local entities, relations, Markdown representations, citations, formulas, snapshots, and bounded projections. It can search, inspect history, trace dependencies, run bounded graph reasoning, and export bounded RDF. The Agent or external tools remain responsible for deciding source truth, conducting research, accessing the network, judging evidence, drafting reports, and orchestrating multi-step projects. Connectors do not fetch or persist results, URLs are registered without fetching, and semantic search provides candidate recall only.
+2. The Agent first discovers the installed operation surface with `schema --json` and the relevant command's `--help`. It registers or syncs bounded source representations, writes or updates entities through the application operations, adds relations and evidence, reads back revisions, and reports bounded diagnostics. It keeps retrieved candidates, connector rows, and formula results labeled by their status.
+3. Factbase can persist and version local entities, relations, Markdown representations, citations, formulas, snapshots, and bounded projections. It can search, inspect history, trace dependencies, traverse relations, and export bounded RDF. The Agent or external tools remain responsible for deciding source truth, conducting research, accessing the network, judging evidence, drafting reports, and orchestrating multi-step projects. Connectors do not fetch or persist results, URLs are registered without fetching, and semantic search provides candidate recall only.
 
 ## Read progressively
 
-Start with candidate discovery, then inspect selected revisions and source evidence. Check pagination, truncation, missing files and indexing gaps before claiming completeness. Semantic recall requires an embedding provider. Keep logical entailments distinct from authored relations; use external tools for full RDF processing.
+Start with candidate discovery, then inspect selected revisions and source evidence. Check pagination, truncation, missing files and indexing gaps before claiming completeness. Semantic recall requires an embedding provider. Use external tools for RDF/OWL processing.
 
 ## Implementation references
 
@@ -67,7 +67,7 @@ Read only the reference that matches the implementation task; these are infrastr
 - Modeling Nodes, Relations, ObjectRefs, Properties, Types, Revisions, or `confidence`: [knowledge-modeling](references/knowledge-modeling.md).
 - Search, query, `SearchHit`, catalog/index projections, semantic/vector recall, or dynamic Provider refresh: [retrieval-projections](references/retrieval-projections.md).
 - Store, revisions, source/evidence/locators, hashes, history/diff/check, deletion, recovery, or the unique truth boundary: [provenance-and-integrity](references/provenance-and-integrity.md).
-- Provider, Connector, OKF, RDF, Reasoner, safe mode, trust, or adapter boundaries: [extensions-and-adapters](references/extensions-and-adapters.md).
+- Provider, Connector, OKF, RDF, safe mode, trust, or adapter boundaries: [extensions-and-adapters](references/extensions-and-adapters.md).
 
 Keep the workflow above as the task procedure; do not paste these references into task reports or duplicate their full text in `SKILL.md`.
 

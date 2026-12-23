@@ -413,7 +413,7 @@ This document describes the 63 operations exposed by the current `schema --json`
 
 ## Related documentation
 
-- [Architecture](../docs/architecture.md) — storage, revisions, providers, connectors, indexes, and reasoners.
+- [Architecture](../docs/architecture.md) — storage, revisions, providers, connectors, indexes, and retrieval.
 - [Semantic contract](../docs/semantic-contract.md) — identity, progressive disclosure, and adapter boundaries.
 - [SDK reference](sdk.md) — Python application and domain contracts.
 - [README](../README.md) — installation and CLI quick start.

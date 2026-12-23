@@ -22,4 +22,4 @@ Node `content_hash` covers normalized knowledge content. A registered file's SHA
 
 ## Single truth boundary
 
-Derived observations, provider captures, vector hits, connector rows, RDF exports, and reasoner entailments must retain their derived/projection status. They may reference canonical objects and revisions but cannot silently assert or replace them. Preserve conflicts as separately sourced assertions; conflict arbitration is outside the core.
+Derived observations, provider captures, vector hits, connector rows, and RDF exports must retain their derived/projection status. They may reference canonical objects and revisions but cannot silently assert or replace them. Preserve conflicts as separately sourced assertions; conflict arbitration is outside the core.

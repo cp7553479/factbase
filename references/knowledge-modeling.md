@@ -19,7 +19,7 @@ A Property may be inline in node content or represented as an independent Node w
 
 `confidence` is an optional simple attribute on Nodes and Relations. It is not an evidence-strength taxonomy, automatic truth score, or arbitration mechanism. Exact quantities use decimal semantics; Factbase does not silently convert units or currencies.
 
-Keep authored facts, derived observations, provider results, search hits, and reasoner entailments distinguishable. Retrieval and inference do not create authored Nodes or Relations implicitly. Extend existing primitives and operation shapes rather than introducing domain-specific storage subsystems.
+Keep authored facts, derived observations, provider results, and search hits distinguishable. Retrieval does not create authored Nodes or Relations implicitly. Extend existing primitives and operation shapes rather than introducing domain-specific storage subsystems.
 
 ## Ownership
 

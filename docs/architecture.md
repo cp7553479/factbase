@@ -37,8 +37,9 @@ factbase_cli/
 ├── operations/     grouped application commands and shared write helpers
 ├── persistence/    database index structures
 ├── projections/    search, navigation, views, semantic recall, text windows
-├── reasoning/      FEL, graph traversal, ontology, rules, entailment
-├── integrations/   OKF, providers, plugins, documents, templates, RDF
+├── formulas/       FEL decimal expressions
+├── retrieval/      relation traversal, ontology lookup, search projections
+├── integrations/   OKF, providers, documents, templates, RDF
 ├── factbase.py     stable Factbase facade and SDK entry point
 ├── application.py  component registry and trusted application loader
 ├── entity.py       domain values
@@ -103,9 +104,9 @@ An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, p
 
 `search` retrieves knowledge entities through structured fields and bounded graph-aware matching. `full_text_search` independently retrieves Markdown, PDF, and code text as `document_chunk` hits. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. Entity search scope selects `all`, `entity`, `python`, or `semantic` without requiring a source choice for normal searches.
 
-Lightweight ontology definitions use the same Store and revision path. `type-define`, `property-define`, and `relation-define` persist definition Nodes with kinds `TypeDefinition`, `PropertyDefinition`, and `RelationDefinition`. Matching `*-list` and `*-describe` operations expose them, while `validate` returns bounded `valid` and structured `errors`. Existing entity content remains compatible and inline. Explicit Property objects are represented by ordinary Nodes and can be linked with existing Relations and ObjectRefs when independent lifecycle, provenance, or history is needed.
+Lightweight ontology definitions use the same Store and revision path. `type-define`, `property-define`, and `relation-define` persist definition Nodes with kinds `TypeDefinition`, `PropertyDefinition`, and `RelationDefinition`. Matching `*-list` and `*-describe` operations expose them, while `validate` returns bounded `valid` and structured `errors`. Entity content remains inline in the canonical Node representation. Explicit Property objects are represented by ordinary Nodes and can be linked with existing Relations and ObjectRefs when independent lifecycle, provenance, or history is needed.
 
-Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations; RDF/OWL export is available for external graph and reasoning tools. External entailments are not authored Nodes or implicit writes.
+Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations; RDF/OWL export is available for external graph and reasoning tools. External derived results are not authored Nodes or implicit writes.
 
 Factbase can export a bounded Turtle view with an explicit loss report. RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provenance concepts are interoperability features. The repository does not implement complete OWL-DL reasoning, a general SPARQL engine, full SHACL validation, or runtime PROV behavior.
 

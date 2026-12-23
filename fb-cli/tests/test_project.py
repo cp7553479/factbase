@@ -277,7 +277,7 @@ def test_closed_language(p, expr):
     assert p.query() == []
 
 
-def test_provenance_and_plugins(p):
+def test_provenance(p):
     src = p.root / "source.txt"
     src.write_text("Rain: 20 mm")
     key = p.import_text(str(src)).entity.id
@@ -297,13 +297,6 @@ def test_provenance_and_plugins(p):
     with pytest.raises(ValueError):
         p.write("rain", data=fact | {"unit": "cm"}, expected=1)
     assert p.eval("@rain.value")["trace"][0]["evidence"] == ["proof"]
-    config = p.root / ".factbase/plugins.toml"
-    rule = '[validation]\nkind="reading"\nrequired=["unit"]'
-    config.write_text(rule)
-    p.write("x", data={"kind": "reading"})
-    config.write_text('enabled=["validation"]\n' + rule)
-    with pytest.raises(ValueError):
-        p.write("y", data={"kind": "reading"})
 
 
 def test_okf(p):

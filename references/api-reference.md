@@ -11,7 +11,7 @@ This document describes the 65 operations exposed by the current `schema --json`
 - **Formula and reasoning:** `eval`, `reason`
 - **Ontology definitions (schema):** `vocabulary`, `type-*`, `property-*`, `relation-*`
 - **Resources and export:** `resource`, `fetch`, `ls`, `tree`, `glob`, `pdf`, `reindex`, `rdf-export`, `okf-*`
-- **Plugins and connectors:** `plugin-*`, `connector-describe`, `connector-query`
+- **Connectors:** `connector-describe`, `connector-query`
 
 `search` is candidate discovery across supported sources (including optional semantic recall); `query` is exact field filtering over live nodes. Use `read`/`fetch` for progressive disclosure. `type-*`, `property-*`, and `relation-*` define and inspect the lightweight ontology schema; they do not change the existing ontology/evidence boundary. The machine-readable `mode` field remains in schema for compatibility and is not a user-facing selection axis.
 
@@ -364,24 +364,6 @@ This document describes the 65 operations exposed by the current `schema --json`
 **返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ## 插件
-
-### `plugin-list`
-**职责。** List declarative plugins installed in this repository.
-**何时使用。** 使用 `plugin-list` 处理该 operation 所描述的单一任务。
-**关键参数。** 无。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `plugin-register`
-**职责。** Register a local plugin manifest; registration never launches services.
-**何时使用。** 使用 `plugin-register` 处理该 operation 所描述的单一任务。
-**关键参数。** `manifest`, `path`；结合通用边界和快照语义使用。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
-
-### `plugin-remove`
-**职责。** Remove a plugin declaration; no service process is stopped.
-**何时使用。** 使用 `plugin-remove` 处理该 operation 所描述的单一任务。
-**关键参数。** 参见上面的通用语义；此 operation 无额外可选参数。
-**返回与关系。** 返回该 operation 的摘要、列表、诊断或写入结果；读操作不改变事实层，写操作按上文规则产生副作用。与相邻操作的选择：先用本 operation 完成当前职责，再用 `read`、`describe`、`history`、`check` 或对应的列表/导出 operation 做验证或后续投影。
 
 ## 导出与视图
 

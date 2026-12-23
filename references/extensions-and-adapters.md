@@ -10,7 +10,7 @@ A **Connector** exposes a bounded, read-only projection of an external or auxili
 
 ## Plugin and adapters
 
-A **Plugin Manifest** is a validated declarative service declaration stored in `.factbase/plugins.json`. Current kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. Registration does not install packages, authenticate, launch, or health-check a service. Plugin declarations are not proof that hosting exists.
+Trusted Python extensions load from `.factbase/app.py` with current process permissions. Review and fingerprint extensions before trusting them; `--safe` skips them. Service hosting and plugin lifecycle declarations remain outside Factbase.
 
 CLI, SDK, and any future HTTP/MCP host are adapters. They translate inputs and outputs but must reuse the registered `OperationSpec`, dispatch, transaction, validation, concurrency, budgets, progressive disclosure, and read-back semantics. Hosting concerns such as transport, authentication, lifecycle, permissions, and deployment remain outside the core.
 

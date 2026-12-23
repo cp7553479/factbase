@@ -10,9 +10,9 @@ Factbase 是本地优先、无 UI 依赖的知识层。每个知识实体都是 
 
 标准边界是有限的：实体和关系可映射 RDF/Turtle，类型和谓词可映射 RDFS/OWL；Factbase 提供带可解释蕴含结果的有界 RDFLib/OWL-RL 与 RDFS 推理。domain/range 与来源可映射 SHACL/PROV 概念，但完整 SHACL 验证和 PROV runtime 不在 core 范围内。`search`、`find`、`query` 是受限查找；完整 OWL-DL 推理、SPARQL 执行、HTTP/MCP 托管服务和 Postgres 后端也不在 core 范围内。
 
-### Plugin Manifest / Plugin Registry（插件清单 / 插件注册表）
+### Extensions（扩展）
 
-Factbase 支持声明式、仓库本地的插件声明。注册表位于 `.factbase/plugins.json`，只包含 manifest，不包含知识数据。`plugin-list` 列出声明；`plugin-register --path MANIFEST` 从 JSON 文件注册，`plugin-register --manifest JSON` 注册内联 JSON；`plugin-remove ID` 删除声明。Manifest 必须包含 `id`、`kind` 和 `transport`。支持的 kind 是 `mcp`、`http`、`reasoner`、`visualization`，支持的 transport 是 `stdio`、`http`。这些操作只校验和持久化声明，不安装包、不启动进程、不认证，也不做服务健康检查。Factbase 不实现 HTTP/MCP 托管。
+Factbase 支持通过 `.factbase/app.py` 加载受信任的本地 Python 扩展。扩展使用当前进程权限运行，`--safe` 会跳过扩展。服务托管和插件生命周期声明属于核心之外的职责。
 
 ## 核心术语
 

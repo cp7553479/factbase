@@ -50,7 +50,7 @@ factbase_cli/
 
 `Factbase` 是运行时门面。`OperationSpec` 是可序列化的应用边界：操作名、描述、模式、参数和处理器元数据只注册一次，然后由 dispatch、schema 和适配器共同消费。`Transaction` 在一个连接和快照上提供公开操作边界。写操作在一个 Store 事务中执行，随后读回已提交修订，再返回实体结果。提交后的回调失败以 `CommittedError` 报告；它不会把已经提交的写入伪装成未提交。
 
-适配器只转换输入和输出。当前适配器是 CLI 和 Python SDK。仓库支持 `http`、`mcp`、`reasoner`、`visualization` 的插件清单声明，但注册只校验并保存 JSON 声明，不安装包、不启动服务、不做认证，也不实现 HTTP/MCP 托管。
+适配器只转换输入和输出。当前适配器是 CLI 和 Python SDK。`.factbase/app.py` 提供受信任的本地 Python 扩展，使用当前进程权限运行；HTTP/MCP 托管属于仓库外部职责。
 
 ## 3. Store 与 Revision
 
@@ -118,6 +118,6 @@ Factbase 可以导出带显式 loss report 的有界 Turtle 视图。RDF/Turtle 
 
 ## 8. 明确不在范围内
 
-本仓库不是托管 HTTP/MCP 服务、联邦数据库、权限系统或完整语义网引擎。HTTP/MCP 插件清单只是声明。完整 OWL-DL、SHACL、SPARQL、PROV 运行时语义、自动单位换算、网络 URL 抓取和自动冲突裁决都不在已实现核心中。
+本仓库不是托管 HTTP/MCP 服务、联邦数据库、权限系统或完整语义网引擎。完整 OWL-DL、SHACL、SPARQL、PROV 运行时语义、自动单位换算、网络 URL 抓取和自动冲突裁决都不在已实现核心中。
 
 新增能力应继续复用 Node、Relation、ObjectRef、Store/Revision、OperationSpec 和现有适配器边界，而不是引入新的身份、持久化或事实层。

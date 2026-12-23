@@ -84,10 +84,7 @@ OPERATION_THEMES = {
         "okf-import",
         "okf-export",
     },
-    "plugins_connectors": {
-        "plugin-list",
-        "plugin-register",
-        "plugin-remove",
+    "connectors": {
         "connector-describe",
         "connector-query",
     },

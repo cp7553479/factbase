@@ -4,7 +4,6 @@ import hashlib
 import json
 import mimetypes
 import re
-import tomllib
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,7 +12,7 @@ from ..integrations import okf
 from ..provenance import locate
 from ..reasoning.graph import active
 from ..records import require, verify_binding
-from ..store import ID, content
+from ..store import ID
 
 
 def attach(data, evidence):
@@ -79,18 +78,6 @@ def validate(store, data, *, bind=False):
             source = store.get(data["source"], data.get("source_rev"))
             data["source_rev"] = source["rev"]
         locate(store, data)
-    config = store.folder / "plugins.toml"
-    if config.exists():
-        plugins = tomllib.loads(content(config))
-        for name in plugins.get("enabled", []):
-            rule = plugins[name]
-            if rule["kind"] == data.get("kind"):
-                require(
-                    "entry_point" not in rule,
-                    "register Python validators in trusted app.py",
-                )
-                for field in rule.get("required", []):
-                    require(field in data, f"{name}: missing {field}")
 
 
 def save(

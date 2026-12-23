@@ -50,7 +50,7 @@ implementations live in the grouped packages and are composed by `Factbase`.
 
 `Factbase` is the runtime facade. `OperationSpec` is the serializable application boundary: operation name, description, mode, parameters, and handler metadata are registered once and consumed by dispatch, the schema, and adapters. `Transaction` provides the public operation boundary on one connection and snapshot. A write runs in one Store transaction, then the application reads back the committed revision before returning the entity result. Post-commit callback failures are reported as `CommittedError`; they do not turn a committed write into an uncommitted one.
 
-Adapters translate input and output. The current adapters are the CLI and Python SDK. The repository contains plugin-manifest declarations for `http`, `mcp`, `reasoner`, and `visualization`, but registration only validates and stores JSON declarations. It does not install packages, start services, authenticate, or implement HTTP/MCP hosting.
+Adapters translate input and output. The current adapters are the CLI and Python SDK. Trusted Python extensions in `.factbase/app.py` remain a local runtime mechanism; hosted HTTP/MCP services are outside this repository.
 
 ## 3. Store and Revision
 
@@ -123,7 +123,7 @@ Discovery and search return compact projections by default. Deep fields, bodies,
 
 ## 8. Explicit non-goals
 
-This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a full semantic-web engine. HTTP/MCP plugin manifests are declarations only. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
+This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a full semantic-web engine. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
 
 The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
 ## Search source boundaries

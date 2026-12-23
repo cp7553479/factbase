@@ -7,7 +7,6 @@ Factbase is a local-first knowledge layer. Keep this file limited to implementat
 - `Factbase` is the runtime infrastructure facade; `Operation` is the serializable application command/result boundary. A business `Project` is the consuming repository context, not a Factbase domain object.
 - `Node` is the persisted knowledge unit; `Relation` is a typed edge between nodes; `ObjectRef`/`Locator` identify a node or bounded source position. `evidence` and `source` are distinct representations/claims, not synonyms for `Relation`.
 - `Store` owns persistence; a revision is an immutable historical record of a Node or Relation. `Provider` supplies live or captured representations, `Connector` exposes bounded read-only projections, `Index` is a rebuildable search/cache projection, and `Reasoner` derives bounded explainable entailments.
-- `Plugin Manifest` is a validated declarative service declaration; `Plugin Registry` is the repository-local declaration store. Plugin kinds are `mcp`, `http`, `reasoner`, and `visualization`; transports are `stdio` and `http`. Registration does not install packages, authenticate, launch, or health-check services.
 
 ## Product design philosophy
 

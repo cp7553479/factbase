@@ -40,7 +40,7 @@ $FB capture PROVIDER_ENTITY
 
 - **用途**：`put` 保存 JSON 内容；`write` 创建或替换实体字段/Markdown；`update` 只替换指定数据、正文或路径字段；`edit` 对文本做一次唯一字面替换；`observe` 创建十进制财务 Observation；`derive-observation` 用 FEL 创建可追溯派生值；`resource` 登记项目文件；`import-text` 导入 UTF-8 文本；`sync` 同步 Markdown、图片、PDF 和已登记文件；`capture` 把一次 provider 结果物化为新 revision。
 - **输入**：实体 ID/名称、类型、JSON 内容、路径、文本或 provider 标识；写入时按 help 提供 `expected`/revision，避免覆盖并发更新。十进制值用字符串表达；不会自动做币种或单位换算。
-- **验证**：写入后用 `read ID --json` 读回；必要时用 `history ID` 确认新 revision。`sync` 的 missing/unindexed 结果必须处理；`capture` 是显式捕获，不是静默刷新。
+- **验证**：写入后用 `read ID --json` 读回；必要时用 `log ID` 确认新 revision。`sync` 的 missing/unindexed 结果必须处理；`capture` 是显式捕获，不是静默刷新。
 
 ## 3. 读取、浏览与发现
 
@@ -82,11 +82,10 @@ $FB trace rain --direction out --relation observes
 - **输入**：节点 ID、predicate、证据 URL 或 `factbase://ID#REV`/`@ID#REV` 引用，以及深度、预算和定位信息。
 - **验证**：用 `read`/`query` 读回边和引文；固定 revision 的证据不要改写成 live 引用。遍历结果受预算限制，须检查 `truncated`。
 
-## 5. 推理与公式
+## 5. 关系遍历与公式
 
 ```sh
-$FB infer rain --impact --budget 100
-$FB reason --budget 100 --json
+$FB trace rain --direction downstream --budget 100
 $FB eval '@rain.value * 2'
 $FB render note
 $FB read note --trace

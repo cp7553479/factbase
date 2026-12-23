@@ -148,8 +148,7 @@ $FB cite 'https://example.org/source' --id proof
 $FB cite '@rain#1' --id proof2 --locator '{"offset":0,"quote":"15","line":1}'
 $FB path rain station --depth 3 --budget 100
 $FB trace rain --direction out --relation observes
-$FB infer rain --impact --budget 100
-$FB reason --budget 100 --json
+$FB trace rain --direction downstream --budget 100
 $FB unlink edge1
 $FB query --kind observation --where '{"value":"15"}'
 ```

@@ -138,7 +138,7 @@ Parameters
 
 ### `list`
 
-List one directory level of registered knowledge; each child shows name, description and url.
+List one directory level of registered knowledge; each child shows its name, url and description when present.
 
 Parameters
 - `as_of` (str, default `None`)
@@ -274,7 +274,7 @@ Parameters
 
 ### `register`
 
-Register a declared Python entity file; name and metadata come from the file.
+Register a declared Python entity file; its declared name and metadata come from the file.
 
 Parameters
 - `expected` (int, default `0`)

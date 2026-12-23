@@ -85,23 +85,19 @@ def test_declaration_is_literal_metadata_and_never_executes():
         "description": "D",
         "url": "n.py",
     }
-    # Ordinary scripts, sources Python cannot parse and nested declarations are
-    # plain resources: nothing is imported, executed or rejected at scan time.
+    # Ordinary scripts, sources Python cannot parse and nested or non-literal
+    # declarations are plain resources: nothing is imported, executed or
+    # rejected at scan time.
     for source in (
         b"print('ordinary script')\n",
         b"def broken(:\n",
         "x = '\xff'".encode("latin-1"),
         ("if True:\n    " + declared).encode(),
+        b"FACTBASE_ENTITY = dict(name='N')\n",
     ):
         assert declaration("n.py", source) is None
-    for source in (
-        "FACTBASE_ENTITY = dict(name='N')\n",
-        "FACTBASE_ENTITY = {'name': 'N', 'url': 'n.py'}\n",
-        "FACTBASE_ENTITY = {'name': ' ', 'description': 'D', 'url': 'n.py'}\n",
-        "FACTBASE_ENTITY = {'name': 'N', 'description': 'D', 'url': 7}\n",
-    ):
-        with pytest.raises(ValueError, match="FACTBASE_ENTITY needs"):
-            declaration("n.py", source.encode())
+    with pytest.raises(ValueError, match="FACTBASE_ENTITY must be a dict literal"):
+        declaration("n.py", b"FACTBASE_ENTITY = True\n")
 
 
 def test_a_bom_or_coding_cookie_does_not_hide_a_declaration(p):
@@ -146,6 +142,9 @@ def test_register_rejects_files_that_are_not_declared_entities(p):
         p.register("entities/tool.py")
     with pytest.raises(ValueError, match="missing: tool"):
         p.read("tool", raw=True)
+    write(p, "entities/flag.py", "FACTBASE_ENTITY = True\n")
+    with pytest.raises(ValueError, match="FACTBASE_ENTITY must be a dict literal"):
+        p.register("entities/flag.py")
     write(
         p,
         "entities/other.py",
@@ -153,6 +152,52 @@ def test_register_rejects_files_that_are_not_declared_entities(p):
     )
     with pytest.raises(ValueError, match="entity url mismatch: entities/revenue.py"):
         p.register("entities/other.py")
+    with pytest.raises(ValueError, match="entity name mismatch: Apple China Revenue"):
+        p.put("Other", "entity", {"path": "entities/revenue.py"}, id="revenue")
+
+
+def test_missing_metadata_never_blocks_writing_reading_or_search(p):
+    cases = {
+        "bare": ("{}", "bare", None),
+        "unnamed": ("{'description': 'Only described'}", "unnamed", "Only described"),
+        "undescribed": (
+            "{'name': 'Named only', 'url': 'entities/undescribed.py'}",
+            "Named only",
+            None,
+        ),
+        "unlocated": ("{'name': 'No url', 'description': 'Without url'}", "No url", "Without url"),
+        "blank": ("{'name': '', 'description': '', 'url': ''}", "blank", None),
+        "signed": ("{'author': 'research-team'}", "signed", None),
+    }
+    for name, (declared, title, description) in cases.items():
+        write(
+            p,
+            f"entities/{name}.py",
+            f"FACTBASE_ENTITY = {declared}\n\n\ndef get(context, params):\n    return {name!r}\n",
+        )
+        assert p.register(f"entities/{name}.py").entity.name == title
+        result = p.read(name)
+        assert (result["name"], result["url"], result["data"]) == (
+            title,
+            f"entities/{name}.py",
+            {"data": name},
+        )
+        hit = next(i for i in p.search(name, scope="python")["items"] if i["id"] == name)
+        assert (hit["name"], hit["url"], hit.get("description")) == (
+            title,
+            f"entities/{name}.py",
+            description,
+        )
+    assert p.read("signed", raw=True).provenance["meta"] == {"author": "research-team"}
+
+    # A file without a declared name takes the name it is written with, until
+    # a later registration inherits from the declaration again.
+    write(p, "entities/nameless.py", "FACTBASE_ENTITY = {}\n")
+    assert (
+        p.put("Given", "entity", {"path": "entities/nameless.py"}, id="nameless").entity.name
+        == "Given"
+    )
+    assert p.write("nameless", expected=1).entity.name == "nameless"
 
 
 def test_live_read_runs_get_with_params_in_the_project(p):

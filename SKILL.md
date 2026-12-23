@@ -13,7 +13,7 @@ Factbase is a local, revisioned knowledge base. The CLI and SDK share one applic
 
 One knowledge layer, three actions: **write knowledge → read knowledge → search knowledge**.
 
-- A knowledge entity is a revisioned `Node`. Each one carries `name` and `description`; an entity stored in a file also carries `url`, the project-relative path of that file. Add `keywords` and `aliases` for discovery; any other field is allowed. No semantic `type` is mandatory.
+- A knowledge entity is a revisioned `Node`. Each one is returned with its `name` and, when it has one, its `description`; an entity stored in a file also carries `url`, the project-relative path of that file. Add `description`, `keywords`, and `aliases` for discovery; any other field is allowed. No metadata field, semantic `type` included, is mandatory.
 - An entity is authored Markdown, a Python file whose `get(context, params)` returns live data, or a record without a file.
 - Relations connect entities and evidence supports them. Every change is a new revision, and `factbase://ID#REV` is the stable reference.
 - Project files hold the knowledge, `.factbase/` is a rebuildable index, and history belongs to Git.
@@ -30,7 +30,7 @@ Install once from the checkout: `python3.11 -m venv .venv && .venv/bin/python -m
 
 ## Write knowledge
 
-1. `put` a typed value, `write` a record or a Markdown file, or `register` a Python entity file. Markdown carries its metadata in a YAML header and a Python entity in its `FACTBASE_ENTITY` declaration; `name`, `description` and `url` come from the file.
+1. `put` a typed value, `write` a record or a Markdown file, or `register` a Python entity file. Markdown carries its metadata in a YAML header and a Python entity in its `FACTBASE_ENTITY` declaration; its declared `name` and metadata come from the file.
 2. `relate` a revision-aware relation or `link` a simple edge. `cite` records evidence with a locator; internal quotes and offsets are checked, URLs are registered but not fetched.
 3. `observe` an exact decimal observation, or compute with inline `` `= expression` `` or a `fel` fence. `read`, `render`, and `eval` evaluate formulas without rewriting the source. Keep raw observations distinct from derived values.
 
@@ -39,7 +39,7 @@ Revise with `update` or `edit` and the latest expected revision, then read the n
 ## Discover and read
 
 - `search` matches names, descriptions, keywords, aliases, and relations. `--scope python` keeps Python entities, `--scope entity` excludes them, and neither executes code. `full-text-search` covers registered Markdown and PDF bodies.
-- `list` shows one directory level of registered knowledge. `/files` follows the project directories; `/entities`, `/relations`, `/types`, `/topics`, and `/views` group the same nodes another way. Each child reports `name`, `description`, `url`, and whether it is a directory.
+- `list` shows one directory level of registered knowledge. `/files` follows the project directories; `/entities`, `/relations`, `/types`, `/topics`, and `/views` group the same nodes another way. Each child reports `name`, `url`, `description` when it has one, and whether it is a directory.
 - `read` returns what a candidate holds. A live `read` of a Python entity runs `get(context, params)` with `--params` as a JSON object; `--raw` returns the stored registration, and `--rev` or `--as-of` never executes.
 
 Candidates are not facts. Read before relying on a hit or writing from it, and check `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness.
@@ -82,7 +82,7 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 
 - `put` writes a structured node.
 - `write` creates or replaces structured fields or a Markdown file.
-- `register` registers a declared Python entity file; name and metadata come from the file.
+- `register` registers a declared Python entity file; its declared name and metadata come from the file.
 - `update` revises selected fields against an expected revision.
 - `edit` replaces one unique literal in text or Markdown.
 - `delete` appends a tombstone and removes a managed Markdown file.

@@ -67,7 +67,7 @@ $FB --project "$D" read apple --expand --depth 1
 $FB --project "$D" log apple
 ```
 
-`check` audits integrity, references, citations, formulas, and file drift. `search` and `list` return candidates with `name`, `description`, and `url`; `read` returns the entity and, with `--expand`, its evidence and relations. On the next request start again from `search` and `list`, add only what the new material supports, and revise earlier statements with `update`, which keeps every revision.
+`check` audits integrity, references, citations, formulas, and file drift. `search` and `list` return candidates with `name`, `url`, and `description` when present; `read` returns the entity and, with `--expand`, its evidence and relations. On the next request start again from `search` and `list`, add only what the new material supports, and revise earlier statements with `update`, which keeps every revision.
 
 ## What stays out
 

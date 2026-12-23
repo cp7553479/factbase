@@ -84,7 +84,7 @@ class RetrievalOperations:
         limit: int = 50,
         as_of: str | None = None,
     ):
-        """List one directory level of registered knowledge; each child shows name, description and url."""
+        """List one directory level of registered knowledge; each child shows its name, url and description when present."""
         return navigation.browse(self, path, depth, offset, limit)
 
     @operation()

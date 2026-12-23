@@ -113,19 +113,13 @@ def declaration(path, raw):
     if node is None:
         return None
     try:
-        value = ast.literal_eval(node.value)
-    except (SyntaxError, TypeError, ValueError):
-        value = None
-    require(
-        isinstance(value, dict)
-        and all(
-            isinstance(value.get(k), str) and value[k].strip()
-            for k in ("name", "description")
+        value = json.loads(
+            json.dumps(ast.literal_eval(node.value), default=str, allow_nan=False)
         )
-        and isinstance(value.get("url"), str),
-        ENTITY + " needs a literal name, description and url",
-    )
-    return json.loads(json.dumps(value, default=str, allow_nan=False))
+    except (SyntaxError, TypeError, ValueError):
+        return None
+    require(isinstance(value, dict), ENTITY + " must be a dict literal")
+    return value
 
 
 def is_python(row):

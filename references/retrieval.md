@@ -1,6 +1,6 @@
 # Retrieval
 
-Discovery returns candidates with their `name`, `description`, `url`, and `ref`; reading a chosen candidate returns its knowledge. Pick the discovery operation by what is already known.
+Discovery returns candidates with their `name`, `url`, `ref`, and `description` when they have one; reading a chosen candidate returns its knowledge. Pick the discovery operation by what is already known.
 
 | Known | Operation | Returns |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ Discovery returns candidates with their `name`, `description`, `url`, and `ref`;
 | An exact data value | `query` | Live nodes whose data fields equal `where`. |
 | A name or alias | `resolve` | The ID and revision of every exact match. |
 | A fixed projection | `view-query` | Rows of an allowlisted view; `view-schema` lists its fields. |
+| A name inside one view | `discover` | Rows of one page of the view that contain the phrase. The page is read before the phrase is applied, so a match beyond `limit` is not returned; use `search` when recall matters. |
 
 ## Search
 

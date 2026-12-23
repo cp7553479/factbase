@@ -6,12 +6,12 @@ An authored entity is a Markdown file or a record without a file. Both are writt
 
 | Field | Markdown | Record | Role |
 | --- | --- | --- | --- |
-| `name` | `name` | `title` | Human-readable name. |
-| `description` | `description` | `description` | What knowledge the entity provides. `search` and `list` return it. |
+| `name` | `name` | `title` | Human-readable name; the ID is used when it is absent. |
+| `description` | `description` | `description` | What knowledge the entity provides. `search` and `list` return it when it is present. |
 | `url` | derived from the file path | absent | Project-relative path of the file. It is never typed in. |
 | `keywords`, `aliases` | `keywords`, `aliases` | `keywords`, `aliases` | Recommended. Keywords are searchable and `resolve` accepts aliases. |
 | `type` | `type` | `type` | Optional semantic type; an untyped entity has type `entity`. |
-| anything else | any header field | any data field | Entity-specific metadata such as `source`, `author`, or `editor`. |
+| anything else | any header field | any data field | Entity-specific metadata such as `source` or `author`. |
 
 ## Markdown file
 
@@ -53,4 +53,4 @@ $FB put revenue observation '{"value":"391028000000","value_type":"decimal"}' --
 
 ## Registration rule
 
-A Python entity must declare `name`, `description`, and `url` before it can be registered (see [python-entities](python-entities.md)). Markdown and records accept `name` and `description` as recommended metadata: a Markdown file is registered with only `id`, and a record with only `title`.
+No metadata field is required for any kind of entity. A Markdown file is registered with only `id`, a record with only `title`, and a Python entity with an empty `FACTBASE_ENTITY` (see [python-entities](python-entities.md)). A file entity is then named by its ID and `description` is left out of `search` and `list` results, which does not affect reading, writing, or retrieval.

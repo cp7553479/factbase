@@ -18,7 +18,6 @@ FACTBASE_ENTITY = {
     "parameters": {"year": "fiscal year to return, for example FY2024"},
     "source": {"name": "financial_db", "description": "Internal reporting database"},
     "author": "research-team",
-    "editor": "agent-name",
 }
 
 
@@ -27,9 +26,9 @@ def get(context, params):
     return {"sql": sql, "rows": db.query(context["project"], "sqlite", sql, (params["year"],))}
 ```
 
-- `name`, `description`, and `url` are mandatory. `url` is the project-relative path of the file and must equal the path that is registered.
-- `keywords`, `aliases`, and `parameters` are recommended. Every other field is kept as given; `source`, `author`, and `editor` are conventions, not a fixed schema. Do not add a `type` or `kind` that describes the runtime: the entity's semantic `type` comes from `register --type` and defaults to `entity`.
-- The declaration must be a literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
+- `name`, `description`, and `url` are recommended and may be left out or empty. A declared `name` names the entity; without one the ID does. Results always report the registered path as `url`, and a declared `url` must equal that path.
+- `description` says what knowledge the entity provides; `search` and `list` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity. Do not add a `type` or `kind` that describes the runtime: the entity's semantic `type` comes from `register --type` and defaults to `entity`.
+- The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
 ## Register and revise
 
@@ -38,13 +37,13 @@ $FB register entities/apple_china_revenue.py --json
 $FB register entities/apple_china_revenue.py --id revenue --type dataset
 ```
 
-The ID defaults to the file name without `.py`. Name and metadata come from the file, and the registration records the SHA-256 of the bytes. After editing the file, register it again with the current revision:
+The ID defaults to the file name without `.py` and names the entity when the file declares no `name`. The declared metadata is stored with the registration, which records the SHA-256 of the bytes. After editing the file, register it again with the current revision:
 
 ```sh
 $FB register entities/apple_china_revenue.py --expected 1
 ```
 
-`put NAME TYPE '{"path": "entities/apple_china_revenue.py"}'` registers the same file when `NAME` equals the declared `name`, and `write ID --expected REV` re-registers a file that is already registered.
+`put NAME TYPE '{"path": "entities/apple_china_revenue.py"}'` registers the same file when the file declares no `name` or the same one, and `write ID --expected REV` re-registers a file that is already registered.
 
 The SDK exposes the same two operations:
 
@@ -98,4 +97,4 @@ A result is a live representation, not a stored fact. `read ID --raw` returns th
 
 ## Trust
 
-Registering a Python entity trusts it. The code runs with the permissions of the Factbase process; the options above bound waiting time and result size, not what the code can do. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a valid top-level declaration, and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.
+Registering a Python entity trusts it. The code runs with the permissions of the Factbase process; the options above bound waiting time and result size, not what the code can do. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.

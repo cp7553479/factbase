@@ -31,7 +31,7 @@ $FB delete note --expected 2
 $FB register entities/revenue.py
 ```
 
-`expected` 使用最近读取的 revision。`write` 的 `path` 把 Markdown 绑定到项目文件，Store 负责原子替换和哈希检查。`apply` 只接受一个已完成的 `put` 或 `relate` 参数包，并在同一写事务中执行。`register` 登记声明了 `FACTBASE_ENTITY` 的 Python 知识实体，名称和元数据取自文件。
+`expected` 使用最近读取的 revision。`write` 的 `path` 把 Markdown 绑定到项目文件，Store 负责原子替换和哈希检查。`apply` 只接受一个已完成的 `put` 或 `relate` 参数包，并在同一写事务中执行。`register` 登记声明了 `FACTBASE_ENTITY` 的 Python 知识实体，声明的名称和元数据取自文件，未声明名称时以 ID 为名。
 
 ## 关系与证据
 
@@ -61,7 +61,7 @@ $FB read revenue --params '{"limit": 5}' --json
 $FB log rain --json
 ```
 
-`search` 只检索实体字段、属性和关系候选，不执行 Python。正文检索使用 `full-text-search`。`list` 按目录层级列出已登记知识，每个子项带 `name`、`description`、`url`。`read` 可以读取当前或固定 revision；实时读取已登记的 Python 实体会执行 `get(context, params)`，`--params` 传入 JSON 对象，`--raw`、`--rev` 和 `--as-of` 只返回已存记录、不执行。`log` 是简单的对象变更记录。结果中的 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed` 必须保留并检查。
+`search` 只检索实体字段、属性和关系候选，不执行 Python。正文检索使用 `full-text-search`。`list` 按目录层级列出已登记知识，每个子项带 `name`、`url` 和已有的 `description`。`read` 可以读取当前或固定 revision；实时读取已登记的 Python 实体会执行 `get(context, params)`，`--params` 传入 JSON 对象，`--raw`、`--rev` 和 `--as-of` 只返回已存记录、不执行。`log` 是简单的对象变更记录。结果中的 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed` 必须保留并检查。
 
 ## 公式、本体与 Connector
 

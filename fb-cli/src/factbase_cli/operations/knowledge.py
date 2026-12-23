@@ -99,7 +99,7 @@ class KnowledgeOperations:
         type: str | None = None,
         expected: int = 0,
     ):
-        """Register a declared Python entity file; name and metadata come from the file."""
+        """Register a declared Python entity file; its declared name and metadata come from the file."""
         row = register(
             self,
             path,

@@ -215,15 +215,20 @@ def register(
         data if data is not None else old["data"] if old else {"kind": "resource"}
     )
     meta = None
-    if declared:
+    if declared is not None:
         # The file owns a declared entity's name and metadata; explicit data
         # may only agree with it, inherited data follows a later declaration.
-        require(declared["url"] == path, "entity url mismatch: " + declared["url"])
+        name, url = declared.get("name"), declared.get("url")
+        require(not url or url == path, f"entity url mismatch: {url}")
         require(
-            inherited or data.get("title") in (None, declared["name"]),
-            "entity name mismatch: " + declared["name"],
+            inherited or not name or data.get("title") in (None, name),
+            f"entity name mismatch: {name}",
         )
-        data.update(title=declared["name"], provider="python")
+        if inherited:
+            data.pop("title", None)
+        if name:
+            data["title"] = name
+        data["provider"] = "python"
         meta = declared
     else:
         data.pop("provider", None)

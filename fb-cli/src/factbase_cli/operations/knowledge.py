@@ -310,6 +310,13 @@ class KnowledgeOperations:
         r = self.get(id, rev)
         return restore(self, r, expected)
 
+    @operation("write", entity_write=True)
+    def restore(self, id: str, rev: int | None = None, *, expected: int = 0):
+        """Restore a deleted node or append a selected historical revision."""
+        if rev is None:
+            return self.operations["recover"].handler(self, id, expected=expected)
+        return self.operations["revert"].handler(self, id, rev, expected=expected)
+
     @operation("write")
     def apply(self, payload: dict):
         """Apply completed put or relate parameters atomically."""

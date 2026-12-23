@@ -143,6 +143,11 @@ class InspectionOperations:
         return [revision_summary(row) for row in self.history(id)]
 
     @operation()
+    def log(self, id: str, *, as_of: str | None = None):
+        """List immutable revisions; canonical Git-style name for history."""
+        return self.operations["history"].handler(self, id, as_of=as_of)
+
+    @operation()
     def diff(self, id: str, left: int, right: int):
         """Compare content and metadata of two revisions."""
 

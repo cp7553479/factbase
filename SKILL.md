@@ -87,6 +87,8 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 
 - `init` — Initialize local project storage.
 - `schema` — Inspect the installed operation contract.
+- `log` — List immutable revisions (canonical alias for `history`).
+- `restore` — Restore a deleted object or selected historical revision.
 
 ### Sources and files
 

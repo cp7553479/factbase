@@ -37,8 +37,9 @@ factbase_cli/
 ├── operations/     按职责分组的应用操作和共享写入辅助逻辑
 ├── persistence/    数据库索引结构
 ├── projections/    搜索、导航、视图、语义召回、文本窗口
-├── reasoning/      FEL、图遍历、ontology、规则、蕴含
-├── integrations/   OKF、Provider、Plugin、文档、模板、RDF
+├── formulas/       FEL decimal expressions
+├── retrieval/      relation traversal、ontology lookup、search projections
+├── integrations/   OKF、Provider、文档、模板、RDF
 ├── factbase.py     稳定的 Factbase 门面和 SDK 入口
 ├── application.py  组件注册和受信任应用加载
 ├── entity.py       领域值

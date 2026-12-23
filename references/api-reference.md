@@ -7,8 +7,8 @@ This document describes the 63 operations exposed by the current `schema --json`
 - **Knowledge writing and revision:** `put`, `write`, `update`, `edit`, `delete`, `restore`, `apply`, `observe`, `derive-observation`, `capture`, `import-text`, `sync`
 - **Reading and audit:** `read`, `resolve`, `describe`, `log`, `diff`, `snapshot`, `check`, `validate`, `render`, `present`
 - **Unified search and structured query:** `search`, `query`, `discover`, `view-schema`, `view-query`
-- **Relations and evidence:** `link`, `unlink`, `relate`, `cite`, `path`, `trace`, `infer`
-- **Formula and reasoning:** `eval`, `reason`
+- **Relations and evidence:** `link`, `unlink`, `relate`, `cite`, `path`, `trace`
+- **Formula evaluation:** `eval`
 - **Ontology definitions (schema):** `vocabulary`, `type-*`, `property-*`, `relation-*`
 - **Resources and export:** `resource`, `fetch`, `ls`, `tree`, `glob`, `pdf`, `reindex`, `rdf-export`, `okf-*`
 - **Connectors:** `connector-describe`, `connector-query`
@@ -18,7 +18,7 @@ This document describes the 63 operations exposed by the current `schema --json`
 ## Before you call an operation
 
 ### Shared identity and revision selectors
-- `id` identifies a node, relation, resource, type, property, or plugin according to the operation. Agent-facing stable references use `factbase://ID#REV`; a bare ID selects the current object. `rev` pins a historical revision where supported.
+- `id` identifies a node, relation, resource, type, or property according to the operation. Agent-facing stable references use `factbase://ID#REV`; a bare ID selects the current object. `rev` pins a historical revision where supported.
 - `expected` is the optimistic-concurrency revision for writes; `0` means creation is expected when the operation documents that convention. `as_of` selects a fixed historical snapshot and prevents live refresh.
 - `source` and `target` are relation endpoints. `source_rev` and `target_rev` pin endpoint revisions; omitting them keeps a live endpoint reference.
 

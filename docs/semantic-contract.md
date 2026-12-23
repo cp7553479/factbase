@@ -12,7 +12,7 @@ The standard boundary is intentionally limited. Entities and relations can map t
 
 ### Extensions
 
-Factbase supports trusted local Python extensions through `.factbase/app.py`. Extensions are reviewed and run with current process permissions; safe mode skips them. Service hosting and plugin lifecycle declarations remain outside the core. These operations validate and persist declarations only: they do not install packages, launch processes, authenticate, or health-check services. Factbase does not implement HTTP/MCP hosting.
+Factbase supports trusted local Python extensions through `.factbase/app.py`. Extensions are reviewed and run with current process permissions; safe mode skips them. Service hosting and lifecycle management remain outside the core. Factbase does not implement HTTP/MCP hosting.
 
 ## Core terms
 

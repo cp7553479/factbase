@@ -6,7 +6,6 @@ from uuid import uuid4
 from ..entity import Content, ObjectRef, validate_confidence
 from ..projections import navigation
 from ..reasoning.graph import walk
-from ..reasoning.rules import derive
 from ..records import require
 from ..runtime.dispatch import operation
 from .helpers import attach, edge, save
@@ -91,20 +90,6 @@ class RelationsOperations:
         )
         attach(data, evidence)
         return save(self, id, data, None, None, expected)
-
-    @operation()
-    def infer(
-        self,
-        id: str,
-        *,
-        relation: str | None = None,
-        impact: bool = False,
-        valid_at: str | None = None,
-        budget: int = 100,
-        as_of: str | None = None,
-    ):
-        """Derive inverse, symmetric or transitive links, or follow reverse impact."""
-        return derive(self, id, relation, impact, valid_at, budget)
 
     @operation("write")
     def link(

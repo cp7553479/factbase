@@ -123,7 +123,7 @@ Discovery and search return compact projections by default. Deep fields, bodies,
 
 ## 8. Explicit non-goals
 
-This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a full semantic-web engine. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
+This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a semantic reasoning engine. Relation traversal and structured queries are core retrieval; RDF/OWL export is available for external graph and reasoning tools. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
 
 The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
 ## Search source boundaries

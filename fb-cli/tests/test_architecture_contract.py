@@ -32,7 +32,6 @@ EXPECTED_COMMANDS = {
     "reindex",
     "sync",
     "relate",
-    "infer",
     "link",
     "unlink",
     "path",

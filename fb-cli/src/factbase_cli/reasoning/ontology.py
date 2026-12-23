@@ -18,31 +18,6 @@ def semantic_property(name):
     return SEMANTIC_PROPERTIES.get(name, name)
 
 
-def bounded_entailment(triples):
-    """Apply small RDFS/OWL-safe closure and explain each inferred triple.
-
-    This intentionally handles only subclass and subproperty transitivity;
-    full OWL-DL reasoning remains outside Factbase's scope.
-    """
-    triples = {tuple(t) for t in triples}
-    explanations = []
-    changed = True
-    while changed:
-        changed = False
-        for subject, predicate, obj in list(triples):
-            if predicate not in {"rdfs:subClassOf", "rdfs:subPropertyOf"}:
-                continue
-            for parent, same_predicate, grandparent in list(triples):
-                if same_predicate != predicate or parent != obj:
-                    continue
-                inferred = (subject, predicate, grandparent)
-                if inferred not in triples:
-                    triples.add(inferred)
-                    explanations.append({"triple": inferred, "because": predicate})
-                    changed = True
-    return triples, explanations
-
-
 def properties(row):
     return row["meta"] | row["data"]
 

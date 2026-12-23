@@ -55,12 +55,10 @@ def notify(name,result):
         "director",
         "chair",
     }
-    staff = kb.infer("b", relation="staff")["results"]
-    assert {row["path"][0] for row in staff if row["id"] == "a"} == {
+    assert {e["id"] for e in kb.trace("b", relation="role")["edges"]} == {
         "director",
         "chair",
     }
-    assert kb.infer("b", relation="staff", budget=1)["truncated"]
     with pytest.raises(ValueError, match="ambiguous"):
         kb.unlink("a", "b", "role", expected=1)
     with pytest.raises(ValueError, match="domain"):
@@ -119,8 +117,6 @@ def notify(name,result):
     assert kb.eval("@gross.value", as_of="before")["value"] == "12.500"
     assert kb.eval("@stake#1.share")["value"] == "0.125"
     assert kb.read("review", trace=True).provenance["citations"][0]["source_rev"] == 1
-    assert kb.infer("stake", impact=True)["results"][0]["id"] == "gross"
-    assert not kb.infer("a", relation="holding", valid_at="2024-01-01")["results"]
     monkeypatch.setattr(
         sys,
         "argv",
@@ -174,9 +170,9 @@ class Point:
     kb.save(Relation("bc", "inside", "b", "c"))
     with pytest.raises(ValueError, match="cycle"):
         kb.save(Relation("ca", "inside", "c", "a"))
-    assert kb.infer("a", relation="inside")["results"][-1]["path"] == ["ab", "bc"]
+    assert kb.path("a", "c", relation="inside")["path"] == ["a", "b", "c"]
     kb.save(Relation("adj", "near", "c", "a"))
-    assert kb.infer("a", relation="near")["results"][0]["id"] == "c"
+    assert kb.trace("a", relation="near")["edges"][0]["id"] == "adj"
     with pytest.raises(ValueError, match="coordinates"):
         kb.save(Entity("bad", "site", kb.encode("point", (1,))))
     point = kb.save(
@@ -295,9 +291,9 @@ def test_declared_fact_and_intervals(tmp_path, monkeypatch):
         kb.save(
             Relation("r" + start, "slot", "item", "r", valid_from=start, valid_to=end)
         )
-    assert kb.infer("item", relation="slot", valid_at="2021-01-01")["results"][0][
-        "path"
-    ] == ["r2021-01-01"]
+    assert kb.trace("item", relation="slot")["edges"][0]["id"] in {
+        "r2020-01-01", "r2021-01-01"
+    }
     with pytest.raises(ValueError, match="cardinality"):
         kb.save(Relation("conflict", "slot", "item", "r"))
     assert len(kb.query(kind="slot")) == 2

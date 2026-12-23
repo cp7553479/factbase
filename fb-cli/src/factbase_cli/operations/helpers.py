@@ -216,18 +216,17 @@ def register(
     )
     meta = None
     if declared is not None:
-        # The file owns a declared entity's name and metadata; explicit data
-        # may only agree with it, inherited data follows a later declaration.
-        name, url = declared.get("name"), declared.get("url")
-        require(not url or url == path, f"entity url mismatch: {url}")
+        # The file owns a declared entity's name and metadata: the Store names
+        # the node after the declared name, and explicit data may only agree.
         require(
-            inherited or not name or data.get("title") in (None, name),
+            declared.get("url") in (None, path),
+            f"entity url mismatch: {declared.get('url')}",
+        )
+        name = declared.get("name")
+        require(
+            inherited or name is None or data.get("title") in (None, name),
             f"entity name mismatch: {name}",
         )
-        if inherited:
-            data.pop("title", None)
-        if name:
-            data["title"] = name
         data["provider"] = "python"
         meta = declared
     else:

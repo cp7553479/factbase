@@ -85,6 +85,10 @@ def test_declaration_is_literal_metadata_and_never_executes():
         "description": "D",
         "url": "n.py",
     }
+    # Only a name or url that is a string with content counts.
+    assert declaration(
+        "n.py", b"FACTBASE_ENTITY = {'name': '  N  ', 'url': 7, 'description': ''}\n"
+    ) == {"name": "N", "description": ""}
     # Ordinary scripts, sources Python cannot parse and nested or non-literal
     # declarations are plain resources: nothing is imported, executed or
     # rejected at scan time.
@@ -167,6 +171,14 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
         ),
         "unlocated": ("{'name': 'No url', 'description': 'Without url'}", "No url", "Without url"),
         "blank": ("{'name': '', 'description': '', 'url': ''}", "blank", None),
+        "padded": ("{'name': '  ', 'url': '  '}", "padded", None),
+        "numbered": ("{'name': 7, 'url': True}", "numbered", None),
+        "listed": ("{'name': ['a'], 'url': ['entities/listed.py']}", "listed", None),
+        "trimmed": (
+            "{'name': '  Trimmed  ', 'url': ' entities/trimmed.py '}",
+            "Trimmed",
+            None,
+        ),
         "signed": ("{'author': 'research-team'}", "signed", None),
     }
     for name, (declared, title, description) in cases.items():
@@ -182,22 +194,24 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
             f"entities/{name}.py",
             {"data": name},
         )
-        hit = next(i for i in p.search(name, scope="python")["items"] if i["id"] == name)
-        assert (hit["name"], hit["url"], hit.get("description")) == (
-            title,
-            f"entities/{name}.py",
-            description,
-        )
+        listed = [
+            p.search(name, scope="python")["items"],
+            p.list("/files/entities")["items"],
+        ]
+        for hit in (next(i for i in items if i["id"] == name) for items in listed):
+            assert (hit["name"], hit["url"]) == (title, f"entities/{name}.py")
+            assert ("description" in hit) == (description is not None)
+            assert hit.get("description") == description
     assert p.read("signed", raw=True).provenance["meta"] == {"author": "research-team"}
+    assert p.read("blank", raw=True).provenance["meta"] == {"description": ""}
 
-    # A file without a declared name takes the name it is written with, until
-    # a later registration inherits from the declaration again.
+    # A file without a declared name keeps the name it is written with.
     write(p, "entities/nameless.py", "FACTBASE_ENTITY = {}\n")
     assert (
         p.put("Given", "entity", {"path": "entities/nameless.py"}, id="nameless").entity.name
         == "Given"
     )
-    assert p.write("nameless", expected=1).entity.name == "nameless"
+    assert p.write("nameless", expected=1).entity.name == "Given"
 
 
 def test_live_read_runs_get_with_params_in_the_project(p):

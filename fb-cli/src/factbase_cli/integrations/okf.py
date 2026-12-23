@@ -105,7 +105,10 @@ def assignment(tree):
 
 
 def declaration(path, raw):
-    """Read a Python entity's literal metadata without executing the file."""
+    """Read a Python entity's literal metadata without executing the file.
+
+    `name` and `url` count only when they are strings with content.
+    """
     try:
         node = assignment(ast.parse(raw, filename=path))
     except (SyntaxError, ValueError):
@@ -119,6 +122,11 @@ def declaration(path, raw):
     except (SyntaxError, TypeError, ValueError):
         return None
     require(isinstance(value, dict), ENTITY + " must be a dict literal")
+    for key in ("name", "url"):
+        if isinstance(value.get(key), str) and value[key].strip():
+            value[key] = value[key].strip()
+        else:
+            value.pop(key, None)
     return value
 
 

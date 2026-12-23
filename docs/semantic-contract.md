@@ -37,3 +37,7 @@ All writes use one transaction and return read-back data. Relations use `ObjectR
 | Standards | Bounded Turtle export with namespace and losses | Implemented; full engines are out of scope |
 | Views/connectors | Read-only allowlisted views and bounded external projections | Implemented; no federation or permission system |
 | Financial observations | Decimal value, period, currency, unit, quality/provenance fields | Implemented by observation tests; no conversion or arbitration |
+
+## Adapter boundary
+
+The Application Service is shared by the CLI and SDK. HTTP API and MCP hosting remain adapter responsibilities. Store owns persistence, while Entity/Relation values form the semantic layer. Ontology/RDF/OWL export is bounded interoperability. A Vector candidate index and Connector are rebuildable or read-only projections. OKF providers are trusted adapters. Progressive disclosure (渐进式披露) keeps deep fields explicit, and every operation reports bounded budget diagnostics.

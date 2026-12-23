@@ -142,3 +142,7 @@ Use `<operation> --help` as the authority for inputs, outputs and error behavior
 - `okf-catalog` — Review OKF metadata, links, trust and freshness.
 - `okf-import` — Register OKF bundle contents as versioned source nodes.
 - `okf-export` — Reproduce an imported bundle or publish current nodes as OKF.
+
+### Complete operation inventory
+
+The installed registry includes `full-text-search`, `put`, `observe`, `derive-observation`, `describe`, `vocabulary`, `init`, `schema`, `write`, `read`, `resolve`, `update`, `delete`, `restore`, `log`, `diff`, `snapshot`, `relate`, `link`, `unlink`, `path`, `trace`, `query`, `connector-describe`, `connector-query`, `discover`, `view-schema`, `view-query`, `apply`, `present`, `cite`, `search`, `edit`, `eval`, `render`, `check`, `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list`, `relation-describe`, and `validate`.

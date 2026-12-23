@@ -140,7 +140,7 @@ def notify(name,result):
         kb.save(Relation("late", "role", "a", "b", "notice"))
     assert kb.get("late").entity.rev == 1
     assert kb.delete("late", expected=1).entity.deleted
-    assert kb.recover("late", expected=2).entity.rev == 3
+    assert kb.restore("late", expected=2).entity.rev == 3
     assert kb.check()["ok"]
 
 

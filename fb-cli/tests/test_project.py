@@ -50,8 +50,8 @@ def test_revision_lifecycle(p):
     with pytest.raises(ValueError):
         p.read("paper")
     assert p.log("paper")[-1]["deleted"]
-    assert p.recover("paper", expected=3).entity.content.value == "edited"
-    p.revert("paper", 1, expected=4)
+    assert p.restore("paper", expected=3).entity.content.value == "edited"
+    p.restore("paper", 1, expected=4)
     assert (p.root / "papers/a.md").read_text().endswith("original")
     assert [r["actor"] for r in p.log("paper")] == ["tester"] * 5
     with sqlite3.connect(p.root / ".factbase/facts.sqlite") as db:
@@ -496,7 +496,7 @@ def test_native_okf_ontology_and_independent_facts(p):
     assert p.reindex()["documents"] == 2 and p.sync()["changed"] == []
     assert p.log("sample") == before and p.check()["ok"]
     p.write("daily", body="changed", expected=1)
-    p.revert("daily", 1, expected=2)
+    p.restore("daily", 1, expected=2)
     assert report.read_bytes() == original
     out = p.root / "published"
     p.okf_export(str(out))

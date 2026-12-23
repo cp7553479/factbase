@@ -130,7 +130,7 @@ def test_resource_lifecycle(db):
         db.fetch(key, rev=1)
     db.delete(key, expected=3)
     assert moved.read_bytes() == b"other"
-    db.recover(key, expected=4)
+    db.restore(key, expected=4)
     assert db.check()["ok"]
 
 

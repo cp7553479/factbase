@@ -63,7 +63,7 @@ def test_every_single_write_checks_revision(kb, options):
     for op in (
         lambda: kb.write("a", body="bad", **options),
         lambda: kb.put("bad", "note", {"value": "lost"}, id="a", **options),
-        lambda: kb.revert("a", 1, **options),
+        lambda: kb.restore("a", 1, **options),
         lambda: kb.delete("a", **options),
     ):
         with pytest.raises(ValueError, match="expected revision|revision conflict"):
@@ -73,10 +73,10 @@ def test_every_single_write_checks_revision(kb, options):
     deleted = kb.delete("a", expected=2)
     assert deleted.context["deleted"] and deleted.entity.rev == 3
     with pytest.raises(ValueError):
-        kb.recover("a", **options)
+        kb.restore("a", **options)
     assert not (kb.root / "a.md").exists() and kb.log("a")[-1]["deleted"]
-    assert kb.recover("a", expected=3) == Factbase(kb.root).get("a")
-    assert kb.revert("a", 1, expected=4).entity.content.value == "first"
+    assert kb.restore("a", expected=3) == Factbase(kb.root).get("a")
+    assert kb.restore("a", 1, expected=4).entity.content.value == "first"
     assert (kb.root / "a.md").read_text().endswith("first")
 
 

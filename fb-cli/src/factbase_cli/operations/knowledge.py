@@ -10,7 +10,8 @@ from ..integrations import okf
 from ..projections import navigation
 from ..records import require, uid
 from ..runtime.dispatch import Transaction, operation
-from .helpers import attach, register, restore, save
+from .helpers import attach, register, save
+from .helpers import restore as restore_revision
 
 
 class KnowledgeOperations:
@@ -298,24 +299,14 @@ class KnowledgeOperations:
         )
 
     @operation("write", entity_write=True)
-    def recover(self, id: str, *, expected: int = 0):
-        """Revive a deleted node with its document."""
-        r = self.get(id, deleted=True)
-        require(r["deleted"], "not deleted")
-        return restore(self, r, expected)
-
-    @operation("write", entity_write=True)
-    def revert(self, id: str, rev: int, *, expected: int = 0):
-        """Append a selected live revision as current."""
-        r = self.get(id, rev)
-        return restore(self, r, expected)
-
-    @operation("write", entity_write=True)
     def restore(self, id: str, rev: int | None = None, *, expected: int = 0):
-        """Restore a deleted node or append a selected historical revision."""
+        """Restore the tombstone or append a selected historical revision."""
         if rev is None:
-            return self.operations["recover"].handler(self, id, expected=expected)
-        return self.operations["revert"].handler(self, id, rev, expected=expected)
+            r = self.get(id, deleted=True)
+            require(r["deleted"], "not deleted")
+        else:
+            r = self.get(id, rev)
+        return restore_revision(self, r, expected)
 
     @operation("write")
     def apply(self, payload: dict):

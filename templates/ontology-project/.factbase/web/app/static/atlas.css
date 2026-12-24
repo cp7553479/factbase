@@ -144,6 +144,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); min-hei
 .relation.linked::before { background: var(--paper); border-color: color-mix(in srgb, var(--mark) 45%, var(--faint)) }
 .relation.picked, .relation:hover, .relation.picked::after, .relation:hover::after { color: var(--paper) }
 .relation.picked::before, .relation:hover::before { background: var(--accent); border-color: var(--accent); box-shadow: var(--shadow) }
+.overview:has(.relation.picked) .far { opacity: .35 }
+.overview #links g.picked .stroke { vector-effect: non-scaling-stroke }
+.overview .relation.picked { scale: 1.28; z-index: 1 }
+.overview:has(.relation.picked) .node.linked { border: 3px solid var(--accent) }
 .tools { padding: 0 22px 16px; gap: 12px; justify-content: space-between; color: var(--sub); font-size: 13px }
 #count { background: var(--canvas); padding: 3px 6px; border-radius: 5px; display: flex; gap: 7px; flex-wrap: wrap }
 #count span { white-space: nowrap }

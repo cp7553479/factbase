@@ -89,14 +89,16 @@ function routes({positions}, {edges}, g, name) {
     const side = Math.sign(b.u - a.u) || Math.sign(a.u) || 1
     const across = a.u === b.u
     const self = a === b
+    const long = Math.abs(a.u - b.u) > g.step * 1.5
     for (const [i, item] of group.entries()) {
       const label = name(item.edge)
       const width = clamp(Math.ceil(measure.measureText(label).width) + 42, 72, 144)
       const w = g.vertical ? 24 : width / 2
       const h = g.vertical ? width / 2 : 24
       const lane = (i - (group.length - 1) / 2) * (h * 2 + 8)
-      const u = self ? a.u : across ? a.u + side * (g.half + w + 38) : b.u - side * (g.step / 2)
-      const ideal = self ? a.v + g.span + h + 38 : (across ? (a.v + b.v) / 2 : b.v) + lane
+      const u = self ? a.u : across ? a.u + side * (g.half + w + 38)
+        : long ? a.u + side * g.step / 2 : b.u - side * g.step / 2
+      const ideal = self ? a.v + g.span + h + 38 : (across ? (a.v + b.v) / 2 : long ? a.v : b.v) + lane
       let v = ideal
       for (let n = 1; boxes.some(p => Math.abs(p.u - u) < p.w + w + 4 && Math.abs(p.v - v) < p.h + h + 4); n++) {
         v = ideal + Math.ceil(n / 2) * (n % 2 ? 1 : -1) * 8
@@ -150,6 +152,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     motion?.cancel()
     view.camera = camera
     const {x, y, k} = camera
+    world.classList.toggle('overview', k < .85)
     const mid = center()
     world.style.transform = `translate(${mid.x + x}px, ${mid.y + y}px) scale(${k})`
     if (from && from !== 'none') {

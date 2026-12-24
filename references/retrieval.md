@@ -4,7 +4,7 @@ Use the [quick start](../README.md#quick-start) project before its final removal
 
 | Starting point | Operation | Result |
 | --- | --- | --- |
-| A directory | [`ls`](directory-browsing.md) | Registered children in breadth-first order |
+| A directory | [`ls`](../SKILL.md#按目录浏览) | Registered children in breadth-first order |
 | A topic or field value | `find` | Ranked nodes, properties and direct edges |
 | Exact name or alias | `resolve` | Every matching ID and revision |
 | A passage | `find TERM --field body` | Nodes with snippets and locators |

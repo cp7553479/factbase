@@ -75,10 +75,36 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 ## 检索与读取
 
-`ls` 浏览已登记的目录，省略路径从根目录开始。`resolve` 精确匹配名称或别名。遇到同名实体，先根据来源确认是同一对象，再复用其稳定 ID。`find` 检索字段和正文，省略检索词可只按条件筛选。
+### 按目录浏览
+
+`ls` 默认从虚拟根目录 `/` 开始。先看入口，再按项目目录浏览已登记的文件。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" ls --depth 2 --json
+"<SKILL_DIR>/bin/factbase" ls --json
+"<SKILL_DIR>/bin/factbase" ls /files --depth 2 --limit 10 --json
+```
+
+| 入口 | 内容 |
+| --- | --- |
+| `/files` | 已登记的文件及其所在目录 |
+| `/entities` | 按 ID 列出的知识节点，类型和谓词定义另见 `/types` |
+| `/types` | 类型和谓词定义，用 `/types/<类型ID>` 查看该类型的节点 |
+| `/topics` | 主题层级和成员 |
+| `/views` | 各节点的只读视图 |
+
+`ls notes` 等同于 `ls /files/notes`。项目目录与入口同名时写全路径，例如 `ls /files/entities`。没有已登记文件的目录不会列出，访问不存在的路径会报 `unknown virtual path`。
+
+看 `items` 中的 `name` 和 `description` 选条目。`directory` 为 `true` 时将虚拟路径 `url` 传给 `ls`，为 `false` 时将 `id` 传给 `read`。文件的 `url` 是项目相对路径，摘要取自实体声明。`ls` 不执行 `source_kind` 为 `python` 的实体。
+
+项目目录的摘要只取自直属且已登记的 [`README.md`](references/directory-readme.md)。优先用文件头的 `description`，缺省时取正文首个可用文本行的前 200 个字符。没有可用摘要时省略 `description`。
+
+默认只列下一层。`--depth` 可选 1 至 32 层，按广度优先展开。`--limit` 默认每页 50 项，`total` 是总数。`truncated` 为 `true` 时将 `next_offset` 传给 `--offset` 续查。要看指定时刻的目录，传 `--as-of '<ISO_TIMESTAMP>'`。
+
+### 定位与读取实体
+
+`resolve` 精确匹配名称或别名。遇到同名实体，先根据来源确认是同一对象，再复用其稳定 ID。`find` 检索字段和正文，省略检索词可只按条件筛选。
+
+```sh
 "<SKILL_DIR>/bin/factbase" resolve '<NAME_OR_ALIAS>' --json
 "<SKILL_DIR>/bin/factbase" find '<TERM>' --field body --limit 10 --json
 "<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --where '{"description":"<DESCRIPTION>"}' --json
@@ -261,7 +287,7 @@ description: 收录指标定义。核对统计口径时看这里。
 # 指标口径
 ```
 
-`entities/README.md` 沿用这个格式，摘要写“收录动态查询。按期间取数时看这里。”[目录摘要](references/directory-browsing.md)取自该目录直属且已登记的 `README.md`。两个文件同名，首次登记时分别指定 ID。
+`entities/README.md` 沿用这个格式，[目录摘要](#按目录浏览)写“收录动态查询。按期间取数时看这里。”两个文件同名，首次登记时分别指定 ID。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
@@ -380,6 +406,15 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" triples --subject sales_by_period --predicate queries --object sales --json
 ```
 
+### RULES
+
+- **按问题取舍。** 先说清要回答的具体问题，只保留能改变查询结果、区分对象或帮助核实的信息。
+- **按陈述拆分。** 需要独立引用、更新或举证的陈述单独成条。每条都应能脱离原文读懂，数值须带上主体、指标、期间、单位和口径。
+- **凭依据认定对象和关系。** 确认是同一对象才复用 ID，不凭同名合并。只有来源支持关系及其方向时才[连边](#建立关系与追踪路径)，不能从共现推断。
+- **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源或引文节点，紧贴所支持的陈述写 `[[crite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[crite:sales_policy]]（第 1 段）。`
+- **把证据绑定到事实。** [正文引用](#正文引用)只表示提及。结构化事实需要举证时，用 [`--evidence`](#保存原始观测) 绑定 `cite` 所登记引文的固定修订。纯 Python 动态值保留[来源定位和口径](#管理来源事实与判断)，无需另写正文。
+- **保留原意和适用范围。** 区分原始陈述、直接观测和派生结果，派生值写明输入和计算方法。区分披露日和数据所属期间，保留原文的不确定性。未披露不填零，冲突说法分别标明来源和范围，同源转载只算一份证据。
+
 ## 常见问题与解决办法（FAQ）
 
 **找不到命令，或参数和文档对不上？** 核对当前 Skill 的绝对路径，避免调用全局旧命令或知识库里的同名脚本。用开头的 `schema` 示例核对核心操作。缺少依赖时查[安装指南](README_CN.md#安装)或[英文指南](README.md#install)。
@@ -413,7 +448,7 @@ def get(context, params):
 ### 定位实体与追踪关系
 
 - [编写目录 README](references/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
-- [按目录浏览](references/directory-browsing.md)解释 `ls` 的虚拟目录、同名文件夹的访问方式，以及目录摘要取自哪份 README。
+- [按目录浏览](#按目录浏览)解释 `ls` 的虚拟目录、同名文件夹的访问方式，以及目录摘要取自哪份 README。
 - [从线索查到原文](references/retrieval.md)按已知名称、字段或关系选择命令，示范如何分开翻阅命中项和直接关系，再按行号或页码回读原文。
 - [理解检索排序](references/retrieval-projections.md)解释字段分块、向量排序和文本补充匹配。更换模型或排查漏召回时，可核对索引重建步骤和候选预算。
 

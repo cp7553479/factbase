@@ -62,7 +62,7 @@ description: 收录指标定义和期间规则。核对统计范围或跨期边�
 "<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
 ```
 
-要判断交易是否计入销售额，先在[目录列表](directory-browsing.md)的 `items` 中看 `notes` 的 `description`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
+要判断交易是否计入销售额，先在[目录列表](../SKILL.md#按目录浏览)的 `items` 中看 `notes` 的 `description`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" ls /files --json

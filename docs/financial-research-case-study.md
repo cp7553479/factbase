@@ -26,14 +26,14 @@ $FB init
 $FB schema --json
 $FB put --help
 $FB observe --help
-$FB relate --help
+$FB add --help
 $FB cite --help
 ```
 
 Register local material only after checking what it is:
 
 ```sh
-$FB search source --scope entity --limit 50
+$FB find source --source-kind entity --limit 50
 ```
 
 
@@ -49,16 +49,16 @@ $FB search source --scope entity --limit 50
 A press release should not become one oversized company fact. Split it into independently supportable assertions: announcement date, named model, availability, named counterparty, stated use case, policy statement, and any commercial term. Keep an event, an amount, and an estimate as separate objects.
 
 ```sh
-$FB put anthropic company '{"legal_name":"Anthropic PBC","status":"private"}' --id anthropic
-$FB put claude product '{"owner":"anthropic","description":"Anthropic Claude product family"}' --id claude
-$FB put aws partner '{"relationship":"cloud and distribution relationship"}' --id partner-aws
-$FB put anthropic-amazon-event funding_event '{"announced_date":"2023-09-25","status":"reported event"}' --id anthropic-amazon-event
+$FB put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
+$FB put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
+$FB put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
+$FB put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
 Do not put “reported amount” into an observation until the source supplies a precise decimal, currency, period, reporting entity, and scope. `observe` is for a measured value, not for “unknown”:
 
 ```sh
-$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status reported
+$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
 ```
 
 The number above is deliberately illustrative and must not be copied into an Anthropic dataset. A real record would replace it only with the exact source-supported value and preserve the source wording in evidence. No currency or unit conversion is implicit.
@@ -81,14 +81,14 @@ The template is not permission to fill revenue, margin, valuation, customer conc
 
 ## 4. Facts, relations, and evidence are one unit
 
-After choosing a passage, write the smallest fact and attach its evidence. The current CLI requires `relate <id> <type> <source> <target>`; `link` uses `link <source> <target> <relation>`. A relation is not proof by itself.
+Keep the smallest supported fact and its evidence on a node. Connect node IDs with `add SUBJECT PREDICATE OBJECT`. Check the underlying source before relying on a connection.
 
 ```sh
-$FB put claude-3 model_release '{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}' --id claude-3
 $FB cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3 --locator '{"quote":"exact source passage","line":1}'
-$FB relate rel-anthropic-claude develops anthropic claude-3
-$FB relate rel-claude-source supported-by claude-3 src-claude-3
-$FB link anthropic partner-aws works-with
+$FB put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
+$FB add anthropic develops claude-3
+$FB add claude-3 supported-by src-claude-3
+$FB add anthropic works-with partner-aws
 ```
 
 A source saying that Amazon and Anthropic announced a relationship supports that bounded edge. It does not, without another source, support exclusivity, all compute supply, customer volume, economics, or ownership.
@@ -107,11 +107,11 @@ The last item belongs in the inference layer, not the direct-observation layer.
 Start with candidates, then inspect selected objects:
 
 ```sh
-$FB search Anthropic --limit 20
+$FB find Anthropic --limit 20
 $FB discover compute --view summary --limit 20 --budget 500 --json
-$FB query --kind observation --where '{"company":"anthropic"}'
+$FB query --kind observation --where '{"subject":"anthropic"}'
 $FB read anthropic --json
-$FB read '@claude-3#1' --field body --line 1 --count 20
+$FB read '@claude-3#1' --field claim --line 1 --count 20
 $FB path anthropic partner-aws --depth 3 --budget 100
 $FB trace claude-3 --direction out --relation supported-by
 ```
@@ -150,8 +150,8 @@ Never add separate announcements into “total raised” unless scope is consist
 FEL can calculate from existing compatible observations, but calculation does not validate inputs and does not convert units:
 
 ```sh
-$FB derive-observation 'Gross margin scenario' '@reported_revenue - @reported_cost' --unit USD --currency USD
-$FB eval '@reported_revenue - @reported_cost'
+$FB derive-observation 'Gross margin scenario' '@reported_revenue.value - @reported_cost.value' --unit USD --currency USD --id gross-margin-scenario
+$FB eval '@reported_revenue.value - @reported_cost.value'
 $FB read gross-margin-scenario --trace
 ```
 
@@ -162,10 +162,10 @@ These commands are valid only after both observations exist and are source-suppo
 Record policies, evaluations, system cards, incidents, organizational changes, and criticism as dated objects. Possible risk objects include misuse, infrastructure concentration, supply-chain dependence, regulation, safety-governance execution, information asymmetry, and partner dependence. A policy promise is not proof of realized safety; one incident is not a universal product claim.
 
 ```sh
-$FB put compute-dependence risk '{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}' --id risk-compute-dependence
-$FB relate rel-partner-risk contributes-to partner-aws risk-compute-dependence
-$FB put infrastructure-hypothesis claim '{"statement":"Infrastructure access is strategically material","status":"research inference"}' --id hypothesis-infrastructure
-$FB relate rel-risk-hypothesis tests risk-compute-dependence hypothesis-infrastructure
+$FB put compute-dependence risk '{"value":{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}}' --id risk-compute-dependence
+$FB add partner-aws contributes-to risk-compute-dependence
+$FB put infrastructure-hypothesis claim '{"value":{"statement":"Infrastructure access is strategically material","status":"research inference"}}' --id hypothesis-infrastructure
+$FB add risk-compute-dependence tests hypothesis-infrastructure
 ```
 
 The edges expose reasoning; they do not certify the conclusion. A useful hypothesis is conditional: distribution partnerships may reduce acquisition friction; infrastructure commitments may improve capacity while increasing dependence; safety credibility may affect enterprise adoption; model capability alone may not establish durable returns. For each, write what would strengthen it, weaken it, or falsify it.
@@ -177,7 +177,7 @@ Research changes when a source is corrected, a model is superseded, or a report 
 ```sh
 $FB log claude-3
 $FB read claude-3 --json
-$FB update claude-3 1 '{"description":"corrected description"}' --reason correction
+$FB edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
 $FB read claude-3 --rev 2 --json
 $FB log claude-3 --json
 $FB check

@@ -3,6 +3,7 @@
 import json
 from decimal import Decimal
 
+from ..reasoning.graph import authored
 from ..reasoning.ontology import semantic_property
 
 
@@ -41,7 +42,7 @@ def export(store, namespace="https://factbase.local/id/", include_body=False):
         elif row.get("body") and include_body:
             add(s, "fb:body", _esc(row["body"]))
         for field, value in data.items():
-            if field in {"kind", "type", "relations", "evidence", "evidence_revs"}:
+            if field in {"kind", "type", "evidence", "evidence_revs"}:
                 continue
             if field == "body" and not include_body:
                 losses.append(
@@ -60,11 +61,9 @@ def export(store, namespace="https://factbase.local/id/", include_body=False):
                 losses.append(
                     {"id": key, "field": field, "reason": "unsupported value"}
                 )
-        for pred, targets in data.get("relations", {}).items():
-            for target in targets if isinstance(targets, list) else [targets]:
-                target_id = target.get("id") if isinstance(target, dict) else target
-                mapped = semantic_property(pred)
-                add(s, mapped if "://" in mapped else "fb:" + mapped, iri(target_id))
+    for edge in authored(store):
+        mapped = semantic_property(edge.relation)
+        add(iri(edge.source), mapped if "://" in mapped else "fb:" + mapped, iri(edge.target))
     lines = [
         "@prefix fb: <" + namespace + "vocab#> .",
         "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",

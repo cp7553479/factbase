@@ -26,14 +26,14 @@ $FB init
 $FB schema --json
 $FB put --help
 $FB observe --help
-$FB relate --help
+$FB add --help
 $FB cite --help
 ```
 
 确认文件类型后再登记：
 
 ```sh
-$FB search source --scope entity --limit 50
+$FB find source --source-kind entity --limit 50
 ```
 
 
@@ -49,16 +49,16 @@ $FB search source --scope entity --limit 50
 不要把一篇新闻稿变成一条过大的公司事实。拆成可以分别支持的断言：公告日期、点名的模型、可用性、对手方、使用场景、政策表述和商业条款。事件、金额和估算应是不同对象。
 
 ```sh
-$FB put anthropic company '{"legal_name":"Anthropic PBC","status":"private"}' --id anthropic
-$FB put claude product '{"owner":"anthropic","description":"Anthropic Claude product family"}' --id claude
-$FB put aws partner '{"relationship":"cloud and distribution relationship"}' --id partner-aws
-$FB put anthropic-amazon-event funding_event '{"announced_date":"2023-09-25","status":"reported event"}' --id anthropic-amazon-event
+$FB put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
+$FB put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
+$FB put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
+$FB put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
 只有当来源给出准确的十进制数、币种、期间、报告主体和范围时，才把“报道金额”写成 observation。`observe` 用来记录测量值，不用来表示“未知”：
 
 ```sh
-$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status reported
+$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
 ```
 
 上面的数字是刻意使用的示例，不能复制进 Anthropic 数据集。真实记录只能替换为来源支持的准确数值，并在证据中保留原文。命令不会隐式进行币种或单位换算。
@@ -81,14 +81,14 @@ $FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":
 
 ## 4. 事实、关系和证据必须连在一起
 
-选定段落后，写最小事实并附上证据。当前 CLI 的参数形式是 `relate <id> <type> <source> <target>`；`link` 使用 `link <source> <target> <relation>`。关系本身不是证明。
+用节点保存最小事实和证据，再用 `add 主语 谓词 宾语` 连接节点。三元组只表达当前关系，证据仍需回到来源核对。
 
 ```sh
-$FB put claude-3 model_release '{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}' --id claude-3
 $FB cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3 --locator '{"quote":"exact source passage","line":1}'
-$FB relate rel-anthropic-claude develops anthropic claude-3
-$FB relate rel-claude-source supported-by claude-3 src-claude-3
-$FB link anthropic partner-aws works-with
+$FB put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
+$FB add anthropic develops claude-3
+$FB add claude-3 supported-by src-claude-3
+$FB add anthropic works-with partner-aws
 ```
 
 如果来源只说 Amazon 与 Anthropic 宣布了关系，就只保存这条有边界的边。没有额外资料，不得扩展为排他性、全部算力、客户数量、经济条件或所有权。
@@ -100,16 +100,16 @@ $FB link anthropic partner-aws works-with
 先找候选，再深入读取选定对象：
 
 ```sh
-$FB search Anthropic --limit 20
+$FB find Anthropic --limit 20
 $FB discover compute --view summary --limit 20 --budget 500 --json
-$FB query --kind observation --where '{"company":"anthropic"}'
+$FB query --kind observation --where '{"subject":"anthropic"}'
 $FB read anthropic --json
-$FB read '@claude-3#1' --field body --line 1 --count 20
+$FB read '@claude-3#1' --field claim --line 1 --count 20
 $FB path anthropic partner-aws --depth 3 --budget 100
 $FB trace claude-3 --direction out --relation supported-by
 ```
 
-在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 是有边界的只读查询；`reason --json` 计算有边界的逻辑蕴含，不会替研究者解决冲突来源。
+在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 只提供有界的只读查询。OWL 推理交给外部工具，冲突来源由研究者判断。
 
 ## 6. 商业模式：沿证据链写
 
@@ -143,8 +143,8 @@ $FB trace claude-3 --direction out --relation supported-by
 FEL 可以从已有且兼容的 observation 计算，但不会验证输入，也不会换算单位：
 
 ```sh
-$FB derive-observation 'Gross margin scenario' '@reported_revenue - @reported_cost' --unit USD --currency USD
-$FB eval '@reported_revenue - @reported_cost'
+$FB derive-observation 'Gross margin scenario' '@reported_revenue.value - @reported_cost.value' --unit USD --currency USD --id gross-margin-scenario
+$FB eval '@reported_revenue.value - @reported_cost.value'
 $FB read gross-margin-scenario --trace
 ```
 
@@ -155,10 +155,10 @@ $FB read gross-margin-scenario --trace
 把政策、评测、system card、事件、组织变化和批评作为带日期的对象。可建立的风险对象包括误用、基础设施集中、供应链依赖、监管、安全治理执行、信息不对称和伙伴依赖。政策承诺不是已经实现安全的证明；单一事件也不能泛化为所有产品。
 
 ```sh
-$FB put compute-dependence risk '{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}' --id risk-compute-dependence
-$FB relate rel-partner-risk contributes-to partner-aws risk-compute-dependence
-$FB put infrastructure-hypothesis claim '{"statement":"Infrastructure access is strategically material","status":"research inference"}' --id hypothesis-infrastructure
-$FB relate rel-risk-hypothesis tests risk-compute-dependence hypothesis-infrastructure
+$FB put compute-dependence risk '{"value":{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}}' --id risk-compute-dependence
+$FB add partner-aws contributes-to risk-compute-dependence
+$FB put infrastructure-hypothesis claim '{"value":{"statement":"Infrastructure access is strategically material","status":"research inference"}}' --id hypothesis-infrastructure
+$FB add risk-compute-dependence tests hypothesis-infrastructure
 ```
 
 边只展示推理路径，不认证结论。可检验的假设例如：分发伙伴可能降低获客摩擦；基础设施承诺可能增加容量，也可能提高依赖；安全可信度可能影响企业采用；单凭模型能力不能证明持久回报。对每个假设都写明什么会加强、削弱或推翻它。
@@ -170,7 +170,7 @@ $FB relate rel-risk-hypothesis tests risk-compute-dependence hypothesis-infrastr
 ```sh
 $FB log claude-3
 $FB read claude-3 --json
-$FB update claude-3 1 '{"description":"corrected description"}' --reason correction
+$FB edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
 $FB read claude-3 --rev 2 --json
 $FB log claude-3 --json
 $FB check

@@ -66,19 +66,23 @@ class OperationSpec:
     parameters: dict[str, dict[str, Any]]
     mode: str
     handler: Any
-    write: bool = False
     entity_write: bool = False
     extension: bool = False
     public: bool = True
+    commit: Any = None
+
+    @property
+    def write(self):
+        return self.mode == "write"
 
     @classmethod
     def from_handler(cls, name, handler, *, mode="read", write=False, extension=False):
         params = list(inspect.signature(handler, eval_str=True).parameters.values())
         params = params[1:]
         return cls(
-            name,
-            inspect.getdoc(handler),
-            {
+            name=name,
+            description=inspect.getdoc(handler),
+            parameters={
                 p.name: {
                     "type": parameter_type(p.annotation).__name__,
                     "required": p.default is inspect.Parameter.empty,
@@ -90,9 +94,8 @@ class OperationSpec:
                 }
                 for p in params
             },
-            mode,
-            handler,
-            write,
+            mode="write" if write else mode,
+            handler=handler,
             extension=extension,
         )
 

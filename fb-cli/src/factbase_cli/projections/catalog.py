@@ -1,4 +1,4 @@
-"""Revision-local text locators and disposable FTS candidate index."""
+"""Rank current node references, then project only the requested page."""
 
 import json
 import re
@@ -6,39 +6,48 @@ import sqlite3
 from difflib import SequenceMatcher
 from fnmatch import fnmatchcase
 from functools import lru_cache
-from time import monotonic
 
 from ..contracts import SearchHit
+from ..integrations.okf import is_python
 from ..persistence.index import create, unavailable
-from ..reasoning.graph import active, edges
-from ..reasoning.ontology import properties
+from ..reasoning.graph import active
+from ..reasoning.ontology import names
 from ..records import dump, require
+from .semantic import EmbeddingUnavailable
 from .text import fields, pages
+from .triples import background, bounds
 
 
 def make_hit(info, **extras):
     """Convert the established result mapping into the shared serializable hit."""
-    base = {
-        key: info.get(key, extras.pop(key, None))
-        for key in SearchHit.__dataclass_fields__
-        if key != "extras"
-    }
-    base["source_kind"] = base["source_kind"] or "database"
-    return SearchHit(**base, extras=extras).to_dict()
+    fields = SearchHit.__dataclass_fields__
+    base = {key: info.get(key, extras.pop(key, None)) for key in fields if key != "extras"}
+    declared = {key: value for key, value in info.items() if key not in fields}
+    return {k: v for k, v in SearchHit(**base, extras=declared | extras).to_dict().items() if v is not None}
 
 
-def identity(row):
-    group = "relations" if "_ends" in row["data"] else "entities"
+def group(row):
+    """The navigation root that lists the row."""
+    return "types" if row["type"] in ("type", "predicate") else "entities"
+
+
+def identity(row, attrs=None):
+    root = group(row)
     result = {
         **{k: row[k] for k in ("id", "rev", "name", "type")},
         "ref": f"@{row['id']}#{row['rev']}",
         "resource_ref": f"factbase://{row['id']}#{row['rev']}",
-        "path": row["path"] or f"{group}/{row['id']}",
-        "virtual": "/files/" + row["path"] if row["path"] else f"/{group}/{row['id']}",
+        "path": row["path"] or f"{root}/{row['id']}",
+        "virtual": "/files/" + row["path"] if row["path"] else f"/{root}/{row['id']}",
     }
-    summary = properties(row).get("summary")
-    if summary:
-        result["summary"] = summary
+    if attrs is None:
+        attrs = attributes(row)
+    for key in ("summary", "description", "keywords", "author", "aliases"):
+        if attrs.get(key):
+            result[key] = attrs[key]
+    if row["path"]:
+        result["url"] = row["path"]
+    result["source_kind"] = "python" if is_python(row) else "entity"
     return result
 
 
@@ -70,7 +79,7 @@ def index_state(store):
     return store.catalog_state
 
 
-def refresh(store, row, *, rebuilding=False):
+def refresh(store, row, *, previous=None):
     db = store.db
     state = index_state(store)
     if state == "unavailable":
@@ -78,9 +87,8 @@ def refresh(store, row, *, rebuilding=False):
         db.execute("create table if not exists catalog_dirty (marker integer)")
     if state != "ready":
         return
-    history = store.log[row["id"]]
-    if not rebuilding and len(history) > 1:
-        db.execute("delete from catalog_fts where rowid=?", (history[-2]["seq"],))
+    if previous is not None:
+        db.execute("delete from catalog_fts where rowid=?", (previous,))
     if row["deleted"]:
         return
     parsed = row["data"].get("parsed", {})
@@ -104,7 +112,7 @@ def rebuild(store):
     if index_state(store) != "ready":
         return "scan"
     for row in active(store):
-        refresh(store, row, rebuilding=True)
+        refresh(store, row)
     return "fts5"
 
 
@@ -124,7 +132,6 @@ def matches(path, pattern):
 
 
 def paginate(items, offset, limit, *, total=None, **info):
-    require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
     if total is None:
         total = len(items)
         items = items[offset : offset + limit]
@@ -132,6 +139,7 @@ def paginate(items, offset, limit, *, total=None, **info):
     return dict(
         items=items,
         offset=offset,
+        limit=limit,
         total=total,
         truncated=more,
         next_offset=offset + limit if more else None,
@@ -174,28 +182,134 @@ def resource_cache(db, ids, candidates):
     return cached
 
 
+def attributes(row):
+    """Public properties, excluding stored bodies and parser output."""
+    data = row["data"].copy()
+    for field in ("title", "type", "body", "text", "expression", "extracted", "parsed", "header"):
+        data.pop(field, None)
+    if row["value_type"] != "record":
+        data.pop("value", None)
+    attrs = row["meta"] | data
+    if "aliases" in attrs and not names(attrs["aliases"]):
+        del attrs["aliases"]
+    return attrs
+
+
+def node(store, row, edge_offset, edge_limit):
+    """One hit. Keep user properties separate from identity and query fields."""
+    attrs = attributes(row)
+    item = identity(row, attrs)
+    custom = {k: v for k, v in attrs.items() if k not in item or item[k] != v}
+    if custom:
+        item["properties"] = custom
+    item["edges"] = background(store, row["id"], edge_offset, edge_limit)
+    return item
+
+
+def match_position(text, needle, fuzzy):
+    text = text.casefold()
+    pos = text.find(needle)
+    if pos < 0 and fuzzy:
+        for word in re.finditer(r"\S+", text):
+            if SequenceMatcher(None, needle, word.group()).ratio() >= 0.8:
+                return word.start()
+    return pos
+
+
+def match(item, attrs, needle, fuzzy):
+    """Rank a metadata phrase and name the field where it matched."""
+    if not needle:
+        return 1, None
+    name = item["name"].casefold()
+    if needle == name:
+        return 5, "name"
+    if needle in name:
+        return 4, "name"
+    if any(needle == alias.casefold() for alias in item.get("aliases", ())):
+        return 3, "aliases"
+    fields = attrs | {k: item[k] for k in ("id", "name", "type", "url") if k in item}
+    for key, value in fields.items():
+        values = value if isinstance(value, list) else (value,)
+        for part in values:
+            if part is not None and match_position(str(part), needle, fuzzy) >= 0:
+                return 1, key
+    return 0, None
+
+
+def vector_hits(store, phrase, budget):
+    if store.historical:
+        raise EmbeddingUnavailable("semantic search unavailable for historical snapshots")
+    if store.embedding_provider is None or store.semantic_index is None:
+        raise EmbeddingUnavailable("semantic search unavailable: configure an embedding provider and vector index")
+    try:
+        vector = store.embedding_provider.embed([phrase])[0]
+        return store.semantic_index.search(vector, limit=budget, budget=budget)
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        IndexError,
+        sqlite3.Error,
+    ) as exc:
+        raise EmbeddingUnavailable(f"semantic search unavailable: {exc}") from exc
+
+
+def merge_vectors(store, phrase, mode, budget, selected, hits, diagnostics):
+    """Intersect optional vector scores with the filtered revision set."""
+    try:
+        vectors = vector_hits(store, phrase, budget)
+    except EmbeddingUnavailable as exc:
+        if mode == "semantic":
+            raise
+        diagnostics["warnings"] = [str(exc)]
+    else:
+        diagnostics.update(index=mode, budget=budget)
+        for vector in vectors:
+            ref = vector["ref"]
+            if ref not in selected:
+                continue
+            hit = hits.setdefault(ref, {"score": 0, "source_kind": "semantic"})
+            hit["score"] += vector["score"]
+            hit["semantic_score"] = vector["score"]
+            hit.update({k: vector[k] for k in ("model", "version") if vector.get(k)})
+        if len(vectors) == budget:
+            diagnostics["budget_reached"] = True
+
+
+def candidates(store, where, type, path):
+    """Use the narrowest indexed selector available in this view."""
+    if "id" in where or path is not None:
+        key = where["id"] if "id" in where else store.owner(path)
+        row = store.rows.get(key) if isinstance(key, str) else None
+        if row and not row["deleted"] and (type is None or row["type"] == type):
+            yield row
+    elif type is not None and not store.historical:
+        yield from store.rows.of_type(type)
+    else:
+        yield from (row for row in active(store) if type is None or row["type"] == type)
+
+
 def query(
     store,
     mode,
     *,
-    phrase="",
-    pattern="**",
-    regex=False,
-    fuzzy=False,
-    context=0,
-    kind=None,
-    where=None,
-    relation=None,
-    target=None,
-    offset=0,
-    limit=50,
+    phrase,
+    pattern,
+    fuzzy,
+    offset,
+    limit,
+    path,
     type=None,
+    where=None,
     source_kind=None,
-    path=None,
     sort="relevance",
+    edge_offset=0,
+    edge_limit=20,
+    budget=500,
 ):
-    require(0 <= context <= 20, "invalid context")
-    require(not target or relation, "target needs relation")
+    require(isinstance(fuzzy, bool), "fuzzy must be a boolean")
+    require(path is None or isinstance(path, str), "invalid path")
     require(where is None or isinstance(where, dict), "expected field mapping")
     require(
         isinstance(pattern, str)
@@ -204,42 +318,76 @@ def query(
         and pattern.count("/") < 128,
         "invalid path pattern",
     )
-    needle = phrase.casefold()
-    if mode in ("grep", "search", "entity"):
-        require(phrase and len(phrase) <= 1024, "invalid phrase")
     require(
-        not fuzzy or mode in {"search", "entity"},
-        "fuzzy matching is only supported by search",
+        isinstance(phrase, str) and len(phrase) <= 1024 and (mode == "metadata" or phrase.strip()),
+        "invalid phrase",
     )
-    if regex:
-        import regex as engine
+    bounds(offset, limit)
+    bounds(edge_offset, edge_limit)
+    where = where or {}
+    diagnostics = {"missing": [], "unindexed": [], "index": "structured"}
+    needle = phrase.casefold()
+    selected = {}
+    documents = []
+    hits = {}
+    for row in candidates(store, where, type, path):
+        if row["data"].get("implicit") or path is not None and row["path"] != path:
+            continue
+        attrs = attributes(row)
+        info = identity(row, attrs)
+        if source_kind and source_kind != info["source_kind"]:
+            continue
+        if pattern != "**" and not matches(info["path"], pattern):
+            continue
+        if where:
+            values = attrs | info | {k: row[k] for k in ("path", "format", "value_type")}
+            if any(k not in values or dump(values[k]) != dump(v) for k, v in where.items()):
+                continue
+        ref = info["resource_ref"]
+        selected[ref] = row
+        if mode in ("metadata", "hybrid"):
+            score, field = match(info, attrs, needle, fuzzy)
+            if score:
+                hits[ref] = {"score": score}
+                if field:
+                    hits[ref]["field"] = field
+        if mode in ("document", "fulltext", "hybrid") and info["source_kind"] != "python":
+            documents.append((ref, row))
 
-        require(
-            len(phrase) <= 256 and not re.search(r"\{|\(\?", phrase),
-            "unsupported regex",
-        )
-        try:
-            matcher = engine.compile(phrase)
-        except engine.error as exc:
-            raise ValueError("invalid regex") from exc
-        deadline = monotonic() + 2
-    missing = []
-    linked = (
-        {
-            e.source
-            for e in edges(store, missing)
-            if e.relation == relation and (not target or e.target == target)
-        }
-        if relation
-        else None
-    )
-    use = (
-        mode in ("grep", "search")
-        and not store.historical
-        and index_state(store) == "ready"
-    )
+    if mode in ("document", "fulltext", "hybrid"):
+        for ref, hit in text_hits(store, documents, phrase, fuzzy, diagnostics, mode == "document"):
+            if ref in hits:
+                hit["score"] = max(hits[ref]["score"], hit["score"])
+            hits[ref] = hit
+
+    if mode in ("semantic", "hybrid"):
+        merge_vectors(store, phrase, mode, budget, selected, hits, diagnostics)
+
+    def order(ref):
+        row = selected[ref]
+        if sort == "name":
+            return row["name"].casefold(), ref
+        if sort == "ref":
+            return ref
+        return -hits[ref]["score"], row["path"] or "", ref
+
+    result = paginate(sorted(hits, key=order), offset, limit, **diagnostics)
+    items = []
+    for ref in result["items"]:
+        row = selected[ref]
+        if mode == "document":
+            items.append(make_hit(identity(row) | {"source_kind": "document_chunk"}, **hits[ref]))
+        else:
+            items.append(node(store, row, edge_offset, edge_limit) | hits[ref])
+    result["items"] = items
+    return result
+
+
+def text_hits(store, selected, phrase, fuzzy, diagnostics, snippets):
+    needle = phrase.casefold()
+    use = not store.historical and index_state(store) == "ready"
     candidates = None
-    if use and not regex and not fuzzy and len(needle) >= 3 and "\x00" not in needle:
+    if use and not fuzzy and len(needle) >= 3 and "\x00" not in needle:
         candidates = {
             seq
             for (seq,) in store.db.execute(
@@ -247,88 +395,13 @@ def query(
                 ('"' + needle.replace('"', '""') + '"',),
             )
         }
-    hits = []
-    issues = []
-    total = 0
-    selected = []
-    ranked = {}
-    for row in active(store):
-        info = identity(row)
-        if mode == "glob" and not row["path"]:
-            continue
-        if not matches(info["path"], pattern) or kind and row["type"] != kind:
-            continue
-        if type is not None and row["type"] != type:
-            continue
-        if source_kind is not None and source_kind not in {
-            "database",
-            "document_chunk",
-        }:
-            continue
-        if path is not None and row["path"] != path:
-            continue
-        if linked is not None and row["id"] not in linked:
-            continue
-        if where:
-            attrs = properties(row) | info
-            if any(
-                k not in attrs or dump(attrs[k]) != dump(v) for k, v in where.items()
-            ):
-                continue
-        selected.append((info, row))
-    selected.sort(key=lambda pair: (pair[0]["path"], pair[0]["id"]))
-    if mode == "entity":
-        for info, row in selected:
-            attrs = properties(row)
-            values = [info.get("name", ""), info.get("type", ""), info.get("id", "")]
-            values.extend(
-                str(v) for v in attrs.values() if isinstance(v, (str, int, float))
-            )
-            for edge in edges(store, []):
-                if edge.source == row["id"] or edge.target == row["id"]:
-                    values.extend((edge.relation, edge.source, edge.target))
-            text = " ".join(values).casefold()
-            pos = text.find(needle)
-            if pos < 0 and fuzzy:
-                pos = next(
-                    (
-                        m.start()
-                        for m in re.finditer(r"\S+", text)
-                        if SequenceMatcher(None, needle, m.group()).ratio() >= 0.8
-                    ),
-                    -1,
-                )
-            if pos >= 0:
-                score = 5 if needle == str(info.get("name", "")).casefold() else 1
-                hits.append(
-                    make_hit(
-                        info,
-                        source_kind="entity",
-                        score=score,
-                        snippet=text[max(0, pos - 60) : pos + len(phrase) + 140],
-                    )
-                )
-        hits.sort(key=lambda h: (-h.get("score", 0), h["path"], h["id"]))
-        return paginate(
-            hits[offset : offset + limit],
-            offset,
-            limit,
-            total=len(hits),
-            missing=missing,
-            unindexed=[],
-            index="structured",
-        )
-
+    diagnostics["index"] = "fts5" if candidates is not None else "scan"
+    issues = diagnostics["unindexed"]
     binaries = [
         row["seq"] for _, row in selected if row["path"] and row["body"] is None
     ]
     cache = resource_cache(store.db, binaries, candidates) if use else {}
-    for info, row in selected:
-        if mode in ("glob", "find"):
-            if offset <= total < offset + limit:
-                hits.append(info)
-            total += 1
-            continue
+    for ref, row in selected:
         candidate = candidates is None or row["seq"] in candidates
         text = {}
         if row["path"] and row["body"] is None:
@@ -341,7 +414,8 @@ def query(
                 issue = None
                 try:
                     store.resource(row)
-                    import pymupdf  # noqa: F401 - same capability required for readback
+                    if row["format"] == "pdf" or row["path"].lower().endswith(".pdf"):
+                        import pymupdf  # noqa: F401 - same capability required for readback
                 except ImportError:
                     issue = "install factbase[pdf]"
                 except (ValueError, OSError) as exc:
@@ -350,96 +424,25 @@ def query(
                     if candidate:
                         text = json.loads(cached[0])
             if issue:
-                issues.append({"ref": info["ref"], "reason": issue})
+                issues.append({"ref": ref, "reason": issue})
         if not candidate:
             continue
         best = None
         sections = [(field, None, value) for field, value in fields(row)]
         sections.extend(("page", int(page), value) for page, value in text.items())
         for field, page, value in sections:
-            lines = value.splitlines()
-            for n, line in enumerate(lines):
-                if regex:
-                    require(monotonic() < deadline, "regex budget exceeded")
-                    try:
-                        match = matcher.search(line, timeout=0.02)
-                    except TimeoutError as exc:
-                        raise ValueError("regex budget exceeded") from exc
-                    if not match:
-                        continue
-                    pos = match.start()
-                else:
-                    pos = (
-                        line.find(phrase)
-                        if mode == "grep"
-                        else line.casefold().find(needle)
-                    )
-                    if pos < 0 and fuzzy:
-                        for word in re.finditer(r"\S+", line):
-                            if (
-                                SequenceMatcher(
-                                    None, needle, word.group().casefold()
-                                ).ratio()
-                                >= 0.8
-                            ):
-                                pos = word.start()
-                                break
-                    if pos < 0:
-                        continue
-                if mode == "search":
-                    score = {"name": 5, "id": 4, "path": 3}.get(field, 1) + int(
-                        line.casefold() == needle
-                    )
-                    if best is None or score > best[0]:
-                        best = (score, field, page, n, line, pos)
+            for n, line in enumerate(value.splitlines()):
+                pos = match_position(line, needle, fuzzy)
+                if pos < 0:
                     continue
-                total += 1
-                if not offset < total <= offset + limit:
-                    continue
-                hit = make_hit(
-                    info,
-                    field=field,
-                    page=page,
-                    line=n + 1,
-                    snippet=snippet(line, pos),
-                )
-                if context:
-                    hit.update(
-                        before=[x[:200] for x in lines[max(0, n - context) : n]],
-                        after=[x[:200] for x in lines[n + 1 : n + 1 + context]],
-                    )
-                hits.append(hit)
+                score = {"name": 5, "id": 4, "path": 3}.get(field, 1) + int(line.casefold() == needle)
+                if best is None or score > best[0]:
+                    best = (score, field, page, n, line, pos)
         if best:
-            total += 1
-            bucket = ranked.setdefault(best[0], [])
-            if len(bucket) < offset + limit:
-                bucket.append((info, best))
-    if ranked:
-        # Each score bucket already follows path/ID order.
-        from itertools import islice
-
-        ordered = (
-            entry for score in sorted(ranked, reverse=True) for entry in ranked[score]
-        )
-        for info, (score, field, page, n, line, pos) in islice(
-            ordered, offset, offset + limit
-        ):
-            hits.append(
-                make_hit(
-                    info,
-                    score=score,
-                    field=field,
-                    page=page,
-                    line=n + 1,
-                    snippet=snippet(line, pos),
-                )
-            )
-    return paginate(
-        hits,
-        offset,
-        limit,
-        total=total,
-        unindexed=issues,
-        missing=missing,
-        index="fts5" if candidates is not None else "scan",
-    )
+            score, field, page, n, line, pos = best
+            hit = dict(score=score, field=field, line=n + 1)
+            if page is not None:
+                hit["page"] = page
+            if snippets:
+                hit["snippet"] = snippet(line, pos)
+            yield ref, hit

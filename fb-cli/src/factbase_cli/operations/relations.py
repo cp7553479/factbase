@@ -1,121 +1,161 @@
-"""Grouped relations operations."""
+"""The six RDFLib graph operations, bounded traversal and evidence."""
 
-from dataclasses import asdict
 from uuid import uuid4
 
-from ..entity import Content, ObjectRef, validate_confidence
-from ..projections import navigation
+from ..persistence.triples import COLUMNS, key, uri
+from ..projections import catalog, navigation
+from ..projections.triples import bounds, page
+from ..reasoning import rules
 from ..reasoning.graph import walk
 from ..records import require
 from ..runtime.dispatch import operation
-from .helpers import attach, edge, save
+from ..store import is_id
+from .helpers import save
+
+
+def _term(value):
+    require(value is None or is_id(value), "expected a Factbase ID")
+    return uri(value)
+
+
+def _matches(store, pattern, phrase):
+    """Union exact RDF term matches without counting a triple in two positions."""
+    if not phrase:
+        yield from store.graph.triples(pattern)
+        return
+    require(phrase.strip(), "expected a nonblank triple term")
+    terms = {uri(row["id"]) for row in navigation.named(store, phrase)}
+    if is_id(phrase):
+        terms.add(uri(phrase))
+    if any(term in terms for term in pattern):
+        yield from store.graph.triples(pattern)
+        return
+    for pos, bound in enumerate(pattern):
+        if bound is not None:
+            continue
+        for term in sorted(terms):
+            selected = pattern[:pos] + (term,) + pattern[pos + 1 :]
+            for match in store.graph.triples(selected):
+                if terms.isdisjoint(match[:pos]):
+                    yield match
+
+
+def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False):
+    bounds(offset, limit)
+    bounds(edge_offset, edge_limit)
+    result = page(items, offset, limit)
+    ids = result["items"]
+    if triples:
+        ids = dict.fromkeys(row[side] for row in ids for side in ("subject", "object"))
+    nodes = {}
+    missing = []
+    for id in ids:
+        row = store.rows.get(id)
+        if not row or row["deleted"]:
+            missing.append(id)
+        else:
+            nodes[id] = catalog.node(store, row, edge_offset, edge_limit)
+    result.update(nodes=nodes, missing=missing)
+    return result
+
+
+def _traverse(store, key, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit, goal=None):
+    bounds(edge_offset, edge_limit)
+    result = walk(store, key, direction, relation, kind, depth, limit, budget, goal)
+    result["nodes"] = [catalog.node(view, row, edge_offset, edge_limit) for view, row in result["nodes"]]
+    return result
 
 
 class RelationsOperations:
-    @operation("write", entity_write=True)
-    def relate(
-        self,
-        id: str,
-        type: str,
-        source: str,
-        target: str,
-        *,
-        name: str | None = None,
-        content: dict | None = None,
-        source_rev: int | None = None,
-        target_rev: int | None = None,
-        expected: int = 0,
-        evidence: list | None = None,
-        valid_from: str | None = None,
-        valid_to: str | None = None,
-        category: str = "semantic",
-        reason: str | None = None,
-        confidence: str | None = None,
-    ):
-        """Save a relation by ID. Omit endpoint revisions for live references."""
-        require(not self.rows.get(id, {}).get("deleted"), "restore first")
-        require(
-            type not in ("type", "evidence", "predicate", "formula", "okf"),
-            "reserved predicate",
-        )
-        refs = [ObjectRef(source, source_rev), ObjectRef(target, target_rev)]
-        for ref in refs:
-            self.get(ref.id, ref.rev)
-        c = Content(**(content or {}))
-        validate_confidence(confidence)
-        require(
-            not c.path and category in ("semantic", "dependency", "reference"),
-            "invalid relation content or category",
-        )
-        data = dict(c.value) if c.value_type == "record" else {"value": c.value}
-        require(
-            not data.keys()
-            & {
-                "_ends",
-                "_fields",
-                "content_format",
-                "type",
-                "kind",
-                "category",
-                "valid_from",
-                "valid_to",
-                "expression",
-                "value_type",
-                "evidence",
-                "evidence_revs",
-                "confidence",
-            },
-            "reserved relation field",
-        )
-        if c.value_type == "record":
-            data["_fields"] = sorted(data)
-        if c.expression:
-            data = {"expression": c.expression}
-        if c.format:
-            data["content_format"] = c.format
-        if confidence is not None:
-            data["confidence"] = str(confidence)
-        if name is not None:
-            require(isinstance(name, str) and name.strip(), "invalid relation name")
-            if name != id:
-                require("title" not in data, "reserved relation title")
-                data["title"] = name
-        data.update(
-            _ends=[asdict(ref) for ref in refs],
-            type=type,
-            value_type=c.value_type,
-            category=category,
-            valid_from=valid_from,
-            valid_to=valid_to,
-        )
-        attach(data, evidence)
-        return save(self, id, data, None, None, expected)
+    @operation("write")
+    def add(self, subject: str, predicate: str, object: str):
+        """Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate."""
+        triple = tuple(map(_term, (subject, predicate, object)))
+        require(None not in triple, "add requires subject, predicate and object")
+        before = self.db.total_changes
+        self.graph.add(triple)
+        added = self.db.total_changes - before
+        if added:
+            rules.added(self, subject, predicate, object)
+        return {"added": added}
 
     @operation("write")
-    def link(
+    def remove(
         self,
-        source: str,
-        target: str,
-        relation: str,
         *,
-        pin: int = 0,
-        expected: int = 0,
+        subject: str | None = None,
+        predicate: str | None = None,
+        object: str | None = None,
     ):
-        """Add a typed directed edge."""
-        return edge(self, source, target, relation, False, pin, expected)
+        """Remove matching triples and return the number removed. Omitted positions are wildcards. With no filters this clears the graph."""
+        before = self.db.total_changes
+        self.graph.remove(tuple(map(_term, (subject, predicate, object))))
+        return {"removed": self.db.total_changes - before}
 
-    @operation("write")
-    def unlink(
+    @operation()
+    def triples(
         self,
-        source: str,
-        target: str,
-        relation: str,
+        phrase: str = "",
         *,
-        pin: int = 0,
-        expected: int = 0,
+        subject: str | None = None,
+        predicate: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
     ):
-        """Tombstone a manual edge."""
-        return edge(self, source, target, relation, True, pin, expected)
+        """List directed triples and their endpoint nodes. Combine exact ID filters or omit all for the graph. A positional term matches an ID, name or alias in any position. Page node edges separately."""
+        pattern = tuple(map(_term, (subject, predicate, object)))
+        rows = (dict(zip(COLUMNS, map(key, triple))) for triple in _matches(self, pattern, phrase))
+        return _hits(self, rows, offset, limit, edge_offset, edge_limit, triples=True)
+
+    @operation()
+    def subjects(
+        self,
+        *,
+        predicate: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
+    ):
+        """List distinct source IDs and their nodes for a predicate and/or object. Page node edges separately."""
+        ids = self.graph.subjects(_term(predicate), _term(object), unique=True)
+        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
+
+    @operation()
+    def predicates(
+        self,
+        *,
+        subject: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ):
+        """Group directed matches by predicate ID. Each count covers distinct subjects and objects matching the supplied filters."""
+        bounds(offset, limit)
+        s, o = _term(subject), _term(object)
+        ids = self.graph.predicates(s, o, unique=True)
+        result = page(map(key, ids), offset, limit)
+        result["counts"] = {predicate: self.graph.store.counts(s, uri(predicate), o) for predicate in result["items"]}
+        return result
+
+    @operation()
+    def objects(
+        self,
+        *,
+        subject: str | None = None,
+        predicate: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
+    ):
+        """List distinct target IDs and their nodes for a subject and/or predicate. Page node edges separately."""
+        ids = self.graph.objects(_term(subject), _term(predicate), unique=True)
+        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
 
     @operation()
     def path(
@@ -128,13 +168,13 @@ class RelationsOperations:
         depth: int = 20,
         limit: int = 100,
         budget: int = 500,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
         as_of: str | None = None,
     ):
-        """Find a shortest bounded path."""
+        """Return one shortest path, its directed edges and nodes. Set direction to out, in or both. Check truncated before concluding no path exists."""
         self.get(target)
-        return walk(
-            self, source, direction, relation, None, depth, limit, budget, target
-        )
+        return _traverse(self, source, direction, relation, None, depth, limit, budget, edge_offset, edge_limit, target)
 
     @operation()
     def trace(
@@ -147,10 +187,12 @@ class RelationsOperations:
         depth: int = 5,
         limit: int = 100,
         budget: int = 500,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
         as_of: str | None = None,
     ):
-        """Traverse dependencies or consumers."""
-        return walk(self, id, direction, relation, kind, depth, limit, budget)
+        """Traverse triples and derived references breadth first. Bound the walk by depth, node limit and edge budget."""
+        return _traverse(self, id, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit)
 
     @operation("write", entity_write=True)
     def cite(
@@ -163,8 +205,7 @@ class RelationsOperations:
     ):
         """Capture an independent URL or pinned object citation with locator and collection metadata."""
         require(
-            isinstance(locator if locator is not None else {}, dict)
-            and isinstance(metadata if metadata is not None else {}, dict),
+            isinstance(locator if locator is not None else {}, dict) and isinstance(metadata if metadata is not None else {}, dict),
             "invalid citation",
         )
         citation = {

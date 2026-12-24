@@ -4,9 +4,18 @@ This document is generated from the public `schema --json` contract. The schema 
 
 ## Public operations
 
+### `add`
+
+Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate.
+
+Parameters
+- `object` (str, required)
+- `predicate` (str, required)
+- `subject` (str, required)
+
 ### `apply`
 
-Apply completed put or relate parameters atomically.
+Create an entity from a completed put payload with expected=0.
 
 Parameters
 - `payload` (dict, required)
@@ -33,7 +42,7 @@ Parameters
 Describe the bounded schema of the built-in SQLite source.
 
 Parameters
-- `resource` (str, default ``)
+- `resource` (str, default `''`)
 
 ### `connector-query`
 
@@ -45,7 +54,7 @@ Parameters
 
 ### `delete`
 
-Append a tombstone and remove a clean managed document.
+Remove incident triples first. Then delete the node and its clean managed Markdown file.
 
 Parameters
 - `expected` (int, default `0`)
@@ -62,7 +71,7 @@ Parameters
 - `id` (str, default `None`)
 - `name` (str, required)
 - `period` (dict, default `None`)
-- `unit` (str, default ``)
+- `unit` (str, default `''`)
 
 ### `describe`
 
@@ -83,7 +92,7 @@ Parameters
 - `kind` (str, default `None`)
 - `limit` (int, default `50`)
 - `offset` (int, default `0`)
-- `phrase` (str, default ``)
+- `phrase` (str, default `''`)
 - `view` (str, default `summary`)
 
 ### `edit`
@@ -106,9 +115,30 @@ Parameters
 - `as_of` (str, default `None`)
 - `expression` (str, required)
 
+### `find`
+
+Find nodes by metadata, fulltext, semantic or hybrid match. Filter by type, source_kind (entity or python) and exact where fields. Relevance ties use path then ref. Sort by name or ref for other orders. Page edges separately.
+
+Parameters
+- `as_of` (str, default `None`)
+- `budget` (int, default `500`)
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
+- `fuzzy` (bool, default `False`)
+- `limit` (int, default `50`)
+- `mode` (str, default `metadata`)
+- `offset` (int, default `0`)
+- `path` (str, default `None`)
+- `pattern` (str, default `**`)
+- `phrase` (str, default `''`)
+- `sort` (str, default `relevance`)
+- `source_kind` (str, default `None`)
+- `type` (str, default `None`)
+- `where` (dict, default `None`)
+
 ### `full-text-search`
 
-Search registered Markdown, PDF, and code representations by full text.
+Locate matching text in registered documents, code and PDFs. Return a document_chunk with a snippet and a line or page for read.
 
 Parameters
 - `fuzzy` (bool, default `False`)
@@ -125,17 +155,6 @@ Initialize project storage and optionally attempt local Git setup.
 Parameters
 - `git` (bool, default `False`)
 
-### `link`
-
-Add a typed directed edge.
-
-Parameters
-- `expected` (int, default `0`)
-- `pin` (int, default `0`)
-- `relation` (str, required)
-- `source` (str, required)
-- `target` (str, required)
-
 ### `log`
 
 List immutable revisions including tombstones.
@@ -143,6 +162,29 @@ List immutable revisions including tombstones.
 Parameters
 - `as_of` (str, default `None`)
 - `id` (str, required)
+
+### `ls`
+
+List direct children and available directory descriptions. Use depth 1–32 for a paged tree, starting at / or a registered directory.
+
+Parameters
+- `as_of` (str, default `None`)
+- `depth` (int, default `1`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `path` (str, default `/`)
+
+### `objects`
+
+List distinct target IDs and their nodes for a subject and/or predicate. Page node edges separately.
+
+Parameters
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
 
 ### `observe`
 
@@ -174,21 +216,33 @@ Parameters
 
 ### `path`
 
-Find a shortest bounded path.
+Return one shortest path, its directed edges and nodes. Set direction to out, in or both. Check truncated before concluding no path exists.
 
 Parameters
 - `as_of` (str, default `None`)
 - `budget` (int, default `500`)
 - `depth` (int, default `20`)
 - `direction` (str, default `both`)
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
 - `limit` (int, default `100`)
 - `relation` (str, default `None`)
 - `source` (str, required)
 - `target` (str, required)
 
+### `predicates`
+
+Group directed matches by predicate ID. Each count covers distinct subjects and objects matching the supplied filters.
+
+Parameters
+- `limit` (int, default `50`)
+- `object` (str, default `None`)
+- `offset` (int, default `0`)
+- `subject` (str, default `None`)
+
 ### `property-define`
 
-No description provided.
+Create a property definition node with its domain, value type and cardinality.
 
 Parameters
 - `domain` (str, default `None`)
@@ -200,14 +254,14 @@ Parameters
 
 ### `property-describe`
 
-No description provided.
+Look up a property definition by its exact node ID. An absent node returns null.
 
 Parameters
 - `id` (str, required)
 
 ### `property-list`
 
-No description provided.
+List active property definitions with their IDs, names and revisions.
 
 ### `put`
 
@@ -220,7 +274,6 @@ Parameters
 - `expected` (int, default `0`)
 - `id` (str, default `None`)
 - `name` (str, required)
-- `relations` (dict, default `None`)
 - `type` (str, required)
 
 ### `query`
@@ -234,13 +287,12 @@ Parameters
 
 ### `read`
 
-Read ID, path or @ID#REV; line/page are one-based, count controls excerpts.
+Read content and direct relations by ID, path or @ID#REV. Use expand for neighbors or line/page for excerpts. Live Python reads run get(context, params) with a JSON object. Use raw for stored views, trace or diagnostics.
 
 Parameters
 - `as_of` (str, default `None`)
 - `budget` (int, default `100`)
 - `count` (int, default `None`)
-- `depth` (int, default `1`)
 - `diagnostics` (bool, default `False`)
 - `direction` (str, default `both`)
 - `expand` (bool, default `False`)
@@ -252,8 +304,9 @@ Parameters
 - `line` (int, default `None`)
 - `max_bytes` (int, default `1000000`)
 - `max_rows` (int, default `1000`)
+- `offset` (int, default `0`)
 - `page` (int, default `None`)
-- `params` (dict, default `None`)
+- `params` (dict, default `{}`)
 - `raw` (bool, default `False`)
 - `relation` (str, default `None`)
 - `rev` (int, default `None`)
@@ -261,30 +314,20 @@ Parameters
 - `trace` (bool, default `False`)
 - `view` (str, default `None`)
 
-### `relate`
+### `register`
 
-Save a relation by ID. Omit endpoint revisions for live references.
+Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected.
 
 Parameters
-- `category` (str, default `semantic`)
-- `confidence` (str, default `None`)
-- `content` (dict, default `None`)
-- `evidence` (list, default `None`)
-- `expected` (int, default `0`)
-- `id` (str, required)
-- `name` (str, default `None`)
-- `reason` (str, default `None`)
-- `source` (str, required)
-- `source_rev` (int, default `None`)
-- `target` (str, required)
-- `target_rev` (int, default `None`)
-- `type` (str, required)
-- `valid_from` (str, default `None`)
-- `valid_to` (str, default `None`)
+- `expected` (int, default `None`)
+- `id` (str, default `None`)
+- `path` (str, required)
+- `recursive` (bool, default `False`)
+- `type` (str, default `None`)
 
 ### `relation-define`
 
-No description provided.
+Define a predicate ID. Optional domain and range constraints match type IDs along each endpoint's pinned inheritance chain.
 
 Parameters
 - `domain` (str, default `None`)
@@ -294,14 +337,23 @@ Parameters
 
 ### `relation-describe`
 
-No description provided.
+Read the predicate definition for an exact ID.
 
 Parameters
 - `id` (str, required)
 
 ### `relation-list`
 
-No description provided.
+List the current predicate definitions and their node revisions.
+
+### `remove`
+
+Remove matching triples and return the number removed. Omitted positions are wildcards. With no filters this clears the graph.
+
+Parameters
+- `object` (str, default `None`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
 
 ### `render`
 
@@ -324,41 +376,51 @@ Parameters
 
 Describe Python operations and CLI parameters.
 
-### `search`
+### `subjects`
 
-Search persisted knowledge entities.
+List distinct source IDs and their nodes for a predicate and/or object. Page node edges separately.
 
 Parameters
-- `as_of` (str, default `None`)
-- `fuzzy` (bool, default `False`)
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
 - `limit` (int, default `50`)
+- `object` (str, default `None`)
 - `offset` (int, default `0`)
-- `page_size` (int, default `None`)
-- `path` (str, default `None`)
-- `pattern` (str, default `**`)
-- `phrase` (str, required)
-- `scope` (str, default `all`)
-- `sort` (str, default `relevance`)
-- `source_kind` (str, default `None`)
-- `type` (str, default `None`)
+- `predicate` (str, default `None`)
 
 ### `trace`
 
-Traverse dependencies or consumers.
+Traverse triples and derived references breadth first. Bound the walk by depth, node limit and edge budget.
 
 Parameters
 - `as_of` (str, default `None`)
 - `budget` (int, default `500`)
 - `depth` (int, default `5`)
 - `direction` (str, default `both`)
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
 - `id` (str, required)
 - `kind` (str, default `None`)
 - `limit` (int, default `100`)
 - `relation` (str, default `None`)
 
+### `triples`
+
+List directed triples and their endpoint nodes. Combine exact ID filters or omit all for the graph. A positional term matches an ID, name or alias in any position. Page node edges separately.
+
+Parameters
+- `edge_limit` (int, default `20`)
+- `edge_offset` (int, default `0`)
+- `limit` (int, default `50`)
+- `object` (str, default `None`)
+- `offset` (int, default `0`)
+- `phrase` (str, default `''`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
+
 ### `type-define`
 
-No description provided.
+Create a type definition node with a name and optional property declarations.
 
 Parameters
 - `id` (str, default `None`)
@@ -367,25 +429,14 @@ Parameters
 
 ### `type-describe`
 
-No description provided.
+Look up a type definition by its exact node ID. An absent node returns null.
 
 Parameters
 - `id` (str, required)
 
 ### `type-list`
 
-No description provided.
-
-### `unlink`
-
-Tombstone a manual edge.
-
-Parameters
-- `expected` (int, default `0`)
-- `pin` (int, default `0`)
-- `relation` (str, required)
-- `source` (str, required)
-- `target` (str, required)
+List active type definitions with their IDs, names and revisions.
 
 ### `update`
 
@@ -399,7 +450,7 @@ Parameters
 
 ### `validate`
 
-No description provided.
+Check whether an active node exists and optionally matches a stored kind. Returns valid and field errors.
 
 Parameters
 - `id` (str, required)
@@ -431,21 +482,10 @@ Parameters
 
 Discover active predicate policies and content codecs.
 
-### `write`
-
-Replace supplied fields; expected=0 requires creation.
-
-Parameters
-- `body` (str, default `None`)
-- `data` (dict, default `None`)
-- `expected` (int, default `0`)
-- `id` (str, required)
-- `path` (str, default `None`)
-- `reason` (str, default `None`)
-
 ## Boundaries
 
-- Nodes and relations are authored through the Store and project files. SQLite is a rebuildable index and connector projection.
-- `search` retrieves structured entity candidates. `full-text-search` independently searches registered document bodies.
-- `init --git` only attempts local `git init` and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
-- Historical helpers for snapshots, diffs, presentation, and restore remain internal Python consistency behavior and are excluded from the public CLI schema.
+- `register` binds project files in place. Node revisions and current triples share `.factbase/facts.sqlite`. Preserve the database with the files.
+- `add` accepts three IDs. Graph filters use `--subject`, `--predicate` and `--object` where applicable. Omitted positions are wildcards. An unfiltered `remove` clears the graph. Follow `next_offset` while a query reports `truncated`.
+- `ls` browses directories. `find` and graph queries expose metadata, properties and separately paged direct edges. `full-text-search` returns document snippets. Only a live `read` runs a Python entity.
+- `init --git` attempts local Git initialization and records the result in `.factbase/activity.jsonl`. The user or agent manages subsequent Git operations directly.
+- Historical helpers for snapshots, diffs, presentation and restore remain internal to Python and are excluded from the public CLI schema.

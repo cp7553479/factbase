@@ -110,9 +110,10 @@ class SQLiteVectorIndex:
     def search(self, vector, *, limit=10, budget=100, type=None):
         if limit < 0 or budget < 0:
             raise ValueError("limit and budget must be non-negative")
-        rows = self.db.execute(
-            "select ref,name,summary,text,vector,content_hash,model,version,kind from vectors"
-        ).fetchall()
+        sql = "select ref,name,summary,text,vector,content_hash,model,version,kind from vectors"
+        if type:
+            sql += " where kind=?"
+        rows = self.db.execute(sql + " order by ref limit ?", (type, budget) if type else (budget,))
         q = list(vector)
 
         def score(row):
@@ -122,13 +123,7 @@ class SQLiteVectorIndex:
             return dot / denom if denom else 0.0
 
         out = []
-        scanned = 0
         for row in rows:
-            if type and row[8] != type:
-                continue
-            if scanned >= budget:
-                break
-            scanned += 1
             out.append(
                 {
                     "ref": row[0],

@@ -58,7 +58,7 @@ def test_invalid_times_and_optional_omission(tmp_path):
         observe(p, state="live")
 
 
-def test_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
+def test_as_of_is_revision_and_find_keeps_valid_time(tmp_path):
     p = project(tmp_path)
     first = observe(p, id="price", valid_time={"type": "instant", "at": "2025-01-01"})
     p.snapshot("before")
@@ -69,6 +69,6 @@ def test_as_of_is_revision_not_valid_time_and_search_is_summary(tmp_path):
     current = p.read(first.entity.id).entity.content.value
     assert historical["valid_time"]["at"].startswith("2025-01-01")
     assert current["valid_time"]["at"].startswith("2025-02-01")
-    result = p.search("price")
+    result = p.find("price")
     assert result["total"] >= 1
-    assert "value" not in result["items"][0]
+    assert result["items"][0]["properties"]["valid_time"] == current["valid_time"]

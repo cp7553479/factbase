@@ -6,19 +6,31 @@
 
 ## 当前 Python SDK
 
-`fb-cli` 提供 `factbase_cli` Python 包。用 `Factbase(project)` 指向本地项目，首次使用先调用 `init()`。需要本地 Git 时可调用 `init(git=True)`，它只尝试 `git init` 并记录结果，不管理 Git 后续操作。SDK 与 CLI 读写同一份本地 SQLite/项目文件状态。核心对象包括 `Entity`、`Relation` 和 `ObjectRef`。
+安装 `fb-cli` 后，在空项目中运行以下示例。SDK 与 CLI 共用项目文件和 `.factbase/facts.sqlite`。已有 Markdown 或 Python 文件用 `register` 原位登记。
 
-SDK 当前可以创建并版本化实体、关系、观测、Markdown 文档和证据；读取对象；搜索和发现有界投影；检查变更记录、依赖和诊断；计算/渲染 FEL；执行有界图操作；查询只读 Connector 投影。可选语义搜索只返回有预算的候选，不写入事实。Markdown 文件路径由 `write` 绑定并由 Store 校验。
+```python
+from factbase_cli import Entity, Factbase
 
-关键语义如下：
+kb = Factbase(".")
+kb.save(Entity("Alice", "person", "Alice", id="a"))
+kb.save(Entity("Acme", "company", "Acme", id="b"))
+print(kb.ls("/entities")["items"])
+print(kb.add("a", "works_at", "b"))
+hit = kb.find("Alice", type="person", edge_limit=1)["items"][0]
+print(hit["edges"]["items"])
+print(kb.read(hit["ref"]).entity.value)
+print(kb.triples(subject="a")["items"])
+print(kb.subjects(predicate="works_at", object="b")["items"])
+print(kb.predicates(subject="a")["counts"])
+print(kb.objects(subject="a", predicate="works_at")["items"])
+print(kb.remove(subject="a", predicate="works_at", object="b"))
+```
 
-- `Factbase.get` 返回存储对象；`Factbase.read` 按快照读取/渲染，并支持显式深读。
-- 写入保留对象 `id`，使用 `rev`/expected revision 做乐观并发检查；写入后应读取提交后的修订。
-- `ObjectRef(id)` 跟随所选快照；`ObjectRef(id, rev)` 固定修订。`as_of` 选择修订或快照，不等于观测的 `valid_time`。
-- 实体 `content_hash` 描述规范化知识内容；文件资源的 `sha256` 描述原始字节。精确值使用 `Decimal`，`float` 会被拒绝。
-- `search` 默认精确匹配，`fuzzy=True` 才启用模糊匹配。`discover`、`view_schema`、`view_query` 是有界只读视图。紧凑结果只含已有短字段（`name`、可选 `summary`、`id`、`type`、`ref`）；缺失字段保持缺失，正文必须通过 `read` 明确读取。
-- OKF 扫描 `.md` 和 `.py` 元数据但不执行 Python。Markdown 需要 YAML `type`；Python 需要含 `id` 的字面量 `FACTBASE_ENTITY`/`ENTITY` 映射。稳定引用为 `factbase://ID#REV`。
-- `observe` 保存原始观测，`derive_observation` 单独保存 FEL 派生观测。Connector 结果是有界投影，不会自动持久化。
+- `find` 返回节点元数据和自定义 `properties`。顶层 `type` 是生效类型 ID，文件声明与它不同时，原声明保留在 `properties.type`。`triples`、`subjects`、`objects` 把命中项放在 `items`，节点按 ID 放在 `nodes`。每个节点的 `edges` 独立分页，可用 `edge_offset` 和 `edge_limit` 续取。`read` 返回直接 `relations`，按 `diagnostics.next_offset` 继续读取。多跳用 `trace`，最短路径用 `path`。参见[检索示例](retrieval.md)。
+- `add` 返回 `added` 数量，重复三元组为零。查询中未指定的位置可以匹配任意值，后三种投影返回去重 ID。查询默认 `limit=50`，最大 1000。分页和预算参数须用整数。`find` 在筛选候选或调用向量服务前拒绝无效分页。按 `truncated` 和 `next_offset` 翻页。`remove` 返回 `removed` 数量。**无过滤条件会删除全部关系。**
+- `kb.register("notes/report.md")` 和 `kb.register("entities/sales.py")` 返回单个 `KnowledgeResult`。显式 `expected=0` 表示仅创建。`type` 参数只覆盖本次登记。参数和文件声明都要求精确匹配类型 ID。两种文件都拒绝顶层的 `kind` 字段。只有缺省的 `entity` 支持[自动消歧](../docs/architecture_CN.md#原位登记)。`kb.register("entities", recursive=True)["nodes"]` 列出同一事务内登记的 ID、修订和路径。
+- `ObjectRef(id, rev)` 固定节点修订，外部引用为 `factbase://ID#REV`。历史读取不混入当前关系。证据与置信度附在主张节点。用 `Decimal` 或十进制字符串表示精确值。
+- `find`、`ls`、`get` 和历史读取不执行 Python。只有实时 `read(id, params=...)` 在子进程中执行声明的 `get(context, params)`。安全模式拒绝执行。详细约定见 [Python 实体](python-entities.md)。
 
 ## 如何查操作契约
 
@@ -35,9 +47,11 @@ $FB <operation> --help
 
 ## 共享应用服务与适配器
 
-`Factbase`/dispatch 是统一应用边界，负责 Store、修订、快照、文件登记、索引以及事务/提交后读回规则。实体和关系仍是领域对象；观测、证据、资源、视图和有界推理都是同一模型上的操作。CLI 命令和 Python 调用是这个服务的两个适配器，不是两套独立领域模型或事务系统。
+`Factbase`/dispatch 是统一应用边界，负责 Store、修订、快照、文件登记、索引以及事务/提交后读回规则。节点修订与 RDFLib 三元组共用会话连接。嵌套操作通过 `tx.call` 在同一事务内读写，嵌套读取沿用当前快照。嵌套写入被拒绝后，即使调用者捕获了异常，事务也会回滚。
 
 适配器可以转换输入和序列化输出，但必须保留操作身份、修订/并发检查、显式预算、渐进式披露、缺失字段行为、有界诊断以及写入提交/读回语义。不得发明占位符、静默抓取 URL、把 Connector 行/向量候选/FEL 结果当成原始事实，或增加平行的持久化/真相层。
+
+扩展写命令若直接返回 `tx.call("register", path="entities", recursive=True)`，分发层会在回调结束后核对整批修订。
 
 `.factbase/app.py` 中的扩展以当前进程权限运行，没有沙箱隔离。审阅代码后执行 `fingerprint`，再执行 `trust DIGEST`；源码变化会使信任失效。`--safe` 会跳过扩展。
 

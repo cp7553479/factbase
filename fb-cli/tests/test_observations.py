@@ -11,24 +11,11 @@ def p(tmp_path):
 
 
 def filing(p):
-    return p.write(
-        "acme-2024-10k",
-        path="filings/acme-2024-10k.md",
-        body="Revenue was $1250.00 million for fiscal year 2024.",
-        data={"title": "Acme FY2024 annual report"},
-    ).entity
+    return p.put("Acme FY2024 annual report", "entity", {"value": "Revenue was $1250.00 million for fiscal year 2024.", "path": "filings/acme-2024-10k.md"}, id="acme-2024-10k").entity
 
 
 def evidence(p, source):
-    return p.write(
-        "acme-revenue-evidence",
-        data={
-            "kind": "evidence",
-            "source": source.id,
-            "quote": "Revenue was $1250.00 million",
-            "offset": 0,
-        },
-    ).entity
+    return p.put("acme-revenue-evidence", "evidence", {"value": {"source": source.id, "quote": "Revenue was $1250.00 million", "offset": 0}}, id="acme-revenue-evidence").entity
 
 
 def observe_args():
@@ -102,11 +89,12 @@ def test_optional_fields_are_omitted_and_derived_is_distinct(p):
     assert p.read(derived.entity.id).entity.rev == derived.entity.rev
 
 
-def test_search_returns_observation_summary_only(p):
+def test_find_exposes_observation_properties(p):
     result = p.observe(**observe_args())
-    search = p.search("Acme FY2024 revenue")
+    search = p.find("Acme FY2024 revenue")
     assert search["total"] == 1
     item = search["items"][0]
     assert item["id"] == result.entity.id
     assert item["type"] == "Observation"
-    assert "value" not in item and "period" not in item
+    assert item["properties"]["value"] == "1250.000000"
+    assert item["properties"]["period"] == observe_args()["period"]

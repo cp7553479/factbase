@@ -1,15 +1,11 @@
 ---
 name: factbase
-description: Use when reading or updating a Factbase project: entities, relations, Markdown, evidence, formulas, history, views, or bounded external data. Use the bundled CLI with Python 3.11+.
+description: "Use for project knowledge in Factbase. Register Markdown or Python files, connect entities through SQLite triples, inspect evidence, work with formulas and retrieve local knowledge with the CLI or SDK."
 ---
 
 # Factbase agent workflow
 
-[中文版本 / Chinese version](README_CN.md) · [semantic contract](docs/semantic-contract.md) · [SDK, application service, and HTTP/MCP boundaries](references/sdk.md)
-
-Factbase is a local, revisioned knowledge base. The CLI and SDK share one application service. Verify exact operations with `schema --json` and `--help`; do not invent commands or options.
-
-## Start
+Use the consuming project as the working directory. The CLI requires Python 3.11+ and the dependencies in `fb-cli`. Follow the [setup guide](README.md) or [中文指南](README_CN.md).
 
 ```sh
 FB=/path/to/factbase/bin/factbase
@@ -17,102 +13,51 @@ $FB --project DIR --safe schema --json
 $FB --project DIR init
 ```
 
-Install once from the checkout: `python3.11 -m venv .venv && .venv/bin/python -m pip install './fb-cli'`. Omit `--project` to use the current directory.
+`init` prepares local storage. `init --git` optionally attempts local Git initialization. Use Git directly for history. Back up `.factbase/facts.sqlite` along with project files. SQLite holds the authored graph and node revisions, so re-registering files alone cannot restore a project. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, preserve the original project and use a separate directory for a new one.
 
-## Build knowledge
+## Bind knowledge to files
 
-2. Use `put` for structured entities and `write` for Markdown. Use `update`/`edit` with the latest expected revision; read back the new revision.
-3. Use `relate` for revision-aware relations or `link` for a simple directed edge. Use `cite` for a separate evidence record; internal quotes/offsets are checked, URLs are registered but not fetched.
-4. Use inline `` `= expression` `` or a `fel` fence for FEL. `read`, `render`, and `eval` compute formulas without rewriting source. Keep raw observations distinct from derived values.
+Write one source-backed entity per Markdown file or declare `FACTBASE_ENTITY` as a top-level Python dict literal. Use `register` on an existing project-relative path. It keeps the file in place, including its original header, comments and line endings.
 
-### Knowledge methodology and storage boundary
+```sh
+$FB register notes/report.md --id report
+$FB register entities/sales.py --id sales
+$FB register notes --recursive
+```
 
+- A declared `id` and `--id` must agree. Reuse the path's existing ID on subsequent registrations. A new file without an ID uses its stem. Supply an explicit ID when a stem is invalid or shared.
+- Declare a type ID with `type` in Markdown front matter or `FACTBASE_ENTITY`. Both reject `kind`. Use `--type` for a one-time override. Only the default `entity` can fall back to `type:entity` when its ID is occupied. Passing back the resolved ID keeps the existing revision if the file and metadata are unchanged.
+- No name or description is required. The display name falls back to the ID. The file path supplies `url`. Add `description`, `keywords` and `aliases` for discovery.
+- After an external edit, register the same path again. Pass `--expected REV` to require a particular revision or `--expected 0` for creation only. Recursive registration skips ordinary Python helpers, symlinks and runtime directories. A broken declaration on an already registered Python entity aborts the whole batch.
+- Only a live `read` runs a registered Python entity. Review the code first. Pass a JSON object for `--params` and a nonnegative `--max-rows`. A field excerpt, `--raw`, `--rev` or `--as-of` keeps the entity inactive. `--safe` skips extensions and refuses live execution. Keep credentials in the environment or an ignored project-local file.
 
+## Connect entities
 
-1. **Set the knowledge goal first.** Define the bounded question, subject area, temporal scope, and acceptance criteria before collecting material.
-3. **Layer sources.** Record source type, authority, publication/version date, access date, and applicability. Prefer primary or directly accountable sources for claims; use secondary sources for discovery or context and label their role. A source being registered is not proof that its claims are true.
-4. **Atomize facts.** Split compound prose into the smallest independently supportable assertions. Separate observation, measurement, definition, event, relationship, and derived value. Give each fact its own evidence locator and provenance rather than one citation covering an unbounded paragraph.
-5. **Resolve entity identity.** Reuse stable canonical IDs; distinguish aliases from identities, and do not merge entities on name similarity alone. Do not write an entity or relation until its identity is supported.
-7. **Separate assertion levels.** Store direct facts/relations as authored assertions. External derived results remain outside the core fact layer. `confidence` is a simple optional attribute available on both Nodes and Relations; do not introduce an `epistemic_status`/`evidence_strength` taxonomy unless a later contract explicitly requires it. Do not store candidates, retrieval hits, tentative leads, or unverified hypotheses.
-8. **Keep conflicts visible.** Preserve materially conflicting source-backed assertions with their provenance, scope, and dates. Do not silently choose a winner or encode an arbitration as fact; a reconciliation is a separate conclusion only when its premises and rule are explicit.
-9. **Expand incrementally.** Add only the next ontology term, source, relation, or fact needed by the goal. After each batch, read back revisions, evidence links, identities, and diagnostics; never bulk-import unreviewed prose into the core.
-10. **Enforce a quality gate.** Before writing, reject any record that lacks a supported claim, clear subject/object identity, applicable time/version, or per-fact provenance. Reject placeholders, empty-value markers, unsupported absence claims, and conclusions without inspectable premises. After writing, run `check` and read back the exact revision and evidence chain.
+Use `add` on live IDs. Predicate domain and range constraints match type IDs along the pinned inheritance chain. The same triple can be added repeatedly without duplication. Use `triples` for matching rows and `subjects`, `predicates` or `objects` for distinct IDs. Every omitted filter is a wildcard. Page with `--offset` and `--limit` until `truncated` is false.
 
-The methodology draws on external ideas, not additional Factbase semantics: NeOn's iterative ontology engineering motivates incremental expansion; Nonaka's SECI model informs the conversion from source material to explicit models; FAIR motivates findable, accessible, interoperable, reusable records; W3C PROV informs provenance links; and Sohail Inayatullah's Causal Layered Analysis is a useful frame for checking research depth across surface data, systems, worldviews, and narratives. These are methodological references only. Do not hard-code investment judgments, preferred valuation conclusions, or any other domain-specific decision into the Factbase core.
+```sh
+$FB add report cites sales
+$FB triples --subject report --json
+$FB subjects --predicate cites --object sales
+$FB predicates --subject report --object sales
+$FB objects --subject report --predicate cites
+```
 
-**Never write these to Factbase:** `unavailable`, `not_applicable`, missing-field markers, gap lists, coverage or audit results, open questions, source plans, placeholders, tentative leads, or “not found” declarations. A source-backed statement that an entity explicitly lacks or does not provide something may be stored only as that bounded source claim, with exact wording, scope, date/version, and provenance; it is not a general absence claim. If a claim is not supported, do not write it.
+Use `remove` with the intended filters. **With no filters it clears every triple.** For example, `$FB remove --subject report --predicate cites --object sales` removes just that statement. Edges live only in the current SQLite graph. Keep evidence, qualifications, dates and confidence on the claim node. Re-registering a file preserves its edges. Before deleting a node, remove its incoming and outgoing triples.
 
-## Agent use by responsibility
+## Discover, read and revise
 
-1. A human gives the Agent a research goal, project directory, source material or source locations, and the desired fact, relation, or conclusion to inspect or record. The human or consuming project decides research scope, source trust, and report audience.
+- Browse registered directories with `ls`. Use `find` for nodes and `full-text-search` for document snippets. `find --type company` selects an effective type ID. `find --source-kind python` inspects declarations without running them. Use `query` for exact record values and `discover`, `view-schema` or `view-query` for allowlisted projections.
+- Inspect each hit's metadata and custom `properties`. `triples` returns matches in `items` and endpoints in `nodes`. A node's `edges` lists its direct incoming and outgoing triples. To continue that page, pass `edges.next_offset` as `--edge-offset` with the same `--edge-limit`. See [retrieval](references/retrieval.md) for independent paging and live read limits.
+- `resolve` finds names and aliases. `describe` reads pinned definitions. `validate` checks kind. `path` and `trace` follow bounded connections. Inspect source files, evidence and locator positions before relying on a candidate. Check `truncated`, `next_offset`, `missing` and `unindexed`.
+- `put` stores a typed value or creates managed Markdown. `apply` accepts one completed creation payload for `put`. `update` replaces named fields and `edit` replaces a unique literal. Use the revision you read. `delete` tombstones a node and can remove its Markdown file. `log` lists node revisions. Run `check` to diagnose broken references, file drift, constraints and formulas.
+- `cite` records a URL or a pinned object with a locator. It never fetches the URL. `observe` stores exact decimals and `derive-observation` stores an expression. `eval` computes FEL and `render` evaluates Markdown without changing its source.
+- `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list` and `relation-describe` manage lightweight definitions. `vocabulary` describes predicate and codec policies. `connector-describe` and `connector-query` expose a bounded read-only SQLite projection.
+- Use `schema` with `--json` and an operation's `--help` for parameters and defaults. Research gaps, placeholders, source assessment and report preparation belong to the consuming workflow.
 
-## Read progressively
+## References
 
-Start with candidate discovery, then inspect selected revisions and source evidence. Check pagination, truncation, missing files and indexing gaps before claiming completeness. Semantic recall requires an embedding provider. Use external tools for RDF/OWL processing.
-
-## Implementation references
-
-Read only the reference that matches the implementation task; these are infrastructure contracts, not domain research workflows:
-
-- Modeling Nodes, Relations, ObjectRefs, Properties, Types, Revisions, or `confidence`: [knowledge-modeling](references/knowledge-modeling.md).
-- Search, query, `SearchHit`, catalog/index projections, semantic/vector recall, or dynamic Provider refresh: [retrieval-projections](references/retrieval-projections.md).
-- Provider, Connector, OKF, RDF, safe mode, trust, or adapter boundaries: [extensions-and-adapters](references/extensions-and-adapters.md).
-
-Keep the workflow above as the task procedure; do not paste these references into task reports or duplicate their full text in `SKILL.md`.
-
-## Formula limits
-
-FEL supports decimal literals, references such as `@OBJECT.FIELD` and `@OBJECT#REV.FIELD`, arithmetic, and `sum`, `min`, `max`, `abs`, `round`, and `format`. It is not a general programming language: no strings, objects, comparisons, conditionals, exponentiation, modulo, implicit unit conversion, or host-language execution. Incompatible units, periods, or dimensions fail explicitly.
-
-## Safety and compact output
-
-
-## Choose an operation by responsibility
-
-Use `<operation> --help` as the authority for inputs, outputs and error behavior. The public schema is the supported CLI contract. Historical revision helpers remain available to the Python implementation for consistency, but they are not public CLI operations.
-
-### Project and contract
-
-- `init` initializes `.factbase` storage. `init --git` may attempt `git init` in the project and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
-- `schema` reports the public operation contract.
-
-### Authoring and revision reads
-
-- `put` writes a structured node.
-- `write` creates or replaces structured fields or a Markdown file.
-- `update` revises selected fields against an expected revision.
-- `edit` replaces one unique literal in text or Markdown.
-- `delete` appends a tombstone and removes a managed Markdown file.
-- `apply` executes one completed `put` or `relate` write atomically.
-- `read` reads a node, relation, file excerpt, or fixed revision.
-- `log` lists the immutable change history for one object.
-- `check` audits references, evidence, formulas, and file drift.
-
-### Search and relations
-
-- `search` retrieves structured entity candidates and optional semantic candidates. It does not search document bodies.
-- `full-text-search` searches registered Markdown, PDF, and code bodies.
-- `query` filters live nodes by exact fields.
-- `discover`, `view-schema`, and `view-query` expose bounded read-only projections.
-- `resolve` finds exact names and aliases. `describe` reads definitions bound to a revision. `validate` checks object kind.
-- `relate` writes a subject-predicate-object relation with live or pinned endpoints.
-- `link` and `unlink` manage simple directed edges. `cite` writes evidence with a URL or file/object locator.
-- `path` and `trace` traverse bounded relation paths.
-
-### Vocabulary and formulas
-
-- `type-define`, `type-list`, and `type-describe` manage lightweight type definitions.
-- `property-define`, `property-list`, and `property-describe` manage property definitions.
-- `relation-define`, `relation-list`, and `relation-describe` manage relation definitions.
-- `vocabulary` inspects active predicate and codec policies.
-- `observe` writes exact decimal observations. `derive-observation` writes an expression-backed observation.
-- `eval` evaluates FEL without writing. `render` computes Markdown formulas without changing the source.
-
-### SQLite connector
-
-- `connector-describe` exposes the built-in SQLite projection schema.
-- `connector-query` runs a bounded read-only `SELECT`. Connector output is a projection and never a second fact store.
-
-### Complete public operation inventory
-
-The current public registry contains `apply`, `check`, `cite`, `connector-describe`, `connector-query`, `delete`, `derive-observation`, `describe`, `discover`, `edit`, `eval`, `full-text-search`, `init`, `link`, `log`, `observe`, `path`, `property-define`, `property-describe`, `property-list`, `put`, `query`, `read`, `relate`, `relation-define`, `relation-describe`, `relation-list`, `render`, `resolve`, `schema`, `search`, `trace`, `type-define`, `type-describe`, `type-list`, `unlink`, `update`, `validate`, `view-query`, `view-schema`, `vocabulary`, `write`. Verify the exact parameters with `schema --json` and each operation's `--help`.
+- [Markdown and records](references/markdown-entities.md) · [Python entities](references/python-entities.md) · [Database helpers](references/database-examples.md) · [Template export](references/template-export.md)
+- [Directory browsing](references/directory-browsing.md) · [Retrieval](references/retrieval.md) · [FEL](docs/formulas-fel.md)
+- [Research workflow](references/research-workflow.md) · [Methodology](references/knowledge-methodology.md) · [Modeling](references/knowledge-modeling.md)
+- [SDK](references/sdk.md) · [Operation reference](references/api-reference.md) · [Projections](references/retrieval-projections.md) · [Extensions](references/extensions-and-adapters.md)

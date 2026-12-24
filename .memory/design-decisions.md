@@ -1,23 +1,18 @@
 # Design decisions and review guardrails
 
-## 2026-12-22 — Keep the semantic model small and explicit
+## Keep the semantic model small and explicit
 
 - Do not present `components` as a user-facing, Node-native foundational field. Treat it as an implementation-level composition/projection mechanism unless the code and contract establish a different semantic role; documentation must explain that role before exposing the term.
 - Express deletion directly with `status=deleted`. A `reason` is not deletion state. Change reasons belong to independent operation/audit history, and the database/Store must retain that history rather than moving it into an external workflow.
-- Avoid unexplained “Revision envelope” terminology. Explain revisions in ordinary language as immutable historical records of a Node or Relation, then introduce implementation names only where useful.
+- Avoid unexplained “Revision envelope” terminology. Explain revisions in ordinary language as immutable historical records of a node. Authored graph edges represent current state.
 - When reviewing future designs, reject abstraction that promotes implementation fields into core concepts, and reject designs that move persistence/history responsibilities outside the database/Store without an explicit reason.
-- `confidence` is an optional, non-mandatory attribute that may be attached to either a Node or a Relation. Keep it simple; do not replace it with a complex `epistemic_status`/`evidence_strength` system.
+- `confidence` is an optional, non-mandatory attribute attached to a node. Model a qualified relationship with a claim node. Keep it simple; do not replace it with a complex `epistemic_status`/`evidence_strength` system.
 
-These are documentation and design guardrails, not a request for broad refactoring. Preserve existing APIs unless a separate contract requires a change.
+## Minimal module boundaries
 
-## 2026-12-22 — Minimal module boundaries
-
-- `SearchHit` is a flat JSON-ready result envelope; search keeps existing matching, ranking, pagination, and optional fields.
-- `DocumentSearch` names the Markdown/local-file search boundary without moving grep semantics. `ProviderExecutor` names the explicit Python provider read boundary and preserves current limits and errors.
-- Search dispatch is intentionally split into `DatabaseSearch`, `DocumentSearch`, and `PythonCacheSearch`: dynamic candidates are re-executed before returning and the single current value is replaced, with no TTL or history.
+- [Registration and writes](../AGENTS.md#operations-and-writes) cover file binding, type selection, planned writes and transaction ownership. [Discovery and extensions](../AGENTS.md#discovery-and-extensions) govern metadata and live Python execution.
+- [Retrieval boundaries](../references/retrieval-projections.md) govern directory browsing, entity discovery, graph search and explicit provider reads.
 - `ConnectorAdapter` remains the compatibility boundary; SQL text remains a SQLite-only capability.
 - No `CurrentMaterialization` protocol was added: current materialization is a Store concern, with no separate live-cache contract.
 - `PolicyHooks` has a real dispatch path; `ReviewRecord` has a real explicit `Factbase.review_record` path. Neither is removed.
-- Unified `search` keeps all sources enabled by default; optional `type`, `source_kind`, `path`, `sort`, `offset`, `limit`, and `page_size` refine one stable result set. Dynamic Python providers execute afresh on every search before filtering and pagination.
-- Unified `search` optionally merges vector candidates as `SearchHit` records (`source_kind=semantic`) only when provider and index are configured; provider absence or transient retrieval failure leaves ordinary search intact. `scope` is the minimal source-selection convenience and remains compatible with `source_kind`.
 - Lightweight ontology APIs use flat operations (`type-define/list/describe`, `property-define/list/describe`, `relation-define/list/describe`, `validate`) and ordinary Store Nodes. Definitions use explicit `kind` values, preserving inline content compatibility and avoiding a second schema or property store.

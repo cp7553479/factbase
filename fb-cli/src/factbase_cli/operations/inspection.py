@@ -3,18 +3,22 @@
 import difflib
 import hashlib
 import json
+from datetime import UTC, datetime
 
+from ..entity import Entity
 from ..integrations import okf, templates
-from ..projections import navigation
-from ..projections.views import knowledge, project, revision_summary
+from ..projections import navigation, triples
+from ..projections.views import knowledge, project, public, revision_summary
 from ..reasoning import ontology
 from ..reasoning.fel import Engine, markdown_body
 from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
-from ..records import dump, require
+from ..records import dump, integer_in, require
 from ..runtime.dispatch import operation
-from ..store import Store, content, markdown
+from ..store import content, markdown
 from .helpers import validate
+
+_NO_PARAMS = {}
 
 
 class InspectionOperations:
@@ -45,38 +49,60 @@ class InspectionOperations:
         direction: str = "both",
         relation: str | None = None,
         kind: str | None = None,
-        depth: int = 1,
+        offset: int = 0,
         limit: int = 20,
         budget: int = 100,
         expand: bool = False,
         diagnostics: bool = False,
         view: str | None = None,
         format: str = "json",
-        params: dict | None = None,
+        params: dict = _NO_PARAMS,
         timeout: int = 10,
         max_rows: int = 1000,
         max_bytes: int = 1_000_000,
     ):
-        """Read ID, path or @ID#REV; line/page are one-based, count controls excerpts."""
-        virtual = id.removeprefix("/")
-        item = navigation.virtual_item(self, id)
-        if item:
-            if item["field"]:
-                require(field in (None, item["field"]), "field mismatch")
-                field = item["field"]
-            if virtual.startswith("views/"):
-                view = virtual.split("/")[1]
-            id = item["ref"] if "/@" in virtual else item["id"]
-        id, rev = navigation.resolve(self, id, rev)
-        provider = self.get(id, rev=rev)
-        parsed = provider.get("data", {}).get("parsed", {})
-        if (
-            provider.get("data", {}).get("kind") == "okf"
-            and parsed.get("kind") == "python"
-        ):
+        """Read content and direct relations by ID, path or @ID#REV. Use expand for neighbors or line/page for excerpts. Live Python reads run get(context, params) with a JSON object. Use raw for stored views, trace or diagnostics."""
+        require(isinstance(params, dict), "params must be a JSON object")
+        require(integer_in(max_rows, 0), "max_rows must be a nonnegative integer")
+        require(integer_in(max_bytes, 1), "max_bytes must be a positive integer")
+        require(integer_in(timeout, 1), "timeout must be a positive integer")
+        require(all(isinstance(flag, bool) for flag in (raw, trace, expand, diagnostics)), "expected boolean read flags")
+        id, rev, selected_field, selected_view = navigation.select(self, id, rev)
+        if selected_field is not None:
+            require(field in (None, selected_field), "field mismatch")
+            field = selected_field
+        if selected_view is not None:
+            require(view in (None, selected_view), "view mismatch")
+            view = selected_view
+        row = self.get(id, rev)
+        excerpt = any(x is not None for x in (field, page, line, count))
+        live = okf.is_python(row) and rev is None and not (self.historical or raw or excerpt)
+        require(
+            params is _NO_PARAMS or live,
+            "params applies only to a live read of a Python entity",
+        )
+        if live or excerpt:
+            require(view is None and not trace and not diagnostics, "view, trace and diagnostics require a stored node read")
+            require(format in ("json", "text"), "invalid format for live read or excerpt: use json or text")
+        if live:
+            require(
+                not self.safe,
+                "python entity execution is skipped by --safe; add --raw for the stored registration",
+            )
+            links, neighbors, details = triples.direct(
+                self,
+                id,
+                direction,
+                relation,
+                kind,
+                offset,
+                limit,
+                budget,
+                expand,
+            )
             result = okf.read_python(
-                str(self.asset(provider["path"])),
-                parsed.get("meta", {}),
+                self,
+                row,
                 params=params,
                 timeout=timeout,
                 max_rows=max_rows,
@@ -84,15 +110,20 @@ class InspectionOperations:
             )
             return {
                 "id": id,
-                "ref": okf.ref(id, provider["rev"]),
-                "type": parsed.get("meta", {}).get("type"),
-                "name": parsed.get("meta", {}).get("name"),
+                "ref": okf.ref(id, row["rev"]),
+                "name": row["name"],
+                "type": row["type"],
+                "url": row["path"],
+                "refreshed_at": datetime.now(UTC).isoformat(),
                 "data": result,
+                "relations": links,
+                "entities": [public(Entity.from_row(n)) for n in neighbors],
+                "diagnostics": details,
             }
-        if any(x is not None for x in (field, page, line, count)):
+        if excerpt:
             return navigation.excerpt(
                 self,
-                self.get(id, rev),
+                row,
                 field,
                 page,
                 1 if line is None else line,
@@ -107,7 +138,8 @@ class InspectionOperations:
             direction=direction,
             relation=relation,
             kind=kind,
-            depth=depth,
+            offset=offset,
+            include_relations=True,
             limit=limit,
             budget=budget,
             expand=expand,
@@ -119,27 +151,11 @@ class InspectionOperations:
     @operation()
     def resolve(self, name: str, *, as_of: str | None = None):
         """List all exact name and alias matches with stable ID and revision."""
-        aliases = {
-            e.target
-            for e in edges(self, [])
-            if e.relation == "alias" and self.rows.get(e.source, {}).get("name") == name
-        }
-        return [
-            {k: r[k] for k in ("id", "name", "type", "rev")}
-            for r in active(self)
-            if not r["data"].get("implicit")
-            and (
-                r["id"] in aliases
-                or r["name"] == name
-                or name in r["data"].get("aliases", [])
-            )
-        ]
+        return [{k: row[k] for k in ("id", "name", "type", "rev")} for row in navigation.named(self, name)]
 
     @operation()
     def log(self, id: str, *, as_of: str | None = None):
         """List immutable revisions including tombstones."""
-        if not id.startswith("auto:"):
-            self.get(id, deleted=True)
         return [revision_summary(row) for row in self.history(id)]
 
     @operation(public=False)
@@ -191,6 +207,7 @@ class InspectionOperations:
 
     @operation()
     def validate(self, id: str, *, kind: str | None = None):
+        """Check whether an active node exists and optionally matches a stored kind. Returns valid and field errors."""
         errors = []
         row = next((r for r in active(self) if r["id"] == id), None)
         if row is None:
@@ -229,18 +246,15 @@ class InspectionOperations:
         errors = []
         if self.db.execute("pragma integrity_check").fetchone() != ("ok",):
             errors.append("database integrity")
-        try:
-            ontology.audit(self)
-            audit_graph(self)
-        except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
-            errors.append(str(exc))
-        for e in edges(self, errors):
+        rows = active(self)
+        links = edges(self, rows, errors)
+        audit_graph(self, links, errors)
+        for row in rows:
             try:
-                self.get(e.source, e.source_pin or None)
-                self.get(e.target, e.pin or None)
-            except ValueError as exc:
+                ontology.check(self, row)
+                ontology.scalar(self, row["id"], ontology.properties(row))
+            except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
                 errors.append(str(exc))
-        for row in active(self):
             try:
                 validate(self, row["data"])
                 engine = Engine(self)
@@ -249,8 +263,8 @@ class InspectionOperations:
                 if row["data"].get("kind") == "formula" or "expression" in row["data"]:
                     engine.compute("@" + row["id"] + ".value")
                 if row["path"] and row["body"] is None:
-                    if as_of:
-                        Store(self.root, self.actor).resource(row)
+                    if self.historical:
+                        self.resource(row)
                     else:
                         require(
                             hashlib.sha256(
@@ -259,7 +273,7 @@ class InspectionOperations:
                             == row["sha256"],
                             "resource drift",
                         )
-                elif not as_of and row["path"]:
+                elif not self.historical and row["path"]:
                     require(
                         content(self.asset(row["path"])) == markdown(row),
                         "document drift",
@@ -268,7 +282,7 @@ class InspectionOperations:
                 errors.append(f"{row['id']}: {exc}")
         warnings = []
         try:
-            warnings = navigation.taxonomy(self)[-1]
+            warnings = navigation.taxonomy(self, links)[-1]
         except ValueError as exc:
             errors.append(str(exc))
         return {"ok": not errors, "errors": sorted(set(errors)), "warnings": warnings}

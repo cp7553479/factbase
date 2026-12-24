@@ -95,7 +95,7 @@ def run():
                 cmd.add_argument(
                     key,
                     nargs="?",
-                    default=param["default"],
+                    default=argparse.SUPPRESS,
                     help=f"{param['type']} value (default: {param['default']!r})",
                 )
                 continue
@@ -112,7 +112,7 @@ def run():
                         "float": float,
                         "str": str,
                     }[param["type"]],
-                    default=param["default"],
+                    default=argparse.SUPPRESS,
                     help=(
                         f"{param['type']} value"
                         + (
@@ -127,11 +127,8 @@ def run():
         args.pop(key)
     command = args.pop("command")
     compact = args.pop("json")
-    if command == "read":
-        if compact:
-            args["format"] = "json"
-        elif not any(x == "--format" or x.startswith("--format=") for x in sys.argv):
-            args["format"] = "text"
+    if command == "read" and not compact:
+        args.setdefault("format", "text")
     result = project.call(command, **args)
     if isinstance(result, Projection) and not compact and command != "read":
         print(Renderer().render(result))

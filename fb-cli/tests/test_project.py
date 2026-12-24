@@ -23,24 +23,21 @@ def test_project_constructs_before_init(tmp_path):
         assert (project.root / ".factbase" / relative).is_dir()
 
 
-def test_optional_confidence_on_entities_and_relations(tmp_path):
+def test_optional_confidence_on_entities(tmp_path):
     project = Factbase(tmp_path)
     project.put("A", "note", {"value": "x"}, id="a", confidence="0.75")
     project.put("B", "note", {"value": "y"}, id="b")
-    project.relate("r", "supports", "a", "b", confidence="1")
+    project.add("a", "supports", "b")
     assert project.read("a").entity.confidence == "0.75"
-    assert project.read("r").entity.confidence == "1"
     with pytest.raises(ValueError, match="confidence"):
         project.put("C", "note", {"value": "z"}, id="c", confidence="1.1")
 
 
 def test_revision_lifecycle(p):
-    first = p.write(
-        "paper", path="papers/a.md", body="original", data={"title": "A"}, expected=0
-    )
-    assert p.write("paper", body="original", expected=1) == first
+    first = p.put("A", "entity", {"value": "original", "path": "papers/a.md"}, id="paper", expected=0)
+    assert p.update("paper", 1, {"body": "original"}) == first
     p.snapshot("initial")
-    p.write("paper", body="edited", expected=1)
+    p.update("paper", 1, {"body": "edited"})
     assert p.read("paper", as_of=first.context["at"]).entity.content.value == "original"
     assert p.read("paper", as_of="initial").entity.content.value == "original"
     assert p.read("paper", rev=1).entity.content.value == "original"
@@ -63,12 +60,12 @@ def test_revision_lifecycle(p):
 
 
 def test_conflict_and_rollback(p, monkeypatch):
-    p.write("a", path="a.md", body="one")
+    p.put("a", "entity", {"value": "one", "path": "a.md"}, id="a")
     a = p.root / "a.md"
     original = a.read_bytes()
     a.write_text("external")
     with pytest.raises(ValueError):
-        p.write("a", body="overwrite", expected=1)
+        p.update("a", 1, {"body": "overwrite"})
     assert a.read_text() == "external"
     a.write_bytes(original)
     real = store.replace
@@ -80,15 +77,15 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
-        p.write("a", path="b.md", expected=1)
+        p.update("a", 1, {"path": "b.md"})
     assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
-        p.write("b", path="../b.md", body="unsafe")
+        p.put("b", "entity", {"value": "unsafe", "path": "../b.md"}, id="b")
 
     def attempt(body):
         try:
-            return p.write("a", body=body, expected=1).entity.rev
+            return p.update("a", 1, {"body": body}).entity.rev
         except ValueError:
             return 0
 
@@ -99,10 +96,10 @@ def test_conflict_and_rollback(p, monkeypatch):
 
 def test_graph(p):
     for key in "abc":
-        p.write(key, data={"kind": "person"})
-    p.link("a", "b", "member")
-    p.link("a", "c", "member")
-    p.link("c", "a", "knows")
+        p.put(key, "person", {"value": {}}, id=key)
+    p.add("a", "member", "b")
+    p.add("a", "member", "c")
+    p.add("c", "knows", "a")
     p.snapshot("before")
     assert p.check()["ok"] and p.trace("a", limit=1)["truncated"]
     assert p.trace("a", budget=0)["truncated"]
@@ -112,41 +109,41 @@ def test_graph(p):
         len(p.trace("a", direction="out", relation="member", kind="person")["nodes"])
         == 2
     )
-    p.unlink("a", "b", "member", expected=1)
+    p.remove(subject="a", predicate="member", object="b")
     assert not p.path("a", "b")["path"]
-    assert p.path("a", "b", as_of="before")["path"] == ["a", "b"]
-    p.write("doc", body="[a](fb:a)", path="notes/doc.md")
-    p.write("ref", body="[doc](notes/doc.md)", path="ref.md")
+    assert not p.path("a", "b", as_of="before")["path"]
+    p.put("doc", "entity", {"value": "[a](fb:a)", "path": "notes/doc.md"}, id="doc")
+    p.put("ref", "entity", {"value": "[doc](notes/doc.md)", "path": "ref.md"}, id="ref")
     assert p.path("ref", "a", relation="link")["path"] == ["ref", "doc", "a"]
-    assert len(p.query(where={"kind": "person"})) == 3
-    assert p.search("FB:A")["total"] == 0
+    assert len(p.query(kind="person")) == 3
+    assert p.find("FB:A")["total"] == 0
     assert p.full_text_search("FB:A")["items"][0]["source_kind"] == "document_chunk"
 
 
-def test_search_fuzzy_is_explicit(p):
-    p.write("doc", body="The observability report", path="notes/doc.md")
-    assert p.search("observabilty")["total"] == 0
+def test_find_fuzzy_is_explicit(p):
+    p.put("doc", "entity", {"value": "The observability report", "path": "notes/doc.md"}, id="doc")
+    assert p.find("observabilty")["total"] == 0
     assert p.full_text_search("observabilty", fuzzy=True)["total"] == 1
 
 
-def test_search_returns_compact_entity_summary(p):
+def test_find_excludes_text_content(p):
     p.put("compact", "note", {"value": "long body", "value_type": "text"}, id="compact")
-    item = p.search("compact")["items"][0]
+    item = p.find("compact")["items"][0]
     assert item["name"] == "compact"
     assert "summary" not in item
     assert "body" not in item
 
 
-def test_search_filters_sorts_and_paginates(p):
-    p.write("zeta", path="notes/zeta.md", body="shared term")
-    p.write("alpha", path="notes/alpha.md", body="shared term")
+def test_full_text_filters_sorts_and_paginates(p):
+    p.put("zeta", "entity", {"value": "shared term", "path": "notes/zeta.md"}, id="zeta")
+    p.put("alpha", "entity", {"value": "shared term", "path": "notes/alpha.md"}, id="alpha")
     result = p.full_text_search("shared", limit=1, path="notes/alpha.md")
     assert result["total"] == 1
     assert result["items"][0]["id"] == "alpha"
     assert result["next_offset"] is None
 
 
-def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path):
+def test_find_semantic_uses_registered_nodes(tmp_path):
     class Provider:
         model = "test"
         version = "1"
@@ -155,6 +152,7 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
             return [[1.0, 0.0] for _ in texts]
 
     project = Factbase(tmp_path, embedding_provider=Provider())
+    project.put("vector", "note", {}, id="vector")
     project.semantic_index.upsert(
         "factbase://vector#1",
         "vector text",
@@ -164,11 +162,11 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
         model="test",
         version="1",
     )
-    result = project.search("query", scope="semantic", limit=1)
+    result = project.find("query", mode="semantic", limit=1)
     assert result["items"][0]["source_kind"] == "semantic"
     assert result["items"][0]["semantic_score"] == 1.0
-    with pytest.raises(ValueError, match="conflicting source_kind and scope"):
-        project.search("query", scope="semantic", source_kind="entity")
+    with pytest.raises(ValueError, match="invalid source_kind"):
+        project.find("query", source_kind="semantic")
 
 
 def test_lightweight_ontology_operations(p):
@@ -189,18 +187,11 @@ def test_lightweight_ontology_operations(p):
 
 
 def test_formulas(p):
-    p.write(
-        "price",
-        data={"value": "0.10", "aliases": ["net"], "period": "Q1", "unit": "USD"},
-    )
+    p.put("price", "entity", {"value": {"value": "0.10", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price")
     body = "```fel\ntotal = @net.value + @price#1.value\n```\n`= format(total, 2)`\n```python\n`= open(1)`\n```\n    \n    `= bad`\n"
-    p.write("note", path="note.md", body=body)
+    p.put("note", "entity", {"value": body, "path": "note.md"}, id="note")
     p.snapshot("close")
-    p.write(
-        "price",
-        expected=1,
-        data={"value": "0.20", "aliases": ["net"], "period": "Q1", "unit": "USD"},
-    )
+    p.put("price", "entity", {"value": {"value": "0.20", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price", expected=1)
     assert p.read("note", raw=True).entity.content.value == body
     out = p.read("note", trace=True)
     assert "0.30" in out.entity.content.value and "`= bad`" in out.entity.content.value
@@ -211,21 +202,19 @@ def test_formulas(p):
     assert p.eval("sum(1, 2*3, abs(-1)) / 2")["value"] == "4"
     assert p.eval("9007199254740993.01 + 0.02")["value"] == "9007199254740993.03"
     for rev, change in enumerate([{"unit": "kg"}, {"period": "Q2"}, {"value": None}]):
-        p.write(
-            "other", data=p.read("price").entity.content.value | change, expected=rev
-        )
+        p.put("other", "entity", {"value": p.read("price").entity.content.value | change}, id="other", expected=rev)
         with pytest.raises(ValueError):
             p.eval("@price.value + @other.value")
     with pytest.raises(ValueError, match="ambiguous"):
         p.eval("@net.value")
-    p.write("note", body="```fel\na=b\nb=a\n```", expected=1)
+    p.update("note", 1, {"body": "```fel\na=b\nb=a\n```"})
     with pytest.raises(ValueError, match="cycle"):
         p.render("note")
     assert not p.check()["ok"]
 
 
 def test_markdown_formula_diagnostics_are_per_formula(p):
-    p.write("doc", path="doc.md", body="`= @missing.value` and `= 1 / 0`")
+    p.put("doc", "entity", {"value": "`= @missing.value` and `= 1 / 0`", "path": "doc.md"}, id="doc")
     result = p.read("doc")
     assert "[missing_field]" in result.entity.content.value
     assert "[division_by_zero]" in result.entity.content.value
@@ -262,7 +251,7 @@ def test_closed_language(p, expr):
 
 
 def test_failed_commit_and_interrupted_write(p, monkeypatch):
-    p.write("a", body="old", path="a.md")
+    p.put("a", "entity", {"value": "old", "path": "a.md"}, id="a")
     file = p.root / "a.md"
     old = file.read_text()
 
@@ -278,23 +267,24 @@ def test_failed_commit_and_interrupted_write(p, monkeypatch):
             lambda *args, **kwargs: connect(*args, factory=FailedCommit, **kwargs),
         )
         with pytest.raises(sqlite3.OperationalError):
-            p.write("a", body="new", expected=1)
+            p.update("a", 1, {"body": "new"})
     assert file.read_text() == old and len(p.log("a")) == 1
     pending = p.root / ".factbase/pending.json"
     pending.write_text(store.dump(["aborted", {"a.md": [old, "uncommitted"]}]))
     file.write_text("uncommitted")
-    p.write("b", data={"value": 1})
+    p.put("b", "entity", {"value": {"value": 1}}, id="b")
     assert file.read_text() == old and not pending.exists() and p.check()["ok"]
 
 
 def test_dimensions_pins_and_sources(p):
-    p.write("a", data={"value": "0", "dimensions": {"region": "north"}})
-    p.write("b", data={"value": "0", "dimensions": {"region": "west"}})
+    p.put("a", "entity", {"value": {"value": "0", "dimensions": {"region": "north"}}}, id="a")
+    p.put("b", "entity", {"value": {"value": "0", "dimensions": {"region": "west"}}}, id="b")
     with pytest.raises(ValueError, match="dimensions"):
         p.eval("@a.value + @b.value")
-    p.link("a", "b", "prior", pin=1)
-    p.write("b", data={"value": "3"}, expected=1)
-    assert p.read("a", expand=True).entities[0].content.value["value"] == "0"
+    p.add("a", "prior", "b")
+    p.put("b", "entity", {"value": {"value": "3"}}, id="b", expected=1)
+    assert p.read("a", expand=True).entities[0].content.value["value"] == "3"
+    p.remove(subject="a", predicate="prior", object="b")
     p.snapshot("dated")
     p.delete("b", expected=2)
     assert p.eval("@b#1.value")["value"] == "0"
@@ -302,10 +292,7 @@ def test_dimensions_pins_and_sources(p):
         p.eval("@b#3.value", as_of="dated")
     assert p.check()["ok"]
     for i in ["one", "two"]:
-        p.write(
-            i,
-            data={"kind": "claim", "p": "speed", "value": len(i), "aliases": ["speed"]},
-        )
+        p.put(i, "claim", {"value": {"p": "speed", "value": len(i), "aliases": ["speed"]}}, id=i)
     assert len(p.query(where={"p": "speed"})) == 2
     with pytest.raises(ValueError, match="ambiguous"):
         p.eval("@speed.value")
@@ -318,8 +305,8 @@ def test_schema_and_read_only(p):
         for value in vars(cls).values()
         if hasattr(value, "operation") and value.operation.public
     }
-    assert p.schema()["read"]["parameters"]["depth"]["default"] == 1
-    p.write("a", path="a.md", body="`= 1 + 1`")
+    assert p.schema()["read"]["parameters"]["offset"]["default"] == 0
+    p.put("a", "entity", {"value": "`= 1 + 1`", "path": "a.md"}, id="a")
     file = p.root / "a.md"
     db = p.root / ".factbase/facts.sqlite"
     before = [x.read_bytes() for x in (file, db)]

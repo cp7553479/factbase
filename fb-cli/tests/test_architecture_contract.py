@@ -1,11 +1,14 @@
 """Independent acceptance checks; these are not Factbase product features."""
 
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
+from ruamel.yaml import YAML
 
 from factbase_cli import store
+from factbase_cli.application import OperationSpec
 from factbase_cli.factbase import Factbase
 
 ROOT = Path(__file__).parents[2]
@@ -18,15 +21,17 @@ EXPECTED_COMMANDS = {
     "vocabulary",
     "init",
     "schema",
-    "write",
     "read",
     "resolve",
     "update",
     "delete",
     "log",
-    "relate",
-    "link",
-    "unlink",
+    "add",
+    "remove",
+    "triples",
+    "subjects",
+    "predicates",
+    "objects",
     "path",
     "trace",
     "query",
@@ -37,7 +42,7 @@ EXPECTED_COMMANDS = {
     "view-query",
     "apply",
     "cite",
-    "search",
+    "find",
     "edit",
     "eval",
     "render",
@@ -52,6 +57,8 @@ EXPECTED_COMMANDS = {
     "relation-list",
     "relation-describe",
     "validate",
+    "register",
+    "ls",
 }
 
 
@@ -67,9 +74,32 @@ def test_cli_registry_and_skill_inventory_stay_in_parity():
         assert f"`{command}`" in skill
 
 
+def test_an_operation_is_a_write_when_its_mode_says_so():
+    def handler(store, key: str):
+        return {}
+
+    written = OperationSpec.from_handler("trial", handler, mode="write", write=True)
+    assert (written.mode, written.write, written.commit) == ("write", True, None)
+    assert OperationSpec.from_handler("trial", handler).write is False
+
+
+@pytest.mark.parametrize("skill", [ROOT / "SKILL.md", ROOT / ".agents" / "skills" / "docs-writer" / "SKILL.md"])
+def test_skill_frontmatter_meets_the_standard_skill_checks(skill):
+    _, frontmatter, _ = skill.read_text().split("---\n", 2)
+    meta = YAML(typ="safe").load(frontmatter)
+    assert set(meta) <= {"name", "description", "license", "allowed-tools", "metadata"}
+    assert re.fullmatch(r"[a-z0-9-]{1,64}", meta["name"])
+    assert isinstance(meta["description"], str) and meta["description"]
+    assert len(meta["description"]) <= 1024
+    assert "<" not in meta["description"] and ">" not in meta["description"]
+
+
 def test_private_revision_helpers_are_not_application_commands(tmp_path):
     project = Factbase(tmp_path / "private-helpers")
-    for command in ("diff", "present", "restore", "snapshot"):
+    for command in ("write", "link", "relate", "unlink", "list", "search"):
+        assert not hasattr(project, command)
+        assert command not in project._operations(project.application)
+    for command in ("diff", "present", "restore", "snapshot", "write", "link", "relate", "unlink"):
         with pytest.raises(ValueError, match="unknown command"):
             project.call(command)
 

@@ -9,7 +9,7 @@ from .application import (
     trust,
     untrust,
 )
-from .entity import Content, Entity, Fact, KnowledgeObject, ObjectRef, Relation
+from .entity import Content, Entity, Fact, KnowledgeObject, ObjectRef
 from .factbase import Factbase, Transaction
 from .projections.views import KnowledgeResult, Projection, Renderer
 from .reasoning.fel import Quantity
@@ -30,7 +30,6 @@ __all__ = [
     "Projection",
     "Quantity",
     "Registry",
-    "Relation",
     "Renderer",
     "Transaction",
     "fingerprint",

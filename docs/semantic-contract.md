@@ -6,6 +6,7 @@ This contract defines Factbase's minimum semantics. It does not require a full o
 
 ## Architecture and boundaries
 
+`register` binds an existing Markdown or declared Python file in place. Node revisions and the current RDFLib graph share `.factbase/facts.sqlite`. Back up the database with the project files.
 
 The standard boundary is intentionally limited. Entities and relations can map to RDF/Turtle; types and predicates can map to RDFS/OWL; Factbase stores and retrieves these structures without requiring an OWL reasoning engine. Relation queries and bounded path traversal are core retrieval. Domain/range constraints and provenance can map to SHACL/PROV concepts, while OWL reasoning, full SHACL validation, SPARQL execution, hosted HTTP/MCP service, and Postgres backend remain external or out of scope.
 
@@ -15,17 +16,18 @@ Factbase supports trusted local Python extensions through `.factbase/app.py`. Ex
 
 ## Core terms
 
-- **Resource**: a stable referenceable object, including entities, relations, or file resources.
-- **Entity**: a typed knowledge resource with fields/body, relations, and revision history.
+- **Resource**: an addressable node or file representation.
+- **Entity**: a node with fields or a body and immutable revisions.
+- **Relation** is a current SQLite triple connecting node IDs. Use `add` and `remove` for membership, and `triples`, `subjects`, `predicates` and `objects` for filtered reads.
 - **Assertion/Observation**: an authored statement or time/provenance-bearing measurement. **Derived** values remain distinct and are reproducible from inputs and FEL.
 - **Provenance/Audit**: optional source/locator records and verifiable transaction, constraint, hash, read-back, and citation checks. They do not prove external truth or impose a review gate.
 
 
 ## Disclosure and operation rules
 
-Search, discovery, and views return existing short fields (`name`, optional `summary`, `id`, `type`, `ref`) plus bounded diagnostics. Missing fields remain absent. `read` is the explicit deep read. Limits, depth, budgets, `next_offset`, `truncated`, `missing`, and `unindexed` are part of the boundary.
+`ls` lists registered directories. `find` and graph hits expose stored metadata, custom properties and one page of directed background edges. Neighbors remain IDs. `discover` and views expose only their declared fields. `read` retrieves content and direct relations. Missing fields remain absent. Follow `next_offset` separately for hits and edges. Check `truncated`, `missing`, `unindexed`, depth and budgets before claiming completeness.
 
-All writes use one transaction and return read-back data. Relations use `ObjectRef`; exact values use Decimal strings or `Decimal`, never floats. Formula evaluation is closed and bounded. Extensions run with current user permissions, are not a sandbox, and are bypassed by `--safe`.
+A write uses one transaction. Node writes return the stored revision. Graph writes return the number of changes. Use `ObjectRef` for pinned node references. Historical views omit current triples. Exact values use decimal strings or `Decimal`. Formula evaluation is closed and bounded. Extensions run with current user permissions, are not a sandbox, and are bypassed by `--safe`.
 
 ## Acceptance matrix
 
@@ -40,4 +42,4 @@ All writes use one transaction and return read-back data. Relations use `ObjectR
 
 ## Adapter boundary
 
-The Application Service is shared by the CLI and SDK. HTTP API and MCP hosting remain adapter responsibilities. Store owns persistence, while Entity/Relation values form the semantic layer. Ontology/RDF/OWL export is bounded interoperability. A Vector candidate index and Connector are rebuildable or read-only projections. OKF providers are trusted adapters. Progressive disclosure (渐进式披露) keeps deep fields explicit, and every operation reports bounded budget diagnostics.
+The Application Service is shared by the CLI and SDK. HTTP API and MCP hosting remain adapter responsibilities. Store owns persistence, including the Entity/Relation model of revisioned nodes and current triples. Ontology/RDF/OWL export is bounded interoperability. A Vector candidate index and Connector are rebuildable or read-only projections. OKF providers are trusted adapters; a Python knowledge entity executes only when it is read live. Progressive disclosure (渐进式披露) keeps deep fields explicit, and every operation reports bounded budget diagnostics.

@@ -12,9 +12,7 @@ from .contracts import (
 from .entity import (
     Content,
     Entity,
-    KnowledgeObject,
     ObjectRef,
-    Relation,
 )
 from .operations.extensions import ExtensionsOperations
 from .operations.inspection import InspectionOperations
@@ -67,17 +65,9 @@ class Factbase(
             )
         self.policy_hooks = policy_hooks or PolicyHooks()
         self.embedding_provider = embedding_provider
-        self._python_current_cache = {}
         self.semantic_index = SQLiteVectorIndex(
             self.root / ".factbase" / "semantic.sqlite"
         )
-        Store._semantic_bindings = getattr(Store, "_semantic_bindings", {})
-        Store._semantic_bindings[str(self.root)] = (
-            self.embedding_provider,
-            self.semantic_index,
-        )
-        # Operation Store instances are created per call; retain optional
-        # retrieval adapters on the facade for dispatch to bind.
 
     @property
     def application(self):
@@ -98,21 +88,7 @@ class Factbase(
             operations[name] = wrapper.operation
         return operations
 
-    def call(self, command, **options):
-        operations = self._operations(self.application)
-        require(
-            command in operations and operations[command].public,
-            "unknown command: " + command,
-        )
-        spec = operations[command]
-        if spec.mode == "local":
-            store = Store(self.root, self.actor)
-            store.safe = self.safe
-            store.app = self.application
-            store.connector_registry = self.connector_registry
-            store.policy_hooks = self.policy_hooks
-            store.operations = operations
-            return spec.handler(store, **options)
+    def _store(self):
         store = Store(self.root, self.actor)
         store.safe = self.safe
         store.app = self.application
@@ -120,8 +96,16 @@ class Factbase(
         store.policy_hooks = self.policy_hooks
         store.embedding_provider = self.embedding_provider
         store.semantic_index = self.semantic_index
-        store.operations = operations
+        store.operations = self._operations(store.app)
         store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
+        return store
+
+    def call(self, command, **options):
+        store = self._store()
+        spec = store.operations.get(command)
+        require(spec and spec.public, "unknown command: " + command)
+        if spec.mode == "local":
+            return spec.handler(store, **options)
         return dispatch(store, spec, options)
 
     def encode(self, name, value):
@@ -151,38 +135,18 @@ class Factbase(
             expected=0,
         )
 
-    def save(self, entity: KnowledgeObject):
+    def save(self, entity: Entity):
         """Persist a native entity using optimistic revision checks."""
         evidence = [
             asdict(ref if isinstance(ref, ObjectRef) else ObjectRef(ref))
             for ref in entity.evidence
         ]
-        if isinstance(entity, Relation):
-            return self.relate(
-                entity.id,
-                entity.type,
-                entity.source.id,
-                entity.target.id,
-                name=entity.name,
-                content=asdict(entity.content),
-                source_rev=entity.source.rev,
-                target_rev=entity.target.rev,
-                expected=entity.rev,
-                evidence=evidence,
-                valid_from=entity.valid_from,
-                valid_to=entity.valid_to,
-                category=entity.category,
-                confidence=entity.confidence,
-            )
-
-        require(isinstance(entity, Entity), "expected entity or relation")
         return self.put(
             entity.name,
             entity.type,
             asdict(entity.content),
             id=entity.id,
             expected=entity.rev,
-            relations=entity.relations,
             evidence=evidence,
             confidence=entity.confidence,
         )

@@ -4,11 +4,11 @@ from dataclasses import asdict, dataclass, replace
 
 from markdown_it import MarkdownIt
 
-from ..entity import Entity, Relation
+from ..entity import Entity
 from ..provenance import locate
 from ..reasoning.fel import Engine, markdown_body
-from ..reasoning.graph import walk
 from ..records import dump, require
+from .triples import direct
 
 
 def public(entity):
@@ -25,23 +25,14 @@ def public(entity):
             if entity.evidence
             else {}
         ),
-        **(
-            {
-                k: getattr(entity, k)
-                for k in ("category", "valid_from", "valid_to", "origin")
-            }
-            | {"source": asdict(entity.source), "target": asdict(entity.target)}
-            if isinstance(entity, Relation)
-            else {}
-        ),
     }
 
 
 @dataclass
 class KnowledgeResult:
-    entity: Entity | Relation
+    entity: Entity
     relations: list
-    entities: list[Entity | Relation]
+    entities: list[Entity]
     provenance: dict
     context: dict
     diagnostics: dict
@@ -55,6 +46,16 @@ class KnowledgeResult:
             "context": self.context,
             "diagnostics": self.diagnostics,
         }
+
+
+class RegistrationBatch(dict):
+    """Keep the public nodes mapping identifiable through nested commands."""
+
+    def __init__(self, rows):
+        super().__init__(nodes=[{k: row[k] for k in ("id", "rev", "path")} for row in rows])
+
+    def revisions(self):
+        return ((node["id"], node["rev"]) for node in self["nodes"])
 
 
 @dataclass
@@ -77,8 +78,6 @@ def summary(entity):
         "rev": entity.rev,
         "content_hash": entity.content_hash,
     }
-    if isinstance(entity, Relation):
-        row.update(source=asdict(entity.source), target=asdict(entity.target))
     if isinstance(value, dict) and "value" in value:
         row.update(
             {
@@ -133,8 +132,6 @@ def describe(row):
     context = " · ".join(
         str(row[k]) for k in ("unit", "period", "dimensions", "q") if row.get(k)
     )
-    if "source" in row and "target" in row:
-        text = f"{row['source']['id']} → {row['target']['id']} · {text}"
     return f"{row['name']} · {row['type']} [{row['id']}#{row['rev']}]\n{text} {context}".rstrip()
 
 
@@ -192,6 +189,7 @@ def project(store, result, view, format):
         rows = custom.fn(result)
     elif view == "overview":
         rows = [first, *(summary(e) for e in result.entities)]
+        rows.extend(result.relations)
         if "trace" in result.provenance:
             rows.append(result.provenance)
         if "storage" in result.diagnostics:
@@ -266,7 +264,8 @@ def knowledge(
     direction="both",
     relation=None,
     kind=None,
-    depth=1,
+    offset=0,
+    include_relations=False,
     limit=20,
     budget=100,
     expand=False,
@@ -285,23 +284,27 @@ def knowledge(
     entity = Entity.from_row(row)
     data = row["data"]
     details = trace or view == "evidence"
-    expand = (
-        expand
-        or view in ("table", "dependencies")
-        or bool(relation or kind)
-        or (direction, depth, limit, budget) != ("both", 1, 20, 100)
-    )
-    related = (
-        walk(store, id, direction, relation, kind, depth, limit, budget, expand=True)
-        if expand
-        else {"nodes": [], "edges": [], "truncated": False, "errors": []}
-    )
+    expand = expand or view == "table"
+    if include_relations or expand or view == "dependencies":
+        links, neighbors, diagnostics_data = direct(
+            store,
+            id,
+            direction,
+            relation,
+            kind,
+            offset,
+            limit,
+            budget,
+            expand,
+            dependencies=view == "dependencies",
+        )
+    else:
+        links, neighbors, diagnostics_data = [], [], {"truncated": False, "missing": []}
     context = {
         "snapshot": max(store.cutoff, row["seq"]),
         "components": {},
         **{k: row.get(k) for k in ("at", "actor", "reason", "deleted")},
     }
-    diagnostics_data = {"truncated": related["truncated"], "missing": related["errors"]}
     if diagnostics:
         diagnostics_data["storage"] = row
     if "extracted" in data:
@@ -367,8 +370,8 @@ def knowledge(
         provenance.update(header=row["header"], meta=row["meta"])
     result = KnowledgeResult(
         entity,
-        related["edges"],
-        [Entity.from_row(r) for r in related["nodes"]],
+        links,
+        [Entity.from_row(r) for r in neighbors],
         provenance,
         context,
         diagnostics_data,
@@ -377,6 +380,6 @@ def knowledge(
         parent_components.update(context["components"])
         for key in ("view:" + (view or "overview"), "renderer:" + format):
             parent_components[key] = store.app.versions().get(key, "core:1")
-    if view or format != "json":
-        return project(store, result, view or "overview", format)
+    if view is not None or format != "json":
+        return project(store, result, "overview" if view is None else view, format)
     return result

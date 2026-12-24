@@ -14,7 +14,6 @@ from factbase_cli.factbase import Factbase
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {
     "put",
-    "observe",
     "vocabulary",
     "init",
     "schema",

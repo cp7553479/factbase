@@ -3,7 +3,6 @@
 from uuid import uuid4
 
 from ..entity import Content, validate_confidence
-from ..finance import observation
 from ..projections import navigation
 from ..records import require
 from ..runtime.dispatch import operation
@@ -87,68 +86,6 @@ class KnowledgeOperations:
     ):
         """Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected."""
         return register_files(self, path, recursive, id, type, expected)
-
-    @operation("write", entity_write=True)
-    def observe(
-        self,
-        name: str,
-        subject: str,
-        metric: str,
-        value: str,
-        period: dict,
-        currency: str,
-        unit: str,
-        *,
-        accounting_basis: str | None = None,
-        precision_policy: dict | None = None,
-        as_of: str | None = None,
-        source_revision: dict | None = None,
-        quality_status: str = "unverified",
-        valid_time: str | None = None,
-        observed: str | None = None,
-        collected: str | None = None,
-        fetched: str | None = None,
-        state: str | None = None,
-        superseded_by: str | None = None,
-        dependencies: list | None = None,
-        evidence: list | None = None,
-        id: str | None = None,
-        expected: int = 0,
-    ):
-        """Create a Decimal financial Observation; no currency or unit conversion is performed."""
-        data: dict[str, object] = {
-            "kind": "observation",
-            "subject": subject,
-            "metric": metric,
-            "value": value,
-            "period": period,
-            "currency": currency,
-            "unit": unit,
-            "quality_status": quality_status,
-        }
-        if accounting_basis is not None:
-            data["accounting_basis"] = accounting_basis
-        if precision_policy is not None:
-            data["precision_policy"] = precision_policy
-        if as_of is not None:
-            data["as_of"] = as_of
-        if source_revision is not None:
-            data["source_revision"] = source_revision
-        for key, value_ in (
-            ("valid_time", valid_time),
-            ("observed", observed),
-            ("collected", collected),
-            ("fetched", fetched),
-            ("state", state),
-            ("superseded_by", superseded_by),
-            ("dependencies", dependencies),
-        ):
-            if value_ is not None:
-                data[key] = value_
-        observation(data)
-        attach(data, evidence)
-        data.update(title=name, type="Observation", value_type="record")
-        return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)
     def update(

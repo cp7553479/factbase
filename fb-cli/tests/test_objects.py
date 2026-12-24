@@ -232,10 +232,16 @@ def test_fact_content_and_evidence_pins(tmp_path):
         },
         id="proof",
     )
-    kb.save(Entity("Verified", "amount", {"amount": Decimal("2.30")}, id="verified", evidence=("proof",)))
-    assert (
-        kb.read("verified", trace=True).provenance["citations"][0]["field"] == "amount"
+    kb.edit("proof", "Proof", "Revised proof", 1, field="title")
+    kb.put(
+        "Verified",
+        "amount",
+        {"value": {"amount": Decimal("2.30")}},
+        id="verified",
+        evidence=[{"id": "proof", "rev": 1}],
     )
+    (citation,) = kb.read("verified", trace=True).provenance["citations"]
+    assert (citation["field"], citation["rev"]) == ("amount", 1)
     kb.save(Entity("x", "note", 3, id="x", rev=1))
     assert kb.read("y", direction="in", relation="reference", expand=True).entities[0].value == 3
     doc = kb.save(
@@ -253,7 +259,7 @@ def test_fact_content_and_evidence_pins(tmp_path):
 
 def test_declared_fact_and_cardinality(tmp_path):
     kb = instance(tmp_path, "app.relation('slot',max_in=1)")
-    kb.save(Entity("Observation", "type", {"required": ["status"]}, id="fact"))
+    kb.put("Reading", "type", {"value": {"required": ["status"]}}, id="fact")
     with pytest.raises(ValueError, match="status"):
         kb.save(Entity("reading", "fact", {}))
     kb.save(Entity("reading", "fact", {"status": False}, id="item"))

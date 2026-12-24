@@ -82,6 +82,19 @@ def test_find_optional_fields_chinese_filters_and_body(kb):
     assert kb.find("降雨量", field="body", as_of=kb.log("east")[0]["at"])["total"] == 1
 
 
+def test_record_properties_follow_the_selected_revision(kb):
+    first = {"value": "12.500000", "period": {"at": "2025-01-01"}}
+    current = {"value": "3.250000", "period": {"at": "2025-02-01"}}
+    kb.put("North station", "reading", {"value": first}, id="north")
+    kb.snapshot("before")
+    kb.put("North station", "reading", {"value": current}, id="north", expected=1)
+    assert kb.read("north", as_of="before").entity.content.value == first
+    (hit,) = kb.find("North station")["items"]
+    assert (hit["id"], hit["type"]) == ("north", "reading")
+    assert hit["properties"]["value"] == current["value"]
+    assert hit["properties"]["period"] == current["period"]
+
+
 def test_find_filters_ranks_and_deduplicates_before_paging(kb):
     for index in range(8):
         register(

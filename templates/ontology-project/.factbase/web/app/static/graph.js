@@ -20,8 +20,10 @@ export function visible({root, branches}) {
 function geometry(width, height) {
   const vertical = width < 790
   const breadth = vertical ? Math.min(184, Math.max(138, (width - 42) / 2)) : Math.min(212, Math.max(168, (width - 370) / 3))
-  const depth = vertical ? 80 : 88
-  const step = vertical ? Math.max(148, Math.min(224, (height - 110) / 2))
+  // Three rows share the space left by two label lanes and the outer margins.
+  const lane = 68
+  const depth = vertical ? clamp((height - 24 - 2 * lane) / 3, 60, 80) : 88
+  const step = vertical ? clamp((height - depth - 30) / 2, depth + lane, 224)
     : Math.max(breadth + 166, Math.min(460, (width - breadth - 74) / 2))
   const pitch = vertical ? breadth + 20 : Math.max(122, Math.min(172, (height - 112) / 4))
   return {
@@ -246,6 +248,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     graph = visible(view)
     if (view.root) place(view, graph, g)
     boxes = routes(view, graph, g, edgeLabel)
+    world.classList.toggle('compact', g.depth < 80)
     world.style.setProperty('--node-width', `${g.breadth}px`)
     world.style.setProperty('--node-height', `${g.depth}px`)
     for (const [id, el] of entities) {
@@ -395,7 +398,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
       return
     }
     const next = geometry(stage.clientWidth, stage.clientHeight)
-    if (next.vertical !== g.vertical || next.step !== g.step || next.pitch !== g.pitch || next.breadth !== g.breadth) {
+    if (next.vertical !== g.vertical || next.step !== g.step || next.pitch !== g.pitch || next.breadth !== g.breadth || next.depth !== g.depth) {
       g = next
       if (view?.root) draw(view)
     } else if (view?.camera) transform(view.camera)

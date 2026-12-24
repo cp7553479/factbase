@@ -20,15 +20,15 @@ Use the [quick start](../README.md#quick-start) project before its final removal
 "$FB" find Alder --source-kind entity --json
 "$FB" find --type company --where '{"region":"West"}' --sort name --json
 "$FB" find --path notes/lens.md --json
-"$FB" find assembly --mode fulltext --pattern 'notes/*.md' --json
+"$FB" find assembly --field body --pattern 'notes/*.md' --json
 "$FB" full-text-search assembly --pattern 'notes/*.md' --json
 ```
 
-The default `metadata` mode matches names, IDs, aliases, types, file URLs, keywords and structured fields without searching bodies. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties.type`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both. `--fuzzy` enables approximate word matching.
+Search all stored fields and bodies, or choose one with `--field`, for example `name`, `aliases`, `description`, `body` or `address.city`. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties.type`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both. `full-text-search --fuzzy` enables approximate word matching.
 
-`fulltext` finds nodes by text and returns a field, one-based line and optional page. Only `full-text-search` returns the snippet as a `document_chunk`. Both support registered Markdown, text, code and PDF documents. Install the PDF extra for PDF text. Check `unindexed` for unavailable files or missing text layers.
+`find` finds nodes by text and returns a field, one-based line and optional page. Only `full-text-search` returns the snippet as a `document_chunk`. Both support registered Markdown, text, code and PDF documents. Install the PDF extra for PDF text. Check `unindexed` for unavailable files or missing text layers.
 
-For vector support and `hybrid` results, see [retrieval projections](retrieval-projections.md).
+For automatic vector recall, see [retrieval projections](retrieval-projections.md).
 
 ## Inspect the direction
 
@@ -47,7 +47,7 @@ A triple preserves `subject → predicate → object`. Omitted filters match any
 
 `triples.items` contains only matching triples. `objects.items` and `subjects.items` contain distinct endpoint IDs. These operations include the matching nodes in `nodes` keyed by ID. `predicates.items` lists distinct predicate IDs and `counts` gives distinct `subjects` and `objects` for each after filtering. A collection named “Patents” is an entity. Here `owns` and `contains` are predicate IDs.
 
-`trace` follows multiple hops. `path` returns only the shortest route and its nodes and edges. Both use `--direction out|in|both` and accept `--relation` to restrict each hop. `--depth` bounds hops, `--limit` bounds discovered nodes and `--budget` bounds edges. Check `truncated` and `errors` before interpreting an empty path. Derived dependencies and file links are available to traversal. Only explicitly added triples belong to the current RDFLib graph.
+`trace` follows multiple hops. `path` returns only the shortest route and its nodes and edges. Both use `--direction out|in|both` and accept `--relation` to restrict each hop. `--depth` bounds hops, `--limit` bounds discovered nodes and `--budget` bounds edges. Check `truncated` and `errors` before interpreting an empty path. Type references and file links are available to traversal. Only explicitly added triples belong to the current RDFLib graph.
 
 ## Page through results
 
@@ -73,6 +73,6 @@ For large graphs, bind the known IDs with `--subject`, `--predicate` or `--objec
 "$FB" read patents --expand --json
 ```
 
-`read` accepts an ID, registered path, `@ID#REV` or `factbase://ID#REV`. A normal read returns content and up to 20 direct relations. Use `diagnostics.next_offset` with `--offset` to continue. `--expand` includes stored values of direct neighbors. `--trace` adds formula and citation provenance. A field or line request returns only the requested window. A fixed revision or `--as-of` timestamp omits the current graph. File paths, aliases, type membership and fields resolve at the selected revision. Historical reads cannot follow `/topics/TOPIC/MEMBER` because topic membership comes from the live graph. Use the member’s pinned ID. A reference may omit the revision or end in `#` followed by a positive integer. Empty fragments and URL queries are invalid.
+`read` accepts an ID, registered path, `@ID#REV` or `factbase://ID#REV`. A normal read returns content and up to 20 direct relations. Use `diagnostics.next_offset` with `--offset` to continue. `--expand` includes stored values of direct neighbors. `--trace` adds citation provenance. A field or line request returns only the requested window. A fixed revision or `--as-of` timestamp omits the current graph. File paths, aliases, type membership and fields resolve at the selected revision. Historical reads cannot follow `/topics/TOPIC/MEMBER` because topic membership comes from the live graph. Use the member’s pinned ID. A reference may omit the revision or end in `#` followed by a positive integer. Empty fragments and URL queries are invalid.
 
-Only a live [Python entity](python-entities.md) read runs project code. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view`, `--trace` or `--diagnostics` on a Python registration.
+Only a live [Python entity](python-entities.md) read runs its `get` function. Local [extensions](extensions-and-adapters.md) can load during any operation unless you use `--safe`. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view`, `--trace` or `--diagnostics` on a Python registration.

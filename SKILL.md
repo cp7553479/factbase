@@ -1,6 +1,6 @@
 ---
 name: factbase
-description: "Use for project knowledge in Factbase. Register Markdown or Python files, connect entities through SQLite triples, inspect evidence, work with formulas and retrieve local knowledge with the CLI or SDK."
+description: "Use for project knowledge in Factbase. Register Markdown or Python files, connect entities through SQLite triples, inspect evidence, record observations and retrieve local knowledge with the CLI or SDK."
 ---
 
 # Factbase agent workflow
@@ -65,17 +65,17 @@ Browse first, then read the selected entity. Here the raw read returns the store
 "$FB" check --json
 ```
 
-- Browse registered directories with `ls`. Use `find` for nodes and `full-text-search` for document snippets. `find --type company` selects an effective type ID. `find --source-kind python` inspects declarations without running them. Use `query` for exact record values and `discover`, `view-schema` or `view-query` for allowlisted projections.
+- Browse registered directories with `ls`. Use `find` for nodes, `find TERM --field body` for text in the body and `full-text-search` for document snippets. `find --type company` selects an effective type ID. `find --source-kind python` inspects declarations without running them. Use `query` for exact record values and `discover`, `view-schema` or `view-query` for allowlisted projections.
 - Inspect each hit's metadata and custom `properties`. `triples` returns matches in `items` and endpoints in `nodes`. A node's `edges` lists its direct incoming and outgoing triples. To continue that page, pass `edges.next_offset` as `--edge-offset` with the same `--edge-limit`. See [retrieval](references/retrieval.md) for independent paging and live read limits.
 - `resolve` finds names and aliases. `describe` reads pinned definitions. `validate` checks kind. `path` and `trace` follow bounded connections. Inspect source files, evidence and locator positions before relying on a candidate. Check `truncated`, `next_offset`, `missing` and `unindexed`.
-- `put` stores a typed value or creates managed Markdown. `apply` accepts one completed creation payload for `put`. `update` replaces named fields and `edit` replaces a unique literal. Use the revision you read. `delete` tombstones a node and can remove its Markdown file. `log` lists node revisions. Run `check` to diagnose broken references, file drift, constraints and formulas.
-- `cite` records a URL or a pinned object with a locator. It never fetches the URL. `observe` stores exact decimals and `derive-observation` stores an expression. `eval` computes FEL and `render` evaluates Markdown without changing its source.
-- `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list` and `relation-describe` manage lightweight definitions. `vocabulary` describes predicate and codec policies. `connector-describe` and `connector-query` expose a bounded read-only SQLite projection.
+- `put` stores a typed value or creates managed Markdown. `apply` accepts one completed creation payload for `put`. `update` replaces named fields and `edit` replaces a unique literal. Use the revision you read. `delete` tombstones a node and can remove its Markdown file. `log` lists node revisions. Run `check` to diagnose broken references, file drift, and constraints.
+- `cite` records a URL or a pinned object with a locator. It never fetches the URL. `observe` stores exact decimals.
+- `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list` and `relation-describe` manage lightweight definitions. `vocabulary` describes predicate and codec policies.
 - Use `schema` with `--json` and an operation's `--help` for parameters and defaults. Research gaps, placeholders, source assessment and report preparation belong to the consuming workflow.
 
 ## References
 
 - [Markdown and records](references/markdown-entities.md) · [Python entities](references/python-entities.md) · [Database helpers](references/database-examples.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Template export](references/template-export.md)
-- [Directory browsing](references/directory-browsing.md) · [Retrieval](references/retrieval.md) · [FEL](docs/formulas-fel.md)
+- [Directory browsing](references/directory-browsing.md) · [Retrieval](references/retrieval.md)
 - [Filing example](references/research-workflow.md) · [Methodology](references/knowledge-methodology.md) · [Modeling](references/knowledge-modeling.md) · [Evidence and integrity](references/provenance-and-integrity.md)
 - [SDK](references/sdk.md) · [Operation reference](references/api-reference.md) · [Projections](references/retrieval-projections.md) · [Extensions](references/extensions-and-adapters.md)

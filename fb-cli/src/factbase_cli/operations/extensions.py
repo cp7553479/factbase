@@ -27,13 +27,3 @@ class ExtensionsOperations:
             for name, spec in self.operations.items()
             if spec.public
         }
-
-    @operation()
-    def connector_describe(self, resource: str = ""):
-        """Describe the bounded schema of the built-in SQLite source."""
-        return self.connector_registry.describe("sqlite", resource)
-
-    @operation()
-    def connector_query(self, statement: str, *, budget: int = 20):
-        """Run a bounded, read-only SELECT against the built-in SQLite source."""
-        return self.connector_registry.query("sqlite", statement, budget=budget)

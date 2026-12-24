@@ -4,18 +4,22 @@
 
 ## Catalog
 
-`find` selects active nodes by effective type, source, path, phrase and exact field values. Its default metadata match uses the name, aliases and structured fields. An exact name ranks ahead of partial names and alias matches. The default order is descending score, then registered path (empty for a node without a file), then `resource_ref`. `sort="name"` uses the case-folded display name and then `resource_ref`. `sort="ref"` uses `resource_ref` alone. Direct links are fetched for just the returned page, using the graph's subject and object indexes.
+`find` searches names, aliases, descriptions, bodies, keywords and stored properties. Use `field="address.city"` for one nested property. Restrict candidates with `type`, `where`, `source_kind`, `path` or `pattern`. A bare exact ID selects its current node. Empty phrases browse the filtered set. Historical reads and searches within a write transaction use stored text.
 
-An explicit `fulltext` or `hybrid` mode uses the same text locators as `full-text-search`. The FTS index narrows candidates where possible. Short terms, historical queries and fuzzy matches use a scan. File-backed text uses the Store's byte checks. `unindexed` reports resource issues. Only the document operation exposes a snippet.
+Each hit includes the pinned reference and, for a phrase, the matching field, one-based line and optional page. Use `read` with those coordinates. Only `full-text-search` includes a snippet. Text queries use FTS5 where available. Short terms, historical queries and fuzzy document matches can require scanning. Check `unindexed` for unavailable resources.
+
+The default order is descending score, then path and ID. `sort="name"` uses the case-folded display name and ID. `sort="ref"` uses the ID. Only the returned page loads direct edges.
 
 ## Vector recall
 
-Pass an embedding provider to `Factbase` and populate its semantic index with vectors keyed by `factbase://ID#REV`. A search compares only references matching active filtered Store rows. An obsolete vector cannot introduce a node or replace its metadata. A vector-only hit has `source_kind=semantic` and `semantic_score`. Model and version appear when supplied by the index.
+Configure `Factbase(root, embedding_provider=provider)` in Python. Supply a stable `model`, a `version` and `embed(texts)` returning one vector per string in order. The provider receives stored field text and query terms. Choose one appropriate for the project's data. Run `kb.rebuild_index()` on a configured instance to index existing data or replace a model.
 
-`mode="semantic"` requires a configured provider and index and a current snapshot. `mode="hybrid"` combines available scores with metadata and full-text matches by reference. In hybrid mode, a missing or unavailable provider leaves lexical hits intact and returns a warning. Neither operation executes Python entities. Use `read` for a [live result](python-entities.md).
+Writes invalidate obsolete chunks in the transaction. After commit the provider embeds the fields of changed nodes in batches outside the write lock. Factbase publishes only still-current revisions to `catalog_chunks` in `facts.sqlite`. An embedding failure after commit raises `CommittedError`. Inspect the committed result and rebuild the index after restoring the provider. Use the configured instance for writes to maintain coverage.
 
-The vector budget defaults to 500 and permits 1 through 50,000 entries. `budget_reached` means the index returned the full allowance. Increase `budget` to widen recall. `total` and `next_offset` describe the merged candidates at the selected budget.
+`find` ranks matching model and version blocks directly within the requested scope. Long fields split at paragraphs and at 1,024 characters. The best positive cosine score per node supplies the locator. `match_start` and `match_end` are zero-based character offsets in the field or page, with an exclusive end. The vector budget limits distinct nodes before paging (default 500, maximum 50,000). Check `budget_reached` before treating `total` as exhaustive.
+
+With no eligible vectors or an unavailable provider, the same call searches text. Provider failures appear in `warnings`. Search never calls a Python entity's `get`. Use [live read](python-entities.md) explicitly.
 
 ## Other projections
 
-`query` filters stored values by field equality. `view-schema` describes the fields allowed by `view-query`. `discover` matches a phrase within the selected view before paging. Increase the view budget if the result reports a budget cutoff. Use `find` to rank across the entire candidate set. Connector operations provide bounded read-only access to external or auxiliary data. Only the SQLite connector accepts SQL.
+`query` filters stored values by field equality. `view-schema` describes the fields allowed by `view-query`. `discover` matches a phrase within the selected view before paging. Increase the view budget if the result reports a budget cutoff. Use `find` to rank across the entire candidate set.

@@ -1,21 +1,16 @@
-"""Factbase-local, explicitly trusted Python components."""
+"""Instance-local Python components."""
 
 import inspect
-import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from types import UnionType
 from typing import Any, Union, get_args, get_origin
 
-from .local import LocalModules, sources
-from .records import require, uid
+from .local import LocalModules
+from .records import require
 
 KINDS = {
     "type",
-    "function",
-    "aggregate",
     "command",
     "view",
     "renderer",
@@ -29,7 +24,6 @@ KINDS = {
     "after_commit",
 }
 BUILTINS = {
-    "function": {"sum", "min", "max", "abs", "round", "format"},
     "view": {"overview", "table", "timeline", "evidence", "dependencies"},
     "renderer": {"text", "markdown"},
 }
@@ -107,17 +101,6 @@ class Registry:
         require(kind in KINDS and re.fullmatch(r"[\w-]+", name), "invalid component")
         require(isinstance(version, str) and version, "version required")
         require(not write or kind == "command", "only commands declare writes")
-        if kind in ("function", "aggregate"):
-            require(name.isidentifier() and name.isascii(), "invalid FEL identifier")
-            require(
-                name
-                not in self.entries["aggregate" if kind == "function" else "function"],
-                "duplicate FEL identifier",
-            )
-            require(
-                kind != "aggregate" or name not in BUILTINS["function"],
-                "reserved function",
-            )
 
         def install(fn):
             exists = name in self.entries[kind] or name in BUILTINS.get(kind, ())
@@ -148,9 +131,6 @@ class Registry:
                     "reserved codec",
                 )
             if kind == "command":
-                require(
-                    name not in ("trust", "fingerprint", "untrust"), "reserved command"
-                )
                 params = list(inspect.signature(fn, eval_str=True).parameters.values())
                 require(params, "command needs transaction")
                 for p in params[1:]:
@@ -194,11 +174,9 @@ class Registry:
 
 
 class Application(Registry):
-    fingerprint: str = ""
-
     def versions(self):
         return {
-            f"{kind}:{name}": item.version + "@" + self.fingerprint
+            f"{kind}:{name}": item.version
             for kind, entries in self.entries.items()
             for name, item in entries.items()
         }
@@ -206,7 +184,7 @@ class Application(Registry):
     def resolve(self, kind, name, versions=None):
         key = f"{kind}:{name}"
         item = self.entries[kind].get(name)
-        current = self.versions().get(key)
+        current = item.version if item else None
         if versions is not None and versions.get(key) != current:
             raise ValueError(
                 f"historical component unavailable: {key} expected {versions.get(key, 'core')}"
@@ -221,51 +199,10 @@ class CommittedError(RuntimeError):
         super().__init__("committed; after_commit failed: " + "; ".join(errors))
 
 
-def _record(root):
-    root = Path(root).resolve()
-    directory = Path.home().resolve() / ".config" / "factbase" / "trusted"
-    path = directory / uid(str(root))
-    require(
-        path.resolve() == path and not path.is_relative_to(root),
-        "unsafe trust directory",
-    )
-    return path
-
-
-def fingerprint(root):
-    return sources(root)[1]
-
-
-def trust(root, digest):
-    require(digest == fingerprint(root), "fingerprint changed")
-    path = _record(root)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        temp.write(digest.encode())
-    os.replace(temp.name, path)
-
-
-def untrust(root):
-    _record(root).unlink(missing_ok=True)
-
-
-def load(root, safe, previous):
-    if safe or not (Path(root) / ".factbase" / "app.py").is_file():
+def load(root, safe):
+    if safe or not (root / ".factbase" / "app.py").is_file():
         return Application()
-    try:
-        record = _record(root)
-        if not record.is_file():
-            return Application()
-        files, digest = sources(root)
-        approved = record.read_bytes()
-    except (OSError, ValueError, SyntaxError, ImportError, RecursionError):
-        return Application()
-    if approved != digest.encode():
-        return Application()
-    if previous and previous.fingerprint == digest:
-        return previous
-    app = getattr(LocalModules(root, files).module("app"), "app", None)
+    app = LocalModules(root).module("app").app
     if not isinstance(app, Application):
         raise TypeError("app.py must define app = Application()")
-    app.fingerprint = digest
     return app

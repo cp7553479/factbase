@@ -39,23 +39,23 @@ The `triples` primary key enforces set membership in subject, predicate, object 
 
 Extension policies and predicate nodes both constrain the endpoints. Each required domain or range ID must appear in the endpoint's pinned type and ancestor IDs. A matching display name cannot satisfy the constraint. Writes and `check` use the same rules.
 
-Graph membership is independent of file registration. Remove incoming and outgoing triples before deleting a node. A triple has no separate ID, revision, payload or endpoint pin. Keep dated claims, amounts, confidence and evidence on a node, then connect its ID to other nodes. Document links, pinned citations, schema references and FEL dependencies are computed for traversal. They do not enter the authored graph.
+Graph membership is independent of file registration. Remove incoming and outgoing triples before deleting a node. A triple has no separate ID, revision, payload or endpoint pin. Keep dated claims, amounts, confidence and evidence on a node, then connect its ID to other nodes. Document links, pinned citations, and schema references are computed for traversal. They do not enter the authored graph.
 
 ## Transaction boundary
 
-1. Core methods and trusted extension commands provide an `OperationSpec` with the handler, parameters, mode and description used by dispatch, schema and CLI. `write` is derived from the mode.
+1. Core methods and local extension commands provide an `OperationSpec` with the handler, parameters, mode and description used by dispatch, schema and CLI. `write` is derived from the mode.
 2. Dispatch opens one SQLite session. Current IDs and paths use indexed lookups. `Heads.live` resolves an optional ID without iterating other rows. Alias lookup uses the alias index. Exact display-name lookup scans the node table. Historical reads select revisions at the requested cutoff without refreshing providers.
 3. `Store.commit` appends changed node revisions, reads back the inserted payload and updates the lookup and text indexes. Managed Markdown edits use staging, atomic replacement and a recovery journal. RDFLib uses the session connection for every graph mutation.
 4. Writes check affected constraints and stop at the first violation. `check` performs a full integrity audit and collects independent diagnostics. A nested write failure aborts the outer transaction even when caught. Only the session commits. A failed post-commit callback raises `CommittedError` with the committed result.
 
-The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispatch, `operations/` owns application behavior, `store.py` and `persistence/` own storage, `reasoning/` owns validation, traversal and FEL, `projections/` owns retrieval and presentation, and `integrations/` handles documents, Python providers, templates and RDF export.
+The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispatch, `operations/` owns application behavior, `store.py` and `persistence/` own storage, `reasoning/` owns validation and traversal, `projections/` owns retrieval and presentation, and `integrations/` handles documents, Python providers, templates and RDF export.
 
 ## Read and extension boundaries
 
-`ls` browses directories. `find` matches stored metadata by default. Its filters, ranking and deduplication run before paging. Optional vector recall is tied to the active node references. `full-text-search` returns document snippets. Explicit fulltext and hybrid modes of `find` reuse those locators without exposing snippets.
+`ls` browses directories. [`find`](../references/retrieval-projections.md) ranks active field chunks when vectors are available and searches text otherwise. Embedding runs after commit, outside the write lock. `full-text-search` returns document snippets.
 
 A node hit includes metadata, custom properties and one independent edge page. The projection reads outgoing triples by subject, then incoming triples by object, skipping duplicate loops. `triples` separates matching `items` from endpoint `nodes`. `predicates` counts distinct endpoints after filtering. `trace` traverses breadth first and `path` returns a shortest route.
 
 Only a live `read` runs a Python entity. It validates the parameter object and budgets before passing verified bytes to a child process. Raw, historical and excerpt reads keep the entity inactive. Safe mode refuses execution. See [Python entities](../references/python-entities.md).
 
-Trusted extensions run with local permissions. A connector supplies a bounded read-only projection. Evidence proves what was recorded at a locator, while source assessment belongs to the consuming project. External inference and hosted HTTP, MCP, SPARQL, OWL and SHACL services remain outside the core.
+Local extensions run with local permissions. Evidence proves what was recorded at a locator, while source assessment belongs to the consuming project. External inference and hosted HTTP, MCP, SPARQL, OWL and SHACL services remain outside the core.

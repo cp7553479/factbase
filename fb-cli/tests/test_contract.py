@@ -3,15 +3,12 @@ from dataclasses import replace
 
 import pytest
 
-from factbase_cli import Entity, Factbase, KnowledgeResult, fingerprint, trust
+from factbase_cli import Entity, Factbase, KnowledgeResult
 
 
 @pytest.fixture
-def kb(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    project = Factbase(tmp_path / "one")
-    project.init()
-    return project
+def kb(tmp_path):
+    return Factbase(tmp_path / "one")
 
 
 def test_public_results_and_readback(kb):
@@ -80,69 +77,44 @@ def test_every_single_write_checks_revision(kb, options):
     assert (kb.root / "a.md").read_text().endswith("first")
 
 
-
-
 APP = """from factbase_cli import Application
 from .helpers import transform
 import labels
 app=Application()
-app.function('scale')(transform)
 @app.view('badge')
 def badge(result):
-    return [{'label':labels.LABEL}]
+    return [{'label':transform(labels.LABEL)}]
 @app.command('overwrite',write=True)
 def overwrite(tx):
-    return tx.call('put',name='f',type='formula',id='f',content={'expression':'999'})
+    return tx.call('put',name='f',type='note',id='f',content={'value':'999'})
 """
 
 
-def setup_app(p, op, label):
+def setup_app(p, label):
     folder = p.root / ".factbase"
     (folder / "app.py").write_text(APP)
     package = folder / "helpers"
     package.mkdir()
     (package / "__init__.py").write_text("from .impl import transform")
     helper = package / "impl.py"
-    helper.write_text(f"def transform(x): return x.combine({op!r},x)")
+    helper.write_text("def transform(x): return x.upper()")
     (p.root / "labels.py").write_text(f"LABEL={label!r}")
-    trust(p.root, fingerprint(p.root))
-    p.put("formula", "formula", {"expression": "scale(3)"}, id="f")
+    p.put("name", "note", {"value": 3}, id="f")
     p.snapshot("before")
-    return helper
 
 
 def test_local_python_tree_isolation_and_log(kb):
-    helper = setup_app(kb, "+", "one")
+    setup_app(kb, "one")
     other = Factbase(kb.root.parent / "two")
-    other.init()
-    setup_app(other, "-", "two")
-    assert (
-        kb.read("f").context["value"] == "6" and other.read("f").context["value"] == "0"
-    )
-    assert kb.read("f", view="badge").rows == [{"label": "one"}]
-    assert other.read("f", view="badge").rows == [{"label": "two"}]
+    setup_app(other, "two")
+    assert kb.read("f", view="badge", as_of="before").rows == [{"label": "ONE"}]
+    assert other.read("f", view="badge").rows == [{"label": "TWO"}]
     with pytest.raises(ValueError, match="revision conflict"):
         kb.call("overwrite")
     assert kb.get("f").entity.rev == 1
-    old = fingerprint(kb.root)
-    helper.write_text(helper.read_text().replace("'+'", "'-'"))
-    assert fingerprint(kb.root) != old and "overwrite" not in kb.schema()
-    with pytest.raises(ValueError, match="fingerprint changed"):
-        trust(kb.root, old)
-    with pytest.raises(ValueError, match="historical component unavailable"):
-        kb.read("f", rev=1)
-    trust(kb.root, fingerprint(kb.root))
-    assert kb.read("f").context["value"] == "0"
-    for options in ({"as_of": "before"}, {"rev": 1}):
-        with pytest.raises(ValueError, match="historical component unavailable"):
-            kb.read("f", **options)
-    with pytest.raises(ValueError, match="view:badge"):
-        kb.read("f", view="badge", as_of="before", raw=True)
     (kb.root / "labels.py").write_text("LABEL='new'")
-    assert "overwrite" not in kb.schema() and "overwrite" in other.schema()
-    trust(kb.root, fingerprint(kb.root))
-    assert kb.read("f", view="badge").rows == [{"label": "new"}]
-    assert Factbase(kb.root, safe=True).get("f").entity.content.expression == "scale(3)"
+    assert Factbase(kb.root).read("f", view="badge").rows == [{"label": "NEW"}]
+    assert Factbase(kb.root, safe=True).get("f").entity.value == 3
 
 
 def test_lazy_import_and_optional_command(kb):
@@ -153,14 +125,13 @@ def test_lazy_import_and_optional_command(kb):
     )
     helper = kb.root / "标题.py"
     helper.write_text("label = '标题'")
-    trust(kb.root, fingerprint(kb.root))
     assert kb.schema()["greet"]["parameters"]["name"]["type"] == "str"
     assert kb.call("greet") == "标题"
     helper.write_text("label = '更正'")
-    assert "greet" not in kb.schema()
+    assert Factbase(kb.root).call("greet") == "更正"
 
 
-def test_optional_fields_and_calculation_boundary(kb):
+def test_optional_fields_and_values(kb):
     kb.put("调查", "type", {"value": {"fields": {"备注": {"type": "text"}, "金额": {"type": "decimal"}}, "required": ["金额"]}}, id="调查")
     data = {
         "备注": None,
@@ -173,8 +144,6 @@ def test_optional_fields_and_calculation_boundary(kb):
     kb.put("样本", "调查", {"value": data}, id="样本")
     assert kb.resolve("现场 调查")[0]["id"] == "样本"
     assert kb.get("样本").entity.value["备注"] is None
-    with pytest.raises(ValueError, match="qualifiers"):
-        kb.eval("@样本.value")
     for change in ({"备注": False}, {"金额": None}, {"金额": "无"}, {"aliases": [""]}):
         with pytest.raises(ValueError):
             kb.put("样本", "调查", {"value": data | change}, id="样本", expected=1)
@@ -183,5 +152,3 @@ def test_optional_fields_and_calculation_boundary(kb):
         kb.save(Entity("浮点", "数值", 0.1))
     with pytest.raises(ValueError, match="invalid object ID"):
         kb.put("空", "记录", {"value": True}, id="")
-
-

@@ -110,7 +110,7 @@ cd "$DEMO"
 "$FB" trace claude-3 --direction out --relation supported-by
 ```
 
-在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 只提供有界的只读查询。OWL 推理交给外部工具，冲突来源由研究者判断。
+在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。OWL 推理交给外部工具，冲突来源由研究者判断。
 
 ## 6. 商业模式：沿证据链写
 
@@ -141,17 +141,16 @@ cd "$DEMO"
 
 除非范围一致且计算透明、可复现，否则不能把不同公告相加成“累计融资”。不能从使用量、价格页、伙伴规模或客户公告推导收入；不能从沉默推导利润、自由现金流、估值、持股比例、客户集中度或算力成本。
 
-下面用同一虚构主体、期间和币种的两条观测演示 FEL。两者相减得到毛利额，单位为美元。
+记录同一虚构主体、期间和币种的两条原始观测。
 
 ```sh
 "$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
 "$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
-"$FB" derive-observation 'Sample gross profit' '@demo_revenue.value - @demo_cost.value' --unit USD --currency USD --id demo_profit
-"$FB" eval '@demo_revenue.value - @demo_cost.value' --json
-"$FB" read demo_profit --trace --json
+"$FB" read demo_revenue --json
+"$FB" read demo_cost --json
 ```
 
-预期结果为 `17.50` 美元。用 `--trace` 查看两个输入的固定引用。示例与 Anthropic 的财务数据无关。
+核对两个金额及其所属期间。示例与 Anthropic 的财务数据无关。
 
 ## 9. 治理、风险与投资假设
 
@@ -185,4 +184,4 @@ cd "$DEMO"
 
 成稿分为**观察到的事实**、**外部报道**、**推断**、**未公开**、**投资假设**和**下一步验证**。读者应能从判断走到前提，从前提走到原子事实，再从事实走到准确来源段落。私有公司的边界应贯穿全文：缺失数字保持缺失，不确定性成为待验证问题，而不是被制造成数字。
 
-本流程以当前本地 CLI 为准：版本化实体与文件、引用、有边界的图遍历、FEL、快照、完整性检查、可选向量召回、只读连接器和有边界的 RDF/RDFS/OWL 风格推理。它不假设 hosted 服务、静默刷新网页、自动单位换算、完整 OWL-DL/SHACL 验证或自动冲突解决。
+本流程以当前本地 CLI 为准：版本化实体与文件、引用、有边界的图遍历、快照、完整性检查、可选向量召回和有边界的 RDF/RDFS/OWL 风格推理。它不假设 hosted 服务、静默刷新网页、自动单位换算、完整 OWL-DL/SHACL 验证或自动冲突解决。

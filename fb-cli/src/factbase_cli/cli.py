@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 
-from .application import CommittedError, fingerprint, trust, untrust
+from .application import CommittedError
 from .factbase import OPERATION_THEMES, Factbase
 from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
@@ -46,37 +46,20 @@ def run():
     bootstrap.add_argument("--safe", action="store_true")
     bootstrap.add_argument("rest", nargs=argparse.REMAINDER)
     options, _ = bootstrap.parse_known_args()
-    root = options.project
-    if options.rest and options.rest[0] in ("fingerprint", "trust", "untrust"):
-        control = argparse.ArgumentParser(prog="factbase " + options.rest[0])
-        if options.rest[0] == "trust":
-            control.add_argument("digest")
-        args = control.parse_args(options.rest[1:])
-        if options.rest[0] == "fingerprint":
-            print(fingerprint(root))
-        elif options.rest[0] == "trust":
-            trust(root, args.digest)
-        else:
-            untrust(root)
-        return 0
-    project = Factbase(root, options.actor, safe=options.safe)
+    project = Factbase(options.project, options.actor, safe=options.safe)
     public_schema = project.schema()
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
         epilog="\n".join(
-            [
-                "Instance controls: fingerprint, trust DIGEST, untrust",
-                "",
-                "Operation themes:",
-            ]
+            ["Operation themes:"]
             + [
                 f"  {theme}: {', '.join(sorted(names & public_schema.keys()))}"
                 for theme, names in OPERATION_THEMES.items()
                 if names & public_schema.keys()
             ]
         ),
-        description="Factbase 是一个管理实体、文件、证据与公式的项目知识库。",
+        description="Factbase 是一个管理实体、文件、证据与关系的项目知识库。",
     )
     parser.add_argument("--project", default=".")
     parser.add_argument("--actor")
@@ -145,8 +128,6 @@ def run():
     elif command == "query":
         for row in result:
             print(describe(row))
-    elif command == "render":
-        print(result["body"])
     else:
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     if command == "check" and not result["ok"]:

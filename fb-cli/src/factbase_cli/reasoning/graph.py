@@ -5,12 +5,11 @@ from itertools import chain
 
 from markdown_it import MarkdownIt
 
-from ..integrations.okf import resolve, resources
+from ..integrations.okf import embedded_view, markdown_body, resolve, resources
 from ..persistence.triples import key as term_id
 from ..persistence.triples import uri
 from ..records import integer_in, require
 from ..store import is_id
-from .fel import REF, Engine, analyze, markdown_body
 from .ontology import node_type
 
 
@@ -69,14 +68,15 @@ def references(store, row, errors):
                 )
             )
     try:
-        body = markdown_body(row) or ""
-        named, spans, links = analyze(body)
-        if "factbase" in body:
+        links = []
+        body = markdown_body(row)
+        if body:
             for token in MarkdownIt().parse(body):
-                if token.type == "fence" and token.info.strip() == "factbase":
-                    parts = token.content.split()
-                    require(len(parts) == 2, "expected VIEW ID in factbase block")
-                    results.add(Edge(key, parts[1], "embed", category="dependency"))
+                if block := embedded_view(token):
+                    results.add(Edge(key, block[1], "embed", category="dependency"))
+                for child in token.children or ():
+                    if child.type in ("link_open", "image"):
+                        links.append(child.attrGet("href") or child.attrGet("src"))
         if data.get("kind") == "okf":
             links = [item["href"] for item in data["parsed"].get("links", [])]
         for link in links + resources(row["meta"]):
@@ -102,18 +102,7 @@ def references(store, row, errors):
                     require(len(previous) == 1, "missing or ambiguous link: " + name)
                     target = previous.pop()
             results.add(Edge(key, target, "link", category="reference"))
-        for expr in [
-            data.get("expression", ""),
-            *named.values(),
-            *(s[2] for s in spans),
-        ]:
-            for target, pin, _ in REF.findall(expr):
-                try:
-                    r = Engine(store).resolve(target, int(pin) if pin else None)
-                except ValueError as exc:
-                    errors.append(f"{key}: {exc}")
-                    continue
-                results.add(Edge(key, r["id"], "depends", int(pin or 0), "dependency"))
+
     except ValueError as exc:
         errors.append(f"{key}: {exc}")
     return results

@@ -1,1 +1,1 @@
-"""Bounded graph, formula, ontology, and rule evaluation."""
+"""Graph traversal, ontology and constraints."""

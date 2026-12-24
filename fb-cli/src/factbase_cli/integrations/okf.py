@@ -73,6 +73,23 @@ def document(key, text, header=""):
     return raw, meta, body
 
 
+def markdown_body(row):
+    if row["body"] is not None:
+        return row["body"]
+    if row["format"] == "markdown" and not row["path"]:
+        value = row["data"].get("value")
+        require(isinstance(value, str), "expected Markdown text")
+        return value
+    return ""
+
+
+def embedded_view(token):
+    if token.type == "fence" and token.info.strip() == "factbase":
+        parts = token.content.split()
+        require(len(parts) == 2, "expected VIEW ID in factbase block")
+        return parts
+
+
 def resources(meta):
     links = []
     for s in meta.get("sources") or []:
@@ -199,9 +216,8 @@ os._exit(status)
 def read_python(store, row, *, params, timeout, max_rows, max_bytes):
     """Run a registered Python entity once in a fresh interpreter.
 
-    Only the Store-verified bytes of the registered revision are executed. This
-    is a local trust boundary, not a sandbox: the limits bound waiting time and
-    disclosure, they do not isolate the entity's code.
+    Only the Store-verified bytes of the registered revision are executed. The
+    process inherits user permissions. Limits bound waiting time and output.
     """
     context = {"id": row["id"], "project": str(store.root)}
     call = json.dumps([context, params, (max_rows, max_bytes)], allow_nan=False)

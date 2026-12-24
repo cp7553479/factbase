@@ -1,18 +1,9 @@
 """Factbase command-line package and public Python API."""
 
-from .application import (
-    Application,
-    CommittedError,
-    OperationSpec,
-    Registry,
-    fingerprint,
-    trust,
-    untrust,
-)
+from .application import Application, CommittedError, OperationSpec, Registry
 from .entity import Content, Entity, Fact, KnowledgeObject, ObjectRef
 from .factbase import Factbase, Transaction
 from .projections.views import KnowledgeResult, Projection, Renderer
-from .reasoning.fel import Quantity
 from .reasoning.graph import Edge
 
 __all__ = [
@@ -28,11 +19,7 @@ __all__ = [
     "ObjectRef",
     "OperationSpec",
     "Projection",
-    "Quantity",
     "Registry",
     "Renderer",
     "Transaction",
-    "fingerprint",
-    "trust",
-    "untrust",
 ]

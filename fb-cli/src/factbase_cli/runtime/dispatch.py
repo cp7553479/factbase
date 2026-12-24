@@ -6,6 +6,7 @@ from functools import wraps
 
 from ..application import CommittedError, OperationSpec
 from ..contracts import OperationContext
+from ..projections import semantic
 from ..projections.views import KnowledgeResult, RegistrationBatch, knowledge
 from ..reasoning import rules
 from ..records import dump, require
@@ -18,7 +19,6 @@ OPERATION_THEMES = {
         "delete",
         "apply",
         "observe",
-        "derive-observation",
         "register",
     },
     "read_audit": {
@@ -28,7 +28,6 @@ OPERATION_THEMES = {
         "log",
         "check",
         "validate",
-        "render",
     },
     "search_structured_query": {
         "find",
@@ -50,7 +49,6 @@ OPERATION_THEMES = {
         "path",
         "trace",
     },
-    "formulas": {"eval"},
     "ontology_schema": {
         "vocabulary",
         "type-define",
@@ -62,10 +60,6 @@ OPERATION_THEMES = {
         "relation-define",
         "relation-describe",
         "relation-list",
-    },
-    "connectors": {
-        "connector-describe",
-        "connector-query",
     },
     "project_contract": {"init", "schema"},
 }
@@ -119,12 +113,14 @@ class Transaction:
             )
             require(params.get("as_of") is None, "transaction snapshot already selected")
             require(
-                not (self.write and params.get("rev") and name in ("read", "render")),
+                not (self.write and params.get("rev") and name == "read"),
                 "historical read in write transaction",
             )
             # Core reads can freeze their view. Extension commands receive a
             # transaction whose own calls select the appropriate view.
             target = copy(store) if fn.mode == "read" and not fn.extension else store
+            if self.write and target is not store:
+                target.embedding_provider = None
             return deepcopy(invoke(target, fn, params))
         except Exception:
             if fn.write:
@@ -194,6 +190,11 @@ def dispatch(store, spec, params):
                 require(store.rows[key]["rev"] == rev, "writeback changed by callback")
     if write:
         errors = []
+        if store.to_embed:
+            try:
+                semantic.index(store)
+            except Exception as exc:
+                errors.append(f"embedding: {exc}")
         for key, item in store.app.entries["after_commit"].items():
             try:
                 item.fn(name, deepcopy(result))

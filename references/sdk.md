@@ -26,11 +26,12 @@ print(kb.objects(subject="a", predicate="works_at")["items"])
 print(kb.remove(subject="a", predicate="works_at", object="b"))
 ```
 
+- Use `kb.find("quarterly", field="description")` to restrict a search to one field. For `embedding_provider` and `kb.rebuild_index()`, see [vector recall](retrieval-projections.md#vector-recall).
 - `find` returns the node's metadata and custom `properties`. The top-level `type` is the effective ID. A different file declaration remains in `properties.type`. `triples`, `subjects` and `objects` return matching `items` and a `nodes` mapping keyed by ID. Each node's `edges` page is independent. Continue with `edge_offset` and `edge_limit`. `read` returns direct `relations` and uses `diagnostics.next_offset`. Use `trace` for multiple hops and `path` for a shortest route. See [retrieval examples](retrieval.md).
 - `add` returns the count in `added`, zero for a duplicate. An omitted filter matches any value. The three projections return distinct IDs. Pages default to `limit=50` and allow up to 1000. Use integers for pagination and budgets. Invalid `find` pages fail before candidate selection or embedding. Follow `next_offset` while `truncated` is true. `remove` returns the count in `removed`. **With no filters it clears the graph.**
 - `kb.register("notes/report.md")` and `kb.register("entities/sales.py")` return a single `KnowledgeResult`. Use `expected=0` for creation only. A `type` argument applies to that call only. Use an exact type ID in the argument or file declaration. Both file formats reject a top-level `kind`. Only the default `entity` permits [automatic disambiguation](../docs/architecture.md#in-place-registration). `kb.register("entities", recursive=True)["nodes"]` lists the IDs, revisions and paths registered in one transaction.
 - `ObjectRef(id, rev)` pins a node revision. Its external form is `factbase://ID#REV`. Historical reads omit the live graph. Put evidence and confidence on claim nodes. Use `Decimal` or decimal strings for exact values.
-- `find`, `ls`, `get` and historical reads never execute Python. Only a live `read(id, params=...)` calls a declared `get(context, params)` in a child process. Safe mode refuses execution. See [Python entities](python-entities.md).
+- `find`, `ls`, `get` and historical reads never execute Python entities. Only a live `read(id, params=...)` calls a declared `get(context, params)` in a child process. Safe mode refuses execution. See [Python entities](python-entities.md).
 
 ## The operation contract
 
@@ -49,11 +50,11 @@ Use the installed checkout as the authority for exact names, parameters, default
 
 Node revisions and RDFLib triples share the session connection. Use `tx.call` for nested operations in that transaction. Nested reads inherit the snapshot. A rejected nested write aborts the transaction even if the caller catches the error.
 
-An adapter may translate input and serialize output, but it must preserve operation identity, revision/concurrency checks, explicit budgets, progressive disclosure, absent-field behavior, bounded diagnostics, and committed-write/read-back semantics. It must not invent placeholders, silently fetch URLs, turn Connector rows/vector candidates/formula results into original facts, or add a parallel persistence/truth layer.
+An adapter may translate input and serialize output, but it must preserve operation identity, revision/concurrency checks, explicit budgets, progressive disclosure, absent-field behavior, bounded diagnostics, and committed-write/read-back semantics. It must not invent placeholders, silently fetch URLs, turn vector candidates into original facts, or add a parallel persistence/truth layer.
 
 Return `tx.call("register", path="entities", recursive=True)` directly from a write command to retain the post-callback revision checks for the entire batch.
 
-Extensions in `.factbase/app.py` run with current process permissions and are not sandboxed. Review code, run `fingerprint`, then `trust DIGEST`; source changes invalidate trust. `--safe` skips extensions.
+Extensions in `.factbase/app.py` run with current process permissions and are not sandboxed. The application loads on first use per instance. `--safe` skips extensions.
 
 ## HTTP and MCP boundary
 

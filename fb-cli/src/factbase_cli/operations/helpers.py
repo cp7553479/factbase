@@ -32,15 +32,6 @@ def validate(store, data, *, bind=False):
     for field in ("source", "target", "s"):
         if field in data:
             require(isinstance(data[field], str), "invalid " + field)
-    if "expression" in data:
-        require(
-            isinstance(data["expression"], str)
-            and data["expression"].strip()
-            and "value" not in data,
-            "invalid expression",
-        )
-    elif data.get("kind") == "formula":
-        raise ValueError("formula needs an expression")
     if data.get("kind") == "okf":
         require(
             isinstance(data.get("parsed"), dict)
@@ -70,7 +61,7 @@ def validate(store, data, *, bind=False):
 def save(store, key, data, body, path, expected=None, *, header="", binding=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
-    if data.get("type") in ("evidence", "formula", "type"):
+    if data.get("type") in ("evidence", "type"):
         data["kind"] = data["type"]
     validate(store, data, bind=True)
     require((path is None) == (body is None), "Markdown needs path and body")

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from rdflib import Graph
 
-from factbase_cli import CommittedError, Factbase, fingerprint, trust
+from factbase_cli import CommittedError, Factbase
 from factbase_cli.persistence.triples import uri
 from factbase_cli.store import Store
 
@@ -92,8 +92,7 @@ def test_patterns_distinct_projections_and_non_targets(tmp_path):
     assert kb.read("a").entity.rev == 1
 
 
-def test_nested_graph_changes_share_the_node_transaction(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+def test_nested_graph_changes_share_the_node_transaction(tmp_path):
     kb = Factbase(tmp_path / "kb")
     for node in ("a", "b"):
         kb.put(node, "item", {}, id=node)
@@ -129,7 +128,7 @@ def notify(name, result):
         raise ValueError("offline")
 """
     )
-    trust(kb.root, fingerprint(kb.root))
+    kb = Factbase(kb.root)
     with pytest.raises(ValueError, match="aborted new"):
         kb.call("replace", fail=True)
     with pytest.raises(ValueError, match="missing: new"):

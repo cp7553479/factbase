@@ -8,9 +8,6 @@ from factbase_cli import (
     Factbase,
     KnowledgeResult,
     Projection,
-    fingerprint,
-    trust,
-    untrust,
 )
 from factbase_cli.cli import main
 
@@ -20,26 +17,14 @@ from factbase_cli import Application, Registry
 marker = Path(__file__).with_name('loaded')
 marker.touch()
 app = Application()
-math = Registry()
+sensors = Registry()
 
-@math.function('scale')
-def scale(x):
-    return x
-
-app.include(math)
-
-@app.function('scale', version='2', replace=True)
-def adjusted(x):
-    return x.combine('+', x)
-
-@app.aggregate('total')
-def total(values):
-    return values[0].combine('+', values[1])
-
-@app.type('sensor')
+@sensors.type('sensor')
 def sensor(fields):
     if fields['value'] < 0:
         raise ValueError('negative sensor')
+
+app.include(sensors)
 
 @app.validator('range')
 def upper(kind, fields):
@@ -110,17 +95,13 @@ def report(name, result):
 
 
 @pytest.fixture
-def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    project = Factbase(tmp_path / "lab")
-    project.init()
-    return project
+def project(tmp_path):
+    return Factbase(tmp_path / "lab")
 
 
 def activate(p, code=APP):
     path = p.root / ".factbase/app.py"
     path.write_text(code)
-    trust(p.root, fingerprint(p.root))
     return path
 
 
@@ -131,34 +112,14 @@ def cli(p, monkeypatch, capsys, *args, code=0):
     return output.err if code else output.out
 
 
-def test_trust_boundary(project, monkeypatch, capsys):
+def test_local_application_and_safe_mode(project, monkeypatch, capsys):
     p = project
-    path = p.root / ".factbase/app.py"
-    marker = path.with_name("loaded")
-    path.write_text(APP)
-    assert "sample" not in p.schema() and not marker.exists()
-    digest = cli(p, monkeypatch, capsys, "fingerprint").strip()
-    cli(p, monkeypatch, capsys, "trust", digest)
+    marker = activate(p).with_name("loaded")
     assert "sample" not in json.loads(
         cli(p, monkeypatch, capsys, "--safe", "schema", "--json")
     )
     assert not marker.exists()
     assert "sample" in p.schema() and marker.exists()
-    other = Factbase(p.root.parent / "library")
-    other.init()
-    (other.root / ".factbase/app.py").write_text(APP)
-    assert "sample" not in other.schema()
-    marker.unlink()
-    path.write_text(APP + "\n# new code")
-    assert "sample" not in p.schema() and not marker.exists()
-    with pytest.raises(ValueError, match="changed"):
-        trust(p.root, digest)
-    trust(p.root, fingerprint(p.root))
-    assert "sample" in p.schema()
-    untrust(p.root)
-    assert "sample" not in p.schema()
-
-
 
 
 def test_operation_spec_is_schema_and_dispatch_contract(project):
@@ -179,18 +140,14 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
     p = project
     path = activate(p)
     p.call("sample", key="a", text="10")
-    p.put("estimated", "formula", {"expression": "scale(@a.value)"}, id="f")
     body = "## Display\n```factbase\ncard a\n```\n"
     p.put("note", "entity", {"value": body, "path": "note.md"}, id="note")
     p.snapshot("before")
     p.call("sample", key="a", text="14", expected=1)
-    assert "10" in p.render("note", as_of="before")["body"]
-    assert (
-        "14" in p.render("note")["body"] and p.get("note").entity.content.value == body
-    )
-    result = p.read("f", as_of="before", trace=True)
-    assert isinstance(result, KnowledgeResult) and result.context["value"] == "20"
-    assert result.context["components"]["function:scale"].startswith("2@")
+    result = p.read("note", as_of="before", trace=True)
+    assert isinstance(result, KnowledgeResult) and "10" in result.entity.content.value
+    assert "14" in p.read("note").entity.content.value and p.get("note").entity.content.value == body
+    assert result.context["components"]["view:card"] == "1"
     assert (
         json.loads(
             cli(
@@ -198,7 +155,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
                 monkeypatch,
                 capsys,
                 "read",
-                "f",
+                "note",
                 "--as-of",
                 "before",
                 "--trace",
@@ -207,16 +164,16 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
         )
         == result.to_dict()
     )
-    assert p.read("f", view="dependencies").rows[0]["object"] == "a"
+    assert p.read("note", view="dependencies").rows[0]["object"] == "a"
     assert len(p.read("a", view="timeline", as_of="before").rows) == 1
     assert isinstance(p.read("a", view="table"), Projection)
     assert "seq" not in result.to_dict()["entity"]
-    path.write_text(APP + "\n# changed")
-    trust(p.root, fingerprint(p.root))
-    for key, options in [("f", {}), ("a", {"view": "card"})]:
+    path.write_text(APP.replace("app.view('card')", "app.view('card', version='2')"))
+    changed = Factbase(p.root)
+    for key, options in [("note", {}), ("a", {"view": "card"})]:
         with pytest.raises(ValueError, match="historical component unavailable"):
-            p.read(key, as_of="before", **options)
-    assert p.read("f", raw=True, rev=1).entity.content.expression == "scale(@a.value)"
+            changed.read(key, as_of="before", **options)
+    assert changed.read("note", raw=True, rev=1).entity.content.value == body
 
 
 def test_identity_writeback_and_graph(project):
@@ -265,7 +222,7 @@ def test_evidence_and_readable_output(project, monkeypatch, capsys):
     )
     p.put("cycle", "entity", {"value": "```factbase\noverview cycle\n```", "path": "cycle.md"}, id="cycle")
     with pytest.raises(ValueError, match="cycle"):
-        p.render("cycle")
+        p.read("cycle")
     assert not p.check()["ok"]
 
 
@@ -289,9 +246,8 @@ def swallow(tx):
     assert not p.resolve("reading")
     p.call("sample", key="first", text="2")
     path.write_text('raise RuntimeError("broken installation")')
-    trust(p.root, fingerprint(p.root))
     with pytest.raises(RuntimeError, match="broken"):
-        p.schema()
+        Factbase(p.root).schema()
     safe = Factbase(p.root, safe=True)
     assert safe.read("first", raw=True).entity.content.value == 2
     safe.put("plain", "entity", {"value": {"value": 1}}, id="plain")

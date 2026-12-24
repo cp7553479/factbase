@@ -25,7 +25,7 @@ class KnowledgeOperations:
         evidence: list | None = None,
         confidence: str | None = None,
     ):
-        """Save Content as JSON with value or expression; use strings for exact decimals."""
+        """Save content as a JSON value or file reference. Use strings for exact decimals."""
         require(name.strip() and isinstance(content, dict), "invalid entity")
         validate_confidence(confidence)
         key = uuid4().hex if id is None else id
@@ -40,7 +40,6 @@ class KnowledgeOperations:
                     "type",
                     "value_type",
                     "content_format",
-                    "expression",
                     "confidence",
                 }
             ),
@@ -55,7 +54,7 @@ class KnowledgeOperations:
             data["content_format"] = c.format
         if confidence is not None:
             data["confidence"] = str(confidence)
-        if type in ("type", "formula", "evidence", "predicate"):
+        if type in ("type", "evidence", "predicate"):
             data["kind"] = type
         old = self.rows.get(key, {})
         require(not old.get("deleted"), "restore first")
@@ -72,11 +71,9 @@ class KnowledgeOperations:
                 header=old.get("header", ""),
             )
         if c.path:
-            require(c.value is None and c.expression is None, "use a file reference")
+            require(c.value is None, "use a file reference")
             return register_resource(self, c.path, key, data, expected, c.format)
-        if c.expression:
-            data["expression"] = c.expression
-        elif c.value_type != "record":
+        if c.value_type != "record":
             data["value"] = c.value
         return save(self, key, data, None, None, expected)
 
@@ -153,28 +150,6 @@ class KnowledgeOperations:
         observation(data)
         attach(data, evidence)
         data.update(title=name, type="Observation", value_type="record")
-        return save(self, uuid4().hex if id is None else id, data, None, None, expected)
-
-    @operation("write", entity_write=True)
-    def derive_observation(
-        self,
-        name: str,
-        expression: str,
-        *,
-        unit: str = "",
-        period: dict | None = None,
-        currency: str | None = None,
-        id: str | None = None,
-        expected: int = 0,
-    ):
-        """Create a traceable derived result using the existing closed FEL engine."""
-        require(expression.strip(), "expression required")
-        data = {"kind": "derived", "expression": expression, "unit": unit}
-        if period is not None:
-            data["period"] = period
-        if currency is not None:
-            data["currency"] = currency
-        data.update(title=name, type="DerivedObservation", value_type="expression")
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)

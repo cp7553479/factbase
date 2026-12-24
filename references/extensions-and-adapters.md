@@ -5,13 +5,12 @@ Choose an extension by the work it must do.
 | Need | Interface | Execution boundary |
 | --- | --- | --- |
 | Query a project database on demand | [Python entity](python-entities.md) | A live `read` calls `get(context, params)` in a child process. The project owns its helpers and credentials. |
-| Inspect a bounded SQLite projection | `connector-describe` and `connector-query` | The built-in connector accepts read-only SQL. Rows remain projections. |
-| Add a command, policy or renderer | `Application` in `.factbase/app.py` | Reviewed extensions run with the current user's permissions. |
+| Add a command, policy or renderer | `Application` in `.factbase/app.py` | Local extensions run with the current user's permissions. |
 | Serve a remote client | Host adapter | The host owns transport, authentication, authorization and deployment. |
 
 ## Review local code
 
-Inspect `.factbase/app.py` and its imports before authorizing an extension. In that project, run `"$FB" fingerprint`, then `"$FB" trust DIGEST` with the reviewed digest. Source changes invalidate trust. Use `"$FB" untrust` to revoke it. Global `--safe` skips project extensions and refuses live Python entity reads. It still allows a raw inspection of a stored declaration.
+An instance loads `.factbase/app.py` on first use, including schema inspection and search. Inspect local code and imports before opening an unfamiliar project. Global `--safe` skips project extensions and refuses live Python entity reads. It still allows a raw inspection of a stored declaration.
 
 ## Reuse the service
 
@@ -21,4 +20,4 @@ Use the [operation schema](api-reference.md) for names, parameters and modes. Ke
 
 ## Documents and graph projections
 
-[Markdown registration](markdown-entities.md) reads the header and body in place. Document links and formula references can participate in traversal. Only `add` and `remove` change the authored graph. The internal Turtle projection reports export losses. General SPARQL, OWL inference and SHACL validation belong to external tools.
+[Markdown registration](markdown-entities.md) reads the header and body in place. Document links can participate in traversal. Use `read` to display embedded `factbase` views or codec output and `read --raw` for stored content. Only `add` and `remove` change the authored graph. The internal Turtle projection reports export losses. General SPARQL, OWL inference and SHACL validation belong to external tools.

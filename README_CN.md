@@ -16,6 +16,8 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
+包括 `schema` 在内的首次操作可能按当前进程权限加载 `.factbase/app.py`。用 `"$FB" --safe schema --json` 跳过本地扩展。安全模式也会阻止 Python 实时读取，可用 `read ID --raw` 查看已存内容。
+
 `FB` 指向已安装的命令。`"$FB_ROOT/bin/factbase"` 使用 `PYTHON` 指定的解释器运行仓库源码。在项目目录执行命令，或在操作名前传入 `--project DIR` 指定项目。进入项目后，用 `"$FB" schema --json` 查看操作清单，用 `"$FB" find --help` 查看筛选参数。
 
 ## 快速开始
@@ -61,11 +63,11 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 
 第一页给出 `edges.next_offset=1`，第二页读完。全文检索找到 `Lens assembly.`，最短路径经过 `patents`。删除返回 `removed=1`，保留 `alder → owns → patents`。
 
-- `find` 默认检索元数据，也可明确指定 `fulltext`、`semantic` 或 `hybrid`。独立的 `full-text-search` 返回正文片段与位置。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
+- `find` 检索已存字段和正文，用 `--field` 限定 `name`、`aliases`、`description`、`body` 或属性路径。独立的 `full-text-search` 返回正文片段与位置。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
 - `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
 - 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
 - [Python 实体](references/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/database-examples.md)。
-- `observe` 记录精确十进制观测。[FEL](docs/formulas-fel.md) 支持用 `eval` 计算受限公式，用 `render` 渲染 Markdown。
+- `observe` 记录精确十进制观测。
 
 ## 保存项目
 

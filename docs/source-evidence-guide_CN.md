@@ -79,7 +79,7 @@ Citation 是独立的证据记录。把证据附在每一条主张节点上。Lo
 "$FB" trace COMPANY --relation supports --kind evidence --json
 ```
 
-可用边界参数包括 `--direction`、`--relation`、`--kind`、`--depth`、`--limit`、`--budget` 和 `--as-of`。读操作和 trace 都是有界的；若输出包含 `truncated`、`missing` 或 `next_offset`，必须保留这些诊断。公式、来源和 revision 依赖也可通过 `read --trace` 暴露；派生结果仍不同于人工写入的 observation。
+可用边界参数包括 `--direction`、`--relation`、`--kind`、`--depth`、`--limit`、`--budget` 和 `--as-of`。读操作和 trace 都是有界的；若输出包含 `truncated`、`missing` 或 `next_offset`，必须保留这些诊断。用 `read --trace` 检查证据引用。
 
 ## 质量检查（check）
 
@@ -90,14 +90,14 @@ Citation 是独立的证据记录。把证据附在每一条主张节点上。Lo
 "$FB" check --as-of 2026-12-22 --json
 ```
 
-`check` 审计完整性、引用、citation、公式和文档漂移。它的审计结果不是应该写回 Factbase 的事实，也不能替代对外部来源权威性的判断。检查报告中的断裂引用、无效内部 locator、公式错误、hash/文档漂移和有界诊断；然后通过新的明确 revision 或关系变更修复，并读回确认。
+`check` 审计完整性、引用、citation和文档漂移。它的审计结果不是应该写回 Factbase 的事实，也不能替代对外部来源权威性的判断。检查报告中的断裂引用、无效内部 locator、hash/文档漂移和有界诊断；然后通过新的明确 revision 或关系变更修复，并读回确认。
 
 ## 当前实现不做什么
 
 - 不抓取或验证独立 URL 的内容。
 - 不证明已登记来源或 citation 在外部世界中为真。
 - 不自动裁决冲突来源，不自动重算依赖，也不重新解释历史 revision。
-- 不把搜索命中、connector 行、向量候选、公式输出或逻辑蕴含写成 authored fact。
+- 不把搜索命中、向量候选输出或逻辑蕴含写成 authored fact。
 - 不提供完整 SHACL/PROV runtime、无限制推理或第二套持久化系统。
 - 不应把 `unavailable`、`not_applicable`、缺失字段标记、gap 列表、开放问题、来源计划、占位符、暂定线索或“未找到”声明写入 Factbase。若来源明确写出某项受范围限定的缺失，只能按来源原文、范围、日期/版本和 provenance 保存这条来源主张。
 

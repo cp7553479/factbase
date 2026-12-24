@@ -76,14 +76,14 @@ Run the integrity audit after writing and before treating a record as ready:
 "$FB" check --as-of 2026-12-22 --json
 ```
 
-`check` audits integrity, references, citations, formulas, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, invalid internal locators, formula errors, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.
+`check` audits integrity, references, citations, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, invalid internal locators, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.
 
 ## What this surface does not do
 
 - It does not fetch or validate the contents of independent URLs.
 - It does not prove that a registered source or citation is externally true.
 - It does not automatically arbitrate conflicting sources, recompute dependents, or reinterpret historical revisions.
-- It does not turn search hits, connector rows, vector candidates, formula output, or logical entailments into authored facts.
+- It does not turn search hits, vector candidates, or logical entailments into authored facts.
 - It does not provide full SHACL/PROV runtime behavior, unrestricted reasoning, or a second persistence system.
 - It must not receive `unavailable`, `not_applicable`, missing-field markers, gap lists, open questions, source plans, placeholders, tentative leads, or “not found” declarations. If a source explicitly states a bounded absence, store only that source-backed statement with exact wording, scope, date/version, and provenance.
 

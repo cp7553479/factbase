@@ -68,7 +68,7 @@ For a live database query, use the separate [Python entity exercise](python-enti
 "$FB" --project "$D" log apple
 ```
 
-`check` audits integrity, references, citations, formulas and file drift. Use `ls` to browse files and `find` to locate nodes. `read --expand` includes direct neighbors. `read --trace` adds pinned evidence. Use `update` for a new revision when new material justifies a change.
+`check` audits integrity, references, citations and file drift. Use `ls` to browse files and `find` to locate nodes. `read --expand` includes direct neighbors. `read --trace` adds pinned evidence. Use `update` for a new revision when new material justifies a change.
 
 ## What stays out
 

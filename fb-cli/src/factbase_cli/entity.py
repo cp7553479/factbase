@@ -84,7 +84,6 @@ def portable(value):
 @dataclass(frozen=True)
 class Content(Generic[T]):
     value: T | None = None
-    expression: str | None = None
     format: str | None = None
     path: str | None = None
     value_type: str | None = None
@@ -100,7 +99,6 @@ class Content(Generic[T]):
             key: value
             for key, value in {
                 "value": self.value,
-                "expression": self.expression,
                 "format": self.format,
                 "value_type": self.value_type,
             }.items()
@@ -148,9 +146,7 @@ class Content(Generic[T]):
             object.__setattr__(
                 self,
                 "value_type",
-                "decimal"
-                if self.expression
-                else kind.get(type(self.value), "bytes" if self.path else "null"),
+                kind.get(type(self.value), "bytes" if self.path else "null"),
             )
         expected = {
             "integer": int,
@@ -163,24 +159,15 @@ class Content(Generic[T]):
             "date": str,
             "time": str,
         }.get(self.value_type)
-        if expected and not self.expression and not self.path:
+        if expected and not self.path:
             require(
                 type(self.value) is expected,
                 "invalid content type: " + str(self.value_type),
             )
             if self.value_type in ("date", "time", "datetime", "set"):
                 _ = self.native
-        if self.value_type == "decimal" and self.expression is None and not self.path:
+        if self.value_type == "decimal" and not self.path:
             number(self.value)
-        require(
-            self.expression is None
-            or (
-                self.value is None
-                and isinstance(self.expression, str)
-                and self.expression.strip()
-            ),
-            "expected one expression or value",
-        )
 
 
 def file_locator(row):
@@ -226,7 +213,9 @@ class Entity(Generic[T]):
             for k in data.get("evidence", [])
         )
         value = row["body"] if row["body"] is not None else data.get("value")
-        if row["value_type"] == "record":
+        value_type = row["value_type"]
+        if value_type == "record" or (not row["path"] and "value" not in data):
+            value_type = "record"
             value = {k: v for k, v in data.items() if k not in ("title", "type", "value_type", "content_format") and not (k == "kind" and v == row["type"])}
         if isinstance(value, dict) and data.get("kind") in ("document", "evidence"):
             # Legacy PDF coordinates are JSON floats, not business quantities.
@@ -239,9 +228,7 @@ class Entity(Generic[T]):
                 value["region"] = [
                     str(n) if isinstance(n, float) else n for n in value["region"]
                 ]
-        content = Content(
-            value, data.get("expression"), row["format"], row["path"], row["value_type"]
-        )
+        content = Content(value, row["format"], row["path"], value_type)
         return Entity(
             row["name"],
             row["type"],

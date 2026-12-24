@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from factbase_cli import Factbase, fingerprint, trust
+from factbase_cli import Factbase
 from factbase_cli.cli import main
 from factbase_cli.contracts import PolicyHooks
 from factbase_cli.integrations.okf import declaration
@@ -199,8 +199,8 @@ def test_register_accepts_only_a_canonical_path_inside_the_project(p, tmp_path):
     assert {i["id"] for i in p.ls("/files/entities")["items"]} == {"revenue"}
 
 
-def recorder(root, calls, monkeypatch, home, **options):
-    """A facade on ROOT whose trusted extension records every callback it receives in CALLS."""
+def recorder(root, calls, **options):
+    """A facade on ROOT whose extension records every callback it receives in CALLS."""
     (root / ".factbase" / "app.py").write_text(
         "import json\n"
         "from pathlib import Path\n"
@@ -248,15 +248,13 @@ def recorder(root, calls, monkeypatch, home, **options):
         "def after(name, result):\n"
         '    note("after_commit", name)\n'
     )
-    monkeypatch.setenv("HOME", str(home))
-    trust(root, fingerprint(root))
     return Factbase(root, **options)
 
 
 @pytest.fixture
-def recorded(p, tmp_path, monkeypatch):
-    """A project whose trusted extension records every callback it receives."""
-    return recorder(p.root, tmp_path / "calls.jsonl", monkeypatch, tmp_path / "home")
+def recorded(p, tmp_path):
+    """A project whose extension records every callback it receives."""
+    return recorder(p.root, tmp_path / "calls.jsonl")
 
 
 def notes(calls):
@@ -285,7 +283,7 @@ def test_an_empty_project_refuses_the_root_type_id_before_any_extension_runs(tmp
     root = tmp_path / "empty"
     Factbase(root).init()
     calls, policy = tmp_path / "calls.jsonl", []
-    kb = recorder(root, calls, monkeypatch, tmp_path / "home", policy_hooks=Policy(policy))
+    kb = recorder(root, calls, policy_hooks=Policy(policy))
     body = "\n\n\ndef get(context, params):\n    return {}\n"
     for name in ("type", "ok"):
         write(kb, f"entities/{name}.py", "FACTBASE_ENTITY = {}\n" + body)
@@ -1076,7 +1074,6 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
     assert [r["id"] for r in p.resolve("china-revenue")] == ["revenue"]
     assert [r["id"] for r in p.resolve("net")] == ["price"]
     assert p.read("factbase://kb/china-revenue")["id"] == "revenue"
-    assert p.eval("@net.value")["value"] == "0.10"
     # Such a value declares no alias at all: it is never matched as a substring.
     assert p.resolve("AAPL") == [] and p.resolve("china") == []
     listed = {i["id"]: i for i in p.ls("/files/entities")["items"]}
@@ -1087,8 +1084,6 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
     # A name that two entities really share stays ambiguous: neither is dropped or chosen.
     p.put("other", "entity", {"value": {"value": "1", "aliases": ["china-revenue"]}}, id="other")
     assert sorted(r["id"] for r in p.resolve("china-revenue")) == ["other", "revenue"]
-    with pytest.raises(ValueError, match="ambiguous alias: china-revenue"):
-        p.eval("@china-revenue.value")
     with pytest.raises(ValueError, match="china-revenue"):
         p.read("factbase://kb/china-revenue")
 

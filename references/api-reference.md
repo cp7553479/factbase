@@ -22,7 +22,7 @@ Parameters
 
 ### `check`
 
-Audit integrity, references, citations, formulas and document drift.
+Audit integrity, references, citations and document drift.
 
 Parameters
 - `as_of` (str, default `None`)
@@ -37,21 +37,6 @@ Parameters
 - `metadata` (dict, default `None`)
 - `source` (str, required)
 
-### `connector-describe`
-
-Describe the bounded schema of the built-in SQLite source.
-
-Parameters
-- `resource` (str, default `''`)
-
-### `connector-query`
-
-Run a bounded, read-only SELECT against the built-in SQLite source.
-
-Parameters
-- `budget` (int, default `20`)
-- `statement` (str, required)
-
 ### `delete`
 
 Remove incident triples first. Then delete the node and its clean managed Markdown file.
@@ -59,19 +44,6 @@ Remove incident triples first. Then delete the node and its clean managed Markdo
 Parameters
 - `expected` (int, default `0`)
 - `id` (str, required)
-
-### `derive-observation`
-
-Create a traceable derived result using the existing closed FEL engine.
-
-Parameters
-- `currency` (str, default `None`)
-- `expected` (int, default `0`)
-- `expression` (str, required)
-- `id` (str, default `None`)
-- `name` (str, required)
-- `period` (dict, default `None`)
-- `unit` (str, default `''`)
 
 ### `describe`
 
@@ -107,26 +79,17 @@ Parameters
 - `old` (str, required)
 - `reason` (str, default `None`)
 
-### `eval`
-
-Evaluate one FEL expression with provenance.
-
-Parameters
-- `as_of` (str, default `None`)
-- `expression` (str, required)
-
 ### `find`
 
-Find nodes by metadata, fulltext, semantic or hybrid match. Filter by type, source_kind (entity or python) and exact where fields. Relevance ties use path then ref. Sort by name or ref for other orders. Page edges separately.
+Find nodes by phrase in all searchable fields or one field such as name, aliases, description, body or a property path. Filter by type, source_kind and exact where values. Sort by relevance, name or ref. Page edges separately.
 
 Parameters
 - `as_of` (str, default `None`)
 - `budget` (int, default `500`)
 - `edge_limit` (int, default `20`)
 - `edge_offset` (int, default `0`)
-- `fuzzy` (bool, default `False`)
+- `field` (str, default `None`)
 - `limit` (int, default `50`)
-- `mode` (str, default `metadata`)
 - `offset` (int, default `0`)
 - `path` (str, default `None`)
 - `pattern` (str, default `**`)
@@ -265,7 +228,7 @@ List active property definitions with their IDs, names and revisions.
 
 ### `put`
 
-Save Content as JSON with value or expression; use strings for exact decimals.
+Save content as a JSON value or file reference. Use strings for exact decimals.
 
 Parameters
 - `confidence` (str, default `None`)
@@ -354,15 +317,6 @@ Parameters
 - `object` (str, default `None`)
 - `predicate` (str, default `None`)
 - `subject` (str, default `None`)
-
-### `render`
-
-Compute Markdown without modifying source.
-
-Parameters
-- `as_of` (str, default `None`)
-- `id` (str, required)
-- `rev` (int, default `None`)
 
 ### `resolve`
 

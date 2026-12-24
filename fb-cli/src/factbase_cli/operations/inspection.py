@@ -10,7 +10,6 @@ from ..integrations import okf, templates
 from ..projections import navigation, triples
 from ..projections.views import knowledge, project, public, revision_summary
 from ..reasoning import ontology
-from ..reasoning.fel import Engine, markdown_body
 from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
 from ..records import dump, integer_in, require
@@ -217,32 +216,8 @@ class InspectionOperations:
         return {"valid": not errors, "errors": errors}
 
     @operation()
-    def eval(self, expression: str, *, as_of: str | None = None):
-        """Evaluate one FEL expression with provenance."""
-        engine = Engine(self)
-        v = engine.compute(expression)
-        return {
-            "value": v.show(),
-            "unit": v.unit,
-            "period": v.period,
-            "dimensions": v.dimensions,
-            "trace": engine.trace,
-            "components": engine.components,
-        }
-
-    @operation()
-    def render(self, id: str, *, rev: int | None = None, as_of: str | None = None):
-        """Compute Markdown without modifying source."""
-        result = knowledge(self, id, rev=rev, trace=True, tolerant=False)
-        return {
-            "body": result.entity.content.value,
-            "values": result.context.get("values", {}),
-            "trace": result.provenance["trace"],
-        }
-
-    @operation()
     def check(self, *, as_of: str | None = None):
-        """Audit integrity, references, citations, formulas and document drift."""
+        """Audit integrity, references, citations and document drift."""
         errors = []
         if self.db.execute("pragma integrity_check").fetchone() != ("ok",):
             errors.append("database integrity")
@@ -257,11 +232,8 @@ class InspectionOperations:
                 errors.append(str(exc))
             try:
                 validate(self, row["data"])
-                engine = Engine(self)
-                if markdown_body(row) is not None:
-                    knowledge(self, row["id"], tolerant=False)
-                if row["data"].get("kind") == "formula" or "expression" in row["data"]:
-                    engine.compute("@" + row["id"] + ".value")
+                if "factbase" in okf.markdown_body(row):
+                    knowledge(self, row["id"])
                 if row["path"] and row["body"] is None:
                     if self.historical:
                         self.resource(row)

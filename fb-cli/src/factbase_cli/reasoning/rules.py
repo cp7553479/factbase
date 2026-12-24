@@ -102,7 +102,7 @@ def changed(store):
             ontology.scalar(store, key, ontology.properties(row))
             if row["parents"]:
                 _acyclic(key, parents, "inheritance")
-            if row["data"].get("expression") or row["body"] or row["format"] == "markdown" or row["value_type"] in store.app.entries["codec"]:
+            if row["value_type"] in store.app.entries["codec"]:
                 _acyclic(key, dependencies, "dependency")
         if changes := changed_predicates.get(key):
             _, constraints = _rule(store, key)

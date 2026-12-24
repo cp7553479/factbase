@@ -22,4 +22,4 @@ For a URL, `cite` records the supplied locator and metadata without fetching or 
 
 The content hash describes normalized content. The separate file SHA-256 covers the original bytes. After external edits, register the same path again. A historical file read can fail when its bytes are unavailable. For a Python entity, use `--raw` to inspect stored registration metadata without executing code.
 
-Back up project files together with `.factbase/facts.sqlite`. The Store owns immutable node revisions and the current graph. A fixed read omits live triples. `check` reports broken references, citation mismatches, drift, constraint violations and formula errors. Use [the architecture guide](../docs/architecture.md#state-and-identity) for storage and recovery boundaries.
+Back up project files together with `.factbase/facts.sqlite`. The Store owns immutable node revisions and the current graph. A fixed read omits live triples. `check` reports broken references, citation mismatches, drift, constraint violations. Use [the architecture guide](../docs/architecture.md#state-and-identity) for storage and recovery boundaries.

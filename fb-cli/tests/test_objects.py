@@ -11,28 +11,23 @@ from factbase_cli import (
     Entity,
     Factbase,
     KnowledgeObject,
-    fingerprint,
-    trust,
 )
 from factbase_cli.cli import main
 from factbase_cli.persistence.triples import uri
 from factbase_cli.store import Store
 
 
-def instance(tmp_path, monkeypatch, code):
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+def instance(tmp_path, code):
     kb = Factbase(tmp_path / "kb")
-    kb.init()
     (kb.root / ".factbase/app.py").write_text(
         "from factbase_cli import Application, ObjectRef\napp=Application()\n" + code
     )
-    trust(kb.root, fingerprint(kb.root))
     return kb
 
 
 @pytest.mark.parametrize("change", ["delete", "edit"])
 @pytest.mark.parametrize("command", ["register", "ingest"])
-def test_batch_writeback_rejects_callback_changes_to_an_unchanged_member(tmp_path, monkeypatch, command, change):
+def test_batch_writeback_rejects_callback_changes_to_an_unchanged_member(tmp_path, command, change):
     kb = Factbase(tmp_path / "kb")
     note = kb.root / "a.md"
     note.write_bytes(b"Original\r\n")
@@ -42,7 +37,6 @@ def test_batch_writeback_rejects_callback_changes_to_an_unchanged_member(tmp_pat
     (kb.root / "z.py").write_text("FACTBASE_ENTITY = {}")
     kb = instance(
         tmp_path,
-        monkeypatch,
         f"""
 @app.command("ingest", write=True)
 def ingest(tx):
@@ -64,10 +58,9 @@ def change(tx, name):
         kb.read("z", raw=True)
 
 
-def test_extension_can_return_its_own_nodes_mapping(tmp_path, monkeypatch):
+def test_extension_can_return_its_own_nodes_mapping(tmp_path):
     kb = instance(
         tmp_path,
-        monkeypatch,
         """
 @app.command("export", write=True)
 def export(tx):
@@ -77,10 +70,9 @@ def export(tx):
     assert kb.call("export") == {"nodes": [{"id": "external", "rev": 34}]}
 
 
-def test_snapshot_is_inherited_by_nested_graph_and_python_reads(tmp_path, monkeypatch):
+def test_snapshot_is_inherited_by_nested_graph_and_python_reads(tmp_path):
     kb = instance(
         tmp_path,
-        monkeypatch,
         """
 @app.command("archive")
 def archive(tx, as_of: str):
@@ -102,8 +94,8 @@ def current(tx):
     assert kb.call("current") == ["dyn"]
 
 
-def test_extension_and_predicate_constraints_share_the_pinned_type_chain(tmp_path, monkeypatch):
-    kb = instance(tmp_path, monkeypatch, 'app.relation("owns", domain="Org", range="Report")')
+def test_extension_and_predicate_constraints_share_the_pinned_type_chain(tmp_path):
+    kb = instance(tmp_path, 'app.relation("owns", domain="Org", range="Report")')
     for kind in ("Org", "Person", "Report", "Budget"):
         kb.put(kind, kind, {}, id=kind.lower())
     kb.put("Owner", "type", {"value": {"extends": ["Org", "Person"]}}, id="Owner")
@@ -139,7 +131,6 @@ def test_extension_and_predicate_constraints_share_the_pinned_type_chain(tmp_pat
 def test_finance(tmp_path, monkeypatch, capsys):
     kb = instance(
         tmp_path,
-        monkeypatch,
         """
 from decimal import Decimal
 app.relation('role',domain='person',range='company')
@@ -162,11 +153,6 @@ def notify(name,result):
     kb.add("a", "holding", "b")
     kb.add("stake", "issuer", "b")
     assert isinstance(stake, KnowledgeObject)
-    kb.save(
-        Entity(
-            "gross", "calculation", Content(expression="@stake.share * 100"), id="gross"
-        )
-    )
     kb.put(
         "Proof",
         "evidence",
@@ -197,9 +183,7 @@ def notify(name,result):
     kb.save(replace(stake, content={"share": Decimal("0.20")}))
     with pytest.raises(ValueError, match="conflict"):
         kb.save(stake)
-    assert kb.eval("@gross.value")["value"] == "20.00"
-    assert kb.eval("@gross.value", as_of="before")["value"] == "12.500"
-    assert kb.eval("@stake#1.share")["value"] == "0.125"
+    assert kb.read("stake", rev=1).entity.value["share"] == "0.125"
     assert kb.read("review", trace=True).provenance["citations"][0]["source_rev"] == 1
     monkeypatch.setattr(
         sys,
@@ -228,16 +212,12 @@ def notify(name,result):
     assert kb.check()["ok"]
 
 
-
-
 def test_fact_content_and_evidence_pins(tmp_path):
     kb = Factbase(tmp_path)
     kb.save(Entity("x", "note", 1, id="x"))
     kb.save(Entity("y", "note", 2, id="y"))
     kb.add("x", "reference", "y")
     kb.save(Entity("Source", "amount", {"amount": Decimal("2.30")}, id="source"))
-    kb.save(Entity("Formula", "computed", Content(expression="@source.amount * 2"), id="formula"))
-    assert kb.eval("@formula.value")["value"] == "4.60"
     kb.put(
         "Proof",
         "evidence",
@@ -266,18 +246,13 @@ def test_fact_content_and_evidence_pins(tmp_path):
             id="inline",
         )
     ).entity
-    assert kb.render(doc.id)["body"] == "[link](fb:x) 2.30"
-    assert {r["category"] for r in kb.read(doc.id, expand=True).relations} == {
-        "dependency",
-        "reference",
-    }
-    with pytest.raises(ValueError, match="cycle"):
-        kb.put("Source", "amount", {"expression": "@formula.value"}, id="source", expected=1)
+    assert kb.read(doc.id).entity.content == doc.content
+    assert {r["category"] for r in kb.read(doc.id, expand=True).relations} == {"reference"}
     assert kb.check()["ok"]
 
 
-def test_declared_fact_and_cardinality(tmp_path, monkeypatch):
-    kb = instance(tmp_path, monkeypatch, "app.relation('slot',max_in=1)")
+def test_declared_fact_and_cardinality(tmp_path):
+    kb = instance(tmp_path, "app.relation('slot',max_in=1)")
     kb.save(Entity("Observation", "type", {"required": ["status"]}, id="fact"))
     with pytest.raises(ValueError, match="status"):
         kb.save(Entity("reading", "fact", {}))

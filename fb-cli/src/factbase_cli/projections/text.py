@@ -1,23 +1,48 @@
 """Text and page windows shared by search, navigation, and evidence."""
 
-from ..integrations.okf import is_python
-from ..reasoning.ontology import properties
+from ..integrations.okf import is_python, markdown_body
+from ..reasoning.ontology import names, properties
 from ..records import dump, integer_in, require
 
 PDF_REQUIRED = "install factbase-cli[pdf]"
 
 
+def leaves(key, value):
+    if isinstance(value, dict):
+        for name, part in value.items():
+            yield from leaves(f"{key}.{name}", part)
+    elif isinstance(value, list) and any(isinstance(item, (dict, list)) for item in value):
+        for i, part in enumerate(value):
+            yield from leaves(f"{key}.{i}", part)
+    elif isinstance(value, list):
+        yield key, "\n\n".join(item if isinstance(item, str) else dump(item) for item in value)
+    elif value is not None:
+        yield key, value if isinstance(value, str) else dump(value)
+
+
 def fields(row):
-    yield "id", row["id"]
-    yield "name", row["name"]
-    yield "type", row["type"]
+    for key in ("id", "name", "type"):
+        yield key, row[key]
     if row["path"]:
         yield "path", row["path"]
-    if row["body"] is not None:
-        yield "body", row["body"]
+    inline = row["format"] == "markdown" and not row["path"]
+    if row["body"] is not None or inline:
+        yield "body", markdown_body(row)
     for key, value in properties(row).items():
-        if key not in ("id", "name", "title", "type", "path", "body"):
-            yield key, value if isinstance(value, str) else dump(value)
+        if key in ("id", "name", "title", "type", "path", "url", "parsed", "header"):
+            continue
+        if (inline and key == "value") or (key == "body" and (row["path"] or inline)):
+            continue
+        if key == "aliases" and not names(value):
+            continue
+        yield from leaves(key, value)
+
+
+def sections(row, pages):
+    for field, value in fields(row):
+        yield field, 0, value
+    for page, value in pages.items():
+        yield "body", int(page), value
 
 
 def pages(store, row):
@@ -28,7 +53,13 @@ def pages(store, row):
     except (OSError, ValueError) as exc:
         return {}, str(exc)
     if row["format"] != "pdf" and not row["path"].lower().endswith(".pdf"):
-        if (row["data"].get("media_type") or "").startswith("text/") or row["format"] in ("py", "js", "ts", "json", "sql"):
+        if (row["data"].get("media_type") or "").startswith("text/") or row["format"] in (
+            "py",
+            "js",
+            "ts",
+            "json",
+            "sql",
+        ):
             try:
                 return {"1": raw.decode("utf8")}, None
             except UnicodeDecodeError:
@@ -50,16 +81,18 @@ def pages(store, row):
 def select_text(store, row, field, page):
     if page is not None:
         require(integer_in(page, 1), "invalid page")
-        require(field in (None, "page"), "page conflicts with field")
+        require(field in (None, "page", "body"), "page conflicts with field")
         text, issue = pages(store, row)
         require(str(page) in text and text[str(page)].strip(), issue or "missing page")
         value = text[str(page)]
         field = "page"
     else:
         values = dict(fields(row))
-        field = field or (
-            "body" if "body" in values else "text" if "text" in values else "value"
-        )
-        require(field in values, "unknown field: " + field)
-        value = values[field]
+        field = field or ("body" if "body" in values else "text" if "text" in values else "value")
+        props = properties(row)
+        if field in props and isinstance(props[field], dict):
+            value = dump(props[field])
+        else:
+            require(field in values, "unknown field: " + field)
+            value = values[field]
     return field, value

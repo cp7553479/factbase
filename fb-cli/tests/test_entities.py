@@ -1,9 +1,8 @@
 from dataclasses import replace
-from decimal import Decimal
 
 import pytest
 
-from factbase_cli import Content, Entity, Fact, Factbase
+from factbase_cli import Entity, Fact, Factbase
 
 
 @pytest.fixture
@@ -52,7 +51,7 @@ def test_definition_lineage(db):
     assert db.check()["ok"]
 
 
-def test_formula_chain_and_proof(db):
+def test_fact_and_pinned_proof(db):
     db.put("site", "station", {"value": {}}, id="site")
     source = db.put("src", "entity", {"value": "雨量 20", "path": "rain.md"}, id="src")
     binding = {
@@ -82,31 +81,11 @@ def test_formula_chain_and_proof(db):
             id="rain",
         )
     )
-    db.save(Entity("系数", "ratio", Decimal("1.5"), id="factor"))
-    db.save(
-        Entity(
-            "估计",
-            "projection",
-            Content(expression="@rain.value * @factor.value"),
-            id="estimate",
-        )
-    )
-    db.save(
-        Entity("合计", "formula", Content(expression="@estimate.value * 2"), id="total")
-    )
-    db.put("factor", "ratio", {"value": 2}, id="factor", expected=1)
     db.update("src", 1, {"body": "雨量 30"})
     db.put("proof", "evidence", {"value": proof | {"quote": "30", "binding": binding | {"value": 30}}}, id="proof", expected=1)
-    assert db.eval("@total.value")["value"] == "80"
-    assert db.eval("@total#1.value")["value"] == "60.0"
-    result = db.read("total", rev=1, trace=True)
-    assert result.context["value"] == "60.0"
-    citation = result.provenance["trace"][2]["citations"][0]
+    result = db.read("rain", rev=1, trace=True)
+    citation = result.provenance["citations"][0]
     assert citation["quote"] == "20" and citation["source_rev"] == citation["rev"] == 1
-    assert (
-        db.trace("rain", direction="in", relation="depends")["nodes"][0]["id"]
-        == "estimate"
-    )
     assert db.check()["ok"]
 
 

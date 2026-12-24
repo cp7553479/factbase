@@ -1,1 +1,1 @@
-"""Trusted local providers, documents, templates, and exports."""
+"""Local providers, documents, templates, and exports."""

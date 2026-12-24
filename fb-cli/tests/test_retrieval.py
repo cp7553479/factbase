@@ -3,7 +3,6 @@ import json
 import pytest
 
 from factbase_cli import Factbase
-from factbase_cli.projections.semantic import EmbeddingUnavailable
 
 
 @pytest.fixture
@@ -55,7 +54,7 @@ def test_ls_direct_children_descriptions_pages_and_history(kb):
         kb.ls("missing")
 
 
-def test_find_optional_fields_chinese_filters_and_fulltext(kb):
+def test_find_optional_fields_chinese_filters_and_body(kb):
     kb.put("杭州", "note", {}, id="plain")
     register(
         kb,
@@ -76,12 +75,11 @@ def test_find_optional_fields_chinese_filters_and_fulltext(kb):
     assert east["properties"]["editor"] == "不公开"
     assert kb.find("运河", where={"station": 12}, pattern="reports/*.md")["items"][0]["id"] == "east"
     assert not kb.find(where={"station": "12"})["items"]
-    assert not kb.find("降雨量")["items"]
-    (hit,) = kb.find("降雨量", mode="fulltext")["items"]
+    (hit,) = kb.find("降雨量")["items"]
     assert hit["line"] == 2 and hit["field"] == "body" and "正文" not in str(hit)
     assert kb.read(hit["ref"], line=hit["line"])["items"] == ["正文降雨量"]
     kb.update("east", 1, {"body": "更新"})
-    assert kb.find("降雨量", mode="fulltext", as_of=kb.log("east")[0]["at"])["total"] == 1
+    assert kb.find("降雨量", field="body", as_of=kb.log("east")[0]["at"])["total"] == 1
 
 
 def test_find_filters_ranks_and_deduplicates_before_paging(kb):
@@ -93,10 +91,10 @@ def test_find_filters_ranks_and_deduplicates_before_paging(kb):
             f"---\nname: Report {8 - index}\nregion: {index % 2}\n---\nReport text\nReport text",
         )
     options = dict(where={"region": 1}, sort="name", limit=2)
-    for mode in ("metadata", "fulltext", "hybrid"):
-        first = kb.find("report", mode=mode, **options)
+    for field in (None, "name", "body"):
+        first = kb.find("report", field=field, **options)
         assert first["truncated"] and first["total"] == 4 and first["next_offset"] == 2
-        second = kb.find("report", mode=mode, offset=2, **options)
+        second = kb.find("report", field=field, offset=2, **options)
         assert [i["id"] for i in first["items"] + second["items"]] == [
             "n7",
             "n5",
@@ -104,7 +102,6 @@ def test_find_filters_ranks_and_deduplicates_before_paging(kb):
             "n1",
         ]
         assert second["next_offset"] is None and not second["truncated"]
-    assert kb.find("Reprot", fuzzy=True, limit=1)["total"] == 8
     assert kb.find("Report 1", limit=1)["items"][0]["id"] == "n7"
 
 
@@ -112,31 +109,30 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
     calls = []
 
     class Provider:
+        model = "local"
+        version = "1"
+
         def embed(self, texts):
             calls.append(texts)
-            return [[1, 0]]
+            return [[1, 0] if text in ("rain", "阵雨", "小雨") else [0, 1] for text in texts]
 
     configured = Factbase(kb.root, embedding_provider=Provider())
-    for mode in ("semantic", "hybrid"):
-        for invalid in ({"limit": 0}, {"offset": -1}, {"limit": True}, {"edge_offset": False}, {"budget": 1.5}):
-            with pytest.raises(ValueError):
-                configured.find("b", mode=mode, **invalid)
+    for key in "abc":
+        configured.put(key, "note", {"value": {"region": key != "a", "description": "阵雨\n\n小雨"}}, id=key)
+    calls.clear()
+    for invalid in ({"limit": 0}, {"offset": -1}, {"limit": True}, {"edge_offset": False}, {"budget": 1.5}):
+        with pytest.raises(ValueError):
+            configured.find("rain", **invalid)
     assert not calls
-    for key in ("a", "b", "c"):
-        kb.put(key, "note", {"value": {"region": key != "a"}}, id=key)
-    for key in ("a#1", "b#1", "c#1", "b#2", "gone#1"):
-        configured.semantic_index.upsert("factbase://" + key, "cache only", [1, 0])
-    options = dict(phrase="b", where={"region": True}, limit=1, mode="hybrid")
+    options = dict(phrase="rain", field="description", where={"region": True}, limit=1, budget=2)
     first = configured.call("find", **options)
     assert first["total"] == 2 and first["items"][0]["id"] == "b"
     second = configured.find(**options, offset=first["next_offset"])
-    assert second["items"][0]["id"] == "c" and second["items"][0]["semantic_score"] == 1
-    assert configured.find("x", mode="semantic", where={"id": "c"}, limit=1)["total"] == 1
-    with pytest.raises(EmbeddingUnavailable, match="configure"):
-        kb.find("b", mode="semantic")
-    assert kb.find(**options)["warnings"]
+    assert second["items"][0]["id"] == "c" and second["items"][0]["score"] == 1
+    assert calls == [["rain"], ["rain"]]
+    assert not kb.find(**options)["items"]
     kb.snapshot("before")
-    assert "historical" in configured.find(**options, as_of="before")["warnings"][0]
+    assert not configured.find(**options, as_of="before")["items"]
     configured.embedding_provider.embed = lambda texts: (_ for _ in ()).throw(TimeoutError("offline"))
     assert "offline" in configured.find(**options)["warnings"][0]
     assert configured.find("b")["items"][0]["id"] == "b"
@@ -193,29 +189,14 @@ def test_bounded_shortest_path_reverse_cycle_and_no_path(graph):
     assert graph.path("a", "e", as_of="connected", **options)["path"] == []
 
 
-def test_pinned_dependency_follows_its_own_history(kb):
-    for key in "cd":
-        kb.put(key, "number", {"value": 1}, id=key)
-    kb.put("old", "formula", {"expression": "@c.value"}, id="b")
-    kb.put("new", "formula", {"expression": "@d.value"}, id="b", expected=1)
-    kb.put("start", "formula", {"expression": "@b#1.value"}, id="a")
-    kb.add("b", "current", "d")
-    options = dict(direction="out", relation="depends", depth=3)
-    result = kb.path("a", "c", **options)
-    assert result["path"] == ["a", "b", "c"]
-    assert result["edges"][0]["object_rev"] == result["edges"][1]["subject_rev"] == 1
-    assert result["nodes"][0]["edges"]["items"] == []
-    assert not kb.path("a", "d", **options)["path"]
-
-
 def test_registered_code_is_searchable_without_import(kb):
     path = kb.root / "source.py"
     path.write_text("raise RuntimeError('never import')\n# 目标位置\n")
     kb.put("Source", "code", {"path": path.name}, id="source")
-    (hit,) = kb.find("目标位置", mode="fulltext")["items"]
+    (hit,) = kb.find("目标位置", field="body")["items"]
     assert kb.read(hit["ref"], page=hit["page"], line=hit["line"])["items"] == ["# 目标位置"]
     path.write_text("changed")
-    result = kb.find("目标位置", mode="fulltext")
+    result = kb.find("目标位置", field="body")
     assert result["unindexed"] and not result["items"]
 
 
@@ -228,7 +209,7 @@ def test_provider_metadata_only_until_explicit_current_read(kb):
     assert kb.ls("/files")["items"][0]["source_kind"] == "python"
     assert kb.find("流量", source_kind="python")["items"][0]["id"] == key
     assert not kb.find("流量", source_kind="entity")["items"]
-    kb.find("流量", mode="hybrid")
+    kb.find("流量", field="body")
     kb.triples(subject=key)
     kb.read(key, rev=1)
     kb.read(key, as_of="stored")

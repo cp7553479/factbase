@@ -40,7 +40,7 @@ def get(context, params):
 ```
 
 - `name`, `description`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `name` names the entity and a declared `title` does not; without a `name` the ID does. Data written with the entity may not give it another name: that fails with `entity name mismatch: NAME`. Results always report the registered path as `url`, and a declared `url` must equal that path.
-- `description` says what knowledge the entity provides; `find` and `ls` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both and a formula that uses it fails with `ambiguous alias: NAME`. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
+- `description` says what knowledge the entity provides; `find` and `ls` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
 - Declare the type ID with `type`, which defaults to `entity`. The `register --type` option overrides it for that call only. A top-level `kind` field prevents registration, including during a directory scan.
 - The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
@@ -121,6 +121,6 @@ A result is a live representation, not a stored fact. `read ID --raw` returns th
 - `print()` output, tracebacks, and anything native libraries write goes to stderr. A failing `get` prints its traceback and the CLI reports `{"error": "provider ID failed: ErrorType: message"}` with exit code 2.
 - `ls`, `find`, graph queries, field excerpts and `schema` never execute entities. Use `find --source-kind python` to inspect declarations.
 
-## Trust
+## Execution permissions
 
 Review the entity and its imported helpers before a live read. They run with the permissions of the Factbase process. The options above limit waiting time and result size. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.

@@ -1,6 +1,6 @@
 # Directory browsing
 
-`ls` shows registered children of a directory. Use `find` to select nodes by metadata. Run these commands in the [quick start](../README.md#quick-start) project.
+`ls` shows registered children of a directory. Use `find` to select nodes by stored fields or body. Run these commands in the [quick start](../README.md#quick-start) project.
 
 ```sh
 "$FB" ls --json

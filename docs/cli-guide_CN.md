@@ -80,29 +80,22 @@ printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
 "$FB" log rain --json
 ```
 
-`ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索元数据，可用 `--type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort name` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
+`ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索已存字段与正文。用 `--field` 限定字段，例如 `name`、`aliases`、`description`、`body` 或 `address.city`。可用 `--type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort name` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
 
-`find --mode fulltext` 返回文档定位，`full-text-search` 还返回匹配片段。`--mode semantic` 需要嵌入提供方和向量索引。`--mode hybrid` 保留词法命中，并报告不可用的向量检索。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
+`find --field body` 返回正文定位，`full-text-search` 还返回匹配片段。配置向量提供方并建立索引后，`find` 自动按目标字段的向量分块召回。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
 
 `read` 接受 ID、文件路径或固定引用。修订号是正整数，引用末尾不能留空的 `#`，也不能用查询参数指定修订。类型和字段按所选修订解析。话题成员依赖当前图，历史读取请直接用成员的固定引用。默认返回内容和最多 20 条直接关系，按 `diagnostics.next_offset` 用 `--offset` 继续读取。`--expand` 会附带直接邻居的已存值。多跳和最短路径分别用 `trace` 和 `path`。`log` 列出节点修订。
 
 只有实时读取已登记的 Python 实体才会执行 `get(context, params)`。`--params` 必须传 JSON 对象，省略时传空对象，显式 `null` 会失败。`--max-rows` 允许零，`--max-bytes` 和 `--timeout` 必须是正整数。实时读取和摘录只支持 `--format json` 和 `--format text`。要查看登记时的视图、追溯信息或存储诊断，请加 `--raw` 读取完整节点。`--relation` 使用谓词 ID。参数无效时不会启动实体。字段摘录、`--raw`、`--rev` 和 `--as-of` 不执行。`--safe` 拒绝实时执行。
 
-## 公式、本体与 Connector
+## 观测与本体
 
 ```sh
 "$FB" observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
-"$FB" derive-observation 'Revenue estimate' '1 + 2' --unit million
-"$FB" eval '@rain.value * 2'
-"$FB" render note
 "$FB" type-define Company
 "$FB" property-define revenue --domain Company --value-type decimal
 "$FB" relation-define owns --domain Company --range Company
-"$FB" connector-describe --json
-"$FB" connector-query 'SELECT name FROM sqlite_master' --budget 20 --json
 ```
-
-FEL 只提供受限十进制运算。类型、属性和关系定义仍是轻量约束。Connector 只读访问 SQLite 投影，永远不写入事实。
 
 ## Python 模块入口
 

@@ -5,8 +5,8 @@ from dataclasses import asdict, dataclass, replace
 from markdown_it import MarkdownIt
 
 from ..entity import Entity
+from ..integrations.okf import embedded_view, markdown_body
 from ..provenance import locate
-from ..reasoning.fel import Engine, markdown_body
 from ..records import dump, require
 from .triples import direct
 
@@ -112,11 +112,7 @@ def summary(entity):
     elif isinstance(value, dict) and "text" in value:
         row["value"] = value["text"]
     else:
-        row["value"] = (
-            value
-            if value is not None
-            else entity.content.expression or entity.content.path
-        )
+        row["value"] = value if value is not None else entity.content.path
     return row
 
 
@@ -175,14 +171,6 @@ def project(store, result, view, format):
     key = "view:" + view
     context["components"][key] = app.versions().get(key, "core:1")
     first = summary(entity)
-    if "value" in context:
-        first.update(
-            {
-                k: context[k]
-                for k in ("value", "unit", "period", "dimensions")
-                if k in context
-            }
-        )
     if "rendered" in context:
         first["value"] = context["rendered"]
     if custom:
@@ -190,7 +178,7 @@ def project(store, result, view, format):
     elif view == "overview":
         rows = [first, *(summary(e) for e in result.entities)]
         rows.extend(result.relations)
-        if "trace" in result.provenance:
+        if "citations" in result.provenance:
             rows.append(result.provenance)
         if "storage" in result.diagnostics:
             rows.append(result.diagnostics["storage"])
@@ -234,11 +222,9 @@ def project(store, result, view, format):
 def embed(store, body, stack, components):
     lines = body.splitlines(keepends=True)
     for token in reversed(MarkdownIt().parse(body)):
-        if token.type != "fence" or token.info.strip() != "factbase" or not token.map:
+        if not (block := embedded_view(token)):
             continue
-        args = token.content.split()
-        require(len(args) == 2, "expected VIEW ID in factbase block")
-        view, key = args
+        view, key = block
         start, end = token.map
         lines[start:end] = [
             knowledge(
@@ -275,7 +261,6 @@ def knowledge(
     stack=(),
     parent_components=None,
     deleted=False,
-    tolerant=True,
 ):
     row = store.get(id, rev, deleted=deleted)
     require(id not in stack and len(stack) < 10, "embedded view cycle or depth limit")
@@ -316,46 +301,22 @@ def knowledge(
         if row["type"] == "inference"
         else "recorded"
     )
-    engine = Engine(store)
     if not raw:
         if row["path"] and row["body"] is None:
             store.resource(row)
-        if "expression" in data:
-            quantity = engine.field(row, "value", ())
-            context.update(
-                value=quantity.show(),
-                unit=quantity.unit,
-                period=quantity.period,
-                dimensions=quantity.dimensions,
-            )
-            origin = "calculated"
-        if markdown_body(row) is not None:
-            rendered = engine.render(row, tolerant=tolerant)
-            body = embed(store, rendered["body"], stack + (id,), engine.components)
-            if body != markdown_body(row):
-                origin = "calculated"
-            entity = replace(entity, content=replace(entity.content, value=body))
-            context["values"] = rendered["values"]
-            if rendered["diagnostics"]:
-                diagnostics_data["formulas"] = rendered["diagnostics"]
+        body = markdown_body(row)
+        if "factbase" in body:
+            text = embed(store, body, stack + (id,), context["components"])
+            if text != body:
+                origin = "projected"
+                entity = replace(entity, content=replace(entity.content, value=text))
         codec = store.app.resolve("codec", row["value_type"], store.versions(row))
-        if codec:
-            component = "codec:" + row["value_type"]
-            engine.components[component] = store.app.versions()[component]
-            native = codec.fn.decode(entity.content.value)
-            if hasattr(codec.fn, "render"):
-                context["rendered"] = codec.fn.render(native)
-            if hasattr(codec.fn, "compute"):
-                from ..entity import portable
-
-                context["value"] = portable(codec.fn.compute(native))
-                origin = "calculated"
-        context["components"] = engine.components
+        if codec and hasattr(codec.fn, "render"):
+            context["components"]["codec:" + row["value_type"]] = codec.version
+            context["rendered"] = codec.fn.render(codec.fn.decode(entity.content.value))
     provenance = {"origin": origin}
     if details:
-        citations = {
-            (c["id"], c["rev"]): c for t in engine.trace for c in t["citations"]
-        }
+        citations = {}
         for key in data.get("evidence", []):
             proof = store.get(key, data.get("evidence_revs", {}).get(key))
             citations[key, proof["rev"]] = dict(
@@ -365,7 +326,7 @@ def knowledge(
             citations[id, row["rev"]] = dict(
                 id=id, rev=row["rev"], **locate(store, data)
             )
-        provenance.update(trace=engine.trace, citations=list(citations.values()))
+        provenance["citations"] = list(citations.values())
     if raw and row["path"]:
         provenance.update(header=row["header"], meta=row["meta"])
     result = KnowledgeResult(

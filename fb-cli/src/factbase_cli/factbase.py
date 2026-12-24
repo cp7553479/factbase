@@ -1,14 +1,10 @@
 import getpass
 from dataclasses import asdict
+from functools import cached_property
 from pathlib import Path
 
 from .application import OperationSpec, load
-from .contracts import (
-    ConnectorRegistry,
-    PolicyHooks,
-    ReviewRecord,
-    SQLiteConnector,
-)
+from .contracts import PolicyHooks, ReviewRecord
 from .entity import (
     Content,
     Entity,
@@ -21,7 +17,7 @@ from .operations.ontology import OntologyOperations
 from .operations.relations import RelationsOperations
 from .operations.retrieval import RetrievalOperations
 from .projections import navigation
-from .projections.semantic import SQLiteVectorIndex
+from .projections.semantic import EmbeddingProvider
 from .records import require
 from .runtime.dispatch import OPERATION_THEMES as OPERATION_THEMES
 from .runtime.dispatch import Transaction as Transaction
@@ -43,30 +39,19 @@ class Factbase(
         actor=None,
         *,
         safe=False,
-        connector_registry=None,
         policy_hooks=None,
-        embedding_provider=None,
+        embedding_provider: EmbeddingProvider | None = None,
     ):
         self.root = Path(root).resolve()
         self.safe = safe
-        self._app = None
         self.actor = actor or getpass.getuser()
-        self.connector_registry = connector_registry or ConnectorRegistry()
         Store(self.root, self.actor).initialize()
-        if self.connector_registry.get("sqlite") is None:
-            self.connector_registry.register(
-                SQLiteConnector(self.root / ".factbase" / "facts.sqlite")
-            )
         self.policy_hooks = policy_hooks or PolicyHooks()
         self.embedding_provider = embedding_provider
-        self.semantic_index = SQLiteVectorIndex(
-            self.root / ".factbase" / "semantic.sqlite"
-        )
 
-    @property
+    @cached_property
     def application(self):
-        self._app = load(self.root, self.safe, self._app)
-        return self._app
+        return load(self.root, self.safe)
 
     def _operations(self, app):
         operations = {}
@@ -83,10 +68,8 @@ class Factbase(
         store = Store(self.root, self.actor)
         store.safe = self.safe
         store.app = self.application
-        store.connector_registry = self.connector_registry
         store.policy_hooks = self.policy_hooks
         store.embedding_provider = self.embedding_provider
-        store.semantic_index = self.semantic_index
         store.operations = self._operations(store.app)
         store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
         return store

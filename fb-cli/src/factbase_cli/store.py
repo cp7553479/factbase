@@ -157,8 +157,8 @@ class Store:
     handlers: dict
     operations: dict
     reason: str | None
-    connector_registry: object
     policy_hooks: object
+    embedding_provider = None
 
     def __init__(self, root, actor):
         self.root = Path(root).resolve()
@@ -331,6 +331,7 @@ class Store:
         with closing(sqlite3.connect(self.file.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=30)) as db:
             self.db = db
             self.catalog_state = None
+            self.to_embed = {}
             self.changes = {}
             self.unchanged = {}
             db.execute("pragma trusted_schema=off")
@@ -638,7 +639,7 @@ class Store:
             fmt = "markdown"
         value_type = data.get(
             "value_type",
-            "text" if body is not None else "bytes" if path else "decimal" if "expression" in data else "record",
+            "text" if body is not None else "bytes" if path else "record",
         )
         if path and body is not None and external is None and not deleted:
             path = self.local(path, binding=True).relative_to(self.root).as_posix()

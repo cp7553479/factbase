@@ -117,7 +117,7 @@ Start with candidates, then inspect selected objects:
 "$FB" trace claude-3 --direction out --relation supported-by
 ```
 
-Before calling a result complete, inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed`. Semantic search, when configured, is candidate recall rather than evidence. `connector-query` is bounded and read-only. OWL reasoning belongs to external tools; Factbase does not resolve conflicting sources.
+Before calling a result complete, inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed`. Semantic search, when configured, is candidate recall rather than evidence. OWL reasoning belongs to external tools; Factbase does not resolve conflicting sources.
 
 ## 6. Commercial model: follow the evidence chain
 
@@ -148,17 +148,16 @@ Maintain three ledgers:
 
 Never add separate announcements into “total raised” unless scope is consistent and the calculation is transparent and reproducible. Never infer revenue from usage, pricing pages, partner scale, or customer announcements. Never infer profit, free cash flow, valuation, ownership percentage, customer concentration, or compute cost from silence.
 
-Use two observations for the same fictional issuer, period and currency. Subtracting cost of sales from revenue gives a gross profit amount in USD.
+Use two observations for the same fictional issuer, period and currency. Keep both input revisions for any external calculation.
 
 ```sh
 "$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
 "$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
-"$FB" derive-observation 'Sample gross profit' '@demo_revenue.value - @demo_cost.value' --unit USD --currency USD --id demo_profit
-"$FB" eval '@demo_revenue.value - @demo_cost.value' --json
-"$FB" read demo_profit --trace --json
+"$FB" read demo_revenue --json
+"$FB" read demo_cost --json
 ```
 
-Expect a value of `17.50` USD. Inspect the two input references with `--trace`. These values have no connection to Anthropic’s accounts.
+Check the two amounts and their periods. These values have no connection to Anthropic’s accounts.
 
 ## 9. Governance, risk, and investment hypotheses
 

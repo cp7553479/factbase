@@ -18,7 +18,6 @@ def test_project_constructs_before_init(tmp_path):
 
     assert project.root == tmp_path / "kb"
     assert (project.root / ".factbase" / "facts.sqlite").exists()
-    assert (project.root / ".factbase" / "semantic.sqlite").exists()
     for relative in ("templates/input", "templates/output", "templates/context"):
         assert (project.root / ".factbase" / relative).is_dir()
 
@@ -55,8 +54,6 @@ def test_revision_lifecycle(p):
         for sql in ["delete from revisions", "update revisions set at=0"]:
             with pytest.raises(sqlite3.IntegrityError):
                 db.execute(sql)
-
-
 
 
 def test_conflict_and_rollback(p, monkeypatch):
@@ -116,11 +113,11 @@ def test_graph(p):
     p.put("ref", "entity", {"value": "[doc](notes/doc.md)", "path": "ref.md"}, id="ref")
     assert p.path("ref", "a", relation="link")["path"] == ["ref", "doc", "a"]
     assert len(p.query(kind="person")) == 3
-    assert p.find("FB:A")["total"] == 0
+    assert p.find("FB:A")["items"][0]["field"] == "body"
     assert p.full_text_search("FB:A")["items"][0]["source_kind"] == "document_chunk"
 
 
-def test_find_fuzzy_is_explicit(p):
+def test_literal_and_approximate_document_matches(p):
     p.put("doc", "entity", {"value": "The observability report", "path": "notes/doc.md"}, id="doc")
     assert p.find("observabilty")["total"] == 0
     assert p.full_text_search("observabilty", fuzzy=True)["total"] == 1
@@ -153,18 +150,9 @@ def test_find_semantic_uses_registered_nodes(tmp_path):
 
     project = Factbase(tmp_path, embedding_provider=Provider())
     project.put("vector", "note", {}, id="vector")
-    project.semantic_index.upsert(
-        "factbase://vector#1",
-        "vector text",
-        name="vector",
-        kind="note",
-        vector=[1.0, 0.0],
-        model="test",
-        version="1",
-    )
-    result = project.find("query", mode="semantic", limit=1)
-    assert result["items"][0]["source_kind"] == "semantic"
-    assert result["items"][0]["semantic_score"] == 1.0
+    result = project.find("query", field="name", limit=1)
+    assert result["items"][0]["source_kind"] == "entity"
+    assert result["items"][0]["score"] == 1.0
     with pytest.raises(ValueError, match="invalid source_kind"):
         project.find("query", source_kind="semantic")
 
@@ -184,70 +172,6 @@ def test_lightweight_ontology_operations(p):
     assert p.validate("invoice", kind="TypeDefinition")["valid"]
     invalid = p.validate("invoice", kind="PropertyDefinition")
     assert invalid["valid"] is False and invalid["errors"][0]["field"] == "kind"
-
-
-def test_formulas(p):
-    p.put("price", "entity", {"value": {"value": "0.10", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price")
-    body = "```fel\ntotal = @net.value + @price#1.value\n```\n`= format(total, 2)`\n```python\n`= open(1)`\n```\n    \n    `= bad`\n"
-    p.put("note", "entity", {"value": body, "path": "note.md"}, id="note")
-    p.snapshot("close")
-    p.put("price", "entity", {"value": {"value": "0.20", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price", expected=1)
-    assert p.read("note", raw=True).entity.content.value == body
-    out = p.read("note", trace=True)
-    assert "0.30" in out.entity.content.value and "`= bad`" in out.entity.content.value
-    assert {t["rev"] for t in out.provenance["trace"] if t["id"] == "price"} == {1, 2}
-    assert p.eval("@note.total", as_of="close")["value"] == "0.20"
-    assert p.trace("price", direction="in")["nodes"][0]["id"] == "note"
-    assert p.eval("round(1.005,2)")["value"] == "1.01"
-    assert p.eval("sum(1, 2*3, abs(-1)) / 2")["value"] == "4"
-    assert p.eval("9007199254740993.01 + 0.02")["value"] == "9007199254740993.03"
-    for rev, change in enumerate([{"unit": "kg"}, {"period": "Q2"}, {"value": None}]):
-        p.put("other", "entity", {"value": p.read("price").entity.content.value | change}, id="other", expected=rev)
-        with pytest.raises(ValueError):
-            p.eval("@price.value + @other.value")
-    with pytest.raises(ValueError, match="ambiguous"):
-        p.eval("@net.value")
-    p.update("note", 1, {"body": "```fel\na=b\nb=a\n```"})
-    with pytest.raises(ValueError, match="cycle"):
-        p.render("note")
-    assert not p.check()["ok"]
-
-
-def test_markdown_formula_diagnostics_are_per_formula(p):
-    p.put("doc", "entity", {"value": "`= @missing.value` and `= 1 / 0`", "path": "doc.md"}, id="doc")
-    result = p.read("doc")
-    assert "[missing_field]" in result.entity.content.value
-    assert "[division_by_zero]" in result.entity.content.value
-    assert [d["code"] for d in result.diagnostics["formulas"]] == [
-        "missing_field",
-        "division_by_zero",
-    ]
-    with pytest.raises((ValueError, ArithmeticError)):
-        p.render("doc")
-
-
-@pytest.mark.parametrize(
-    "expr",
-    [
-        '__import__("os")',
-        'open("file")',
-        "SELECT 1",
-        "@missing.value",
-        "1 / 0",
-        "(1).__class__",
-        "2**10",
-        "exec(1)",
-        "1; DROP TABLE revisions",
-    ],
-)
-def test_closed_language(p, expr):
-    with pytest.raises((ValueError, ArithmeticError)):
-        p.eval(expr)
-    assert p.query() == []
-
-
-
-
 
 
 def test_failed_commit_and_interrupted_write(p, monkeypatch):
@@ -279,23 +203,20 @@ def test_failed_commit_and_interrupted_write(p, monkeypatch):
 def test_dimensions_pins_and_sources(p):
     p.put("a", "entity", {"value": {"value": "0", "dimensions": {"region": "north"}}}, id="a")
     p.put("b", "entity", {"value": {"value": "0", "dimensions": {"region": "west"}}}, id="b")
-    with pytest.raises(ValueError, match="dimensions"):
-        p.eval("@a.value + @b.value")
     p.add("a", "prior", "b")
     p.put("b", "entity", {"value": {"value": "3"}}, id="b", expected=1)
     assert p.read("a", expand=True).entities[0].content.value["value"] == "3"
     p.remove(subject="a", predicate="prior", object="b")
     p.snapshot("dated")
     p.delete("b", expected=2)
-    assert p.eval("@b#1.value")["value"] == "0"
+    assert p.read("@b#1").entity.value["value"] == "0"
     with pytest.raises(ValueError):
-        p.eval("@b#3.value", as_of="dated")
+        p.read("@b#3", as_of="dated")
     assert p.check()["ok"]
     for i in ["one", "two"]:
         p.put(i, "claim", {"value": {"p": "speed", "value": len(i), "aliases": ["speed"]}}, id=i)
     assert len(p.query(where={"p": "speed"})) == 2
-    with pytest.raises(ValueError, match="ambiguous"):
-        p.eval("@speed.value")
+    assert len(p.resolve("speed")) == 2
 
 
 def test_schema_and_read_only(p):
@@ -310,9 +231,5 @@ def test_schema_and_read_only(p):
     file = p.root / "a.md"
     db = p.root / ".factbase/facts.sqlite"
     before = [x.read_bytes() for x in (file, db)]
-    assert p.render("a")["body"] == "2" and p.read("a").entity.content.value == "2"
+    assert p.read("a").entity.content.value == "`= 1 + 1`"
     assert before == [x.read_bytes() for x in (file, db)]
-
-
-
-

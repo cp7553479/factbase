@@ -74,19 +74,12 @@ def test_observation_required_fields_and_invalid_domains(p):
             p.observe(**args)
 
 
-def test_optional_fields_are_omitted_and_derived_is_distinct(p):
+def test_optional_fields_are_omitted(p):
     result = p.observe(**observe_args())
     data = result.entity.content.value
     assert "source_revision" not in data
     assert "evidence" not in data
     assert data["quality_status"] == "unverified"
-    derived = p.derive_observation(
-        "Acme FY2024 revenue per share", "1 + 2", unit="million"
-    )
-    assert derived.entity.type == "DerivedObservation"
-    assert derived.entity.content.expression == "1 + 2"
-    assert derived.entity.content.value is None
-    assert p.read(derived.entity.id).entity.rev == derived.entity.rev
 
 
 def test_find_exposes_observation_properties(p):

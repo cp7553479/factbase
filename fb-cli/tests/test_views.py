@@ -24,8 +24,8 @@ def project(tmp_path):
         id="b",
         expected=0,
     )
-    p.write("long", path="long.md", body="PRIVATE LONG BODY " * 100)
-    p.link("a", "b", "related")
+    p.put("long", "entity", {"value": "PRIVATE LONG BODY " * 100, "path": "long.md"}, id="long")
+    p.add("a", "related", "b")
     return p
 
 
@@ -33,13 +33,13 @@ def test_schema_and_allowlists(project):
     schema = project.view_schema("summary")
     assert schema["read_only"] is True
     assert schema["fields"] == ["name", "summary", "id", "type", "ref"]
-    assert project.view_schema("relation")["relations"] == ["source", "target"]
+    with pytest.raises(ValueError, match="unknown view"):
+        project.view_schema("relation")
     rows = project.view_query("entity")["items"]
     assert rows and all(
         set(row) <= {"name", "summary", "id", "type", "ref"} for row in rows
     )
-    relations = project.view_query("relation")["items"]
-    assert relations and set(relations[0]) >= {"source", "target"}
+    assert project.triples()["items"] == [{"subject": "a", "predicate": "related", "object": "b"}]
 
 
 def test_discover_filters_and_does_not_leak_body(project):

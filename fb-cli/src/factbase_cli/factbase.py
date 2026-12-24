@@ -12,9 +12,7 @@ from .contracts import (
 from .entity import (
     Content,
     Entity,
-    KnowledgeObject,
     ObjectRef,
-    Relation,
 )
 from .operations.extensions import ExtensionsOperations
 from .operations.inspection import InspectionOperations
@@ -150,38 +148,18 @@ class Factbase(
             expected=0,
         )
 
-    def save(self, entity: KnowledgeObject):
+    def save(self, entity: Entity):
         """Persist a native entity using optimistic revision checks."""
         evidence = [
             asdict(ref if isinstance(ref, ObjectRef) else ObjectRef(ref))
             for ref in entity.evidence
         ]
-        if isinstance(entity, Relation):
-            return self.relate(
-                entity.id,
-                entity.type,
-                entity.source.id,
-                entity.target.id,
-                name=entity.name,
-                content=asdict(entity.content),
-                source_rev=entity.source.rev,
-                target_rev=entity.target.rev,
-                expected=entity.rev,
-                evidence=evidence,
-                valid_from=entity.valid_from,
-                valid_to=entity.valid_to,
-                category=entity.category,
-                confidence=entity.confidence,
-            )
-
-        require(isinstance(entity, Entity), "expected entity or relation")
         return self.put(
             entity.name,
             entity.type,
             asdict(entity.content),
             id=entity.id,
             expected=entity.rev,
-            relations=entity.relations,
             evidence=evidence,
             confidence=entity.confidence,
         )

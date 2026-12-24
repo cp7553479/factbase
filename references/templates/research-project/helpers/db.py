@@ -64,6 +64,9 @@ def query(project, engine, sql, params=()):
     """Run one query and return its rows as dictionaries."""
     load_env(project)
     with closing(connect(engine)) as conn, closing(conn.cursor()) as cursor:
-        cursor.execute(sql, params or None)
+        if params:
+            cursor.execute(sql, params)
+        else:
+            cursor.execute(sql)
         names = [column[0] for column in cursor.description]
         return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]

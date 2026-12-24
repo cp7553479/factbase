@@ -4,8 +4,8 @@ import re
 from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
-from ..reasoning.graph import active, edges
-from ..reasoning.ontology import properties
+from ..reasoning.graph import active, authored
+from ..reasoning.ontology import aliases, properties
 from ..records import require
 from .catalog import group, identity, paginate
 from .text import fields, select_text
@@ -13,7 +13,6 @@ from .text import fields, select_text
 ROOTS = {
     "files": "Registered files in their project directories",
     "entities": "Knowledge nodes by ID; type definitions are under types",
-    "relations": "Relations by ID",
     "types": "Type definitions and the nodes of each type",
     "topics": "Topic hierarchy and members",
     "views": "Read-only projections of every node",
@@ -38,7 +37,7 @@ def taxonomy(store, links=None):
     children = defaultdict(set)
     members = defaultdict(set)
     warnings = []
-    for e in edges(store, []) if links is None else links:
+    for e in authored(store) if links is None else links:
         a, b = e.source, e.target
         if e.relation == "topic":
             members[b].add(a)
@@ -192,7 +191,7 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
 
 def virtual_item(store, key):
     path = key.removeprefix("/")
-    if not path.startswith(("entities/", "relations/", "types/", "topics/", "views/")):
+    if not path.startswith(("entities/", "types/", "topics/", "views/")):
         return None
     require(
         key.startswith("/") or not any(r["path"] == key for r in active(store)),
@@ -223,7 +222,7 @@ def resolve(store, key, rev=None):
                 candidates = [
                     r
                     for r in active(store)
-                    if r["id"] == path or path in properties(r).get("aliases", [])
+                    if r["id"] == path or path in aliases(r)
                 ]
                 require(len(candidates) == 1, "missing: factbase://" + key)
                 key = candidates[0]["id"]
@@ -234,7 +233,7 @@ def resolve(store, key, rev=None):
         if pin:
             require(rev is None or rev == int(pin), "revision mismatch")
             rev = int(pin)
-    elif "/" in key or key not in store.rows and not key.startswith("auto:"):
+    elif "/" in key or key not in store.rows:
         item = virtual_item(store, key)
         if item:
             require(not item["field"], "expected object path")

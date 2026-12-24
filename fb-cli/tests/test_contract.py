@@ -56,12 +56,12 @@ def test_public_results_and_readback(kb):
     [{}, {"expected": 1}, {"expected": None}, {"expected": True}, {"expected": 2.0}],
 )
 def test_every_single_write_checks_revision(kb, options):
-    kb.write("a", path="a.md", body="first")
-    result = kb.write("a", body="second", expected=1)
+    kb.put("a", "entity", {"value": "first", "path": "a.md"}, id="a")
+    result = kb.update("a", 1, {"body": "second"})
     assert result.entity.rev == 2
     original = (kb.root / "a.md").read_bytes()
     for op in (
-        lambda: kb.write("a", body="bad", **options),
+        lambda: kb.put("a", "entity", {"value": "bad", "path": "a.md"}, id="a", **options),
         lambda: kb.put("bad", "note", {"value": "lost"}, id="a", **options),
         lambda: kb.restore("a", 1, **options),
         lambda: kb.delete("a", **options),
@@ -92,7 +92,7 @@ def badge(result):
     return [{'label':labels.LABEL}]
 @app.command('overwrite',write=True)
 def overwrite(tx):
-    return tx.call('write',id='f',data={'value':999})
+    return tx.call('put',name='f',type='formula',id='f',content={'expression':'999'})
 """
 
 
@@ -161,16 +161,8 @@ def test_lazy_import_and_optional_command(kb):
 
 
 def test_optional_fields_and_calculation_boundary(kb):
-    kb.write(
-        "调查",
-        data={
-            "kind": "type",
-            "fields": {"备注": {"type": "text"}, "金额": {"type": "decimal"}},
-            "required": ["金额"],
-        },
-    )
+    kb.put("调查", "type", {"value": {"fields": {"备注": {"type": "text"}, "金额": {"type": "decimal"}}, "required": ["金额"]}}, id="调查")
     data = {
-        "type": "调查",
         "备注": None,
         "金额": "0.10",
         "aliases": ["现场 调查"],
@@ -178,14 +170,14 @@ def test_optional_fields_and_calculation_boundary(kb):
         "unit": "部门",
         "value": "研发",
     }
-    kb.write("样本", data=data)
+    kb.put("样本", "调查", {"value": data}, id="样本")
     assert kb.resolve("现场 调查")[0]["id"] == "样本"
     assert kb.get("样本").entity.value["备注"] is None
     with pytest.raises(ValueError, match="qualifiers"):
         kb.eval("@样本.value")
     for change in ({"备注": False}, {"金额": None}, {"金额": "无"}, {"aliases": [""]}):
         with pytest.raises(ValueError):
-            kb.write("样本", data=data | change, expected=1)
+            kb.put("样本", "调查", {"value": data | change}, id="样本", expected=1)
     assert kb.get("样本").entity.rev == 1
     with pytest.raises(ValueError, match="float"):
         kb.save(Entity("浮点", "数值", 0.1))

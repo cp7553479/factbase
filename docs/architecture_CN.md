@@ -1,122 +1,57 @@
-# Factbase 架构与语义模型
+# Factbase 架构
 
-Factbase 是一个本地优先的知识层。它的规范状态是由 Node 和 Relation 构成、由同一个 Store 保存并带有修订历史的图。CLI 和 Python SDK 使用同一组应用操作；它们是适配器，不是两套领域模型。
+[English](architecture.md) · [操作契约](../references/api-reference.md) · [SDK](../references/sdk_CN.md)
 
-本文描述当前仓库中的实现。可执行的操作契约以 `schema --json` 和各操作的 `--help` 为准；本文解释概念及边界。
+Factbase 用稳定的节点 ID 绑定项目文件，也允许节点直接保存结构化记录。主语和宾语通过谓词连接。CLI 和 Python SDK 共用 `Factbase` 操作。
 
-## 1. 模型总览
+## 数据归属与身份
 
-- **Node** 是持久化的知识单元。它有稳定的 `id`、当前修订号、类型、名称、结构化内容或文本/文件表示、可选元数据、可选 `confidence`，以及直接表达为 `status=deleted` 的删除状态。`store.Node` 是持久化包络；普通节点在 Python 领域层表现为 `Entity`。
-- **Relation** 是一个独立存储、独立修订的有向类型边。它具有 source 和 target 两个 `ObjectRef`、关系类型、可选内容、证据、有效期、category 以及可选 `confidence`。虽然 Entity 可以提供便捷的关系数据，Relation 不是 source 节点上的普通字段。
-- **ObjectRef** 是端点引用：对象 ID 加可选的固定修订号。规范外部定位符是 `factbase://ID#REV`；省略修订号表示当前对象。路径、别名和元数据 ID 是解析输入，不是另一套身份。
-- **Revision** 是某个 Node 或 Relation 的不可变版本。写入追加修订；更新使用乐观锁 `expected`；删除追加墓碑；恢复和回退都追加新修订，不改写历史。
+| 数据 | 存放位置 | 生命周期 |
+| --- | --- | --- |
+| Markdown 头部与正文、Python 声明与代码 | 项目文件 | 原位编辑，可自行使用 Git 跟踪 |
+| 节点元数据、内容、文件哈希、证据引用 | `Store` 管理的 `.factbase/facts.sqlite` | 追加不可变修订，删除时写入墓碑 |
+| 显式写入的主语、谓词、宾语三元组 | 绑定同一 SQLite 连接的 RDFLib `Graph` | 当前集合，由 `add` 和 `remove` 改变 |
+| 节点当前版本、路径与别名查找、全文和可选向量索引 | 查询投影 | 可从对应数据派生 |
 
-可以这样区分：Node 和 Relation 是语义对象；ObjectRef 标识它们；Revision 使历史可定位；Store 使状态持久化。
+请将数据库和项目文件一起备份。重新扫描文件无法恢复关系、结构化记录或节点历史。Store 要求 SQLite 的 `user_version` 为 8，唯一索引 `nodes.path` 存放按文件系统规则匹配的路径键。结构 7 无法保证这一含义，Store 会在恢复日志或写入前拒绝打开。请保留原库，如需新建项目请另选目录。程序不会自动迁移。
 
-## 2. 所有权与依赖方向
+Python 中的 `Entity` 表示节点，`ObjectRef` 指向节点并可固定修订。固定引用写作 `factbase://ID#REV`。名称、别名、文件路径和 Provider 参数不会改变节点身份。内容哈希描述规范化内容，文件 SHA-256 单独校验原始字节。
 
-实现中的依赖方向向内：
+## 原位登记
 
-```text
-CLI / SDK 适配器
-        |
-Factbase 应用服务与 dispatch
-        |
-操作、校验、事务、中间件、写后读回核验
-        |
-Node / Relation / ObjectRef 领域值
-        |
-Store、修订、已登记表示、可重建索引
-```
+`register` 接受项目内规范相对路径，文件可以是 Markdown 或含字面量 `FACTBASE_ENTITY` 声明的 Python。目录登记需要 `--recursive`。扫描会跳过普通辅助脚本、运行时目录和符号链接。已登记的 Python 实体如果声明缺失或无效，整批登记都会失败。
 
-源码目录按同一组所有权边界组织：
+登记时读取文件并静态解析元数据，将文件声明和参数指定的 ID 与路径归属核对。修订保留磁盘上的真实路径，路径索引按所在目录的大小写规则匹配。同一路径只能绑定一个 ID。新文件未指定 ID 时使用去掉扩展名的文件名。
 
-```text
-factbase_cli/
-├── runtime/        操作规格、dispatch、事务、信任加载
-├── operations/     按职责分组的应用操作和共享写入辅助逻辑
-├── persistence/    数据库索引结构
-├── projections/    搜索、导航、视图、语义召回、文本窗口
-├── formulas/       FEL decimal expressions
-├── retrieval/      relation traversal、ontology lookup、search projections
-├── integrations/   OKF、Provider、文档、模板、RDF
-├── factbase.py     稳定的 Factbase 门面和 SDK 入口
-├── application.py  组件注册和受信任应用加载
-├── entity.py       领域值
-└── store.py        稳定的 Store 入口
-```
+Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `kind` 时，即使传入覆盖参数也会拒绝登记。`type` 参数仅覆盖本次登记，省略时采用文件当前声明。两者都要求精确匹配类型 ID。若当前节点或其他普通节点占用 ID `entity`，显式指定或声明 `entity` 会失败。只有未传参数且文件未声明类型时，默认类型才可自动改用 `type:entity`。
 
-顶层门面和核心模块继续作为稳定导入边界。具体能力收纳在分组目录中，
-由 `Factbase` 负责组合。
+显式 `expected` 要求修订匹配，其中零表示仅创建。省略时使用 `BEGIN IMMEDIATE` 锁定的当前状态。文件字节、实际类型 ID 和有效元数据均未改变时，节点修订和固定的类型修订都保持不变。例如，回填登记返回的 `type:entity` 再省略该参数，只要实际类型相同，就沿用原绑定。Store 在提交前核对原始字节，登记过程不会改写文件。
 
-`Factbase` 是运行时门面。`OperationSpec` 是可序列化的应用边界：操作名、描述、模式、参数和处理器元数据只注册一次，然后由 dispatch、schema 和适配器共同消费。`Transaction` 在一个连接和快照上提供公开操作边界。写操作在一个 Store 事务中执行，随后读回已提交修订，再返回实体结果。提交后的回调失败以 `CommittedError` 报告；它不会把已经提交的写入伪装成未提交。
+`Store.plan` 确定 ID、路径、类型、修订和节点自身的本体约束。它同时规划缺失的隐式类型，要求根类型满足自己的定义，并在事务内保留已规划路径。登记目录时，`Store.plan_batch` 先解析批内声明的类型及父类型，再处理依赖它们的实体。同一批文件共用每个缺失类型的计划。
 
-适配器只转换输入和输出。当前适配器是 CLI 和 Python SDK。`.factbase/app.py` 提供受信任的本地 Python 扩展，使用当前进程权限运行；HTTP/MCP 托管属于仓库外部职责。
+`register` 先规划整批输入，再进入策略钩子和中间件。普通 `put` 在中间件内处理输入。内容处理器返回后，才校验它提供的字段终值。嵌套写入共享会话，复用已创建的类型，拒绝已被嵌套操作改写的过期计划。回调结束后，分发层逐个核对登记结果和会话中的当前修订，扩展原样返回的登记结果也会参与核对。回调修改或删除任一成员时整批回滚。
 
-## 3. Store 与 Revision
+## 关系图
 
-`Store` 负责 SQLite 持久化和文件系统边界，包括：
+`Store.session` 提供 `store.graph`，由 `persistence.triples.SQLite` 为 RDFLib `Graph` 提供存储。每个词项都是由 Factbase ID 生成的 `URIRef`。用 `uri(id)` 绑定词项，`None` 表示该位置不限，`key(term)` 取回 ID。遍历投影可用 `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` 获取匹配的边。历史视图的 SQLite 适配器返回空图，四个图查询及其嵌套调用都遵循这一规则。
 
-- 追加式 `revisions` 表和不可变修订行；
-- 墓碑、乐观修订冲突、恢复和回退；
-- 已登记的 Markdown 和二进制文件表示；
-- SHA-256 校验、暂存、原子替换和中断写入恢复；
-- 只读会话以及可重建 SQLite/catalog 索引使用的数据库结构。
+`triples` 以主语、谓词、宾语为联合主键去重，另有以谓词和宾语开头的两个覆盖索引。过滤查询和删除直接将已知位置绑定到 SQL。读取操作直接调用 `Graph.triples`、`subjects`、`predicates` 和 `objects`。后三者返回去重 ID。分页多读一项即可确定 `truncated` 和 `next_offset`。
 
-应用 dispatch 会在提交前为新追加的修订刷新 catalog 投影。Catalog 仍可重建，
-不会成为第二个事实来源。
+扩展策略和谓词节点的端点约束同时生效。域和值域要求的每个类型 ID 都必须出现在对应端点固定的类型及其父类型 ID 中。仅显示名称相同不能满足约束。写入与 `check` 共用同一套规则。
 
-SQLite 是 Store 的当前实现，不是语义模型。已登记文件是 Node 的表示形式。文件字节 hash 与 Node 内容 hash 相互独立。Store 只有在验证已登记 hash 后才读取文件字节；文件缺失或变化时，不会静默把它当作历史内容。
+重新登记文件不改变图中的关系。删除节点前，先移除以它为主语或宾语的三元组。三元组没有独立 ID、修订、载荷或端点版本。需要保存日期、数值、置信度或证据时，将主张写成节点，再用 ID 连接相关节点。文档链接、固定证据引用、类型引用与 FEL 依赖在遍历时计算，不会写入三元组表。
 
+## 事务边界
 
-## 4. 表示形式、Evidence 与引用
+1. `OperationSpec` 提供分发、schema 和 CLI 共用的处理器、签名、模式与说明。`write` 属性由模式决定。
+2. 分发层开启一个 SQLite 会话。按当前 ID 和路径查找时使用索引。历史读取按指定边界选择节点修订，不刷新 Provider。
+3. `Store.commit` 追加有变化的节点修订，读回插入的载荷并更新定位和全文索引。受管 Markdown 修改使用暂存、原子替换和恢复日志。RDFLib 在同一会话连接中增删关系。
+4. 写入按变更范围检查约束，首错即停。`check` 全量检查并收集多项独立诊断。即使调用者捕获了嵌套写入的异常，外层事务仍会回滚。只有会话拥有提交权。提交后钩子失败时抛出携带已提交结果的 `CommittedError`。
 
-Node 内容由可移植的 `Content` 包络表示，可以承载结构化记录、文本/Markdown、精确 decimal、表达式或已登记文件。资源元数据可以包括媒体类型、表示形式类型、locator 元数据和 `derived_from`。这些字段描述内容如何承载，不会创建另一套实体身份。
+源码位于 `fb-cli/src/factbase_cli/`。`runtime/` 负责分发，`operations/` 实现业务操作，`store.py` 与 `persistence/` 负责存储，`reasoning/` 负责约束、遍历和 FEL，`projections/` 负责检索与展示，`integrations/` 处理文档、Python 实体、模板与 RDF 导出。
 
-**Evidence** 是普通的 evidence-kind Node，通过 ObjectRef 引用，并可固定到某个证据修订。校验会确认引用节点确实是 evidence；如果提供 binding，还会核对它与声明的绑定关系。Evidence 可以保存 source、locator、quote/offset 和采集元数据。`cite` 操作记录独立 URL 或固定对象的引用、定位信息和采集元数据，但不会抓取 URL 内容。
+## 读取与扩展
 
-Evidence 是已存声明的来源信息，不等于证明外部来源为真。Evidence 也不是 Relation：Relation 可以携带 evidence 引用，而 evidence Node 保存支持材料或引用本身。
+`search` 检索结构化实体及图上下文，`full-text-search` 独立检索 Markdown 与 PDF 正文，可选向量召回返回语义评分。搜索与列目录不执行 Python。只有实时 `read` 才在子进程内用已校验字节执行 `get(context, params)`，使用项目导入根和显式预算。原始、历史和安全模式读取均不执行。详见 [Python 实体](../references/python-entities.md)。
 
-
-## 5. Provider 与 Connector
-
-
-Embedding provider 是更窄的可选接口（`embed(texts)`），只用于语义候选召回。没有 provider 时，`search` 的 semantic scope 不可用。
-
-**Python 知识实体**是动态 Provider 路径：一个已登记的项目文件，其 `FACTBASE_ENTITY` 声明提供元数据，`get(context, params)` 只在实时读取该实体时执行。见 [python-entities](../references/python-entities.md)。
-
-**Connector** 是面向外部或辅助数据源的、有边界的只读投影适配器。它暴露 manifest 以及有界的 `read`、`describe` 或 `query` 操作。内置 SQLite connector 只接受只读 `SELECT`，返回预算内的行并带有 `truncated` 标记。Connector 不写 Factbase revision，不静默导入事实，也不提供联邦或权限系统。
-
-因此边界是：
-
-| 组件 | 产生什么 | 持久化权威 | 主要限制 |
-|---|---|---|---|
-| Connector | 外部只读投影 | 外部数据源，而非 Factbase | allowlist/manifest 与行数预算 |
-| Embedding provider | 查询/索引使用的向量 | 不代表语义事实 | 可选依赖 |
-| Python 知识实体 | `get(context, params)` 的实时结果 | 无；结果是动态表示 | 已登记的声明与读取限制 |
-
-## 6. Index 与关系遍历
-
-**Index** 是可重建的投影或缓存。精确搜索、模糊搜索、路径/catalog 索引、视图以及 SQLite 向量表都只是改善查找，不是第二事实库。向量索引保存 `factbase://` 引用、文本、hash、模型/版本元数据和向量。`search` 的 semantic scope 在 `limit` 与 `budget` 内对候选排序；它不会替代 canonical Node，也不会写入检索到的或推导出的事实。
-
-关系遍历基于 canonical graph 边产生有界路径。`path` 和 `trace` 属于检索操作；RDF/OWL 导出供外部图工具和推理引擎使用。外部蕴含不是 authored Node，也不会隐式写入。
-
-Factbase 可以导出带显式 loss report 的有界 Turtle 视图。RDF/Turtle 导出、RDFS/OWL 风格规则以及 domain/range 或 provenance 概念的映射属于互操作功能。仓库没有实现完整 OWL-DL 推理、通用 SPARQL 引擎、完整 SHACL 校验或运行时 PROV 行为。
-
-## 7. Operation 与 Adapter 边界
-
-常规路径是：
-
-1. 适配器从已注册的 `OperationSpec` 选择操作。
-2. `dispatch` 校验参数，打开读或写 Store 会话，并运行中间件/策略钩子。
-3. 处理器通过现有事务边界读取或改变 Node 和 Relation。
-4. 写操作运行图/完整性检查，以追加方式原子提交 revision 和文件变化，并执行写后读回核验。
-5. 适配器序列化结果，保留适用的 `limit`、`depth`、`budget`、`offset`、`next_offset`、`truncated`、`missing`、`unindexed` 等有界诊断。
-
-发现和搜索默认返回紧凑投影。深层字段、正文、证据和 trace 必须显式 read/expand。缺失的可选字段保持缺失；适配器不能自行发明占位值或第二份契约。
-
-## 8. 明确不在范围内
-
-本仓库不是托管 HTTP/MCP 服务、联邦数据库、权限系统或完整语义网引擎。完整 OWL-DL、SHACL、SPARQL、PROV 运行时语义、自动单位换算、网络 URL 抓取和自动冲突裁决都不在已实现核心中。
-
-新增能力应继续复用 Node、Relation、ObjectRef、Store/Revision、OperationSpec 和现有适配器边界，而不是引入新的身份、持久化或事实层。
+受信任扩展使用本机权限。Connector 只提供有界、只读投影。证据记录可定位的原文，来源评估由消费项目负责。外部推理及 HTTP、MCP、SPARQL、OWL、SHACL 服务由宿主或扩展提供。

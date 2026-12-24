@@ -1,121 +1,57 @@
-# Factbase architecture and semantic model
+# Factbase architecture
 
-Factbase is a local-first knowledge layer. Its canonical state is a revisioned graph of Nodes and Relations stored by one Store. The CLI and Python SDK expose the same application operations; they are adapters, not separate domain models.
+[中文](architecture_CN.md) · [Operation contract](../references/api-reference.md) · [SDK](../references/sdk.md)
 
-This document describes the implementation in this repository. The executable operation contract is `schema --json` and each operation's `--help`; this article explains the concepts and their boundaries.
+Factbase binds project files to stable node IDs. A node can also hold a structured record. A directed relation connects two live IDs through a predicate. The CLI and Python SDK use the same `Factbase` operations.
 
-## 1. The model in one view
+## State and identity
 
-- A **Relation** is a typed, directed edge stored as its own revisioned object. It has a source and target `ObjectRef`, a relation type, optional content, evidence, validity bounds, category, and optional `confidence`. Relations are not merely fields on the source node, even though an Entity may expose convenient relation data.
-- An **ObjectRef** is an endpoint reference: an object ID with an optional pinned revision. The canonical external locator is `factbase://ID#REV`; an omitted revision means the live/current object. Paths, aliases, and metadata IDs are resolution inputs, not alternative identities.
+| State | Owner | Lifetime |
+| --- | --- | --- |
+| Markdown header and body, Python declaration and code | Project files | Edited in place, optionally tracked with Git |
+| Node metadata, content, file hashes and evidence pins | `Store` in `.factbase/facts.sqlite` | Append-only revisions, including deletion tombstones |
+| Authored subject, predicate and object triples | RDFLib `Graph` on the same SQLite connection | Current set, changed by `add` and `remove` |
+| Node heads, path and alias lookup, full-text and optional vector indexes | Projections | Derived lookup data |
 
-A useful distinction is: Node and Relation are semantic objects; ObjectRef identifies them; Revision makes their history addressable; Store makes that state durable.
+Keep the database with the files. A new scan of the files cannot recover the graph, records or node history. The Store requires SQLite `user_version` 8. The unique `nodes.path` index holds filesystem matching keys. Schema 7 cannot guarantee that meaning, so the Store refuses to open it before recovery or writes. Keep the original database intact. Start any new project in a separate directory. There is no automatic migration.
 
-## 2. Ownership and dependency direction
+`Entity` represents a node in Python. `ObjectRef` identifies a node and can pin a revision. Use `factbase://ID#REV` for a fixed reference. Names, aliases, paths and provider parameters do not change identity. The node content hash describes normalized content. The separate SHA-256 covers the exact file bytes.
 
-The implementation has one inward dependency direction:
+## In-place registration
 
-```text
-CLI / SDK adapters
-        |
-Factbase application service and dispatch
-        |
-operations, validation, transactions, middleware, read-back checks
-        |
-Node / Relation / ObjectRef domain values
-        |
-```
+`register` accepts a canonical project-relative Markdown file or a Python file with a literal `FACTBASE_ENTITY` declaration. A directory requires `--recursive`. Scanning skips ordinary helper scripts, runtime directories and symlinks. A missing or invalid declaration on a registered Python entity aborts the batch.
 
-The source tree follows the same ownership boundaries:
+The registration operation reads the file, parses its metadata without executing code, matches its declared or requested ID to the path owner, and plans the node. A new path without an ID uses the file stem. Each revision keeps the filesystem's spelling of the path. The path index follows the directory's case rules. A different ID cannot claim the same path.
 
-```text
-factbase_cli/
-├── runtime/        operation specs, dispatch, transactions, trust loading
-├── operations/     grouped application commands and shared write helpers
-├── persistence/    database index structures
-├── projections/    search, navigation, views, semantic recall, text windows
-├── formulas/       FEL decimal expressions
-├── retrieval/      relation traversal, ontology lookup, search projections
-├── integrations/   OKF, providers, documents, templates, RDF
-├── factbase.py     stable Factbase facade and SDK entry point
-├── application.py  component registry and trusted application loader
-├── entity.py       domain values
-└── store.py        stable Store entry point
-```
+Markdown front matter and `FACTBASE_ENTITY` accept `type` and reject a top-level `kind`, even with an override. The `type` argument overrides the declaration for one registration. Both require an exact type ID. When the node itself or another ordinary node uses the ID `entity`, an explicit `entity` fails. Omitting both the argument and the declaration lets the default resolve to `type:entity`.
 
-The top-level facade and core modules remain stable import boundaries. Feature
-implementations live in the grouped packages and are composed by `Factbase`.
+An explicit `expected` requires that revision, with zero reserved for creation. Otherwise the write uses the state locked by `BEGIN IMMEDIATE`. Unchanged bytes, effective type ID and metadata keep both the node revision and its pinned type revision. Passing back the resolved ID and then omitting it has no effect as long as both choices resolve to the same ID. The Store checks the original bytes before commit and never rewrites a file during registration.
 
+`Store.plan` checks each node's ID, path, type, revision and local ontology requirements. It plans missing types with the node, holds the root type to its own definition and reserves paths for the transaction. For a directory, `Store.plan_batch` resolves declared types and their parents before dependent entities. Files share a single plan for each missing type.
 
-Adapters translate input and output. The current adapters are the CLI and Python SDK. Trusted Python extensions in `.factbase/app.py` remain a local runtime mechanism; hosted HTTP/MCP services are outside this repository.
+Registration plans the complete input before policy hooks and middleware. Ordinary `put` validates inside middleware. An extension that extracts a field runs after planning. Its final value is checked against its type. Nested writes share the session, so a new type can be reused and a conflicting revision invalidates the pending plan. After callbacks, the dispatcher compares every returned revision with its session head, including when an extension returns a registration result unchanged. Editing or deleting any member aborts the whole batch.
 
-## 3. Store and Revision
+## The graph
 
-`Store` owns SQLite persistence and the filesystem boundary. Its concerns include:
+`Store.session` supplies `store.graph`, an RDFLib `Graph` backed by `persistence.triples.SQLite`. Each term is a `URIRef` derived from its Factbase ID. Use `uri(id)` to bind a term, `None` to match any term, and `key(term)` to return an ID. For traversal, `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` yields matching edges. The SQLite adapter returns no authored triples in a historical view. This applies to all four graph queries, including nested calls.
 
-- the append-only `revisions` table and immutable revision rows;
-- SHA-256 verification, staging, atomic replacement, and interrupted-write reconciliation;
-- read-only sessions and the database structures used by rebuildable SQLite/catalog indexes.
+The `triples` primary key enforces set membership in subject, predicate, object order. Two covering indexes start with predicate and object respectively. A filtered read or removal binds its positions in SQL. Query operations call `Graph.triples`, `subjects`, `predicates` and `objects` directly. Projections return distinct IDs. Pages consume one extra result to determine `truncated` and `next_offset`.
 
-The application dispatch refreshes the catalog projection for newly appended
-revisions before commit. The catalog remains rebuildable and does not become a
-second source of facts.
+Extension policies and predicate nodes both constrain the endpoints. Each required domain or range ID must appear in the endpoint's pinned type and ancestor IDs. A matching display name cannot satisfy the constraint. Writes and `check` use the same rules.
 
+Graph membership is independent of file registration. Remove incoming and outgoing triples before deleting a node. A triple has no separate ID, revision, payload or endpoint pin. Keep dated claims, amounts, confidence and evidence on a node, then connect its ID to other nodes. Document links, pinned citations, schema references and FEL dependencies are computed for traversal. They do not enter the authored graph.
 
+## Transaction boundary
 
+1. `OperationSpec` provides the handler, signature, mode and description used by dispatch, schema and CLI. `write` is derived from the mode.
+2. Dispatch opens one SQLite session. Current IDs and paths use indexed lookups. Historical reads select revisions at the requested cutoff without refreshing providers.
+3. `Store.commit` appends changed node revisions, reads back the inserted payload and updates the lookup and text indexes. Managed Markdown edits use staging, atomic replacement and a recovery journal. RDFLib uses the session connection for every graph mutation.
+4. Writes check affected constraints and stop at the first violation. `check` performs a full integrity audit and collects independent diagnostics. A nested write failure aborts the outer transaction even when caught. Only the session commits. A failed post-commit callback raises `CommittedError` with the committed result.
 
+The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispatch, `operations/` owns application behavior, `store.py` and `persistence/` own storage, `reasoning/` owns validation, traversal and FEL, `projections/` owns retrieval and presentation, and `integrations/` handles documents, Python providers, templates and RDF export.
 
-**Evidence** is a normal evidence-kind Node referenced by ObjectRef, optionally pinned to an evidence revision. Validation checks that the referenced node is evidence and, when supplied, verifies its binding to the claim. Evidence can carry a source and a locator, quote or offset information, and collection metadata. The `cite` operation records an independent URL or pinned object citation with locator and collection metadata; it does not fetch URL content.
+## Read and extension boundaries
 
-Evidence is provenance for a stored claim, not a proof that an external source is true. Evidence is also not the same as a Relation: a relation may carry evidence references, while an evidence Node records the supporting material or citation.
+`search` retrieves structured entity candidates, including graph context. `full-text-search` handles Markdown and PDF bodies. Optional vector hits carry a semantic score. Search and listing never execute Python. Only a live `read` of a registered Python entity runs `get(context, params)` in a child process with verified bytes, the project import root and explicit budgets. Raw, historical and safe reads do not execute it. See [Python entities](../references/python-entities.md).
 
-
-## 5. Provider and Connector
-
-
-An embedding provider is a narrower optional interface (`embed(texts)`) used only for semantic candidate recall. Without one, `search --scope semantic` contributes no semantic hits.
-
-A **Python entity** is the live Provider path: a registered project file whose `FACTBASE_ENTITY` declaration supplies its metadata and whose `get(context, params)` runs only when the entity is read live. See [python-entities](../references/python-entities.md).
-
-A **Connector** is a bounded, read-only projection adapter for an external or auxiliary source. It exposes a manifest and bounded `read`, `describe`, or `query` operations. The built-in SQLite connector accepts read-only `SELECT` queries and returns budgeted rows with a `truncated` flag. Connectors do not write Factbase revisions, silently import facts, or provide federation and permissions.
-
-The boundary is therefore:
-
-| Component | Produces | Persistence authority | Main limit |
-|---|---|---|---|
-| Connector | read-only external projection | external source, not Factbase | allowlist/manifest and row budget |
-| Embedding provider | vectors for query/indexing | no semantic truth | optional dependency |
-| Python entity | live result of `get(context, params)` | none; the result is a dynamic representation | registered declaration and read limits |
-
-## 6. Index and relation traversal
-
-An **Index** is a rebuildable projection or cache. Exact search, fuzzy search, path/catalog indexes, views, and the SQLite vector table improve lookup without becoming a second fact store. The vector index stores `factbase://` references, text, hashes, model/version metadata, and vectors. The semantic scope of `search` ranks candidates within `limit` and `budget`; it does not replace canonical Nodes and never writes an inferred or retrieved fact.
-
-`search` retrieves knowledge entities through structured fields and bounded graph-aware matching. `full_text_search` independently retrieves Markdown and PDF text as `document_chunk` hits. Semantic recall is attempted only when an embedding provider and vector index are available; unavailable providers are treated as an absent optional source, so ordinary search remains usable. Semantic hits carry `source_kind=semantic` plus score metadata, and participate in the same filtering, stable sorting, offset, limit, and page-size handling. Entity search scope selects `all`, `entity`, `python`, or `semantic` without requiring a source choice for normal searches; Python entities are matched by declared metadata and are never executed by search.
-
-
-Relation traversal derives bounded paths from canonical graph edges. `path` and `trace` are retrieval operations. Structured relations can be consumed by external RDF/OWL tools, but the public CLI does not provide an export operation. External derived results are not authored Nodes or implicit writes.
-
-RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provenance concepts are interoperability features outside the public CLI surface. The repository does not implement complete OWL-DL reasoning, a general SPARQL engine, full SHACL validation, or runtime PROV behavior.
-
-## 7. Operation and Adapter boundaries
-
-The normal path is:
-
-1. An adapter selects an operation from the registered `OperationSpec`.
-2. `dispatch` validates parameters, opens a read or write Store session, and runs middleware/policy hooks.
-3. The handler reads or changes Nodes and Relations through the existing transaction boundary.
-4. Write operations run graph/integrity checks, commit append-only revisions and file changes atomically, and perform read-back verification.
-5. The adapter serializes the result, preserving bounded diagnostics such as `limit`, `depth`, `budget`, `offset`, `next_offset`, `truncated`, `missing`, and `unindexed` where applicable.
-
-Discovery and search return compact projections by default. Deep fields, bodies, evidence, and traces require explicit read/expansion. Missing optional fields remain absent; adapters must not invent placeholders or infer a second contract.
-
-## 8. Explicit non-goals
-
-This repository is not a hosted HTTP or MCP service, a federated database, a permission system, or a semantic reasoning engine. Relation traversal and structured queries are core retrieval. Full OWL-DL, SHACL, SPARQL, PROV runtime semantics, automatic unit conversion, network URL retrieval, and automatic conflict arbitration are outside the implemented core.
-
-The implementation should continue to add capabilities by reusing Node, Relation, ObjectRef, Store/Revision, OperationSpec, and the existing adapter boundaries rather than introducing another identity, persistence, or truth layer.
-
-## Search source boundaries
-
-The regular `search` entry point combines bounded sources without changing their matching semantics: records and registered Markdown files use the catalog search, and registered Python entities are catalog rows matched by their declared metadata. No search source executes code. A Python entity runs only when `read` is called on it live, and its result is a dynamic representation that is never stored as a search hit. All returned hits use the flat `SearchHit` shape; SQL text remains specific to the SQLite connector.
+Trusted extensions run with local permissions. A connector supplies a bounded read-only projection. Evidence proves what was recorded at a locator, while source assessment belongs to the consuming project. External inference and hosted HTTP, MCP, SPARQL, OWL and SHACL services remain outside the core.

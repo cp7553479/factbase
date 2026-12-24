@@ -10,11 +10,11 @@ from ..projections import navigation
 from ..projections.views import knowledge, project, revision_summary
 from ..reasoning import ontology
 from ..reasoning.fel import Engine, markdown_body
-from ..reasoning.graph import active, edges
+from ..reasoning.graph import active, authored, edges
 from ..reasoning.rules import audit_graph
 from ..records import dump, require
 from ..runtime.dispatch import operation
-from ..store import Store, content, markdown
+from ..store import content, markdown
 from .helpers import validate
 
 
@@ -70,7 +70,7 @@ class InspectionOperations:
             id = item["ref"] if "/@" in virtual else item["id"]
         id, rev = navigation.resolve(self, id, rev)
         provider = self.get(id, rev=rev)
-        live = okf.is_python(provider) and rev is None and as_of is None and not raw
+        live = okf.is_python(provider) and rev is None and not self.historical and not raw
         require(
             params is None or live,
             "params applies only to a live read of a Python entity",
@@ -132,8 +132,8 @@ class InspectionOperations:
         """List all exact name and alias matches with stable ID and revision."""
         aliases = {
             e.target
-            for e in edges(self, [])
-            if e.relation == "alias" and self.rows.get(e.source, {}).get("name") == name
+            for e in authored(self, predicate="alias")
+            if self.rows.get(e.source, {}).get("name") == name
         }
         return [
             {k: r[k] for k in ("id", "name", "type", "rev")}
@@ -142,15 +142,13 @@ class InspectionOperations:
             and (
                 r["id"] in aliases
                 or r["name"] == name
-                or name in ontology.properties(r).get("aliases", [])
+                or name in ontology.aliases(r)
             )
         ]
 
     @operation()
     def log(self, id: str, *, as_of: str | None = None):
         """List immutable revisions including tombstones."""
-        if not id.startswith("auto:"):
-            self.get(id, deleted=True)
         return [revision_summary(row) for row in self.history(id)]
 
     @operation(public=False)
@@ -240,18 +238,15 @@ class InspectionOperations:
         errors = []
         if self.db.execute("pragma integrity_check").fetchone() != ("ok",):
             errors.append("database integrity")
-        try:
-            ontology.audit(self)
-            audit_graph(self)
-        except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
-            errors.append(str(exc))
-        for e in edges(self, errors):
+        rows = active(self)
+        links = edges(self, rows, errors)
+        audit_graph(self, links, errors)
+        for row in rows:
             try:
-                self.get(e.source, e.source_pin or None)
-                self.get(e.target, e.pin or None)
-            except ValueError as exc:
+                ontology.check(self, row)
+                ontology.scalar(self, row["id"], ontology.properties(row))
+            except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
                 errors.append(str(exc))
-        for row in active(self):
             try:
                 validate(self, row["data"])
                 engine = Engine(self)
@@ -260,8 +255,8 @@ class InspectionOperations:
                 if row["data"].get("kind") == "formula" or "expression" in row["data"]:
                     engine.compute("@" + row["id"] + ".value")
                 if row["path"] and row["body"] is None:
-                    if as_of:
-                        Store(self.root, self.actor).resource(row)
+                    if self.historical:
+                        self.resource(row)
                     else:
                         require(
                             hashlib.sha256(
@@ -270,7 +265,7 @@ class InspectionOperations:
                             == row["sha256"],
                             "resource drift",
                         )
-                elif not as_of and row["path"]:
+                elif not self.historical and row["path"]:
                     require(
                         content(self.asset(row["path"])) == markdown(row),
                         "document drift",
@@ -279,7 +274,7 @@ class InspectionOperations:
                 errors.append(f"{row['id']}: {exc}")
         warnings = []
         try:
-            warnings = navigation.taxonomy(self)[-1]
+            warnings = navigation.taxonomy(self, links)[-1]
         except ValueError as exc:
             errors.append(str(exc))
         return {"ok": not errors, "errors": sorted(set(errors)), "warnings": warnings}

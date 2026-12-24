@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, replace
 
 from markdown_it import MarkdownIt
 
-from ..entity import Entity, Relation
+from ..entity import Entity
 from ..provenance import locate
 from ..reasoning.fel import Engine, markdown_body
 from ..reasoning.graph import walk
@@ -25,23 +25,14 @@ def public(entity):
             if entity.evidence
             else {}
         ),
-        **(
-            {
-                k: getattr(entity, k)
-                for k in ("category", "valid_from", "valid_to", "origin")
-            }
-            | {"source": asdict(entity.source), "target": asdict(entity.target)}
-            if isinstance(entity, Relation)
-            else {}
-        ),
     }
 
 
 @dataclass
 class KnowledgeResult:
-    entity: Entity | Relation
+    entity: Entity
     relations: list
-    entities: list[Entity | Relation]
+    entities: list[Entity]
     provenance: dict
     context: dict
     diagnostics: dict
@@ -55,6 +46,16 @@ class KnowledgeResult:
             "context": self.context,
             "diagnostics": self.diagnostics,
         }
+
+
+class RegistrationBatch(dict):
+    """Keep the public nodes mapping identifiable through nested commands."""
+
+    def __init__(self, rows):
+        super().__init__(nodes=[{k: row[k] for k in ("id", "rev", "path")} for row in rows])
+
+    def revisions(self):
+        return ((node["id"], node["rev"]) for node in self["nodes"])
 
 
 @dataclass
@@ -77,8 +78,6 @@ def summary(entity):
         "rev": entity.rev,
         "content_hash": entity.content_hash,
     }
-    if isinstance(entity, Relation):
-        row.update(source=asdict(entity.source), target=asdict(entity.target))
     if isinstance(value, dict) and "value" in value:
         row.update(
             {
@@ -133,8 +132,6 @@ def describe(row):
     context = " · ".join(
         str(row[k]) for k in ("unit", "period", "dimensions", "q") if row.get(k)
     )
-    if "source" in row and "target" in row:
-        text = f"{row['source']['id']} → {row['target']['id']} · {text}"
     return f"{row['name']} · {row['type']} [{row['id']}#{row['rev']}]\n{text} {context}".rstrip()
 
 

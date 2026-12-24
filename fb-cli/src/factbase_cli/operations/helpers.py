@@ -1,16 +1,11 @@
 """Shared write helpers used by grouped Factbase operations."""
 
-import hashlib
-import json
-import mimetypes
 import re
-from pathlib import Path
-from uuid import uuid4
 
 from ..entity import ObjectRef
 from ..integrations import okf
 from ..provenance import locate
-from ..reasoning.graph import active
+from ..reasoning.ontology import names
 from ..records import require, verify_binding
 from ..store import ID
 
@@ -29,12 +24,7 @@ def attach(data, evidence):
 
 def validate(store, data, *, bind=False):
     require(isinstance(data, dict), "expected object")
-    aliases = data.get("aliases", [])
-    require(
-        isinstance(aliases, list)
-        and all(isinstance(a, str) and a.strip() for a in aliases),
-        "expected aliases as a list of nonblank names",
-    )
+    require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
     for field in ("args", "evidence"):
         items = data.get(field, [])
         require(
@@ -80,9 +70,7 @@ def validate(store, data, *, bind=False):
         locate(store, data)
 
 
-def save(
-    store, key, data, body, path, expected=None, external=None, header="", binding=None
-):
+def save(store, key, data, body, path, expected=None, *, header="", binding=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
     if data.get("type") in ("evidence", "formula", "type"):
@@ -92,13 +80,13 @@ def save(
     meta = {}
     if body is not None:
         header, meta, body = okf.document(key, body, header)
+        okf.metadata(meta)
     return store.append(
         key,
         data,
         body,
         path,
         expected=expected,
-        external=external,
         header=header,
         meta=meta,
         binding=binding,
@@ -136,176 +124,3 @@ def restore(store, r, expected):
         header=r["header"],
         binding=r,
     )
-
-
-def edge(store, source, target, relation, deleted, pin, expected):
-    require(
-        relation.strip() and type(pin) is int and pin >= 0, "invalid relation or pin"
-    )
-    data = {"source": source, "target": target, "relation": relation, "pin": pin}
-    if deleted:
-        matches = [
-            row
-            for row in active(store)
-            if row["data"].get("_ends")
-            == [{"id": source, "rev": None}, {"id": target, "rev": pin or None}]
-            and row["type"] == relation
-        ]
-        require(len(matches) == 1, "missing or ambiguous relation; delete by ID")
-        row = store.operations["delete"].handler(
-            store, matches[0]["id"], expected=expected
-        )
-    else:
-        row = store.operations["relate"].handler(
-            store,
-            uuid4().hex,
-            relation,
-            source,
-            target,
-            target_rev=pin or None,
-            expected=expected,
-        )
-    return {**data, "id": row["id"], "rev": row["rev"], "deleted": row["deleted"]}
-
-
-def register(
-    store,
-    path,
-    key=None,
-    data=None,
-    expected=None,
-    fmt=None,
-    media_type=None,
-    representation_kind=None,
-    derived_from=None,
-    locator=None,
-):
-    file = store.asset(path)
-    require(file.is_file() and path == str(Path(path)), "invalid resource path")
-    raw = file.read_bytes()
-    digest = hashlib.sha256(raw).hexdigest()
-    by_path = next((r for r in active(store) if r["path"] == path), None)
-    if by_path:
-        require(key in (None, by_path["id"]), "path collision: " + path)
-        key = by_path["id"]
-    if key is None:
-        matches = [
-            r
-            for r in active(store)
-            if r["path"]
-            and r["body"] is None
-            and r["sha256"] == digest
-            and not store.asset(r["path"]).exists()
-        ]
-        require(len(matches) <= 1, "ambiguous resource move")
-        key = matches[0]["id"] if matches else uuid4().hex
-    old = store.rows.get(key)
-    if old:
-        require(
-            not old["deleted"] and old["path"] and old["body"] is None,
-            "resource ID collision",
-        )
-        require(
-            old["path"] == path or not store.asset(old["path"]).exists(),
-            "duplicate resource ID",
-        )
-    declared = okf.declaration(path, raw) if path.endswith(".py") else None
-    inherited = data is None
-    data = dict(
-        data if data is not None else old["data"] if old else {"kind": "resource"}
-    )
-    meta = None
-    if declared is not None:
-        # The file owns a declared entity's name and metadata: the Store names
-        # the node after the declared name, and explicit data may only agree.
-        require("kind" not in declared, "declare type, not kind, in " + okf.ENTITY)
-        require(
-            declared.get("url") in (None, path),
-            f"entity url mismatch: {declared.get('url')}",
-        )
-        name = declared.get("name")
-        require(
-            inherited or name is None or data.get("title") in (None, name),
-            f"entity name mismatch: {name}",
-        )
-        data["provider"] = "python"
-        meta = declared
-    else:
-        data.pop("provider", None)
-    fmt = (
-        fmt
-        or (old and old["format"] if old and old["path"] == path else None)
-        or file.suffix.lower().lstrip(".")
-        or "binary"
-    )
-    if fmt in store.handlers:
-        data["extracted"] = store.handlers[fmt](raw)
-    elif old and digest != old["sha256"]:
-        data.pop("extracted", None)
-    media_type = media_type or data.get("media_type") or mimetypes.guess_type(path)[0]
-    if media_type is not None:
-        require(
-            isinstance(media_type, str)
-            and re.fullmatch(r"[\w.+-]+/[\w.+-]+", media_type),
-            "invalid MIME type; use type/subtype",
-        )
-        data["media_type"] = media_type
-    representation_kind = (
-        representation_kind or data.get("representation_kind") or "file"
-    )
-    require(
-        isinstance(representation_kind, str) and representation_kind.strip(),
-        "representation kind required",
-    )
-    data["representation_kind"] = representation_kind
-    if derived_from is not None:
-        require(
-            isinstance(derived_from, (str, dict)),
-            "derived_from must be an ID or reference",
-        )
-        data["derived_from"] = derived_from
-    if locator is not None:
-        require(isinstance(locator, dict), "locator must be an object")
-        data["locator"] = locator
-    validate(store, data, bind=True)
-    return store.append(
-        key,
-        data,
-        path=path,
-        expected=expected,
-        meta=meta,
-        resource={"format": fmt, "sha256": digest},
-    )
-
-
-def bundle_file(store, file, bundle, name):
-    path = store.source_path(file)
-    raw = store.asset(path).read_bytes()
-    parsed = json.loads(json.dumps(okf.parse(name, raw), default=str))
-    digest = hashlib.sha256(raw).hexdigest()
-    external_id = parsed.get("meta", {}).get("id")
-    entries = [
-        r
-        for r in active(store)
-        if r["data"].get("kind") == "okf" and r["data"]["bundle"] == bundle
-    ]
-    matches = [r for r in entries if r["data"]["name"] == name]
-    if not matches:
-        matches = [
-            r
-            for r in entries
-            if not store.asset(r["path"]).exists()
-            and (
-                r["sha256"] == digest
-                or external_id
-                and r["data"]["parsed"].get("meta", {}).get("id") == external_id
-            )
-        ]
-    require(len(matches) <= 1, "ambiguous OKF move")
-    key = matches[0]["id"] if matches else "okf:" + uuid4().hex
-    data = {"kind": "okf", "bundle": bundle, "name": name, "parsed": parsed}
-    if name.endswith(".md"):
-        store.append(key, data, raw.decode(), path, external=raw.decode())
-    else:
-        register(store, path, key, data)
-    return key

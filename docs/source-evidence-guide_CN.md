@@ -20,7 +20,7 @@ $FB <command> --help
 独立 URL 或固定对象使用 `cite`：
 
 ```sh
-$FB cite 'https://example.test/report' --locator 'page=3' \\
+$FB cite 'https://example.test/report' --id source --locator '{"page":3}' \
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
 
@@ -28,7 +28,7 @@ $FB cite 'https://example.test/report' --locator 'page=3' \\
 
 ## Citation 与 locator
 
-Citation 是独立的证据记录。应按事实或关系逐条引用，而不是用一个 citation 覆盖无界的一整段文字。Locator 把证据缩小到来源中的位置，例如页码、行号、quote、offset 或其他受支持的定位值。来源内容可用时，内部 quote/offset 会被检查；`cite` 不抓取 URL，所以 URL locator 无法进行内容检查。
+Citation 是独立的证据记录。把证据附在每一条主张节点上。Locator 把证据缩小到来源中的位置，例如页码、行号、quote、offset 或其他受支持的定位值。来源内容可用时，内部 quote/offset 会被检查；`cite` 不抓取 URL，所以 URL locator 无法进行内容检查。
 
 来源身份、citation 身份和主张的 Factbase revision 必须分开保存。来源表示变化后，旧 revision 仍是历史证据上下文；不要改写历史，把旧 citation 指向新的字节。
 
@@ -37,12 +37,13 @@ Citation 是独立的证据记录。应按事实或关系逐条引用，而不�
 使用应用层写入操作，并保留返回的 revision：
 
 ```sh
-$FB write COMPANY --data '{"name":"Example Co"}' --expected 0
-$FB write COMPANY --body '...' --path notes/company.md --expected 2
-$FB update COMPANY 2 '{"data":{"name":"Example Co"}}'
+$FB put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
+$FB put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
+$FB add source supports COMPANY
+$FB subjects --predicate supports --object COMPANY
 ```
 
-`write` 替换所提供的字段；`--expected 0` 要求对象必须是新建。`update` 只替换指定的 `data`、`body` 或 `path` 字段，并验证存储的 revision。两者都经过事务边界并返回读回数据。`expected` 不匹配表示乐观并发冲突：先读回当前对象，检查竞争 revision，再提交有意的更新；不要盲目覆盖。
+对已有文件用 `register PATH` 原位登记。`put` 的 `--expected 0` 表示仅创建，更新时使用最近读取的修订。遇到修订冲突先阅读当前内容，再决定如何处理竞争改动。三元组只记录当前联系，证据保存在主张节点上。
 
 显式读取对象、字段或 revision：
 
@@ -74,7 +75,7 @@ $FB log COMPANY --json
 `trace` 遍历依赖或消费者，不会臆造 provenance，也不会写入事实：
 
 ```sh
-$FB trace COMPANY --direction upstream --depth 3 --limit 50 --budget 1000 --json
+$FB trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
 $FB trace COMPANY --relation supports --kind evidence --json
 ```
 

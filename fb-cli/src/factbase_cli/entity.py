@@ -184,7 +184,7 @@ class Content(Generic[T]):
 
 
 def file_locator(row):
-    """The project-file position bound to a node or relation."""
+    """The project-file position bound to a node."""
     data = row["data"]
     return None if data.get("kind") == "evidence" else data.get("locator")
 
@@ -196,7 +196,6 @@ class Entity(Generic[T]):
     content: Content[T] | T
     id: str = field(default_factory=lambda: uuid4().hex)
     rev: int = 0
-    relations: dict = field(default_factory=dict)
     type_rev: int = 0
     evidence: tuple = ()
     deleted: bool = False
@@ -227,14 +226,12 @@ class Entity(Generic[T]):
             for k in data.get("evidence", [])
         )
         value = row["body"] if row["body"] is not None else data.get("value")
-        if "_fields" in data:
-            value = {k: data[k] for k in data["_fields"]}
-        elif row["value_type"] == "record":
+        if row["value_type"] == "record":
             value = {
                 k: v
                 for k, v in data.items()
                 if k
-                not in ("title", "type", "relations", "value_type", "content_format")
+                not in ("title", "type", "value_type", "content_format")
                 and not (k == "kind" and v == row["type"])
             }
         if isinstance(value, dict) and data.get("kind") in ("document", "evidence"):
@@ -251,77 +248,18 @@ class Entity(Generic[T]):
         content = Content(
             value, data.get("expression"), row["format"], row["path"], row["value_type"]
         )
-        if "_ends" in data:
-            return Relation(
-                row["id"],
-                row["type"],
-                *(ObjectRef(**ref) for ref in data["_ends"]),
-                content,
-                row["rev"],
-                evidence,
-                row["deleted"],
-                data.get("valid_from"),
-                data.get("valid_to"),
-                data["category"],
-                row["name"],
-                data.get("confidence"),
-                file_locator(row),
-            )
         return Entity(
             row["name"],
             row["type"],
             content,
             row["id"],
             row["rev"],
-            (row["meta"] | data).get("relations", {}),
             row["type_rev"],
             evidence,
             row["deleted"],
             data.get("confidence"),
             file_locator(row),
         )
-
-
-@dataclass(frozen=True)
-class Relation(Generic[T]):
-    id: str
-    type: str
-    source: ObjectRef | str
-    target: ObjectRef | str
-    content: Content[T] | T | None = None
-    rev: int = 0
-    evidence: tuple = ()
-    deleted: bool = False
-    valid_from: str | None = None
-    valid_to: str | None = None
-    category: str = "semantic"
-    name: str = ""
-    confidence: str | int | None = None
-    locator: dict | None = None
-
-    def __post_init__(self):
-        validate_confidence(self.confidence)
-        if not self.name:
-            object.__setattr__(self, "name", self.id)
-        for side in ("source", "target"):
-            ref = getattr(self, side)
-            if isinstance(ref, str):
-                object.__setattr__(self, side, ObjectRef(ref))
-            require(isinstance(getattr(self, side), ObjectRef), "expected ObjectRef")
-        if not isinstance(self.content, Content):
-            object.__setattr__(self, "content", Content(self.content))
-
-    @property
-    def value(self):
-        return cast(Content[T], self.content).native
-
-    @property
-    def content_hash(self):
-        return cast(Content[T], self.content).content_hash
-
-    @property
-    def origin(self):
-        return "automatic" if self.id.startswith("auto:") else "explicit"
 
 
 class Fact(Entity):

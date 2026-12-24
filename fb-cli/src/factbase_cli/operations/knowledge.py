@@ -1,16 +1,15 @@
 """Grouped knowledge operations."""
 
-from pathlib import PurePosixPath
 from uuid import uuid4
 
 from ..entity import Content, validate_confidence
 from ..finance import observation
-from ..integrations import okf
 from ..projections import navigation
 from ..records import require
 from ..runtime.dispatch import Transaction, operation
-from .helpers import attach, register, save
+from .helpers import attach, save
 from .helpers import restore as restore_revision
+from .registration import commit, register_files, register_resource
 
 
 class KnowledgeOperations:
@@ -23,7 +22,6 @@ class KnowledgeOperations:
         *,
         id: str | None = None,
         expected: int = 0,
-        relations: dict | None = None,
         evidence: list | None = None,
         confidence: str | None = None,
     ):
@@ -42,9 +40,6 @@ class KnowledgeOperations:
                     "type",
                     "value_type",
                     "content_format",
-                    "_ends",
-                    "_fields",
-                    "relations",
                     "expression",
                     "confidence",
                 }
@@ -54,7 +49,6 @@ class KnowledgeOperations:
         data.update(
             title=name,
             type=type,
-            relations=relations or {},
             value_type=c.value_type,
         )
         if c.format and not c.path:
@@ -68,8 +62,6 @@ class KnowledgeOperations:
             self.rows.get(key, {}).get("data", {}).get("kind") != "okf",
             "okf bundle member",
         )
-        if c.path:
-            self.local(c.path)
         if c.path and c.path.endswith(".md"):
             require(isinstance(c.value, str), "expected Markdown text")
             return save(
@@ -83,32 +75,25 @@ class KnowledgeOperations:
             )
         if c.path:
             require(c.value is None and c.expression is None, "use a file reference")
-            return register(self, c.path, key, data, expected, c.format)
+            return register_resource(self, c.path, key, data, expected, c.format)
         if c.expression:
             data["expression"] = c.expression
         elif c.value_type != "record":
             data["value"] = c.value
         return save(self, key, data, None, None, expected)
 
-    @operation("write", entity_write=True)
+    @operation("write", commit=commit)
     def register(
         self,
         path: str,
         *,
+        recursive: bool = False,
         id: str | None = None,
         type: str | None = None,
-        expected: int = 0,
+        expected: int | None = None,
     ):
-        """Register a declared Python entity file; its declared name and metadata come from the file."""
-        row = register(
-            self,
-            path,
-            id or PurePosixPath(path).stem,
-            {"type": type} if type else {},
-            expected,
-        )
-        require(okf.is_python(row), "not a declared Python entity: " + path)
-        return row
+        """Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected."""
+        return register_files(self, path, recursive, id, type, expected)
 
     @operation("write", entity_write=True)
     def observe(
@@ -169,7 +154,7 @@ class KnowledgeOperations:
                 data[key] = value_
         observation(data)
         attach(data, evidence)
-        data.update(title=name, type="Observation", relations={}, value_type="record")
+        data.update(title=name, type="Observation", value_type="record")
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)
@@ -192,51 +177,9 @@ class KnowledgeOperations:
         if currency is not None:
             data["currency"] = currency
         data.update(
-            title=name, type="DerivedObservation", relations={}, value_type="expression"
+            title=name, type="DerivedObservation", value_type="expression"
         )
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
-
-    @operation("write", entity_write=True)
-    def write(
-        self,
-        id: str,
-        *,
-        data: dict | None = None,
-        path: str | None = None,
-        body: str | None = None,
-        expected: int = 0,
-        reason: str | None = None,
-    ):
-        """Replace supplied fields; expected=0 requires creation."""
-        if id.startswith("@") or "/" in id or "." in id:
-            id, pin = navigation.resolve(self, id)
-            require(pin is None or pin == expected, "revision conflict")
-        old = self.rows.get(id, {})
-        require(
-            "_ends" not in old.get("data", {})
-            and not {"_fields", "_ends"}.intersection(data or {}),
-            "use relate",
-        )
-        require(not old.get("deleted"), "restore first")
-        require(
-            old.get("data", {}).get("kind") != "okf", "okf bundle member"
-        )
-        if old.get("path") and old["body"] is None:
-            if path:
-                self.local(path)
-            require(body is None, "binary resource")
-            return register(
-                self, path or old["path"], id, data, expected, old["format"]
-            )
-        return save(
-            self,
-            id,
-            old.get("data", {}) if data is None else data,
-            old.get("body") if body is None else body,
-            path or old.get("path"),
-            expected,
-            header=old.get("header", ""),
-        )
 
     @operation("write", entity_write=True)
     def update(
@@ -251,11 +194,11 @@ class KnowledgeOperations:
             and None not in changes.values(),
             "invalid update scope",
         )
-        return self.operations["write"].handler(self, id, expected=expected, **changes)
+        return _replace(self, id, expected, **changes)
 
     @operation("write", entity_write=True)
     def delete(self, id: str, *, expected: int = 0):
-        """Append a tombstone and remove a clean managed document."""
+        """Remove incident triples first. Then delete the node and its clean managed Markdown file."""
 
         r = self.get(id, deleted=True)
         return self.append(
@@ -283,9 +226,9 @@ class KnowledgeOperations:
 
     @operation("write")
     def apply(self, payload: dict):
-        """Apply completed put or relate parameters atomically."""
+        """Create an entity from a completed put payload with expected=0."""
         require(
-            isinstance(payload, dict) and payload.get("operation") in ("put", "relate"),
+            isinstance(payload, dict) and payload.get("operation") == "put",
             "invalid apply payload",
         )
         params = payload.get("params")
@@ -320,15 +263,34 @@ class KnowledgeOperations:
             "expected unique text match",
         )
         value = value[:position] + new + value[position + len(old) :]
-        if "_ends" in row["data"]:
-            require(
-                field in row["data"].get("_fields", ("value",)),
-                "edit relation content only",
-            )
-            return save(self, key, {**row["data"], field: value}, None, None, expected)
         changes = (
             {"body": value}
             if field == "body"
             else {"data": dict(row["data"], **{field: value})}
         )
-        return self.operations["write"].handler(self, key, expected=expected, **changes)
+        return _replace(self, key, expected, **changes)
+
+
+def _replace(self, id, expected, *, data=None, path=None, body=None):
+    if id.startswith("@") or "/" in id or "." in id:
+        id, pin = navigation.resolve(self, id)
+        require(pin is None or pin == expected, "revision conflict")
+    old = self.rows.get(id, {})
+    require(not old.get("deleted"), "restore first")
+    require(
+        old.get("data", {}).get("kind") != "okf", "okf bundle member"
+    )
+    if old.get("path") and old["body"] is None:
+        require(body is None, "binary resource")
+        return register_resource(
+            self, path or old["path"], id, data, expected, old["format"]
+        )
+    return save(
+        self,
+        id,
+        old.get("data", {}) if data is None else data,
+        old.get("body") if body is None else body,
+        path or old.get("path"),
+        expected,
+        header=old.get("header", ""),
+    )

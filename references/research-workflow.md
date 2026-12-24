@@ -11,7 +11,7 @@ $FB --project "$D" init
 $FB --project "$D" search apple --json
 ```
 
-`init` creates the project directory and its `.factbase/` index. The first search shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
+`init` creates the project directory and its `.factbase/` storage. The first search shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
 
 ## Write from material
 
@@ -20,7 +20,8 @@ Files, pasted text, images, and pages the Agent opens are all material. Take one
 1. Write an entity as Markdown when the source supports a description. Metadata goes in the YAML header:
 
 ```sh
-$FB --project "$D" write apple --path entities/apple.md --body '---
+mkdir -p "$D/entities"
+printf '%s\n' '---
 name: Apple Inc.
 description: Consumer electronics company; fiscal year ends in late September
 keywords: [consumer electronics, iPhone, fiscal year]
@@ -28,8 +29,8 @@ aliases: [AAPL]
 ---
 # Apple Inc.
 
-Apple Inc. designs, manufactures and markets smartphones, personal computers, tablets, wearables and accessories, and sells a variety of related services.
-'
+Apple Inc. designs, manufactures and markets smartphones, personal computers, tablets, wearables and accessories, and sells a variety of related services.' > "$D/entities/apple.md"
+$FB --project "$D" register entities/apple.md
 ```
 
 2. Record the evidence with a locator a reader can open:
@@ -47,7 +48,8 @@ $FB --project "$D" observe "Apple net sales FY2024" apple net_sales 391035 '{"ty
 4. Connect what was written:
 
 ```sh
-$FB --project "$D" relate apple_10k_supports supports apple_10k_fy2024 apple
+$FB --project "$D" add apple_10k_fy2024 supports apple
+$FB --project "$D" subjects --predicate supports --object apple
 ```
 
 5. Register a Python entity when live database data answers part of the goal. [database-examples](database-examples.md) shows the shared helper behind this file:

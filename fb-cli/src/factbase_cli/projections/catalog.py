@@ -11,8 +11,8 @@ from time import monotonic
 from ..contracts import SearchHit
 from ..integrations.okf import is_python
 from ..persistence.index import create, unavailable
-from ..reasoning.graph import active, edges
-from ..reasoning.ontology import properties
+from ..reasoning.graph import active, authored
+from ..reasoning.ontology import aliases, properties
 from ..records import dump, require
 from .text import fields, pages
 
@@ -28,8 +28,6 @@ def make_hit(info, **extras):
 
 def group(row):
     """The navigation root that lists the row."""
-    if "_ends" in row["data"]:
-        return "relations"
     return "types" if row["type"] in ("type", "predicate") else "entities"
 
 
@@ -43,9 +41,12 @@ def identity(row):
         "virtual": "/files/" + row["path"] if row["path"] else f"/{root}/{row['id']}",
     }
     declared = properties(row)
-    for key in ("summary", "description", "keywords", "aliases"):
+    for key in ("summary", "description", "keywords"):
         if declared.get(key):
             result[key] = declared[key]
+    names = aliases(row)
+    if names:
+        result["aliases"] = names
     if row["path"]:
         result["url"] = row["path"]
     if is_python(row):
@@ -81,7 +82,7 @@ def index_state(store):
     return store.catalog_state
 
 
-def refresh(store, row, *, rebuilding=False):
+def refresh(store, row, *, previous=None):
     db = store.db
     state = index_state(store)
     if state == "unavailable":
@@ -89,9 +90,8 @@ def refresh(store, row, *, rebuilding=False):
         db.execute("create table if not exists catalog_dirty (marker integer)")
     if state != "ready":
         return
-    history = store.log[row["id"]]
-    if not rebuilding and len(history) > 1:
-        db.execute("delete from catalog_fts where rowid=?", (history[-2]["seq"],))
+    if previous is not None:
+        db.execute("delete from catalog_fts where rowid=?", (previous,))
     if row["deleted"]:
         return
     parsed = row["data"].get("parsed", {})
@@ -115,7 +115,7 @@ def rebuild(store):
     if index_state(store) != "ready":
         return "scan"
     for row in active(store):
-        refresh(store, row, rebuilding=True)
+        refresh(store, row)
     return "fts5"
 
 
@@ -238,8 +238,7 @@ def query(
     linked = (
         {
             e.source
-            for e in edges(store, missing)
-            if e.relation == relation and (not target or e.target == target)
+            for e in authored(store, predicate=relation, object=target)
         }
         if relation
         else None
@@ -296,9 +295,10 @@ def query(
                 for item in (v if isinstance(v, list) else [v])
                 if isinstance(item, (str, int, float))
             )
-            for edge in edges(store, []):
-                if edge.source == row["id"] or edge.target == row["id"]:
-                    values.extend((edge.relation, edge.source, edge.target))
+            for edge in authored(store, subject=row["id"]):
+                values.extend((edge.relation, edge.target))
+            for edge in authored(store, object=row["id"]):
+                values.extend((edge.relation, edge.source))
             text = " ".join(values).casefold()
             pos = text.find(needle)
             if pos < 0 and fuzzy:

@@ -53,8 +53,8 @@ def test_definition_lineage(db):
 
 
 def test_formula_chain_and_proof(db):
-    db.write("site", data={"kind": "station"})
-    source = db.write("src", path="rain.md", body="雨量 20")
+    db.put("site", "station", {"value": {}}, id="site")
+    source = db.put("src", "entity", {"value": "雨量 20", "path": "rain.md"}, id="src")
     binding = {
         "s": "site",
         "value": 20,
@@ -69,7 +69,7 @@ def test_formula_chain_and_proof(db):
         "quote": "20",
         "binding": binding,
     }
-    db.write("proof", data=proof)
+    db.put("proof", "evidence", {"value": proof}, id="proof")
     db.save(
         Fact(
             "降水",
@@ -94,13 +94,9 @@ def test_formula_chain_and_proof(db):
     db.save(
         Entity("合计", "formula", Content(expression="@estimate.value * 2"), id="total")
     )
-    db.write("factor", data={"value": 2}, expected=1)
-    db.write("src", body="雨量 30", expected=1)
-    db.write(
-        "proof",
-        data=proof | {"quote": "30", "binding": binding | {"value": 30}},
-        expected=1,
-    )
+    db.put("factor", "ratio", {"value": 2}, id="factor", expected=1)
+    db.update("src", 1, {"body": "雨量 30"})
+    db.put("proof", "evidence", {"value": proof | {"quote": "30", "binding": binding | {"value": 30}}}, id="proof", expected=1)
     assert db.eval("@total.value")["value"] == "80"
     assert db.eval("@total#1.value")["value"] == "60.0"
     result = db.read("total", rev=1, trace=True)
@@ -114,7 +110,13 @@ def test_formula_chain_and_proof(db):
     assert db.check()["ok"]
 
 
-
-
-
-
+def test_existing_metric_values_constrain_changes_to_the_subject_and_predicate(db):
+    db.put("Company", "company", {}, id="co")
+    rule = {"domain": "company", "range": "decimal", "min": "5"}
+    db.put("Revenue", "predicate", {"value": rule}, id="revenue")
+    db.put("Reported", "metric", {"value": {"s": "co", "p": "revenue", "value": "10"}}, id="amount")
+    with pytest.raises(ValueError, match="amount: below minimum"):
+        db.put("Revenue", "predicate", {"value": rule | {"min": "13"}}, id="revenue", expected=1)
+    with pytest.raises(ValueError, match="revenue: domain expects company"):
+        db.put("Person", "person", {}, id="co", expected=1)
+    assert db.check()["ok"]

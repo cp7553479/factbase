@@ -11,24 +11,11 @@ def p(tmp_path):
 
 
 def filing(p):
-    return p.write(
-        "acme-2024-10k",
-        path="filings/acme-2024-10k.md",
-        body="Revenue was $1250.00 million for fiscal year 2024.",
-        data={"title": "Acme FY2024 annual report"},
-    ).entity
+    return p.put("Acme FY2024 annual report", "entity", {"value": "Revenue was $1250.00 million for fiscal year 2024.", "path": "filings/acme-2024-10k.md"}, id="acme-2024-10k").entity
 
 
 def evidence(p, source):
-    return p.write(
-        "acme-revenue-evidence",
-        data={
-            "kind": "evidence",
-            "source": source.id,
-            "quote": "Revenue was $1250.00 million",
-            "offset": 0,
-        },
-    ).entity
+    return p.put("acme-revenue-evidence", "evidence", {"value": {"source": source.id, "quote": "Revenue was $1250.00 million", "offset": 0}}, id="acme-revenue-evidence").entity
 
 
 def observe_args():

@@ -4,9 +4,18 @@ This document is generated from the public `schema --json` contract. The schema 
 
 ## Public operations
 
+### `add`
+
+Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate.
+
+Parameters
+- `object` (str, required)
+- `predicate` (str, required)
+- `subject` (str, required)
+
 ### `apply`
 
-Apply completed put or relate parameters atomically.
+Create an entity from a completed put payload with expected=0.
 
 Parameters
 - `payload` (dict, required)
@@ -33,7 +42,7 @@ Parameters
 Describe the bounded schema of the built-in SQLite source.
 
 Parameters
-- `resource` (str, default ``)
+- `resource` (str, default `''`)
 
 ### `connector-query`
 
@@ -45,7 +54,7 @@ Parameters
 
 ### `delete`
 
-Append a tombstone and remove a clean managed document.
+Remove incident triples first. Then delete the node and its clean managed Markdown file.
 
 Parameters
 - `expected` (int, default `0`)
@@ -62,7 +71,7 @@ Parameters
 - `id` (str, default `None`)
 - `name` (str, required)
 - `period` (dict, default `None`)
-- `unit` (str, default ``)
+- `unit` (str, default `''`)
 
 ### `describe`
 
@@ -83,7 +92,7 @@ Parameters
 - `kind` (str, default `None`)
 - `limit` (int, default `50`)
 - `offset` (int, default `0`)
-- `phrase` (str, default ``)
+- `phrase` (str, default `''`)
 - `view` (str, default `summary`)
 
 ### `edit`
@@ -125,17 +134,6 @@ Initialize project storage and optionally attempt local Git setup.
 Parameters
 - `git` (bool, default `False`)
 
-### `link`
-
-Add a typed directed edge.
-
-Parameters
-- `expected` (int, default `0`)
-- `pin` (int, default `0`)
-- `relation` (str, required)
-- `source` (str, required)
-- `target` (str, required)
-
 ### `list`
 
 List one directory level of registered knowledge; each child shows its name, url and description when present.
@@ -154,6 +152,16 @@ List immutable revisions including tombstones.
 Parameters
 - `as_of` (str, default `None`)
 - `id` (str, required)
+
+### `objects`
+
+List distinct object IDs for the given subject and/or predicate.
+
+Parameters
+- `limit` (int, default `50`)
+- `offset` (int, default `0`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
 
 ### `observe`
 
@@ -197,6 +205,16 @@ Parameters
 - `source` (str, required)
 - `target` (str, required)
 
+### `predicates`
+
+List distinct predicates connecting the given subject and/or object.
+
+Parameters
+- `limit` (int, default `50`)
+- `object` (str, default `None`)
+- `offset` (int, default `0`)
+- `subject` (str, default `None`)
+
 ### `property-define`
 
 No description provided.
@@ -231,7 +249,6 @@ Parameters
 - `expected` (int, default `0`)
 - `id` (str, default `None`)
 - `name` (str, required)
-- `relations` (dict, default `None`)
 - `type` (str, required)
 
 ### `query`
@@ -274,38 +291,18 @@ Parameters
 
 ### `register`
 
-Register a declared Python entity file; its declared name and metadata come from the file.
+Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected.
 
 Parameters
-- `expected` (int, default `0`)
+- `expected` (int, default `None`)
 - `id` (str, default `None`)
 - `path` (str, required)
+- `recursive` (bool, default `False`)
 - `type` (str, default `None`)
-
-### `relate`
-
-Save a relation by ID. Omit endpoint revisions for live references.
-
-Parameters
-- `category` (str, default `semantic`)
-- `confidence` (str, default `None`)
-- `content` (dict, default `None`)
-- `evidence` (list, default `None`)
-- `expected` (int, default `0`)
-- `id` (str, required)
-- `name` (str, default `None`)
-- `reason` (str, default `None`)
-- `source` (str, required)
-- `source_rev` (int, default `None`)
-- `target` (str, required)
-- `target_rev` (int, default `None`)
-- `type` (str, required)
-- `valid_from` (str, default `None`)
-- `valid_to` (str, default `None`)
 
 ### `relation-define`
 
-No description provided.
+Define a predicate ID. Optional domain and range constraints match type IDs along each endpoint's pinned inheritance chain.
 
 Parameters
 - `domain` (str, default `None`)
@@ -315,14 +312,23 @@ Parameters
 
 ### `relation-describe`
 
-No description provided.
+Read the predicate definition for an exact ID.
 
 Parameters
 - `id` (str, required)
 
 ### `relation-list`
 
-No description provided.
+List the current predicate definitions and their node revisions.
+
+### `remove`
+
+Remove matching triples and return the number removed. Omitted positions are wildcards. With no filters this clears the graph.
+
+Parameters
+- `object` (str, default `None`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
 
 ### `render`
 
@@ -363,6 +369,16 @@ Parameters
 - `source_kind` (str, default `None`)
 - `type` (str, default `None`)
 
+### `subjects`
+
+List distinct subject IDs for the given predicate and/or object.
+
+Parameters
+- `limit` (int, default `50`)
+- `object` (str, default `None`)
+- `offset` (int, default `0`)
+- `predicate` (str, default `None`)
+
 ### `trace`
 
 Traverse dependencies or consumers.
@@ -376,6 +392,17 @@ Parameters
 - `kind` (str, default `None`)
 - `limit` (int, default `100`)
 - `relation` (str, default `None`)
+
+### `triples`
+
+List matching subject, predicate and object IDs. Omit any position to match all values there.
+
+Parameters
+- `limit` (int, default `50`)
+- `object` (str, default `None`)
+- `offset` (int, default `0`)
+- `predicate` (str, default `None`)
+- `subject` (str, default `None`)
 
 ### `type-define`
 
@@ -396,17 +423,6 @@ Parameters
 ### `type-list`
 
 No description provided.
-
-### `unlink`
-
-Tombstone a manual edge.
-
-Parameters
-- `expected` (int, default `0`)
-- `pin` (int, default `0`)
-- `relation` (str, required)
-- `source` (str, required)
-- `target` (str, required)
 
 ### `update`
 
@@ -452,21 +468,10 @@ Parameters
 
 Discover active predicate policies and content codecs.
 
-### `write`
-
-Replace supplied fields; expected=0 requires creation.
-
-Parameters
-- `body` (str, default `None`)
-- `data` (dict, default `None`)
-- `expected` (int, default `0`)
-- `id` (str, required)
-- `path` (str, default `None`)
-- `reason` (str, default `None`)
-
 ## Boundaries
 
-- Nodes and relations are authored through the Store and project files. SQLite is a rebuildable index and connector projection.
-- `search` retrieves structured entity candidates and never executes a Python entity; only a live `read` does. `full-text-search` independently searches registered document bodies.
-- `init --git` only attempts local `git init` and records the result in `.factbase/activity.jsonl`. It never stages, commits, pushes, or manages branches or remotes.
-- Historical helpers for snapshots, diffs, presentation, and restore remain internal Python consistency behavior and are excluded from the public CLI schema.
+- `register` binds project files in place. Node revisions and current triples share `.factbase/facts.sqlite`. Preserve the database with the files.
+- `add` accepts three IDs. Graph filters use `--subject`, `--predicate` and `--object` where applicable. Omitted positions are wildcards. An unfiltered `remove` clears the graph. Follow `next_offset` while a query reports `truncated`.
+- `search` retrieves structured entity candidates. Only a live `read` runs a Python entity. `full-text-search` independently searches registered document bodies.
+- `init --git` attempts local Git initialization and records the result in `.factbase/activity.jsonl`. The user or agent manages subsequent Git operations directly.
+- Historical helpers for snapshots, diffs, presentation and restore remain internal to Python and are excluded from the public CLI schema.

@@ -7,18 +7,11 @@ from ..records import require
 VIEW_SCHEMAS = {
     "summary": {
         "fields": ["name", "summary", "id", "type", "ref"],
-        "relations": [],
         "depth": 0,
     },
     "entity": {
         "fields": ["name", "summary", "id", "type", "ref"],
-        "relations": [],
         "depth": 0,
-    },
-    "relation": {
-        "fields": ["name", "summary", "id", "type", "ref"],
-        "relations": ["source", "target"],
-        "depth": 1,
     },
 }
 
@@ -38,12 +31,9 @@ def _view_row(row, view):
     result.pop("value", None)
     if value:
         result["summary"] = value
-    if view == "relation" and "_ends" in row["data"]:
-        ends = row["data"]["_ends"]
-        result["source"], result["target"] = ends[0], ends[1]
     return {
         k: result[k]
-        for k in VIEW_SCHEMAS[view]["fields"] + VIEW_SCHEMAS[view]["relations"]
+        for k in VIEW_SCHEMAS[view]["fields"]
         if k in result
     }
 
@@ -62,10 +52,6 @@ def view_query(
     for row in active(store):
         if len(rows) >= budget:
             break
-        if view == "relation" and "_ends" not in row["data"]:
-            continue
-        if view == "entity" and "_ends" in row["data"]:
-            continue
         if kind and not (row["type"] == kind or node_type(row) == kind):
             continue
         props = properties(row)

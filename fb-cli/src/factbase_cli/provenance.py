@@ -7,7 +7,7 @@ from .records import instant, require
 
 
 def locate_file(store, locator):
-    """Verify the project-file position bound to a node or relation."""
+    """Verify the project-file position bound to a node."""
     require(
         isinstance(locator, dict)
         and isinstance(locator.get("path"), str)
@@ -137,7 +137,7 @@ def locate(store, citation):
     else:
         field = citation.get("field")
         if field:
-            require(field in src.get("_fields", ("value",)), "unknown evidence field")
+            require(field in src, "unknown evidence field")
             text = src.get(field)
             if type(text) is int:
                 text = str(text)

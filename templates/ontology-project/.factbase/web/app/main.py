@@ -118,7 +118,9 @@ class Evidence(Page):
 async def read_error(request, exc):
     if str(exc).startswith(("missing: ", "missing revision: ", "deleted: ")):
         return JSONResponse({"detail": "Node or revision not found"}, status_code=404)
-    return JSONResponse({"detail": "Invalid read request"}, status_code=422)
+    if str(exc) in ("invalid pagination", "invalid phrase", "invalid type"):
+        return JSONResponse({"detail": str(exc)}, status_code=422)
+    return JSONResponse({"detail": "Unable to read the library"}, status_code=500)
 
 
 @app.get("/")

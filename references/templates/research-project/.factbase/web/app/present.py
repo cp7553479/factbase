@@ -8,7 +8,8 @@ from markupsafe import Markup
 
 from factbase_cli.integrations.okf import crite
 
-_md = MarkdownIt("commonmark", {"html": False}).enable("table").use(crite)
+_md = MarkdownIt().enable("table").use(crite)
+_md.renderer.rules.update(html_block=_md.renderer.text, html_inline=_md.renderer.text)
 
 
 def target(node):

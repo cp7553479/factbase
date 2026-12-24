@@ -1,14 +1,14 @@
 # Factbase
 
-Factbase is a local knowledge base for research and project work. Register the files you want to keep track of, then search their contents, connect related records and cite the passages behind your notes.
+Factbase is a local knowledge base for research and project work. Register your notes and source files, search them together, and link the records that belong together. When someone needs to check a claim, a citation can take them to the exact passage and version you used.
+
+Keep writing Markdown in the editor you already use. Register a changed file to update the entry and keep its relationships. Use the command line for a lookup, the Python SDK to repeat a query in a script, or the browser to explore the connections.
 
 [中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
 ## What you can do with it
 
-Keep research notes, project decisions and metrics in the same place. Search for the wording you remember, follow a link to the related record and check where a claim came from. You can keep editing Markdown in your usual editor and register an updated file without losing its relationships.
-
-Save a reported figure with its period and unit, or [query a database from Python](references/entities/database-examples.md#one-entity-per-metric) when you need the latest value. Explore with the CLI and reuse queries in your own scripts with the Python SDK.
+Keep track of sources and corrections in a research project, or connect a project decision with the records that explain it. For metrics, save a reported value with its period and unit, or [read the latest figure from a database](references/entities/database-examples.md#one-entity-per-metric). The [product guide](docs/product-overview.md) explains when to use each approach and what to keep for later.
 
 ## Install
 

@@ -1,49 +1,44 @@
-# Factbase product overview
+# Working with a Factbase project
 
-Factbase is a local-first knowledge base for research and project work. It keeps human-readable Markdown, structured entities, registered files, relations, evidence, and revision history in one project-local fact layer.
+[中文](product-overview_CN.md) · [Documentation index](README.md)
 
+Factbase is a local knowledge base for work you expect to revisit. It is useful when files alone have become hard to search across, or when a result needs to lead back to the records and sources behind it. A project can hold notes people read, structured values scripts can query, and relationships both can follow.
 
-## Where it fits
+## Start with the material you have
 
-Factbase fits work such as:
+Register selected files in the project directory. Each registered item has an ID you can use to look it up, link to it from another note, or refer to it from a script. For Markdown, keep the prose in the file and add fields when they help you find or compare entries. If a file changes, edit it with your usual tools and register it again to update the knowledge base.
 
-- research that combines notes, source files, observations, and structured records;
-- project knowledge that must remain readable in Markdown while also being searchable and addressable as entities;
-- financial or operational records where values need explicit units, periods, quality status, and provenance;
-- evidence review where a claim needs a pinned source or locator;
-- reports and derived values that must be recalculated from recorded inputs;
-- local projects that need bounded graph traversal without introducing a second fact store.
+You can start without defining a vocabulary. Add fields and types when the same distinction keeps coming up. For example, if several records report the same measure, give each amount a period and unit so a filter can distinguish them. Use a separate record when the item needs its own history, citations, or links. See [Markdown and records](../references/entities/markdown-entities.md) and [measurement types](../references/modeling/observation-types.md).
 
-It runs against a selected project directory. The current store is SQLite under `.factbase/facts.sqlite`, alongside project files. Git can be used for collaboration, but it is not Factbase’s storage or revision mechanism.
+## Decide what deserves its own record
 
-## The core model
+| What you want to do later | Where to put it |
+| --- | --- |
+| Find a passage you remember writing | Leave it in the Markdown body and search the text |
+| Filter, sort or compare items on the same terms | Add fields such as date, category, period or unit |
+| Update a fact on its own, or cite it from several notes | Give it a separate record |
+| Look up the most recent value again next week | Define a Python entry that reads from the source on demand |
 
-`register` binds existing Markdown and declared Python files to stable node IDs. The database holds node revisions and the current set of triples. Back up both the files and `.factbase/facts.sqlite`.
+Try the structure on one directory first. Register the directory's `README.md` to explain what the collection covers and where to start. That gives the next reader a useful entry point as the collection grows. See [writing a directory summary](../references/entities/directory-readme.md).
 
-The CLI and SDK use the same `Factbase` application service. Adapters translate input and output; they do not define a second domain model or transaction system.
+## Choose the connection the reader needs
 
-## From material to traceable knowledge
+Link to another item from the sentence where it matters if the next reader only needs to open the related material. Add a named relationship if you need to ask questions such as which records a decision depends on or which objects belong to a collection. Those relationships can be queried from either end and explored in the browser.
 
-The path is explicit and reviewable:
+Attach a citation when the location or version of the source matters. For an excerpt in a registered source, record the specific passage and its revision. For a public URL, include the location you used and keep a copy in the project if you need to preserve the wording. See the [source and evidence guide](source-evidence-guide.md) for what Factbase can verify.
 
-1. **Set a bounded question.** Define the subject, time range, and type of answer the project needs. Scope belongs to the research or project workflow, not to the Factbase store.
-2. **Register source files.** Bind each Markdown or Python entity with `register` and retain its ID.
-3. **Choose a small model.** Create only the entities, relation types, attributes, and evidence records needed for the question. Stable IDs distinguish identities from aliases and names.
-4. **Atomize supported claims.** Give each independently supported fact a node. Use `put` to record measurements with [project-defined types](../templates/basic-project/types/README.md), preserving period and unit. Include currency for monetary amounts. The project handles conversion and quality assessment.
-5. **Attach evidence.** Use `cite` for a URL or a pinned Factbase object. Internal citations can include a quote, line, or offset. Record evidence on claim nodes and pin the source revision when needed.
-6. **Add relations.** `add` connects two IDs. `triples` matches edges by subject, predicate or object.
-7. **Read back and validate.** Use `find` to select candidates, then use `read`, `trace`, or a bounded graph operation for detail. Writes use revision checks, commit through the Store, and are read back before a result is returned. `check` validates the project’s references, and related consistency rules.
+## Retrieve current information or reconstruct an earlier result
 
-This path keeps acquisition, source judgment, authored facts, evidence, and derived conclusions distinguishable. Search returns candidates. Only explicit writes record facts.
+Use search to narrow the candidates. A text hit can show the matching passage and where it occurs. Open the record to read the full text, retrieve its fields, or check its source. To reproduce an earlier memo, read the revision that the memo actually used.
 
+A Python-backed entry can read a current value from a database or an input file. That value can change even when the entry's Python file stays the same. If you need to compare runs or recover an earlier value, save the reported value and keep the relevant input version. The [release decision example](release-decision.md) walks through that choice.
 
-Factbase uses progressive disclosure. `find` returns metadata, custom properties and paged direct edges. Phrase hits include a short matching snippet and its location. `read` is the explicit deep read for bodies, fields, evidence, and file-backed content. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
+## Pick an interface and keep the project recoverable
 
+The CLI is useful while collecting and looking up material. Use the Python SDK when the same queries belong in a script. The local browser is useful when someone needs to explore connections, read the original note, and review citations by following links. Start with one interface and add the others when the work calls for them.
 
-## Core boundaries
+Back up the project files and `.factbase/facts.sqlite` together. If you use Git to share files, plan separately how to share the current knowledge base or its published output. Registration alone cannot reconstruct authored relationships and the revision history. See [project backups](../README.md#keep-a-project) and the [web server guide](../references/projects/web-server.md).
 
-Factbase is the knowledge layer and its local application protocol. It does not decide a project’s research question, judge whether an external source is authoritative, write a report, or orchestrate a full research workflow.
+If your team needs a hosted workspace with accounts and access controls, arrange that on the platform where you share or publish the project. Factbase provides a browser for exploring the local project. Decide which source material can be shared before you publish it.
 
-The current repository does not provide a hosted HTTP or MCP service, Postgres storage, federation, permissions, automatic conflict arbitration, automatic unit conversion, SPARQL execution, full OWL-DL, or full SHACL validation. Local extensions in `.factbase/app.py` run with current process permissions, and `--safe` skips them.
-
-For the current operation surface, use `factbase schema --json` and the relevant command’s `--help`. See the [architecture map](architecture.md), [semantic contract](semantic-contract.md), and [financial research case study](financial-research-case-study.md) for the implementation model and a worked path.
+Choose [the setup guide](../README.md#install), [a worked example](README.md#worked-examples), or the [developer documentation](README.md#development-and-api).

@@ -1,14 +1,14 @@
 # Factbase 中文指南
 
-Factbase 是用于研究和项目协作的本地知识库。登记想留存的文件后，就可以搜索文件内容、连接相关记录，并在笔记中引用对应的原文段落。
+Factbase 是用于研究和项目工作的本地知识库。登记笔记和原始资料后，就能在同一个地方搜索，并连接相关记录。需要核对一个说法时，可以沿引文找到当时使用的资料版本和具体段落。
+
+Markdown 照常用熟悉的编辑器写。文件改了，重新登记就能更新条目，已有关系会保留。临时查资料可以用命令行，需要反复执行的查询可以写进 Python 脚本，也可以在浏览器里沿关系查看。
 
 [English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
 ## 可以用来做什么
 
-在同一个项目里整理研究笔记、工作决策和指标。用记得的词找回资料，顺着关系读到相关记录，再核对某个说法的出处。Markdown 照常用熟悉的编辑器修改，重新登记文件时会保留已有关系。
-
-记录披露值时，可以同时保存它的期间和单位。要查最新值，可以[用 Python 查询数据库](references/entities/database-examples.md#one-entity-per-metric)。平时用命令行查阅资料，需要重复执行的查询可以通过 Python SDK 写进自己的脚本。
+研究时可以追踪来源和后续更正，做项目时可以把决策与来龙去脉连起来。跟踪指标时，可以保存披露值和对应的期间、单位，也可以[从数据库读取最新数值](references/entities/database-examples.md#one-entity-per-metric)。[产品指南](docs/product-overview_CN.md)说明这些方式分别适合什么情况，以及哪些资料需要留下来。
 
 ## 安装
 

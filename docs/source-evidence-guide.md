@@ -2,7 +2,7 @@
 
 [中文版本 / Chinese version](source-evidence-guide_CN.md)
 
-This guide describes the current Factbase CLI surface for recording source-backed knowledge and inspecting its provenance. It is deliberately narrower than a research workflow: Factbase stores supported facts, relations, evidence, and explicit derived conclusions. It does not store research gaps, open questions, placeholders, coverage results, or “not found” states.
+Use this guide to attach a citation to a company record, update the record and inspect both revisions. You can create a node without evidence. Add citations when readers need to check a claim.
 
 ## Before writing
 
@@ -13,7 +13,7 @@ Set `FB` using the [installation guide](../README.md#install), then run the foll
 "$FB" cite --help
 ```
 
-A record is ready to write only when the claim has a supported subject (and object, for a relation), applicable time/version where relevant, and evidence that can be inspected. Registering a source is not proof that its claims are true. Do not silently select a winner when source-backed claims conflict.
+Before relying on a claim, check who it concerns, when it applies and what the source actually says. If two accounts conflict, keep their attributions separate.
 
 Use `cite` when the source is an independent URL or a pinned object:
 
@@ -24,7 +24,7 @@ Use `cite` when the source is an independent URL or a pinned object:
 
 ## Citation and locator
 
-A citation is a separate evidence record. Attach it to the claim node that needs the evidence. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
+A citation is a separate record that you can attach to a claim. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
 
 
 ## Writing and read-back

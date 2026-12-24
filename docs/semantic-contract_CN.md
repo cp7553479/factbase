@@ -12,7 +12,7 @@
 
 ## 证据与观测
 
-观测是项目定义的普通记录。可选用[观测类型模板](../references/modeling/observation-types.md)，显式登记后用 `put` 保存主体、指标、期间、数值、单位和证据。金额类型另要求币种。用十进制字符串或 `Decimal` 保留精度，需要复算时固定输入修订。
+观测是项目定义的普通记录。可选用[观测类型模板](../references/modeling/observation-types.md)，显式登记后用 `put` 保存主体、指标、期间、数值和单位，按需附上证据。金额类型另要求币种。用十进制字符串或 `Decimal` 保留精度，需要复算时固定输入修订。
 
 `cite` 登记来源位置，不抓取网址内容。`check` 能发现引用断裂、内部引文不符、文件漂移和约束错误。来源评估、冲突裁决和换算由使用方负责。可参考[从财报观测追溯证据](../references/modeling/research-workflow.md)。
 

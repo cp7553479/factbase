@@ -5,9 +5,11 @@
 ```sh
 DEMO=$(mktemp -d)
 cd "$DEMO"
-"$FB" --project "$DEMO" schema --json
+"$FB" --project "$DEMO" --safe schema --json
 "$FB" --project "$DEMO" find --help
 ```
+
+以上命令不会建库。顶层帮助、`schema` 和扩展命令帮助默认可能加载 `.factbase/app.py`。在不熟悉的项目里，用 `--safe` 跳过扩展。
 
 ## 初始化与 Git 边界
 

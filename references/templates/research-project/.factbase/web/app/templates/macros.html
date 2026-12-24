@@ -1,0 +1,71 @@
+{% macro body(value) %}
+{% if value is string %}{{ value|markdown }}
+{% elif value is mapping %}<dl class="record">{% for key, item in value.items() %}<dt>{{ key }}</dt><dd>{{ body(item) }}</dd>{% endfor %}</dl>
+{% elif value is sequence %}<p>{{ value|join('、') }}</p>
+{% elif value is not none %}<p>{{ value }}</p>{% endif %}
+{% endmacro %}
+
+{% macro refs(citations) %}
+{% if citations %}<nav class="links" aria-label="引用证据">
+{% for c in citations %}
+<a href="{{ link('graph', center=c.id, rev=c.rev) }}" title="{{ c.metadata.section if c.metadata else '' }}">{{ c.id }}#{{ c.rev }}{% if c.metadata and c.metadata.form %} ({{ c.metadata.form }}){% endif %}</a>
+{% endfor %}
+</nav>{% endif %}
+{% endmacro %}
+
+{% macro source(p) %}
+{% set meta = p.metadata or {} %}
+{% set file = site.get('documents', {}).get(p.url) or meta.file %}
+{% if meta.date %}{{ meta.date }}{% endif %}
+{% if p.url|external %}<a href="{{ p.url }}" target="_blank" rel="noreferrer">{{ meta.form or p.url }} ↗</a>{% endif %}
+{% if p.source %}<a href="{{ link('graph', center=p.source, rev=p.source_rev) }}">{{ p.source }}#{{ p.source_rev }}</a>{% endif %}
+{% if file and file in site.get('files', {}) %}<a href="{{ link('files', file) }}" target="_blank" rel="noreferrer">本地原件</a>{% endif %}
+{% if meta.section %}<br>{{ meta.section }}{% endif %}
+{% if p.locator %}{{ body(p.locator) }}{% endif %}
+{% endmacro %}
+
+{% macro node(d, pinned=false) %}
+{% set e, meta = d.entity, d.provenance.get('meta', {}) %}
+<span class="tag">{{ meta.group or e.type }}　{{ meta.epistemic_status }}</span>
+<h2>{{ e.id if e.name|external else e.name }}</h2>
+<small>factbase://{{ e.id }}#{{ e.rev }}{% if meta.as_of %} · {{ meta.as_of }}{% endif %}</small>
+{% if e.value is mapping and e.value.conclusion and e.value.conclusion.text %}
+<p>{{ e.value.as_of }}　{{ e.value.conclusion.status }}</p>
+{{ body(e.value.conclusion.text) }}
+{{ refs(d.provenance.citations) }}
+<details><summary>完整记录</summary>{{ body(e.value) }}</details>
+{% elif e.type == 'evidence' and e.value is mapping %}
+<p>{{ source(e.value) }}</p>
+{% if e.value.metadata and e.value.metadata.sha256 %}<small>SHA-256　{{ e.value.metadata.sha256 }}</small>{% endif %}
+{% elif e.content.format == 'py' %}
+<p>{{ meta.description }}</p>
+{% if meta.parameters and meta.parameters.periods %}
+<p class="muted">{{ meta.parameters.periods|join('、') }}</p>
+{% if not pinned %}<a href="{{ link('period', id=e.id) }}">查询期间</a>{% endif %}
+{% endif %}
+{% if meta.source and meta.source.url|external %}<a href="{{ meta.source.url }}" target="_blank" rel="noreferrer">原表 ↗</a>{% endif %}
+{% else %}{{ body(e.value if e.value is not none else meta.description) }}
+{{ refs(d.provenance.citations) }}{% endif %}
+{% endmacro %}
+
+{% macro revisions() %}
+{% if history|length > 1 %}
+<details id="history"><summary>修订记录</summary><ol class="record">
+{% for r in history %}
+<li><a href="{{ link('graph', center=r.id, rev=r.rev) if view == 'graph' else link('home', rev=r.rev) }}">#{{ r.rev }} {{ r.name }}</a> {{ r.at[:10] }} {{ r.reason or '' }}</li>
+{% endfor %}
+</ol></details>
+{% endif %}
+{% if rev %}<p class="muted">固定修订 #{{ rev }} · <a href="{{ link(rev=None) }}">返回当前版本</a></p>{% endif %}
+{% endmacro %}
+
+{% macro pager(data, edges=false) %}
+{% if data.offset or data.next_offset %}
+<nav class="pager" aria-label="{{ '直接关系' if edges else '结果' }}分页">
+{% set prev = [data.offset - data.limit, 0]|max %}
+{% if data.offset %}<a href="{{ link(edge_offset=prev, edge=None) if edges else link(offset=prev, center=None, edge=None, edge_offset=None, rev=None) }}">上一页</a>{% endif %}
+<span>{{ '直接关系' if edges else '结果' }}第 {{ 1 + data.offset // data.limit }} 页</span>
+{% if data.next_offset %}<a href="{{ link(edge_offset=data.next_offset, edge=None) if edges else link(offset=data.next_offset, center=None, edge=None, edge_offset=None, rev=None) }}">下一页</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

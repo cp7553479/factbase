@@ -1,0 +1,17 @@
+{
+  "kpis": ["revenue", "compute_cost", "operating_income", "adjusted"],
+  "bridge": {
+    "total": "operating_income",
+    "title": "营业利润变动",
+    "steps": [
+      {"metric": "revenue", "label": "收入"},
+      {"metric": "compute_cost", "label": "算力", "sign": -1},
+      {"metric": "personnel", "label": "人员", "sign": -1},
+      {"metric": "marketing", "label": "销售", "sign": -1},
+      {"metric": "other_admin", "label": "其他营管", "sign": -1}
+    ]
+  },
+  "facets": {"group": "分类", "epistemic_status": "状态"},
+  "files": {},
+  "documents": {}
+}

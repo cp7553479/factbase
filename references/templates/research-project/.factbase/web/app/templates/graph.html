@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as m with context %}
+{% macro box(name, x, y, fill) %}
+<g><title>{{ name }}</title><rect x="{{ x }}" y="{{ y - 24 }}" width="174" height="48" rx="9" fill="{{ fill }}"/>
+<text x="{{ x + 87 }}" y="{{ y + 5 }}">{{ name|truncate(12, true, '…', 0) }}</text></g>
+{% endmacro %}
+{% block view %}
+<form class="toolbar" action="{{ link('graph') }}">
+<input type="search" name="q" value="{{ q }}" placeholder="检索标题、正文或 ID" aria-label="检索">
+{% if browse %}<input type="hidden" name="browse" value="1">{% endif %}
+{% for key, label in site.get('facets', {}).items() %}
+<input name="{{ key }}" list="{{ key }}" placeholder="{{ label }}" aria-label="{{ label }}" value="{{ selected.get(key, '') }}">
+<datalist id="{{ key }}">{% for value in facets[key] %}<option value="{{ value }}">{% endfor %}</datalist>
+{% endfor %}
+<button>检索</button>
+<a href="{{ link('graph', browse=1) }}">分类与日期目录</a>
+{% if company %}<a href="{{ link('graph', center=company.id) }}">公司中心</a>{% endif %}
+</form>
+{% if catalog %}
+<p class="muted">{{ catalog.total }} 个候选{% if catalog.warnings %} · 未启用语义检索，显示文字匹配结果{% endif %}</p>
+<nav class="candidates" aria-label="候选节点">
+{% for n in nodes %}<a href="{{ link(center=n.id, edge=None, edge_offset=None, rev=None) }}" title="{{ n.id }}" {% if current and n.id == current.entity.id %}aria-current="true"{% endif %}>{% if browse %}<small>{{ n.get('properties', {}).get('as_of', '') }}</small>{% endif %} {{ n.id if n.name|external else n.name }}</a>{% endfor %}
+</nav>
+{{ m.pager(catalog) }}
+{% endif %}
+{% if current %}
+{% set e = current.entity %}
+<div class="{{ 'grid' if not rev else '' }}">
+{% if not rev %}
+<section class="card chart self">
+{% if shown %}
+<div class="compact">
+<h3>{{ e.id if e.name|external else e.name }}</h3>
+{% for row in shown %}
+<p><a href="{{ link(center=e.id, edge=row.triple) }}">{{ '→' if row.subject == e.id else '←' }} {{ row.predicate }}</a>
+<a href="{{ link('graph', center=row.other) }}">{{ row.other if row.name|external else row.name }}</a></p>
+{% endfor %}
+</div>
+<svg class="diagram" viewBox="0 0 622 {{ height }}" aria-label="{{ e.name }} 的直接关系">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="#467a70"/></marker></defs>
+{% for row in shown %}
+{% set y = 37 + loop.index0 * 74 %}
+{% set d = 'M176 %sL250 %sH442'|format(height / 2, y) if row.subject == e.id else 'M442 %sH250L176 %s'|format(y, height / 2) %}
+<a href="{{ link(center=e.id, edge=row.triple) }}" class="edge" aria-label="{{ row.triple }}"{% if row.triple == edge %} aria-current="true"{% endif %}>
+<title>{{ row.subject }} → {{ row.predicate }} → {{ row.object }}</title>
+<path d="{{ d }}" class="hit"/><path d="{{ d }}" marker-end="url(#tip)"/><rect x="254" y="{{ y - 26 }}" width="180" height="24" rx="5"/>
+<text x="344" y="{{ y - 9 }}">{{ row.predicate|truncate(23, true, '…', 0) }}</text></a>
+<a href="{{ link('graph', center=row.other) }}">{{ box(row.other if row.name|external else row.name, 444, y, '#f4eadf') }}</a>
+{% endfor %}
+{{ box(e.id if e.name|external else e.name, 2, height / 2, '#cde4da') }}
+</svg>
+<p class="muted">箭头由主体指向客体。点关系查看两端出处，点节点切换中心。</p>
+{% else %}<p>这一页没有直接关系。</p>{% endif %}
+{{ m.pager(current.diagnostics, true) }}
+</section>
+{% endif %}
+<article class="card body">
+{% if endpoints %}
+<h3>关系与依据</h3>
+<p>{{ edge }}</p>
+{% for d in endpoints %}
+<h4>{{ '主体' if loop.first else '客体' }} · <a href="{{ link('graph', center=d.entity.id) }}">{{ d.entity.name }}</a></h4>
+{{ m.refs(d.provenance.citations) }}
+{% endfor %}
+<p class="muted">以上是两端节点的引用。关系本身不另存证据。</p>
+<a href="{{ link(edge=None) }}">返回节点</a>
+{% else %}
+{{ m.node(current, rev) }}
+{{ m.revisions() }}
+{% endif %}
+</article>
+</div>
+{% if not rev %}
+<details{% if compared %} open{% endif %}><summary>比较两个节点</summary>
+<form action="{{ link('graph') }}" class="toolbar">
+<input type="hidden" name="center" value="{{ e.id }}">
+<input list="matches" name="left" aria-label="左侧节点" value="{{ left or e.id }}" required>
+<input list="matches" name="right" aria-label="右侧节点" value="{{ right }}" placeholder="选择候选或输入节点 ID" required>
+<datalist id="matches">
+{% for id, name in choices.items() %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+</datalist>
+<button>比较</button>
+</form>
+{% if compared %}<div class="grid">{% for d in compared %}<article class="body">{{ m.node(d) }}</article>{% endfor %}</div>{% endif %}
+</details>
+{% endif %}
+{% else %}<p>没有匹配的节点。<a href="{{ link('graph', browse=1) }}">浏览全部</a></p>{% endif %}
+{% endblock %}

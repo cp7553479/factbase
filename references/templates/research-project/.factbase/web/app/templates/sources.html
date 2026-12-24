@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as m with context %}
+{% block view %}
+{% if site.gaps %}
+<details><summary>披露范围与缺口</summary>
+<dl class="coverage">{% for gap in site.gaps %}<dt>{{ gap.section }}</dt><dd>{{ gap.reason }}</dd>{% endfor %}</dl>
+</details>
+{% endif %}
+<h2>来源索引 <small>本页 {{ groups|length }} 个来源 · 全库 {{ catalog.total }} 条证据</small></h2>
+<p class="muted">相同网址的记录并列显示。选择编号查看引用时的修订。{{ site.sources_note }}</p>
+{% if conclusion and conclusion.rev > 1 %}<p><a href="{{ link('home') }}#history">投资判断修订记录</a></p>{% endif %}
+<section class="card record">
+{% for records in groups.values() %}
+<article class="source">
+<nav class="links">{% for n in records %}<a href="{{ link('graph', center=n.id, rev=n.rev) }}">{{ n.id }}#{{ n.rev }}</a>{% endfor %}</nav>
+<div>{{ m.source(records[0].get('properties', {})) }}</div>
+</article>
+{% else %}<p>还没有可查阅的证据记录。</p>{% endfor %}
+</section>
+{{ m.pager(catalog) }}
+{% endblock %}

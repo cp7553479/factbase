@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as m with context %}
+{% block view %}
+{% if result %}
+{% set e = result.entity %}
+{% set verdict = e.value.conclusion if e.value is mapping else none %}
+<article class="verdict">
+<h2>{{ e.name }} {% if verdict and verdict.status %}<span class="tag">{{ verdict.status }}</span>{% endif %}</h2>
+{% if rev and e.value is mapping %}<small>{{ e.value.as_of }}</small>{% endif %}
+{% if verdict and verdict.text %}{{ m.body(verdict.text) }}{% else %}{{ m.body(e.value) }}{% endif %}
+<div class="toolbar"><a href="{{ link('graph', center=e.id, rev=rev) }}">{{ '查看完整记录' if rev else '查看判断依据' }}</a>{{ m.refs(result.provenance.citations) }}</div>
+{{ m.revisions() }}
+</article>
+{% else %}
+<h2>尚未记录投资判断</h2>
+<p>可先在<a href="{{ link('graph', browse=1) }}">知识图谱</a>浏览已登记的资料，或在<a href="{{ link('period') }}">分期查询</a>查阅财务数据。</p>
+{% endif %}
+{% if not rev %}
+<section class="kpis">
+{% for card in cards %}
+<a class="card" href="{{ link('period', id=card.id) }}">
+{{ card.name }}
+{% if card.error %}<p class="muted">{{ card.error }}</p>
+{% elif card.latest %}
+<b>{{ card.latest.get('amount')|number }}</b>
+<small>{{ card.latest.period }}　{{ card.latest.unit }} {{ card.latest.assurance }}</small>
+{% if card.previous %}<small>{{ card.previous.period }}　{{ card.previous.get('amount')|number }} {{ card.previous.unit }}</small>{% endif %}
+{% else %}<p>最近一期暂无披露</p>{% endif %}
+</a>
+{% endfor %}
+</section>
+<div class="{{ 'grid' if waterfall and result else '' }}">
+{% if waterfall %}
+<article class="card self chart">
+<h3>{{ site.bridge.title }} <small>{{ waterfall.unit or '' }}</small></h3>
+{% if waterfall.error %}<p class="muted">{{ waterfall.error }}</p>
+{% else %}
+<small>首尾为两期数值，中间各项为变动贡献。点击柱形查看分期数据。</small>
+<svg viewBox="0 0 {{ waterfall.width }} 300" aria-label="{{ site.bridge.title }}">
+<path d="M0 {{ waterfall.zero }}H{{ waterfall.width }}" class="axis"/>
+{% for bar in waterfall.bars %}
+{% set x = loop.index0 * 94 + 18 %}
+{% set label = ('+' if bar.delta > 0 and not (loop.first or loop.last) else '') ~ bar.delta|number %}
+{% if not loop.last %}<path d="M{{ x + 58 }} {{ bar.joint }}h36" class="joint"/>{% endif %}
+{% if bar.key %}<a href="{{ link('period', id=bar.key) }}">{% endif %}
+<title>{{ bar.label }}　{{ label }} {{ waterfall.unit or '' }}</title>
+<rect x="{{ x }}" y="{{ bar.top }}" width="58" height="{{ bar.height }}" rx="4" class="{{ 'down' if bar.delta < 0 else 'up' }}"/>
+<text x="{{ x + 29 }}" y="{{ bar.top - 9 }}">{{ label }}</text>
+<text x="{{ x + 29 }}" y="285">{{ bar.label }}</text>
+{% if bar.key %}</a>{% endif %}
+{% endfor %}
+</svg>
+<details><summary>查看数值</summary><table>{% for bar in waterfall.bars %}<tr><th>{{ bar.label }}</th><td>{{ bar.delta|number }}</td></tr>{% endfor %}</table></details>
+{% endif %}
+</article>
+{% endif %}
+{% if result %}
+<section><h3>支撑章节</h3>
+{% for chapter in result.entities %}
+<details><summary>{{ chapter.name }}</summary>
+<div class="body">{{ m.body(chapter.value) }}</div>
+<a href="{{ link('graph', center=chapter.id) }}">查看相关节点</a>{{ m.refs(chapter.evidence) }}
+</details>
+{% else %}<p class="muted">尚未关联研究章节。</p>{% endfor %}
+{{ m.pager(result.diagnostics) }}
+</section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

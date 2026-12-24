@@ -1,26 +1,55 @@
 # Research project template
 
-Copy this example into a new directory to run a live database query. Set `FB_ROOT`, `PYTHON` and `FB` using the installation section of the Factbase repository README before copying. The SQLite example also uses the `sqlite3` command.
-
-| Path | Role |
-| --- | --- |
-| `helpers/db.py` | Shared helper. Connection settings come from the environment; `query(project, engine, sql, params)` returns rows as dictionaries. |
-| `entities/sqlite_example.py` | Lists the tables of the project SQLite database. Runs with the standard library. |
-| `entities/postgres_example.py` | Lists the tables of a PostgreSQL database. Needs `psycopg`. |
-| `entities/mysql_example.py` | Lists the tables of a MySQL server. Needs `pymysql`. |
-| `.env.example` | Variable names for every connection setting. |
+Initialize a project and its Chinese research pages together. Set `FB_ROOT`, `PYTHON` and `FB` as described in the Factbase installation guide. Use the `web` extra to run the pages. The database examples also work with the core installation.
 
 ```sh
 DEMO=$(mktemp -d)
-cp -R "$FB_ROOT/references/templates/research-project/." "$DEMO/"
+"$FB_ROOT/bin/factbase" --project "$DEMO" init --template research-project
 cd "$DEMO"
+```
+
+The project owns `.factbase/web/app/` and `.factbase/web/site.json`. Keep both when copying the project, including hidden files. Customize the local copy directly.
+
+## Browse the project
+
+With the SDK and `web` extra installed, start the app from the project root and open [the research page](http://127.0.0.1:8000/).
+
+```sh
+(cd .factbase/web && "$PYTHON" -m uvicorn app.main:app --host 127.0.0.1 --port 8000)
+```
+
+To serve several projects together, add the project root to the Skill's `repositories.json` and run the Skill's `bin/factbase serve`. An entry `{"research":"/absolute/path/to/project"}` mounts the app at `/research/`. The project chooses its own routes and files. This app offers only reads. Use trusted projects and providers because a live metric runs local Python with the server's permissions.
+
+| View | How the page gets its content |
+| --- | --- |
+| `/` | Connect the company to its investment judgment with `assessed_by`, then the judgment to its chapters with `draws_on`. Without that first relation, the page looks for an `investment_conclusion` node. A structured judgment can supply `as_of` and `conclusion` with `status` and `text`. |
+| `/graph` | Search by phrase or open `?center=ID`. Follow the arrow from subject to object. Select the edge for its endpoints' citations. Browse by date or compare two IDs. A fixed `rev` shows the stored revision without current edges. |
+| `/period` | Choose a registered Python metric and a period, for example `?id=revenue&scope=2025Q4`. The page calls `read` only for that metric and its matching period codes. |
+| `/sources` | Browse evidence grouped by URL on each page. Follow an evidence link to its pinned revision. |
+
+For a period metric, declare `"parameters": {"periods": ["2025Q3", "2025Q4"]}` in `FACTBASE_ENTITY`, in display order with the latest period last. `get(context, params)` receives the selected list in `params["periods"]`. Return a dictionary such as `{"rows":[{"period":"2025Q4","amount":"12.3400","unit":"USD million"}]}`. Rows can include `assurance`, `basis`, `table_or_formula`, `url`, `pdf_page`, `footer` and `line`. Register changed entity files with Factbase. Refresh the same URL to read new database values.
+
+Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of the two-period `bridge`, and the metadata fields in `facets`. The overview queries each selected metric once for its last two declared periods. Use `files` to publish individual project-relative paths, with a link label or `null` for files linked only from a source. Map source URLs to published paths in `documents` for PDF page links. The template publishes no project files by default.
+
+## Query a database
+
+From the project root, try the SQLite example with the `sqlite3` command.
+
+```sh
 export SQLITE_PATH=knowledge.sqlite
-"$FB" init
 sqlite3 knowledge.sqlite 'CREATE TABLE revenue(fiscal_year TEXT, amount TEXT)'
 "$FB" register entities/sqlite_example.py
 "$FB" read sqlite_example --params '{"limit": 5}'
 ```
 
-Expect one row named `revenue`. To supply local settings, copy `.env.example` to `.env` and keep `.env` out of Git. For PostgreSQL or MySQL, install the relevant driver with `"$PYTHON" -m pip install psycopg` or `"$PYTHON" -m pip install pymysql`. The SQLite example reads `knowledge.sqlite` in the project root, or the file named by `SQLITE_PATH`, and opens it read-only. Create that database, with at least one table, before the first read: a missing file fails with `unable to open database file`.
+Expect one row named `revenue`. The helper opens SQLite read-only. Create the database before the first read. For local settings, copy `.env.example` to `.env` and keep `.env` out of Git.
 
-Each entity declares `FACTBASE_ENTITY` and defines `get(context, params)`. To write a knowledge query, copy an example, replace its SQL, and describe the result in the declaration. The Factbase reference `references/database-examples.md` shows the full workflow.
+| Path | Role |
+| --- | --- |
+| `helpers/db.py` | `query(project, engine, sql, params)` returns rows as dictionaries using environment settings. |
+| `entities/sqlite_example.py` | Lists tables in `knowledge.sqlite` or the file selected by `SQLITE_PATH`. Uses the standard library. |
+| `entities/postgres_example.py` | Lists PostgreSQL tables. Install `psycopg` in the same Python environment. |
+| `entities/mysql_example.py` | Lists MySQL tables. Install `pymysql` in the same Python environment. |
+| `.env.example` | Names the connection settings. |
+
+To write a knowledge query, copy an example, replace its SQL and describe the result in `FACTBASE_ENTITY`. The Factbase reference `references/database-examples.md` shows the full workflow.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+{% set title = company.name if company else site.title or '投资研究知识库' %}
+<title>{{ title }} · {{ views[view] }}</title>
+<link rel="stylesheet" href="{{ link('static', 'app.css') }}">
+{% if view == 'period' %}<script src="{{ link('static', 'app.js') }}" defer></script>{% endif %}
+</head>
+<body>
+<main>
+<header>
+<h1>{{ title }}{% if site.subtitle %} <small>{{ site.subtitle }}</small>{% endif %}</h1>
+<nav class="links" aria-label="资料">
+{% if not rev and conclusion and conclusion.properties and conclusion.properties.as_of %}<small>研究截止 {{ conclusion.properties.as_of }}</small>{% endif %}
+{% for path, label in site.get('files', {}).items() if label %}<a href="{{ link('files', path) }}" target="_blank" rel="noreferrer">{{ label }}</a>{% endfor %}
+</nav>
+</header>
+<nav class="views" aria-label="研究视图">
+{% for name, label in views.items() %}<a href="{{ link(name) }}"{% if name == view %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% block view %}{% endblock %}
+<footer class="muted">Factbase · 只读研究库</footer>
+</main>
+</body>
+</html>

@@ -46,7 +46,7 @@ def outgoing(kb, key, url, rev):
     targets = {}
     offset = 0
     while offset is not None:
-        page = reference_page(kb, key, url, offset=offset, limit=100, rev=rev)
+        page = reference_page(kb, key, url, offset=offset, limit=1000, rev=rev)
         targets.update((n["id"], n) for n in page["items"])
         offset = page["next_offset"]
     return targets

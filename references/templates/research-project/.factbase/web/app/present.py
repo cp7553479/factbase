@@ -8,7 +8,7 @@ from markupsafe import Markup
 
 from factbase_cli.integrations.okf import crite
 
-_md = MarkdownIt().enable("table").use(crite)
+_md = MarkdownIt().use(crite)
 _md.renderer.rules.update(html_block=_md.renderer.text, html_inline=_md.renderer.text)
 
 
@@ -20,6 +20,8 @@ def target(node):
 
 def render_crite(renderer, tokens, index, options, env):
     key = tokens[index].content
+    if env["deferred"]:
+        return Markup('<span data-crite="{}">{}</span>').format(key, key)
     if not env["source"]:
         return Markup("[[crite:{}]]").format(key)
     return target(env["outgoing"](env["source"], env["rev"])[key])
@@ -29,8 +31,8 @@ _md.add_render_rule("crite", render_crite)
 
 
 @pass_context
-def markdown(context, text, source, rev):
-    return Markup(_md.render(text, {"source": source, "rev": rev, "outgoing": context["outgoing"]}))
+def markdown(context, text, source=None, rev=None, *, deferred=False):
+    return Markup(_md.render(text, {"source": source, "rev": rev, "deferred": deferred, "outgoing": context["outgoing"]}))
 
 
 def external(url):

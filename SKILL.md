@@ -315,7 +315,7 @@ def get(context, params):
     return {"rows": rows}
 ```
 
-登记后用已知期间读取，将 `data.rows` 中的期间和金额与原表核对。
+登记后用实体 `id` 和已知期间实时读取，将 `data.rows` 中的期间和金额与原表核对。检索命中的固定 `ref` 只返回登记内容。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
@@ -340,7 +340,9 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" read sales --view types --json
 ```
 
-前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。看同类样本的 `properties` 找实填属性，再逐行看类型链的 `fields` 和 `required`，包括继承的字段。例中 `source_table` 已有值，`metric` 尚未声明字段。
+前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。
+
+`find --type metric` 只查该类型，子类型需分别查。看样本的 `properties` 找实填属性，再逐行看类型链的 `fields` 和 `required`，包括继承的字段。例中 `source_table` 已有值，`metric` 尚未声明字段。
 
 对照问题回看源文。例如要跨期比较销售额，就查表头的期间、单位和脚注中的统计范围。把有原文依据且现有字段未覆盖的项列为候选，记下页码、表行或记录键。
 
@@ -368,6 +370,8 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" read sales --view types --json
 ```
 
+父类型修订后，要让已有文件采用新约束，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
+
 **两个实体间增加关系。** 要表达“哪个查询提供哪个指标”，先定义谓词。核实查询确实返回该指标后再连边，按三项读回。
 
 ```sh
@@ -375,13 +379,6 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" add sales_by_period queries sales
 "<SKILL_DIR>/bin/factbase" triples --subject sales_by_period --predicate queries --object sales --json
 ```
-
-## RULES
-
-- **查不到类型 ID 时**，用 `ls /types` 补查。登记文件时自动创建的类型也占用 ID，`find --type type` 会略过它们。
-- **按父类型收集样本时**，分别查各子类型。`find --type metric` 不含 `amount_metric`，但[谓词约束](#建立关系与追踪路径)能沿继承链匹配 `metric`。
-- **要让旧文件采用新版父类型时**，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
-- **从检索结果取实时值时**，用 Python 实体的 `id` 加参数读取。命中的固定 `ref` 只用于查登记内容，不执行 `get`。
 
 ## 常见问题与解决办法（FAQ）
 

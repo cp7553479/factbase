@@ -237,6 +237,152 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 在各库的 `.factbase/web/` 中[定制或单独运行页面](references/web-server.md#write-pages)。默认页面保持只读，按变更内容[刷新数据或重载代码](references/web-server.md#refresh)。
 
+## WORKFLOW
+
+### 写入知识实体
+
+先确定问题和来源。在[知识库根目录](#初始化知识库)浏览目录说明，沿用已有位置。下文用“销售额”示范命名，表、列、期间、单位和口径等占位符按来源替换。
+
+```sh
+"<SKILL_DIR>/bin/factbase" ls /files --depth 2 --json
+"<SKILL_DIR>/bin/factbase" find --path notes/sales.md --json
+```
+
+有匹配时，用 `read ID --raw` 核对来源和 ID。同一对象沿用原 ID，更新时把示例中 `--expected` 的值换成当前修订号。原始数据留在来源端，按需[登记引文和定位](#管理来源事实与判断)。
+
+空库可用 `mkdir -p notes entities helpers` 分别建目录存放口径、动态查询和共用取数代码。
+
+**补目录说明。** 在 `notes/README.md` 的文件头写明收录范围和何时查这里。随实体入库，按[目录 README 写作指南](references/directory-readme.md)在正文补上选读清单和本目录的字段要求。
+
+```markdown
+---
+description: 收录指标定义。核对统计口径时看这里。
+---
+# 指标口径
+```
+
+`entities/README.md` 沿用这个格式，摘要写“收录动态查询。按期间取数时看这里。”[目录摘要](references/directory-browsing.md)取自该目录直属且已登记的 `README.md`。两个文件同名，首次登记时分别指定 ID。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
+"<SKILL_DIR>/bin/factbase" register entities/README.md --id entities_index --expected 0
+"<SKILL_DIR>/bin/factbase" ls /files --json
+```
+
+若 `notes` 也收录来源，将其 `description` 改为“收录指标定义和来源。核对统计口径或追查原表时看这里。”按原路径重登，再看摘要。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/README.md --expected 1
+"<SKILL_DIR>/bin/factbase" ls /files --json
+```
+
+**用 Markdown 写口径。** 将可筛选的属性放进 `notes/sales.md` 的文件头，正文写定义和来源位置。登记后核对 `provenance.meta` 和 `entity.content.value`。
+
+```markdown
+---
+name: 销售额
+type: metric
+source_table: "<TABLE>"
+---
+# 销售额
+<统计口径>。见<来源版本及章节>，按 <PERIOD_COLUMN> 定位 <VALUE_COLUMN>。
+```
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 0
+"<SKILL_DIR>/bin/factbase" read sales --raw --json
+```
+
+**用 Python 按需取数。** 从 Skill 的[研究项目模板](references/templates/research-project/README.md)复制实体和缺少的辅助模块。沿用项目的[连接设置](references/database-examples.md#connection-settings)。模板默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 `SQLITE_PATH` 指定。
+
+```sh
+cp -n "<SKILL_DIR>/references/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
+cp -n "<SKILL_DIR>/references/templates/research-project/helpers/db.py" helpers/db.py
+```
+
+在新文件中保留 `from helpers import db`，替换顶层声明和 `get`。填写选定的 `id`，将 `url` 改成新路径。按来源填写表名、列名和单位，期间值通过参数绑定。
+
+```python
+FACTBASE_ENTITY = {
+    "id": "sales_by_period", "name": "分期销售额", "type": "entity",
+    "url": "entities/sales_by_period.py", "description": "按期间查销售额（<UNIT>）",
+    "parameters": {"period": "期间键"}, "source_table": "<TABLE>",
+}
+
+def get(context, params):
+    sql = "SELECT <PERIOD_COLUMN>, <VALUE_COLUMN> FROM <TABLE> WHERE <PERIOD_COLUMN> = ?"
+    rows = db.query(context["project"], "sqlite", sql, (params["period"],))
+    return {"rows": rows}
+```
+
+登记后用已知期间读取，将 `data.rows` 中的期间和金额与原表核对。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
+"<SKILL_DIR>/bin/factbase" read sales_by_period --params '{"period":"<PERIOD>"}' --json
+```
+
+### 查询知识实体
+
+- 已知 ID 或路径，直接 `read`。只有名称或别名，先 `resolve 销售额`，按来源选定 ID。
+- 有关键词，用 `find 销售额 --field body` 查正文。已有字段值，用 `find --type metric --where '{"source_table":"<TABLE>"}'` 精确筛选。需要上下文时按[命中位置回读](#检索与读取)。
+- 查对象间的[关系](#建立关系与追踪路径)用 `triples`，查谁提及它用 [`references ID --direction in`](#正文引用)，查判断依据用 [`read ID --trace`](#管理来源事实与判断)。
+
+### 列出维度
+
+面对一份源文件，先看库里定义了什么、实际用了什么。没有独立的 `dimension` 命令，`schema` 列的是操作参数。
+
+```sh
+"<SKILL_DIR>/bin/factbase" find --type type --json
+"<SKILL_DIR>/bin/factbase" find --type predicate --json
+"<SKILL_DIR>/bin/factbase" predicates --json
+"<SKILL_DIR>/bin/factbase" find --type metric --limit 3 --json
+"<SKILL_DIR>/bin/factbase" read sales --view types --json
+```
+
+前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。看同类样本的 `properties` 找实填属性，再逐行看类型链的 `fields` 和 `required`，包括继承的字段。例中 `source_table` 已有值，`metric` 尚未声明字段。
+
+对照问题回看源文。例如要跨期比较销售额，就查表头的期间、单位和脚注中的统计范围。把有原文依据且现有字段未覆盖的项列为候选，记下页码、表行或记录键。
+
+### 新增维度
+
+按用途选下面的做法。新定义用新 ID。需改已有定义时，先 `read` 取完整内容，保留原字段、继承和约束，合并后按[当前修订号写回](#登记文件与写入节点)。
+
+**单个对象补属性。** 来源注明单位时，在 `notes/sales.md` 文件头加入 `unit: "<UNIT>"`，重登后查 `properties.unit`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 1
+"<SKILL_DIR>/bin/factbase" find --type metric --where '{"unit":"<UNIT>"}' --json
+```
+
+**同类对象共用约束。** 若金额指标都必须有单位，创建继承 `metric` 的子类型。已有实体不会自动迁移。
+
+```sh
+"<SKILL_DIR>/bin/factbase" put 金额指标 type '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --id amount_metric --expected 0
+```
+
+要让 `sales` 采用新约束，在文件头填好 `unit` 并改成 `type: amount_metric`，重登后核对类型链。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 2
+"<SKILL_DIR>/bin/factbase" read sales --view types --json
+```
+
+**两个实体间增加关系。** 要表达“哪个查询提供哪个指标”，先定义谓词。核实查询确实返回该指标后再连边，按三项读回。
+
+```sh
+"<SKILL_DIR>/bin/factbase" put 查询指标 predicate '{"value":{"domain":"entity","range":"metric"}}' --id queries --expected 0
+"<SKILL_DIR>/bin/factbase" add sales_by_period queries sales
+"<SKILL_DIR>/bin/factbase" triples --subject sales_by_period --predicate queries --object sales --json
+```
+
+## RULES
+
+- **查不到类型 ID 时**，用 `ls /types` 补查。登记文件时自动创建的类型也占用 ID，`find --type type` 会略过它们。
+- **按父类型收集样本时**，分别查各子类型。`find --type metric` 不含 `amount_metric`，但[谓词约束](#建立关系与追踪路径)能沿继承链匹配 `metric`。
+- **要让旧文件采用新版父类型时**，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
+- **从检索结果取实时值时**，用 Python 实体的 `id` 加参数读取。命中的固定 `ref` 只用于查登记内容，不执行 `get`。
+
 ## 常见问题与解决办法（FAQ）
 
 **找不到命令，或参数和文档对不上？** 核对当前 Skill 的绝对路径，避免调用全局旧命令或知识库里的同名脚本。用开头的 `schema` 示例核对核心操作。缺少依赖时查[安装指南](README_CN.md#安装)或[英文指南](README.md#install)。
@@ -265,10 +411,11 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 - [登记 Markdown](references/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
 - [编写 Python 实体](references/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
-- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。
+- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](references/templates/research-project/entities/sqlite_example.py)和[取数模块](references/templates/research-project/helpers/db.py)。
 
 ### 定位实体与追踪关系
 
+- [编写目录 README](references/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
 - [按目录浏览](references/directory-browsing.md)解释 `ls` 的虚拟目录、同名文件夹的访问方式，以及目录摘要取自哪份 README。
 - [从线索查到原文](references/retrieval.md)按已知名称、字段或关系选择命令，示范如何分开翻阅命中项和直接关系，再按行号或页码回读原文。
 - [理解检索排序](references/retrieval-projections.md)解释字段分块、向量排序和文本补充匹配。更换模型或排查漏召回时，可核对索引重建步骤和候选预算。

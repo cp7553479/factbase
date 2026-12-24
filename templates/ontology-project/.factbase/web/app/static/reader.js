@@ -119,8 +119,8 @@ export function documents(open) {
     for (const entry of items) {
       const {id, rev, locator, metadata, verified, collected, ...props} = entry
       const info = el('details', 'source-card', el('summary', '', icon('book'), el('b', '', `${id} #${rev}`),
-        el('small', '', verified === true ? '已核对' : '依据'), icon('down')))
-      info.append(button('inline source', () => open(id, rev), '查看依据记录', icon('right')))
+        el('small', '', verified === true ? '原文匹配' : '来源'), icon('down')))
+      info.append(button('inline source', () => open(id, rev), '查看引用记录', icon('right')))
       if (locator) info.append(heading('来源定位'), fields(locator))
       if (Object.keys(props).length) info.append(fields(props))
       if (metadata && Object.keys(metadata).length) info.append(heading('来源信息'), fields(metadata))
@@ -128,6 +128,15 @@ export function documents(open) {
       list.append(info)
     }
     return list
+  }
+  function scrollTable(table) {
+    const viewport = el("div", "table-scroll")
+    viewport.tabIndex = 0
+    viewport.setAttribute("role", "region")
+    viewport.setAttribute("aria-label", "表格，可滚动")
+    table.replaceWith(viewport)
+    viewport.append(table)
+    return viewport
   }
   function table(data) {
     const {rows, ...extra} = data
@@ -137,10 +146,10 @@ export function documents(open) {
     const head = el('tr', '', ...keys.map(k => el('th', '', k)))
     const body = el('tbody')
     for (const r of rows) body.append(el('tr', '', ...keys.map(k => el('td', '', Object.hasOwn(r, k) ? value(r[k], k) : '—'))))
-    list.append(el('div', 'table-scroll', el('table', '', el('thead', '', head), body)))
+    list.append(scrollTable(el('table', '', el('thead', '', head), body)))
     return list
   }
-  function content(panel, {entity, provenance, html}, rev) {
+  function content(panel, {entity, provenance, html}, rev, annotations) {
     const {id, type, content} = entity
     const {meta, citations: sources} = provenance
     const python = content.format === 'py'
@@ -169,6 +178,7 @@ export function documents(open) {
       const body = el('article', 'body')
       if (content.format === 'markdown' && html) {
         body.innerHTML = html
+        body.querySelectorAll('table').forEach(scrollTable)
         body.onclick = e => {
           const link = e.target.closest('a[data-ref]')
           if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -179,7 +189,7 @@ export function documents(open) {
       panel.append(section('正文', body))
     }
     const refs = sources.filter(s => s.id !== id || s.rev !== entity.rev)
-    if (refs.length) panel.append(section('节点依据', citations(refs)))
+    if (refs.length) annotations.append(section('批注', citations(refs)))
     if (rev) return
     return Promise.all([['out', '正文引用'], ['in', '引用此节点的正文']].map(([direction, title]) => {
       const box = section(title)
@@ -191,14 +201,14 @@ export function documents(open) {
     }))
   }
   function evidence(panel, edge) {
-    const list = section('关系依据')
+    const list = section('批注')
     panel.append(list)
     return paged(list, page => read('relations/evidence', {...edge, ...page}), item => {
       const record = el('div', 'record', el('h3', '', item.name), el('small', '', item.ref))
       const props = without(item.properties, 'subject', 'predicate', 'object', 'evidence', 'evidence_revs', 'value_type')
       record.append(fields(props), citations(item.citations))
       return record
-    }, {empty: '未提供这条关系的依据'})
+    }, {empty: null})
   }
   return {content, evidence, fields}
 }

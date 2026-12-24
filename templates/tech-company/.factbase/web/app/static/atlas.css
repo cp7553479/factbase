@@ -219,11 +219,21 @@ h3 { font-size: 14px; color: var(--sub); gap: 7px; font-weight: 540 }
 .body img { max-width: 100% }
 .body blockquote { margin: 10px 0; padding-left: 12px; border-left: 3px solid var(--rule) }
 .body a[data-ref] { font-weight: 600; text-decoration-style: dotted }
-.body, .table-scroll { overflow-x: auto }
+.body :is(svg, canvas, video) { max-inline-size: 100%; block-size: auto }
 .data { margin-top: 14px }
-table { border-collapse: collapse; font-size: 13px; margin: 12px 0; text-align: left }
-th, td { border: 1px solid var(--rule); padding: 8px; min-width: 90px; max-width: 240px }
-th { background: var(--canvas) }
+.table-scroll {
+  max-inline-size: 100%;
+  max-block-size: min(52dvh, 28rem);
+  margin-block: 12px;
+  overscroll-behavior: auto;
+  scrollbar-gutter: stable;
+}
+.table-scroll table { border-collapse: separate; border-spacing: 0; inline-size: max-content; min-inline-size: 100%; font-size: 13px; line-height: 1.45; text-align: left }
+.table-scroll :is(th, td) { border: 1px solid var(--rule); border-inline-end: 0; border-block-end: 0; padding: 7px 9px; max-inline-size: 16rem; vertical-align: top; overflow-wrap: anywhere }
+.table-scroll tr > :last-child { border-inline-end: 1px solid var(--rule) }
+.table-scroll tbody tr:last-child > * { border-block-end: 1px solid var(--rule) }
+.table-scroll thead th { position: sticky; inset-block-start: 0; background: var(--canvas); z-index: 1 }
+.table-scroll .external { display: block; max-inline-size: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #finder { width: min(610px, 94vw); max-width: none; margin: 12dvh auto 0; max-height: 76dvh; border: 1px solid var(--rule); padding: 0; border-radius: 17px; color: var(--ink); background: var(--paper); box-shadow: 0 24px 90px #142c4340 }
 #finder[open] { display: flex; flex-direction: column }
 #finder::backdrop { background: #102d4247; backdrop-filter: blur(3px) }

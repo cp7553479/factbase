@@ -20,8 +20,10 @@ export function visible({root, branches}) {
 function geometry(width, height) {
   const vertical = width < 790
   const breadth = vertical ? Math.min(184, Math.max(138, (width - 42) / 2)) : Math.min(212, Math.max(168, (width - 370) / 3))
-  const depth = vertical ? 80 : 88
-  const step = vertical ? Math.max(148, Math.min(224, (height - 110) / 2))
+  // Three rows share the space left by two label lanes and the outer margins.
+  const lane = 68
+  const depth = vertical ? clamp((height - 24 - 2 * lane) / 3, 60, 80) : 88
+  const step = vertical ? clamp((height - depth - 30) / 2, depth + lane, 224)
     : Math.max(breadth + 166, Math.min(460, (width - breadth - 74) / 2))
   const pitch = vertical ? breadth + 20 : Math.max(122, Math.min(172, (height - 112) / 4))
   return {
@@ -87,14 +89,16 @@ function routes({positions}, {edges}, g, name) {
     const side = Math.sign(b.u - a.u) || Math.sign(a.u) || 1
     const across = a.u === b.u
     const self = a === b
+    const long = Math.abs(a.u - b.u) > g.step * 1.5
     for (const [i, item] of group.entries()) {
       const label = name(item.edge)
       const width = clamp(Math.ceil(measure.measureText(label).width) + 42, 72, 144)
       const w = g.vertical ? 24 : width / 2
       const h = g.vertical ? width / 2 : 24
       const lane = (i - (group.length - 1) / 2) * (h * 2 + 8)
-      const u = self ? a.u : across ? a.u + side * (g.half + w + 38) : b.u - side * (g.step / 2)
-      const ideal = self ? a.v + g.span + h + 38 : (across ? (a.v + b.v) / 2 : b.v) + lane
+      const u = self ? a.u : across ? a.u + side * (g.half + w + 38)
+        : long ? a.u + side * g.step / 2 : b.u - side * g.step / 2
+      const ideal = self ? a.v + g.span + h + 38 : (across ? (a.v + b.v) / 2 : long ? a.v : b.v) + lane
       let v = ideal
       for (let n = 1; boxes.some(p => Math.abs(p.u - u) < p.w + w + 4 && Math.abs(p.v - v) < p.h + h + 4); n++) {
         v = ideal + Math.ceil(n / 2) * (n % 2 ? 1 : -1) * 8
@@ -148,6 +152,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     motion?.cancel()
     view.camera = camera
     const {x, y, k} = camera
+    world.classList.toggle('overview', k < .85)
     const mid = center()
     world.style.transform = `translate(${mid.x + x}px, ${mid.y + y}px) scale(${k})`
     if (from && from !== 'none') {
@@ -246,6 +251,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     graph = visible(view)
     if (view.root) place(view, graph, g)
     boxes = routes(view, graph, g, edgeLabel)
+    world.classList.toggle('compact', g.depth < 80)
     world.style.setProperty('--node-width', `${g.breadth}px`)
     world.style.setProperty('--node-height', `${g.depth}px`)
     for (const [id, el] of entities) {
@@ -395,7 +401,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
       return
     }
     const next = geometry(stage.clientWidth, stage.clientHeight)
-    if (next.vertical !== g.vertical || next.step !== g.step || next.pitch !== g.pitch || next.breadth !== g.breadth) {
+    if (next.vertical !== g.vertical || next.step !== g.step || next.pitch !== g.pitch || next.breadth !== g.breadth || next.depth !== g.depth) {
       g = next
       if (view?.root) draw(view)
     } else if (view?.camera) transform(view.camera)

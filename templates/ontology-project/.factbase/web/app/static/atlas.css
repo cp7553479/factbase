@@ -144,6 +144,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); min-hei
 .relation.linked::before { background: var(--paper); border-color: color-mix(in srgb, var(--mark) 45%, var(--faint)) }
 .relation.picked, .relation:hover, .relation.picked::after, .relation:hover::after { color: var(--paper) }
 .relation.picked::before, .relation:hover::before { background: var(--accent); border-color: var(--accent); box-shadow: var(--shadow) }
+.overview:has(.relation.picked) .far { opacity: .35 }
+.overview #links g.picked .stroke { vector-effect: non-scaling-stroke }
+.overview .relation.picked { scale: 1.28; z-index: 1 }
+.overview:has(.relation.picked) .node.linked { border: 3px solid var(--accent) }
 .tools { padding: 0 22px 16px; gap: 12px; justify-content: space-between; color: var(--sub); font-size: 13px }
 #count { background: var(--canvas); padding: 3px 6px; border-radius: 5px; display: flex; gap: 7px; flex-wrap: wrap }
 #count span { white-space: nowrap }
@@ -265,6 +269,18 @@ th { background: var(--canvas) }
   .primary, .secondary, .inline, .more { min-height: 44px }
   #finder { margin-top: 5dvh; max-height: 90dvh }
 }
+@media (max-width: 899px) and (max-height: 680px) {
+  :root { --header: 52px }
+  main { grid-template-rows: minmax(0, 1fr) clamp(124px, 100dvh - 476px, 29dvh) }
+  .map { grid-template-rows: minmax(0, 1fr) 52px }
+  .tools { padding-bottom: 6px }
+  .reader { padding: 8px 14px 24px }
+  .title { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; margin-bottom: 8px }
+  .title small, .kind { margin: 0 }
+  .title h1 { order: 1; width: 100%; font-size: 19px }
+}
+.compact .node { padding: 3px 9px; gap: 1px }
+.compact .node b { font-size: 14px; line-height: 1.15 }
 @media (max-width: 610px) {
   .bar { gap: 3px; padding: 0 6px 0 12px }
   .history { gap: 0 }

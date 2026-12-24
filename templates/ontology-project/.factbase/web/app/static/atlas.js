@@ -62,7 +62,7 @@ function remember() {
     scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true',
     opened: Array.from(inspector.querySelectorAll('details'), d => d.open)}
 }
-function move(next, {replace = false, animate = false, reveal = false, restore = false, detail} = {}) {
+function move(next, {replace = false, animate = false, reveal = false, restore = false, detail, focusAction} = {}) {
   if (!restore) {
     if (!replace) { remember(); offset = historyViews.length ? offset + 1 : 0 }
     historyViews.splice(offset, Infinity, next)
@@ -87,7 +87,7 @@ function move(next, {replace = false, animate = false, reveal = false, restore =
   else url.searchParams.delete('rev')
   history.replaceState(null, '', url)
   setSheet(restore ? !!next.full : !!view.document && mobile.matches)
-  render(restore, request.signal, detail)
+  render(request.signal, {restore, detail, focusAction})
 }
 function travel(delta) {
   if (!historyViews[offset + delta]) return
@@ -107,12 +107,12 @@ function choose(key, reveal = false) {
   }
   move({...view, key, document: null}, {reveal})
 }
-function changeBranch(id, edges, key = id) {
+function changeBranch(id, edges, {key = id, focusAction} = {}) {
   const branches = new Map(view.branches)
   if (edges) branches.set(id, edges)
   else branches.delete(id)
   const before = map.graph.ids
-  move({...view, branches, positions: new Map(view.positions), key, document: null}, {animate: true})
+  move({...view, branches, positions: new Map(view.positions), key, document: null}, {animate: true, focusAction})
   const fresh = [...map.graph.ids].filter(n => !before.has(n))
   if (key !== id || !edges) map.locate(key, false)
   else if (fresh.length) map.reveal(id, fresh)
@@ -120,7 +120,7 @@ function changeBranch(id, edges, key = id) {
 function pickEdge(id, edge) {
   const key = edgeKey(edge)
   if (map.graph.edges.has(key)) choose(key, true)
-  else changeBranch(id, [...(view.branches.get(id) || []), edge], key)
+  else changeBranch(id, [...(view.branches.get(id) || []), edge], {key})
 }
 function typeEdges(id) {
   return declarations.filter(e => e.subject === id || e.object === id)
@@ -227,7 +227,7 @@ function edgePanel(panel, edge) {
   if (edge.predicate !== null) constraints(panel, edge.predicate)
   return evidence
 }
-function typePanel(panel, n) {
+function typePanel(panel, n, signal) {
   const parents = new Set([n.id])
   const fields = section('字段定义')
   let total = 0
@@ -251,7 +251,18 @@ function typePanel(panel, n) {
   const summary = el('small')
   members.firstChild.append(summary)
   panel.append(members)
-  const loaded = paged(members, page => read('nodes', {...page, type: n.id}), hitRow, {summary, empty: '暂无直接实例'})
+  const {pages} = view
+  async function loadMembers(page) {
+    const loaded = pages.get(n.id)
+    if (!page.offset && loaded) return loaded
+    const result = await read('nodes', {...page, type: n.id}, signal)
+    if (loaded) {
+      loaded.items.push(...result.items)
+      loaded.next_offset = result.next_offset
+    } else pages.set(n.id, result)
+    return result
+  }
+  const loaded = paged(members, loadMembers, hitRow, {summary, empty: '暂无直接实例'})
   const definitions = section('类型目录')
   for (const t of types.values()) definitions.append(typeLink(t.id))
   panel.append(definitions)
@@ -303,15 +314,15 @@ function related(panel, id, groups, actions, signal) {
     const next = start < available.length || more
     if ((first < 0 && available.length) || start < available.length || first > 0 || more) {
       const label = first < 0 ? '展开邻居' : next ? '展开下一组' : '回到首组'
-      const expand = button('primary', async () => {
+      const expand = button('primary', async event => {
         if (more && start >= available.length && !await appendPage(more, expand)) return
         const index = next ? start : 0
-        changeBranch(id, [...pinned, ...remaining().slice(index, index + batch)])
+        changeBranch(id, [...pinned, ...remaining().slice(index, index + batch)], {focusAction: event.detail === 0})
       }, icon('open'), label)
       actions.append(expand)
     }
     if (branch && [...map.graph.edges.values()].some(item => item.anchor === id)) {
-      actions.append(button('secondary', () => changeBranch(id, null), icon('minus'), '收起邻居'))
+      actions.append(button('secondary', event => changeBranch(id, null, {focusAction: event.detail === 0}), icon('minus'), '收起邻居'))
     }
     const locate = button('secondary', () => map.locate(id), icon('target'), '定位')
     locate.title = '定位所选'
@@ -354,7 +365,7 @@ async function neighbors(id, direction, offset, signal) {
   for (const n of Object.values(page.nodes)) nodes.set(n.id, n)
   return page
 }
-async function render(restore, signal, detail) {
+async function render(signal, {restore, detail, focusAction} = {}) {
   const panel = el('div', 'reader')
   inspector.replaceChildren(panel)
   inspector.scrollTop = 0
@@ -378,21 +389,21 @@ async function render(restore, signal, detail) {
       doc ? 'book' : definition ? 'layers' : 'cube')
     if (!doc && !definition && types.has(n.type)) head.firstChild.replaceChildren(typeLink(n.type))
     panel.append(head, actions, info, relations)
+    let loaded
     if (definition) {
       related(relations, id, [{items: typeEdges(id)}], actions, signal)
-      await typePanel(info, n)
+      loaded = typePanel(info, n, signal)
     } else {
       const adjacent = doc ? null : view.pages.get(id) || Promise.all(directions.map(d => neighbors(id, d, 0, signal)))
       detail ??= read(path(id), {rev: doc?.rev}, signal)
       const [result, links] = await Promise.allSettled([detail, adjacent])
       if (signal.aborted) return
-      let references
       if (result.status === 'fulfilled') {
         const data = result.value
         head.querySelector('h1').textContent = data.entity.name
         head.querySelector('small').textContent = data.entity.name === id ? `#${data.entity.rev}` : data.entity.ref
         if (doc && !doc.rev) head.firstChild.replaceChildren(icon('book'), typeName(data.entity.type))
-        references = docs.content(info, data, doc?.rev)
+        loaded = docs.content(info, data, doc?.rev)
       } else info.append(note('未找到资料或暂时无法读取。'))
       if (!doc && links.status === 'fulfilled') {
         const groups = links.value
@@ -406,9 +417,10 @@ async function render(restore, signal, detail) {
         }
         view.pages.set(id, groups)
         related(relations, id, groups, actions, signal)
-      } else if (links.status === 'rejected') relations.append(button('more', () => render(false, signal), '关系读取失败，重试'))
-      await references
+      } else if (links.status === 'rejected') relations.append(button('more', () => render(signal), '关系读取失败，重试'))
     }
+    if (focusAction && document.activeElement === document.body) actions.firstElementChild.focus()
+    await loaded
   }
   if (restore && !signal.aborted) {
     inspector.querySelectorAll('details').forEach((d, i) => { d.open = !!view.opened?.[i] })

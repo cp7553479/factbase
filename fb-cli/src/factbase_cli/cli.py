@@ -157,7 +157,7 @@ def run():
     if spec.mode == "local":
         result = spec.handler(store, **args)
     else:
-        validate(spec, args)
+        args = validate(spec, args)
         project = Factbase(store.root, store.actor, safe=options.safe)
         if spec.extension:
             project.application = store.app

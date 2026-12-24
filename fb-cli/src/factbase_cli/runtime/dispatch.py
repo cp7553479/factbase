@@ -54,9 +54,9 @@ def operation_theme(name):
 
 
 def validate(spec, params):
-    """Check core arguments without a project, session or extension callbacks."""
+    """Return handler arguments, parsing project-independent inputs once."""
     if spec.extension:
-        return
+        return params
     if "expected" in params:
         expected = params["expected"]
         require(
@@ -65,7 +65,9 @@ def validate(spec, params):
         )
     if check := spec.handler._validate:
         defaults = {k: p["default"] for k, p in spec.parameters.items() if not p["required"] and k not in params}
-        check(**defaults, **params)
+        if parsed := check(**defaults, **params):
+            return params | parsed
+    return params
 
 
 def invoke(store, spec, params, resolved=None):
@@ -105,8 +107,7 @@ class Transaction:
             target = copy(store) if fn.mode == "read" and not fn.extension else store
             if self.write and target is not store:
                 target.embedding_provider = None
-            validate(fn, params)
-            return deepcopy(invoke(target, fn, params))
+            return deepcopy(invoke(target, fn, validate(fn, params)))
         except Exception:
             if fn.write:
                 store.rollback_only = True
@@ -141,16 +142,15 @@ def dispatch(store, spec, params, *, checked=False):
         # An operation with a `commit` hook settles its input first, so a refused
         # write reaches no policy hook, middleware, or callback.
         if spec.commit and not checked:
-            validate(spec, params)
+            params = validate(spec, params)
         resolved = spec.handler(store, **params) if spec.commit else None
         chain = list(store.app.entries["middleware"].values())
 
         def run(index):
             try:
                 if index == len(chain):
-                    if not checked and not spec.commit:
-                        validate(spec, params)
-                    return invoke(store, spec, params, resolved)
+                    args = params if checked or spec.commit else validate(spec, params)
+                    return invoke(store, spec, args, resolved)
                 return chain[index].fn(tx, name, lambda: run(index + 1))
             except Exception:
                 store.rollback_only = True

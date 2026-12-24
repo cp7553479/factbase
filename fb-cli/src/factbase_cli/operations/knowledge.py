@@ -12,9 +12,22 @@ from .helpers import restore as restore_revision
 from .registration import commit, register_files, register_resource
 
 
-def _put_args(name, content, confidence, **_):
+def _put_args(name, content, confidence, evidence, **_):
     require(name.strip() and isinstance(content, dict), "invalid entity")
     validate_confidence(confidence)
+    c = Content(**content)
+    data = dict(c.value) if c.value_type == "record" else {}
+    attach(data, evidence)
+    require(
+        {"title", "type", "value_type", "content_format", "confidence"}.isdisjoint(data),
+        "reserved content field",
+    )
+    if c.path:
+        if c.path.endswith(".md"):
+            require(isinstance(c.value, str), "expected Markdown text")
+        else:
+            require(c.value is None, "use a file reference")
+    return {"content": {"envelope": c, "data": data}}
 
 
 class KnowledgeOperations:
@@ -32,22 +45,8 @@ class KnowledgeOperations:
     ):
         """Save a typed value or file reference. Use type for field definitions, predicate for endpoint constraints, and expected for revisions."""
         key = uuid4().hex if id is None else id
-        c = Content(**content)
-        data = dict(c.value) if c.value_type == "record" else {}
-        attach(data, evidence)
-        require(
-            not (
-                set(data)
-                & {
-                    "title",
-                    "type",
-                    "value_type",
-                    "content_format",
-                    "confidence",
-                }
-            ),
-            "reserved content field",
-        )
+        c = content["envelope"]
+        data = content["data"]
         data.update(
             title=name,
             type=type,
@@ -60,8 +59,7 @@ class KnowledgeOperations:
         old = self.rows.get(key, {})
         require(not old.get("deleted"), "restore first")
         require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
-        if c.path and c.path.endswith(".md"):
-            require(isinstance(c.value, str), "expected Markdown text")
+        if c.path and c.value is not None:
             return save(
                 self,
                 key,
@@ -72,7 +70,6 @@ class KnowledgeOperations:
                 header=old.get("header", ""),
             )
         if c.path:
-            require(c.value is None, "use a file reference")
             return register_resource(self, c.path, key, data, expected, c.format)
         if c.value_type != "record":
             data["value"] = c.value

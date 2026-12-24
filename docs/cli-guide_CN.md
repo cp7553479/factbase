@@ -46,32 +46,47 @@ $FB apply '{"operation":"put","params":{"name":"wind","type":"observation","cont
 ```sh
 $FB add note describes rain
 $FB triples --subject note --json
+$FB triples describes --json
 $FB subjects --predicate describes --object rain
 $FB predicates --subject note --object rain
 $FB objects --subject note --predicate describes
 $FB cite '@rain#1' --id proof --locator '{"field":"value","offset":0,"quote":"15","line":1}'
 $FB path note rain --depth 3 --budget 100
 $FB trace note --direction out --relation describes
+$FB find --where '{"id":"note"}' --edge-limit 1 --json
+$FB read note --limit 1 --json
 $FB remove --subject note --predicate describes --object rain
 ```
 
 关系只存在 SQLite 当前图中。`add` 参数顺序为主语、谓词、宾语，重复添加返回 `added=0`。查询返回 `items`，后三种投影返回去重 ID。按 `truncated` 和 `next_offset` 翻页。省略的位置表示任意值，**不带过滤条件的 `remove` 会移除所有三元组**。证据和适用时间保存在主张节点上。历史读取不返回当前图。
 
+`triples` 可按稳定 ID 组合过滤，或传一个位置参数，在三个位置匹配完整 ID、显示名或别名，保留所有同名命中。`items` 是命中的边，`nodes` 按 ID 显示端点，`predicates` 的 `counts` 给出去重后的主语与宾语数量。
+
+节点顶层的 `type` 是生效类型 ID。登记时若覆盖文件声明，`properties.type` 保留原类型 ID。
+
+节点的 `edges.items` 只列直接边，顺序为出边、入边。`direction` 以本节点为准，`out` 表示出边，`in` 表示入边，`both` 表示自环。三元组始终保留原始方向。背景边默认每页 20 条，独立于命中项分页。可用 `find --where '{"id":"note"}'` 指定节点，把 `edges.next_offset` 传给 `--edge-offset`，保持 `--edge-limit` 不变。
+
 ## 搜索、读取与变更记录
 
 ```sh
-$FB search rain --scope entity --limit 20
+$FB find rain --source-kind entity --limit 20
 $FB full-text-search rain --pattern '**/*.md' --limit 20
 $FB query --kind observation --where '{"value":"15"}'
 $FB discover rain --view summary --limit 20 --budget 500 --json
 $FB resolve rain
 $FB describe rain
-$FB list /files/notes --json
+$FB ls /files/notes --json
 $FB read '@note#1' --field body --line 1 --count 20
 $FB log rain --json
 ```
 
-`search` 只检索实体字段、属性和关系候选，不执行 Python。正文检索使用 `full-text-search`。`list` 按目录层级列出已登记知识，每个子项带 `name`、`url` 和已有的 `description`。`read` 可以读取当前或固定 revision；实时读取已登记的 Python 实体会执行 `get(context, params)`，`--params` 传入 JSON 对象，`--raw`、`--rev` 和 `--as-of` 只返回已存记录、不执行。`log` 是简单的对象变更记录。结果中的 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed` 必须保留并检查。
+`ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索元数据，可用 `--type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort name` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
+
+`find --mode fulltext` 返回文档定位，`full-text-search` 还返回匹配片段。`--mode semantic` 需要嵌入提供方和向量索引。`--mode hybrid` 保留词法命中，并报告不可用的向量检索。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
+
+`read` 接受 ID、文件路径或固定引用。修订号是正整数，引用末尾不能留空的 `#`，也不能用查询参数指定修订。类型和字段按所选修订解析。话题成员依赖当前图，历史读取请直接用成员的固定引用。默认返回内容和最多 20 条直接关系，按 `diagnostics.next_offset` 用 `--offset` 继续读取。`--expand` 会附带直接邻居的已存值。多跳和最短路径分别用 `trace` 和 `path`。`log` 列出节点修订。
+
+只有实时读取已登记的 Python 实体才会执行 `get(context, params)`。`--params` 必须传 JSON 对象，省略时传空对象，显式 `null` 会失败。`--max-rows` 允许零，`--max-bytes` 和 `--timeout` 必须是正整数。实时读取和摘录只支持 `--format json` 和 `--format text`。要查看登记时的视图、追溯信息或存储诊断，请加 `--raw` 读取完整节点。`--relation` 使用谓词 ID。参数无效时不会启动实体。字段摘录、`--raw`、`--rev` 和 `--as-of` 不执行。`--safe` 拒绝实时执行。
 
 ## 公式、本体与 Connector
 

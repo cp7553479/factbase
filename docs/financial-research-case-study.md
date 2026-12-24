@@ -33,7 +33,7 @@ $FB cite --help
 Register local material only after checking what it is:
 
 ```sh
-$FB search source --scope entity --limit 50
+$FB find source --source-kind entity --limit 50
 ```
 
 
@@ -107,7 +107,7 @@ The last item belongs in the inference layer, not the direct-observation layer.
 Start with candidates, then inspect selected objects:
 
 ```sh
-$FB search Anthropic --limit 20
+$FB find Anthropic --limit 20
 $FB discover compute --view summary --limit 20 --budget 500 --json
 $FB query --kind observation --where '{"subject":"anthropic"}'
 $FB read anthropic --json

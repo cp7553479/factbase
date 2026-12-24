@@ -9,7 +9,6 @@ from ..contracts import OperationContext
 from ..projections.views import KnowledgeResult, RegistrationBatch, knowledge
 from ..reasoning import rules
 from ..records import dump, require
-from ..store import Store
 
 OPERATION_THEMES = {
     "knowledge_write_revision": {
@@ -35,13 +34,13 @@ OPERATION_THEMES = {
         "present",
     },
     "search_structured_query": {
-        "search",
+        "find",
         "full-text-search",
         "query",
         "discover",
         "view-schema",
         "view-query",
-        "list",
+        "ls",
     },
     "relations_evidence": {
         "add",
@@ -87,8 +86,7 @@ def resolve(store, spec, params):
     if "expected" in params:
         expected = params["expected"]
         require(
-            (expected is None and spec.parameters["expected"]["default"] is None)
-            or (type(expected) is int and expected >= 0),
+            (expected is None and spec.parameters["expected"]["default"] is None) or (type(expected) is int and expected >= 0),
             "expected revision required",
         )
     return spec.handler(store, **params) if spec.commit else None
@@ -98,9 +96,7 @@ def invoke(store, spec, params, resolved=None):
     if spec.extension:
         return spec.handler(Transaction(store, spec.mode == "write"), **params)
     if spec.commit:
-        result = spec.commit(
-            store, resolve(store, spec, params) if resolved is None else resolved
-        )
+        result = spec.commit(store, resolve(store, spec, params) if resolved is None else resolved)
     else:
         resolve(store, spec, params)
         result = spec.handler(store, **params)
@@ -220,19 +216,13 @@ def operation(mode="read", *, command=None, entity_write=False, public=True, com
         def call(self, *args, **kwargs):
             args = sig.bind(self, *args, **kwargs)
             args.apply_defaults()
-            store = Store(self.root, self.actor)
-            store.safe = self.safe
-            store.app = self.application
-            store.connector_registry = self.connector_registry
-            store.policy_hooks = self.policy_hooks
+            store = self._store()
             if command:
                 require(
                     command in store.app.entries["command"]
                     and store.app.entries["command"][command].fn is fn,
                     "application changed during dispatch",
                 )
-            store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
-            store.operations = self._operations(store.app)
             if mode == "local":
                 return fn(store, *args.args[1:], **args.kwargs)
             params = dict(args.arguments)
@@ -245,9 +235,7 @@ def operation(mode="read", *, command=None, entity_write=False, public=True, com
         call.commit = commit
         call.public = public
         call.command = command or fn.__name__.replace("_", "-")
-        call.operation = OperationSpec.from_handler(
-            call.command, fn, mode=mode, extension=command is not None
-        )
+        call.operation = OperationSpec.from_handler(call.command, fn, mode=mode, extension=command is not None)
         call.operation = call.operation.__class__(
             **{
                 **call.operation.__dict__,

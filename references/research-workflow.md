@@ -1,6 +1,6 @@
 # Research workflow
 
-A request such as `research Apple` names a subject, not a schema. Start from the material at hand, write what it supports, and let the knowledge base grow one supported statement at a time. The example below builds a small project for Apple from a filing excerpt and an internal database; substitute the subject's own sources.
+A request such as `research Apple` names a subject. Start from the material at hand, write what it supports, and let the knowledge base grow one supported statement at a time. The example below builds a small project for Apple from a filing excerpt and an internal database; substitute the subject's own sources.
 
 ## Start
 
@@ -8,10 +8,10 @@ A request such as `research Apple` names a subject, not a schema. Start from the
 FB=/path/to/factbase/bin/factbase
 D=/path/to/research/apple
 $FB --project "$D" init
-$FB --project "$D" search apple --json
+$FB --project "$D" find apple --json
 ```
 
-`init` creates the project directory and its `.factbase/` storage. The first search shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
+`init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
 
 ## Write from material
 
@@ -49,10 +49,11 @@ $FB --project "$D" observe "Apple net sales FY2024" apple net_sales 391035 '{"ty
 
 ```sh
 $FB --project "$D" add apple_10k_fy2024 supports apple
+$FB --project "$D" triples --subject apple_10k_fy2024 --predicate supports --object apple --json
 $FB --project "$D" subjects --predicate supports --object apple
 ```
 
-5. Register a Python entity when live database data answers part of the goal. [database-examples](database-examples.md) shows the shared helper behind this file:
+5. For live results, first create `entities/apple_china_revenue.py`, its helper and the database described in [database examples](database-examples.md). Skip this step for the filing-only example.
 
 ```sh
 $FB --project "$D" register entities/apple_china_revenue.py
@@ -63,13 +64,13 @@ $FB --project "$D" read apple_china_revenue --params '{"year": "FY2024"}' --json
 
 ```sh
 $FB --project "$D" check
-$FB --project "$D" search apple --json
-$FB --project "$D" list /files/entities --json
-$FB --project "$D" read apple --expand --depth 1
+$FB --project "$D" find apple --json
+$FB --project "$D" ls /files/entities --json
+$FB --project "$D" read apple --expand --json
 $FB --project "$D" log apple
 ```
 
-`check` audits integrity, references, citations, formulas, and file drift. `search` and `list` return candidates with `name`, `url`, and `description` when present; `read` returns the entity and, with `--expand`, its evidence and relations. On the next request start again from `search` and `list`, add only what the new material supports, and revise earlier statements with `update`, which keeps every revision.
+`check` audits integrity, references, citations, formulas and file drift. Use `ls` to browse files and `find` to locate nodes. `read --expand` includes direct neighbors. `read --trace` adds pinned evidence. Use `update` for a new revision when new material justifies a change.
 
 ## What stays out
 

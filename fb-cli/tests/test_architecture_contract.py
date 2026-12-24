@@ -42,7 +42,7 @@ EXPECTED_COMMANDS = {
     "view-query",
     "apply",
     "cite",
-    "search",
+    "find",
     "edit",
     "eval",
     "render",
@@ -58,7 +58,7 @@ EXPECTED_COMMANDS = {
     "relation-describe",
     "validate",
     "register",
-    "list",
+    "ls",
 }
 
 
@@ -96,7 +96,7 @@ def test_skill_frontmatter_meets_the_standard_skill_checks(skill):
 
 def test_private_revision_helpers_are_not_application_commands(tmp_path):
     project = Factbase(tmp_path / "private-helpers")
-    for command in ("write", "link", "relate", "unlink"):
+    for command in ("write", "link", "relate", "unlink", "list", "search"):
         assert not hasattr(project, command)
         assert command not in project._operations(project.application)
     for command in ("diff", "present", "restore", "snapshot", "write", "link", "relate", "unlink"):

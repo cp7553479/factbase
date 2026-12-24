@@ -37,7 +37,7 @@ The path is explicit and reviewable:
 This path keeps acquisition, source judgment, authored facts, evidence, and derived conclusions distinguishable. A search hit, connector row, vector candidate, or logical entailment is returned with its status; it is not silently written as an authored fact.
 
 
-Factbase uses progressive disclosure. `search`, `discover`, and views return compact existing fields and bounded diagnostics. `read` is the explicit deep read for bodies, fields, evidence, and file-backed content. Exact search is the default; fuzzy search is opt-in. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
+Factbase uses progressive disclosure. `find` returns metadata, custom properties and paged direct edges. `discover` and views return selected short fields. `read` is the explicit deep read for bodies, fields, evidence, and file-backed content. Exact search is the default; fuzzy search is opt-in. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
 
 
 ## Core boundaries

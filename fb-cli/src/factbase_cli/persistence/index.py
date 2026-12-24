@@ -86,6 +86,12 @@ class Heads(Mapping):
             db.executemany("insert into aliases values(?,?)", ((name, row["id"]) for name in set(aliases(row))))
         self.cache[row["id"]] = row
 
+    def of_type(self, kind):
+        rows = self.db.execute("select seq,payload from nodes join revisions using(seq) where type=? and not deleted", (kind,))
+        for record in rows:
+            row = revision(record)
+            yield self.cache.setdefault(row["id"], row)
+
     def values(self):
         if self.cutoff is None:
             rows = self.db.execute("select seq,payload from nodes join revisions using(seq) order by seq")

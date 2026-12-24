@@ -143,12 +143,7 @@ def build(root, files):
 
 def query(name, engine, sql, params=""):
     """A Python entity that returns the rows of one query through the helper."""
-    return (
-        "from helpers import db\n\n"
-        f'FACTBASE_ENTITY = {{"name": "Query", "url": "entities/{name}.py"}}\n\n\n'
-        "def get(context, params):\n"
-        f'    return {{"rows": db.query(context["project"], {engine!r}, {sql!r}{params})}}\n'
-    )
+    return f'from helpers import db\n\nFACTBASE_ENTITY = {{"name": "Query", "url": "entities/{name}.py"}}\n\n\ndef get(context, params):\n    return {{"rows": db.query(context["project"], {engine!r}, {sql!r}{params})}}\n'
 
 
 def export(source, destination, *args, code=0):
@@ -204,22 +199,13 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
     ]
     out = tmp_path / "template"
     assert (out / "notes" / "drafts").is_dir()
-    assert (out / "README.md").read_text() == (
-        "---\nname: Company research\ndescription: Research plan for one listed company\ntype: note\n"
-        "keywords:\n  - company\n  - annual report\ntemplate: true\n---\n"
-    )
-    assert (out / "entities" / "apple.md").read_text() == (
-        "---\nname: ''\ndescription: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n"
-    )
+    assert (out / "README.md").read_text() == ("---\nname: Company research\ndescription: Research plan for one listed company\ntype: note\nkeywords:\n  - company\n  - annual report\ntemplate: true\n---\n")
+    assert (out / "entities" / "apple.md").read_text() == ("---\nname: ''\ndescription: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n")
     assert (out / ".env.example").read_text() == "PGHOST=\nPGPASSWORD=\nSQLITE_PATH=\nPGUSER=\n"
     assert (out / "data" / "activity.jsonl").read_text() == "log"
     assert (out / "helpers" / "db.py").read_bytes() == (TEMPLATE / "helpers" / "db.py").read_bytes()
     exported = (out / "entities" / "revenue.py").read_text()
-    node = next(
-        n
-        for n in ast.parse(exported).body
-        if isinstance(n, ast.Assign) and n.targets[0].id == "FACTBASE_ENTITY"
-    )
+    node = next(n for n in ast.parse(exported).body if isinstance(n, ast.Assign) and n.targets[0].id == "FACTBASE_ENTITY")
     assert ast.literal_eval(node.value) == {
         "name": "",
         "description": "",
@@ -229,19 +215,14 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
         "source": {"name": "", "admin": ""},
         "author": "",
     }
-    assert (
-        "".join(exported.splitlines(keepends=True)[node.end_lineno :])
-        == REVENUE[REVENUE.index("\n\n\ndef get") + 1 :]
-    )
+    assert "".join(exported.splitlines(keepends=True)[node.end_lineno :]) == REVENUE[REVENUE.index("\n\n\ndef get") + 1 :]
     assert "Apple" not in exported and "vincent" not in exported
 
 
 def test_export_aborts_before_writing_on_a_credential_or_a_redacted_term(project, tmp_path):
     out = tmp_path / "template"
     report = export(project, out, "--redact", "Research", code=2)
-    assert report == {
-        "error": "export aborted: README.md:2 contains Research; README.md:3 contains Research"
-    }
+    assert report == {"error": "export aborted: README.md:2 contains Research; README.md:3 contains Research"}
     assert not out.exists()
 
     helper = project / "helpers" / "db.py"
@@ -260,9 +241,7 @@ def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypat
     for engine, name in names.items():
         row = project.register(f"entities/{engine}_example.py")
         assert (row.entity.id, row.entity.name) == (f"{engine}_example", name)
-    assert {i["url"] for i in project.search("tables", scope="python")["items"]} == {
-        f"entities/{engine}_example.py" for engine in names
-    }
+    assert {i["url"] for i in project.find("tables", source_kind="python")["items"]} == {f"entities/{engine}_example.py" for engine in names}
 
     monkeypatch.delenv("SQLITE_PATH", raising=False)
     (root / ".env").write_text("SQLITE_PATH=data/knowledge.sqlite\n")
@@ -294,10 +273,7 @@ def test_export_removes_comments_and_checks_names_for_a_redacted_term(tmp_path):
     build(
         source,
         {
-            "ConfidentialCo/ConfidentialCo.md": (
-                "---\n# CustomerAccountA\nname: ConfidentialCo  # CustomerAccountB\n"
-                "type: company\n---\nBody.\n"
-            ),
+            "ConfidentialCo/ConfidentialCo.md": ("---\n# CustomerAccountA\nname: ConfidentialCo  # CustomerAccountB\ntype: company\n---\nBody.\n"),
             "CustomerAccountC/entities/revenue.py": REVENUE,
             ".env": "PGHOST=db.internal\n",
         },
@@ -316,9 +292,7 @@ def test_export_removes_comments_and_checks_names_for_a_redacted_term(tmp_path):
         (".env.example", [".env.example"]),
     ):
         problems = "; ".join(f"{name} contains {term}" for name in names)
-        assert export(source, out, "--redact", term, code=2) == {
-            "error": "export aborted: " + problems
-        }
+        assert export(source, out, "--redact", term, code=2) == {"error": "export aborted: " + problems}
         assert not out.exists()
 
     export(source, out)
@@ -365,9 +339,7 @@ def test_an_exported_template_registers_again(tmp_path):
     project = Factbase(root)
     project.init()
     assert project.register("entities/revenue.py").entity.type == "entity"
-    assert project.read("revenue", params={"limit": 1})["data"]["rows"] == [
-        {"fiscal_year": "FY2024", "revenue": "66952.00"}
-    ]
+    assert project.read("revenue", params={"limit": 1})["data"]["rows"] == [{"fiscal_year": "FY2024", "revenue": "66952.00"}]
     assert project.register("entities/bom.py").entity.name == "bom"
     assert project.read("bom")["data"] == {"value": "kept"}
     shutil.copyfile(template / "entities" / "apple.md", root / "entities" / "apple.md")
@@ -405,9 +377,7 @@ def test_helper_runs_a_query_with_or_without_parameters(tmp_path, monkeypatch):
     (root / "helpers" / "db.py").write_text((root / "helpers" / "db.py").read_text() + FAKE_DRIVER)
     build(root, {"entities/fake.py": query("fake", "postgres", "SELECT 1 AS value")})
     project.register("entities/fake.py")
-    assert project.read("fake")["data"]["rows"] == [
-        {"table_schema": "public", "table_name": "revenue"}
-    ]
+    assert project.read("fake")["data"]["rows"] == [{"table_schema": "public", "table_name": "revenue"}]
     assert json.loads((root / "driver.json").read_text()) == ["postgres", "SELECT 1 AS value", None]
 
 
@@ -426,9 +396,7 @@ def test_export_handles_a_header_without_fields_or_mapping(tmp_path):
     assert report["error"].startswith("broken.md: invalid YAML header: ")
 
 
-def test_one_entity_per_metric_shares_a_fetch_function_and_reads_several_periods(
-    tmp_path, monkeypatch
-):
+def test_one_entity_per_metric_shares_a_fetch_function_and_reads_several_periods(tmp_path, monkeypatch):
     root = tmp_path / "research"
     project = Factbase(root)
     project.init()
@@ -473,12 +441,9 @@ def test_one_entity_per_metric_shares_a_fetch_function_and_reads_several_periods
         project.register(f"entities/{name}.py")
 
     # Each metric is found on its own, through the description it declares.
-    hits = {hit["id"]: hit for hit in project.search("net sales", scope="python")["items"]}
+    hits = {hit["id"]: hit for hit in project.find("net sales", source_kind="python")["items"]}
     assert set(hits) == set(amounts)
-    assert (
-        hits["greater_china_sales"]["description"]
-        == "Apple Greater China net sales by fiscal quarter"
-    )
+    assert hits["greater_china_sales"]["description"] == "Apple Greater China net sales by fiscal quarter"
     # and read for the periods a model needs, in period order.
     rows = project.read("net_sales", params={"periods": ["FY2024Q2", "FY2024Q1"]})["data"]["rows"]
     assert rows == [

@@ -26,7 +26,7 @@ Factbase 支持通过 `.factbase/app.py` 加载受信任的本地 Python 扩展�
 
 ## 披露与操作规则
 
-搜索、发现和视图只返回已有的短字段（`name`、可选 `summary`、`id`、`type`、`ref`）及有界诊断；缺失字段保持缺失。`read` 是显式深读。`limit`、`depth`、`budget`、`next_offset`、`truncated`、`missing`、`unindexed` 都是边界的一部分。
+`ls` 列出已登记的目录。`find` 和图查询命中的节点包含元数据、自定义属性和一页有向背景边。相邻节点只显示 ID。`discover` 与视图只返回声明的字段，缺失字段保持缺失。`read` 读取正文与直接关系。命中项和背景边分别按各自的 `next_offset` 翻页。判断结果是否完整时，检查 `truncated`、`missing`、`unindexed`、深度和预算。
 
 所有写入走统一事务。节点写入返回已存修订，关系写入返回变更数量。使用 `ObjectRef` 固定节点修订。历史视图不引入当前图。精确值使用 Decimal 或十进制字符串。公式语言封闭且有界。扩展以当前权限运行，不是沙箱；`--safe` 可跳过扩展。
 

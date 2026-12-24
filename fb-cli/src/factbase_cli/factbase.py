@@ -68,13 +68,6 @@ class Factbase(
         self.semantic_index = SQLiteVectorIndex(
             self.root / ".factbase" / "semantic.sqlite"
         )
-        Store._semantic_bindings = getattr(Store, "_semantic_bindings", {})
-        Store._semantic_bindings[str(self.root)] = (
-            self.embedding_provider,
-            self.semantic_index,
-        )
-        # Operation Store instances are created per call; retain optional
-        # retrieval adapters on the facade for dispatch to bind.
 
     @property
     def application(self):
@@ -95,21 +88,7 @@ class Factbase(
             operations[name] = wrapper.operation
         return operations
 
-    def call(self, command, **options):
-        operations = self._operations(self.application)
-        require(
-            command in operations and operations[command].public,
-            "unknown command: " + command,
-        )
-        spec = operations[command]
-        if spec.mode == "local":
-            store = Store(self.root, self.actor)
-            store.safe = self.safe
-            store.app = self.application
-            store.connector_registry = self.connector_registry
-            store.policy_hooks = self.policy_hooks
-            store.operations = operations
-            return spec.handler(store, **options)
+    def _store(self):
         store = Store(self.root, self.actor)
         store.safe = self.safe
         store.app = self.application
@@ -117,8 +96,16 @@ class Factbase(
         store.policy_hooks = self.policy_hooks
         store.embedding_provider = self.embedding_provider
         store.semantic_index = self.semantic_index
-        store.operations = operations
+        store.operations = self._operations(store.app)
         store.handlers = {k: v.fn for k, v in store.app.entries["content"].items()}
+        return store
+
+    def call(self, command, **options):
+        store = self._store()
+        spec = store.operations.get(command)
+        require(spec and spec.public, "unknown command: " + command)
+        if spec.mode == "local":
+            return spec.handler(store, **options)
         return dispatch(store, spec, options)
 
     def encode(self, name, value):

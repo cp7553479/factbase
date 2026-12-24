@@ -1,90 +1,79 @@
 # Factbase
 
-Factbase binds local Markdown and Python files to stable entity IDs. The CLI and Python SDK share a project database at `.factbase/facts.sqlite` that holds node revisions and the current graph of directed triples.
+Factbase registers project files under stable IDs. Use `ls` to browse directories, `find` to locate entities and `read` to inspect content. The CLI and Python SDK share one SQLite database for node revisions and a directed RDFLib graph.
 
-[中文完整指南 / Chinese guide](README_CN.md) · [SDK and application boundaries](references/sdk.md)
+[中文指南](README_CN.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk.md) · [API reference](references/api-reference.md)
 
-## What it provides
+## Install
 
-- Revisioned nodes with evidence and file locations. Directed triples connect current node IDs.
-- Markdown and structured file writes through one Store boundary with hash-verified reads.
-- Python knowledge entities: a registered project file whose `get(context, params)` returns live data, such as query results from a project database, when the entity is read.
-- Separate entity search and document full-text search. Entity search does not fall back to document bodies.
-- Exact decimal observations and bounded FEL evaluation.
-- Indexed lookups and read-only connector projections. Back up the database with the files. Re-registering files cannot recover triples.
+From the repository root, use Python 3.11 or later. Install the `./fb-cli[pdf]` extra if you need PDF text.
 
-Factbase does not manage Git history. `init --git` only attempts local `git init`, records the result in `.factbase/activity.jsonl`, and leaves all later Git work to the user or consuming project. It never stages, commits, pushes, or manages branches or remotes.
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install './fb-cli'
+export FB="$PWD/.venv/bin/factbase"
+```
+
+You can also run `bin/factbase` from the checkout with the dependencies installed. Set `PYTHON` to the interpreter you want it to use. Select a project with `"$FB" --project DIR` or work from its directory. Check the installed contract with `"$FB" schema --json` and `"$FB" find --help`.
 
 ## Quick start
 
-The checkout launcher selects an available Python 3.11+ interpreter. It does not require a repository-local virtual environment or a manual `PYTHONPATH`.
+This example creates a temporary project with a company, its patent collection and one patent. Each file supplies a node. The file stem supplies its ID when no ID is declared.
 
 ```sh
-FACTBASE=/path/to/factbase
-export FB="$FACTBASE/bin/factbase"
-mkdir -p /tmp/factbase-demo
-cd /tmp/factbase-demo
-$FB init --git
-$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-mkdir -p notes
-printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
-$FB register notes/rain.md --id note
-$FB add note describes rain
-$FB triples --subject note --json
-$FB read rain
-$FB log rain
-$FB check
+DEMO=$(mktemp -d)
+cd "$DEMO"
+"$FB" init
+mkdir notes
+printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Company profile.' > notes/alder.md
+printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Patent portfolio.' > notes/patents.md
+printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
+"$FB" register notes --recursive
+"$FB" add alder owns patents
+"$FB" add patents contains lens
+"$FB" ls /files/notes --json
+"$FB" find --type company --where '{"region":"West"}' --json
+"$FB" triples --subject alder --json
+"$FB" predicates --subject patents --json
+"$FB" objects --subject patents --predicate contains --json
+"$FB" subjects --predicate owns --object patents --json
+"$FB" read lens --json
+"$FB" check
 ```
 
-For a source checkout, the module entry point also works directly from either the repository root or `fb-cli` directory without setting `PYTHONPATH`:
+`alder` owns the collection `patents`. The collection contains `lens`. The display name “Patents” identifies neither the direction nor the predicate. In `triples`, `items` holds matching edges and `nodes` holds the endpoints by ID. The `properties` on `alder` include `region`. Each node's `edges` page includes direct incoming and outgoing triples, without expanding its neighbors.
+
+## Follow a result
+
+Continue in the same project. The first two calls page through the collection's two edges independently of the entity results. The last call removes only its link to the patent.
 
 ```sh
-cd /path/to/factbase
-python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
-cd fb-cli
-python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
+"$FB" find Patents --edge-limit 1 --json
+"$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
+"$FB" full-text-search assembly --pattern 'notes/*.md' --json
+"$FB" trace alder --direction out --depth 2 --json
+"$FB" path alder lens --direction out --json
+"$FB" read '@lens#1' --field body --line 1 --count 1 --json
+"$FB" remove --subject patents --predicate contains --object lens
 ```
 
-Install dependencies separately when needed with `python3.11 -m venv .venv && .venv/bin/python -m pip install './fb-cli'`.
+- `find` defaults to metadata. Its explicit modes are `fulltext`, `semantic` and `hybrid`. `full-text-search` returns document snippets and locators. See [retrieval](references/retrieval.md) for filters, scores and paging.
+- `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
+- Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
+- A [Python entity](references/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/database-examples.md).
+- Use `observe` for exact decimal observations. [FEL](docs/formulas-fel.md) evaluates bounded formulas with `eval` and renders Markdown with `render`.
 
-Use `--project DIR` to select a project. Confirm current commands with `$FB schema --json` and `$FB <command> --help`.
-
-## Common operations
-
-```sh
-$FB register notes --recursive
-$FB search rain --scope entity --limit 20
-$FB full-text-search Rain --pattern '**/*.md' --limit 20
-$FB list /files --json
-$FB subjects --predicate describes --object rain
-$FB predicates --subject note --object rain
-$FB objects --subject note --predicate describes
-$FB read note --json
-$FB remove --subject note --predicate describes --object rain
-```
-
-Registration reuses the bound ID. Unchanged bytes and effective metadata keep the revision. Use `--expected REV` on a single file to require a particular revision. Omitted graph filters match any value. **Calling `remove` without filters clears every triple.** Follow `next_offset` while a result is truncated.
-
-`register` also accepts Python files declaring `FACTBASE_ENTITY`. Only a live `read` executes the file. See [Python entities](references/python-entities.md) and [database examples](references/database-examples.md).
-
-## CLI contract
-
-All commands use `$FB [global options] <operation> ...`. The authoritative operation list is `$FB schema --json`, and each operation's `--help` is authoritative for parameters and errors. The public surface covers project initialization, node and relation writes, evidence, search, reads, single-payload `apply`, and a simple change log, with bounded ontology, formula, view, and connector support.
+Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
 
 ## Development
 
+Run these commands from the repository root.
+
 ```sh
-cd fb-cli
-python3.11 -m pip install -e '.[pdf]' pytest ruff
-cd ..
+.venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
-.venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
 git diff --check
 ```
 
-- [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
-- [API reference](references/api-reference.md) · [SDK reference](references/sdk.md)
-- [Python entities](references/python-entities.md) · [Database examples](references/database-examples.md) · [Template export](references/template-export.md)
-- [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md)
-- [Chinese guide](README_CN.md) · [中文架构](docs/architecture_CN.md)
+[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Template export](references/template-export.md)

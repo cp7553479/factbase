@@ -22,10 +22,13 @@ from rdflib import Graph
 from .application import Application
 from .persistence import index, triples
 from .reasoning import ontology
-from .records import dump, instant, require
+from .records import dump, instant, integer_in, require
 
 SCHEMA_VERSION = 8
-SCHEMA = index.SCHEMA + triples.SCHEMA + """
+SCHEMA = (
+    index.SCHEMA
+    + triples.SCHEMA
+    + """
 create table revisions(seq integer primary key, id text not null, rev integer not null, at text not null, payload text not null, path text, unique(id,rev));
 create view entities as
 select id, rev, seq, path, json_extract(payload,'$.name') as name,
@@ -40,7 +43,12 @@ create trigger permanent before delete on revisions begin select raise(abort,'im
 create table snapshots(name text primary key, cutoff integer not null);
 create table commits(token text primary key);
 """
+)
 ID = r"[\w:-]+"
+
+
+def is_id(value):
+    return isinstance(value, str) and re.fullmatch(ID, value) is not None
 
 
 def _existing(path):
@@ -227,9 +235,7 @@ class Store:
     def local(self, name, *, directory=False, binding=False):
         p = Path(name)
         require(
-            not p.is_absolute()
-            and (p.parts or directory and name)
-            and ".." not in p.parts,
+            not p.is_absolute() and (p.parts or directory and name) and ".." not in p.parts,
             "unsafe path",
         )
         path = self.root / p
@@ -322,9 +328,7 @@ class Store:
             self.file.is_file() and self.file.resolve() == self.file, "invalid project"
         )
         self._check_schema()
-        with closing(
-            sqlite3.connect(self.file.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=30)
-        ) as db:
+        with closing(sqlite3.connect(self.file.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=30)) as db:
             self.db = db
             self.catalog_state = None
             self.changes = {}
@@ -406,12 +410,10 @@ class Store:
             row = self.rows.get(key)
             require(row is not None, "missing: " + key)
         else:
-            require(type(rev) is int and rev > 0, "missing revision: " + key)
+            require(integer_in(rev, 1), "missing revision: " + key)
             row = self.rows.pins.get((key, rev)) or self.rows.cache.get(key)
             if row is None or row["rev"] != rev:
-                record = self.db.execute(
-                    "select seq,payload from revisions where id=? and rev=?", (key, rev)
-                ).fetchone()
+                record = self.db.execute("select seq,payload from revisions where id=? and rev=?", (key, rev)).fetchone()
                 require(record and (not self.historical or record[0] <= self.cutoff), "missing revision: " + key)
                 self.rows.pins[key, rev] = row = index.revision(record)
         require(deleted or not row["deleted"], "deleted: " + key)
@@ -439,7 +441,7 @@ class Store:
         self._view(row["seq"], historical=True)
 
     def bind(self, key, kind, rev):
-        require(isinstance(kind, str) and re.fullmatch(ID, kind), "invalid type")
+        require(is_id(kind), "invalid type")
         if key == kind == "type":
             return rev + 1
         require(kind != key, "expected type: " + kind)
@@ -477,6 +479,37 @@ class Store:
             owners = self.db.execute("select id from nodes where path=?", (key,))
         row = owners.fetchone()
         return row[0] if row else None
+
+    def registrations(self, paths, rev, alias=None):
+        """Resolve file paths and optional namespace aliases in the selected revisions."""
+        if rev is None:
+            ids = {key for path in set(paths) if (key := self.owner(path))}
+        else:
+            placeholders = ",".join("?" for _ in paths)
+            ids = {
+                key
+                for (key,) in self.db.execute(
+                    f"""select id from revisions where path in ({placeholders}) and rev=? and seq<=?
+                        and not json_extract(payload,'$.deleted')""",
+                    (*paths, rev, self.cutoff),
+                )
+            }
+        if ids or alias is None:
+            return ids
+        if rev is None and not self.historical:
+            ids.update(key for (key,) in self.db.execute("select id from aliases where name=?", (alias,)))
+            if alias in self.rows and not self.rows[alias]["deleted"]:
+                ids.add(alias)
+            return ids
+        rows = (
+            self.rows.values()
+            if rev is None
+            else map(
+                index.revision,
+                self.db.execute("select seq,payload from revisions where rev=? and seq<=?", (rev, self.cutoff)),
+            )
+        )
+        return {row["id"] for row in rows if not row["deleted"] and (row["id"] == alias or alias in ontology.aliases(row))}
 
     def resource(self, row):
         if row["body"] is not None:
@@ -551,7 +584,7 @@ class Store:
         registration=False,
     ):
         """Settle the node and defer only the field produced by its file handler."""
-        require(isinstance(key, str) and re.fullmatch(ID, key), "invalid object ID")
+        require(is_id(key), "invalid object ID")
         require(isinstance(data, dict), "expected object data")
         old = self.rows.get(key, {})
         rev = old.get("rev", 0)
@@ -605,23 +638,13 @@ class Store:
             fmt = "markdown"
         value_type = data.get(
             "value_type",
-            "text"
-            if body is not None
-            else "bytes"
-            if path
-            else "decimal"
-            if "expression" in data
-            else "record",
+            "text" if body is not None else "bytes" if path else "decimal" if "expression" in data else "record",
         )
         if path and body is not None and external is None and not deleted:
             path = self.local(path, binding=True).relative_to(self.root).as_posix()
         item = Node(
             name=next(
-                (
-                    value
-                    for value in (data.get("title"), fields.get("name"))
-                    if isinstance(value, str) and value.strip()
-                ),
+                (value for value in (data.get("title"), fields.get("name")) if isinstance(value, str) and value.strip()),
                 key,
             ),
             type=kind,
@@ -692,21 +715,13 @@ class Store:
         require(key not in self.written or self.written[key][1]["rev"] == rev, "revision conflict")
         prev = None if old.get("deleted") else old.get("path")
         dest = None if deleted else path
-        if (
-            external is None
-            and prev
-            and old["body"] is not None
-            and old["data"].get("kind") != "okf"
-            and prev != dest
-        ):
+        if external is None and prev and old["body"] is not None and old["data"].get("kind") != "okf" and prev != dest:
             self.stage(prev, markdown(old), None, owner=key)
         if dest and external is not None:
             self.unchanged[dest] = external
         elif dest and (body is None or item["data"].get("kind") == "okf"):
             require(
-                self.asset(dest).is_file()
-                and hashlib.sha256(self.asset(dest).read_bytes()).hexdigest()
-                == item["sha256"],
+                self.asset(dest).is_file() and hashlib.sha256(self.asset(dest).read_bytes()).hexdigest() == item["sha256"],
                 "resource revision unavailable: " + key,
             )
         elif dest:

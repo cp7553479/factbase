@@ -14,18 +14,23 @@ from factbase_cli import Entity, Factbase
 kb = Factbase(".")
 kb.save(Entity("Alice", "person", "Alice", id="a"))
 kb.save(Entity("Acme", "company", "Acme", id="b"))
+print(kb.ls("/entities")["items"])
 print(kb.add("a", "works_at", "b"))
+hit = kb.find("Alice", type="person", edge_limit=1)["items"][0]
+print(hit["edges"]["items"])
+print(kb.read(hit["ref"]).entity.value)
 print(kb.triples(subject="a")["items"])
 print(kb.subjects(predicate="works_at", object="b")["items"])
-print(kb.predicates(subject="a", object="b")["items"])
+print(kb.predicates(subject="a")["counts"])
 print(kb.objects(subject="a", predicate="works_at")["items"])
 print(kb.remove(subject="a", predicate="works_at", object="b"))
 ```
 
-- `add` 返回 `added` 数量，重复三元组为零。查询中未指定的位置可以匹配任意值，后三种投影返回去重 ID。查询默认 `limit=50`，最大 1000。按 `truncated` 和 `next_offset` 翻页。`remove` 返回 `removed` 数量。**无过滤条件会删除全部关系。**
+- `find` 返回节点元数据和自定义 `properties`。顶层 `type` 是生效类型 ID，文件声明与它不同时，原声明保留在 `properties.type`。`triples`、`subjects`、`objects` 把命中项放在 `items`，节点按 ID 放在 `nodes`。每个节点的 `edges` 独立分页，可用 `edge_offset` 和 `edge_limit` 续取。`read` 返回直接 `relations`，按 `diagnostics.next_offset` 继续读取。多跳用 `trace`，最短路径用 `path`。参见[检索示例](retrieval.md)。
+- `add` 返回 `added` 数量，重复三元组为零。查询中未指定的位置可以匹配任意值，后三种投影返回去重 ID。查询默认 `limit=50`，最大 1000。分页和预算参数须用整数。`find` 在筛选候选或调用向量服务前拒绝无效分页。按 `truncated` 和 `next_offset` 翻页。`remove` 返回 `removed` 数量。**无过滤条件会删除全部关系。**
 - `kb.register("notes/report.md")` 和 `kb.register("entities/sales.py")` 返回单个 `KnowledgeResult`。显式 `expected=0` 表示仅创建。`type` 参数只覆盖本次登记。参数和文件声明都要求精确匹配类型 ID。两种文件都拒绝顶层的 `kind` 字段。只有缺省的 `entity` 支持[自动消歧](../docs/architecture_CN.md#原位登记)。`kb.register("entities", recursive=True)["nodes"]` 列出同一事务内登记的 ID、修订和路径。
 - `ObjectRef(id, rev)` 固定节点修订，外部引用为 `factbase://ID#REV`。历史读取不混入当前关系。证据与置信度附在主张节点。用 `Decimal` 或十进制字符串表示精确值。
-- `search`、`list`、`get` 和历史读取不执行 Python。只有实时 `read(id, params=...)` 在子进程中执行声明的 `get(context, params)`。安全模式拒绝执行。详细约定见 [Python 实体](python-entities.md)。
+- `find`、`ls`、`get` 和历史读取不执行 Python。只有实时 `read(id, params=...)` 在子进程中执行声明的 `get(context, params)`。安全模式拒绝执行。详细约定见 [Python 实体](python-entities.md)。
 
 ## 如何查操作契约
 

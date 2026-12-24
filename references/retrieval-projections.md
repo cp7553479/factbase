@@ -1,24 +1,21 @@
-# Retrieval and projection boundaries
+# Retrieval and projections
 
-This reference covers implemented candidate retrieval and read-only projections. Retrieval is not a second fact layer.
+[Retrieval examples](retrieval.md) cover directory, node and graph queries. These projections share the session's revision boundary and never persist retrieved results.
 
-## Entity and full-text retrieval
+## Catalog
 
-- `query` filters live nodes by exact field matches. Both retrieval operations preserve bounded pagination and diagnostics.
-- `SearchHit` identifies the object/reference, source kind, short fields, and optional score metadata.
+`find` selects active nodes by effective type, source, path, phrase and exact field values. Its default metadata match uses the name, aliases and structured fields. An exact name ranks ahead of partial names and alias matches. The default order is descending score, then registered path (empty for a node without a file), then `resource_ref`. `sort="name"` uses the case-folded display name and then `resource_ref`. `sort="ref"` uses `resource_ref` alone. Direct links are fetched for just the returned page, using the graph's subject and object indexes.
 
-`search` accepts `scope=all`, `entity`, `python`, or `semantic`: `entity` covers Markdown and records, `python` covers Python entities by their declared metadata, and `semantic` is optional vector recall. Hits carry `name`, `description`, `url`, `keywords`, and `aliases` when declared. Neither retrieval path executes a Python entity. `full_text_search` has no document scope on entity search. Optional semantic recall never blocks entity retrieval.
+An explicit `fulltext` or `hybrid` mode uses the same text locators as `full-text-search`. The FTS index narrows candidates where possible. Short terms, historical queries and fuzzy matches use a scan. File-backed text uses the Store's byte checks. `unindexed` reports resource issues. Only the document operation exposes a snippet.
 
-## Catalog and indexes
+## Vector recall
 
-The catalog is a rebuildable projection of Store rows: `catalog.refresh` indexes each new revision, `list` reads a navigation tree built from the same rows, and the full-text index covers registered Markdown and PDF bodies.
+Pass an embedding provider to `Factbase` and populate its semantic index with vectors keyed by `factbase://ID#REV`. A search compares only references matching active filtered Store rows. An obsolete vector cannot introduce a node or replace its metadata. A vector-only hit has `source_kind=semantic` and `semantic_score`. Model and version appear when supplied by the index.
 
-## Dynamic and semantic sources
+`mode="semantic"` requires a configured provider and index and a current snapshot. `mode="hybrid"` combines available scores with metadata and full-text matches by reference. In hybrid mode, a missing or unavailable provider leaves lexical hits intact and returns a warning. Neither operation executes Python entities. Use `read` for a [live result](python-entities.md).
 
-A registered Python entity is the live Provider path. `search` indexes its declaration only. A live `read` runs `get(context, params)` in a child process on the Store-hash-verified file bytes, bounded by `timeout`, `max_rows`, and `max_bytes`; `--raw`, `--rev`, `--as-of`, and `--safe` never execute it. The result is a dynamic representation, not a persisted fact.
+The vector budget defaults to 500 and permits 1 through 50,000 entries. `budget_reached` means the index returned the full allowance. Increase `budget` to widen recall. `total` and `next_offset` describe the merged candidates at the selected budget.
 
-Semantic/vector recall is optional. It participates only when both an embedding provider and vector index are available, returns `source_kind=semantic` with score/model metadata, and is bounded by the normal search limits and budgets. Vectors store references and index metadata, not semantic truth. Missing embedding support contributes no semantic hits and must not block exact search.
+## Other projections
 
-## Read-only projections
-
-`discover`, `view-query`, and connector operations expose bounded projections. Views are allowlisted and read-only; connectors expose external or auxiliary data without importing or writing revisions. SQL text is specific to the SQLite connector and is not a general Factbase query contract. Projection consumers must inspect bounds before claiming completeness.
+`query` filters stored values by field equality. `view-schema` describes the fields allowed by `view-query`. `discover` matches a phrase within the selected view before paging. Increase the view budget if the result reports a budget cutoff. Use `find` to rank across the entire candidate set. Connector operations provide bounded read-only access to external or auxiliary data. Only the SQLite connector accepts SQL.

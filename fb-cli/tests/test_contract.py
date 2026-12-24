@@ -34,7 +34,7 @@ def test_public_results_and_readback(kb):
         }
     for result in (
         kb.query(),
-        kb.search("world"),
+        kb.find("world"),
         kb.log("item"),
         kb.describe("item"),
         kb.diff("item", 1, 2),

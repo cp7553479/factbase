@@ -1,86 +1,79 @@
 # Factbase 中文指南
 
-Factbase 是项目本地的知识层。它原位登记 Markdown 和 Python 文件，以稳定 ID 连接实体，并在 `.factbase/facts.sqlite` 中保存节点修订和当前关系图。CLI 和 Python SDK 共用同一组操作。
+Factbase 按稳定 ID 登记项目文件。用 `ls` 浏览目录，`find` 定位实体，`read` 读取内容。CLI 和 Python SDK 共用一个 SQLite 数据库，保存节点修订和由 RDFLib 管理的有向关系图。
 
-[English guide / 英文指南](README.md) · [SDK 中文参考](references/sdk_CN.md)
+[English guide](README.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk_CN.md) · [API 参考](references/api-reference.md)
 
-## 能力与边界
+## 安装
 
-- 节点与证据具有稳定 ID 和修订历史。关系由主语、谓词和宾语三个 ID 组成。
-- 结构化内容和 Markdown 通过同一 Store 边界写入，文件读取会校验哈希。
-- Python 知识实体是已登记的项目文件，实时 `read` 时执行 `get(context, params)` 返回动态数据，例如项目数据库的查询结果。
-- `search` 只检索结构化实体和可选语义候选，`full-text-search` 独立检索 Markdown 与 PDF 正文。
-- `observe` 使用精确十进制，`eval` 与 `render` 使用受限 FEL。
-- 关系只保存在 SQLite 中。请同时备份项目文件和数据库，重新登记文件不会恢复关系。
+从仓库根目录开始，使用 Python 3.11 或更高版本。需要检索 PDF 文本时，安装目标改用 `./fb-cli[pdf]`。
 
-`init --git` 只会在项目中尝试本地 `git init`，把结果记录到 `.factbase/activity.jsonl`，不会执行暂存、提交、推送，也不会管理分支或远端。Factbase 不管理 Git 历史。
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install './fb-cli'
+export FB="$PWD/.venv/bin/factbase"
+```
+
+装好依赖后也可直接运行仓库的 `bin/factbase`，用 `PYTHON` 指定解释器。在项目目录执行命令，或用 `"$FB" --project DIR` 指定项目。用 `"$FB" schema --json` 和 `"$FB" find --help` 查看当前安装的操作和参数。
 
 ## 快速开始
 
-仓库入口会选择可用的 Python 3.11+，不依赖仓库内虚拟环境，也不要求手动设置 `PYTHONPATH`。
+下面在临时目录创建一家公司、它的专利集合和一件专利。每个文件对应一个节点。未声明 ID 时，新文件使用去掉扩展名的文件名作为 ID。
 
 ```sh
-FACTBASE=/path/to/factbase
-export FB="$FACTBASE/bin/factbase"
-mkdir -p /tmp/factbase-demo && cd /tmp/factbase-demo
-$FB init --git
-$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-mkdir -p notes
-printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
-$FB register notes/rain.md --id note
-$FB add note describes rain
-$FB triples --subject note --json
-$FB read rain
-$FB log rain
-$FB check
+DEMO=$(mktemp -d)
+cd "$DEMO"
+"$FB" init
+mkdir notes
+printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Company profile.' > notes/alder.md
+printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Patent portfolio.' > notes/patents.md
+printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
+"$FB" register notes --recursive
+"$FB" add alder owns patents
+"$FB" add patents contains lens
+"$FB" ls /files/notes --json
+"$FB" find --type company --where '{"region":"West"}' --json
+"$FB" triples --subject alder --json
+"$FB" predicates --subject patents --json
+"$FB" objects --subject patents --predicate contains --json
+"$FB" subjects --predicate owns --object patents --json
+"$FB" read lens --json
+"$FB" check
 ```
 
-源码 checkout 也支持直接模块入口：
+公司 `alder` 拥有集合 `patents`，集合包含专利 `lens`。集合的显示名是 Patents，关系的方向和含义分别由三元组中的位置和谓词决定。`triples` 的 `items` 列出命中的边，`nodes` 按 ID 提供端点信息。公司的 `properties` 中可以看到 `region`。每个节点的 `edges` 单独列出直接入边和出边，不展开邻居。
+
+## 继续读取
+
+在同一项目运行以下命令。前两次调用分别读取集合的两条背景边，实体结果独立分页。最后一条命令只删除集合与这件专利之间的指定关系。
 
 ```sh
-cd /path/to/factbase
-python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
-cd fb-cli
-python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
+"$FB" find Patents --edge-limit 1 --json
+"$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
+"$FB" full-text-search assembly --pattern 'notes/*.md' --json
+"$FB" trace alder --direction out --depth 2 --json
+"$FB" path alder lens --direction out --json
+"$FB" read '@lens#1' --field body --line 1 --count 1 --json
+"$FB" remove --subject patents --predicate contains --object lens
 ```
 
-需要安装依赖时执行 `python3.11 -m venv .venv && .venv/bin/python -m pip install ./fb-cli`。使用 `--project DIR` 指定项目，具体操作以 `$FB schema --json` 和 `$FB <操作> --help` 为准。
+- `find` 默认检索元数据，也可明确指定 `fulltext`、`semantic` 或 `hybrid`。独立的 `full-text-search` 返回正文片段与位置。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
+- `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
+- 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
+- [Python 实体](references/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/database-examples.md)。
+- `observe` 记录精确十进制观测。[FEL](docs/formulas-fel.md) 支持用 `eval` 计算受限公式，用 `render` 渲染 Markdown。
 
-## 常用操作
-
-```sh
-$FB register notes --recursive
-$FB search rain --scope entity --limit 20
-$FB full-text-search Rain --pattern '**/*.md' --limit 20
-$FB list /files --json
-$FB subjects --predicate describes --object rain
-$FB predicates --subject note --object rain
-$FB objects --subject note --predicate describes
-$FB read note --json
-$FB remove --subject note --predicate describes --object rain
-```
-
-重新登记会沿用已绑定的 ID，文件字节和生效的元数据均未改变时保留原修订。单文件可用 `--expected REV` 要求修订匹配。关系查询和删除用省略的参数表示任意值，**不带过滤条件的 `remove` 会清空全部关系**。查询结果有 `truncated` 时，按 `next_offset` 继续读取。
-
-`register` 同样支持声明了 `FACTBASE_ENTITY` 的 Python 文件。只有实时 `read` 会执行 Python。参见 [Python 实体](references/python-entities.md)和[数据库示例](references/database-examples.md)。
-
-## CLI 契约
-
-所有命令形式为 `$FB [全局参数] <操作> ...`。`$FB schema --json` 是公开操作清单，每个操作的 `--help` 是参数和错误契约。公共操作覆盖项目初始化、节点和关系写入、证据、搜索、读取、单参数包 `apply` 与简单变更记录，并提供有界的本体、公式、视图和 Connector 支持。
+项目文件与 `.factbase/facts.sqlite` 需要一起备份。只重新登记文件无法恢复关系图、结构化记录和修订历史。文件历史由用户或 Agent 直接使用 Git 管理。`init --git` 可尝试本地初始化并将结果写入 `.factbase/activity.jsonl`。Factbase 不暂存、提交、推送或管理分支和远端。
 
 ## 开发验证
 
+在仓库根目录执行以下命令。
+
 ```sh
-cd fb-cli
-python3.11 -m pip install -e '.[pdf]' pytest ruff
-cd ..
+.venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
-.venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
 git diff --check
 ```
 
-- [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)
-- [API 参考](references/api-reference.md) · [SDK 中文参考](references/sdk_CN.md)
-- [Python 知识实体](references/python-entities.md) · [数据库示例](references/database-examples.md) · [模板导出](references/template-export.md)
-- [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md)
+[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [模板导出](references/template-export.md)

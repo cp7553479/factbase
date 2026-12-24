@@ -1,35 +1,69 @@
 """The six RDFLib graph operations, bounded traversal and evidence."""
 
-import re
-from itertools import islice
 from uuid import uuid4
 
 from ..persistence.triples import COLUMNS, key, uri
-from ..projections import navigation
+from ..projections import catalog, navigation
+from ..projections.triples import bounds, page
 from ..reasoning import rules
 from ..reasoning.graph import walk
 from ..records import require
 from ..runtime.dispatch import operation
-from ..store import ID
+from ..store import is_id
 from .helpers import save
 
 
 def _term(value):
-    require(value is None or isinstance(value, str) and re.fullmatch(ID, value), "expected a Factbase ID")
+    require(value is None or is_id(value), "expected a Factbase ID")
     return uri(value)
 
 
-def _page(items, offset, limit):
-    require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
-    page = list(islice(items, offset, offset + limit + 1))
-    more = len(page) > limit
-    return {
-        "items": page[:limit],
-        "offset": offset,
-        "limit": limit,
-        "truncated": more,
-        "next_offset": offset + limit if more else None,
-    }
+def _matches(store, pattern, phrase):
+    """Union exact RDF term matches without counting a triple in two positions."""
+    if not phrase:
+        yield from store.graph.triples(pattern)
+        return
+    require(phrase.strip(), "expected a nonblank triple term")
+    terms = {uri(row["id"]) for row in navigation.named(store, phrase)}
+    if is_id(phrase):
+        terms.add(uri(phrase))
+    if any(term in terms for term in pattern):
+        yield from store.graph.triples(pattern)
+        return
+    for pos, bound in enumerate(pattern):
+        if bound is not None:
+            continue
+        for term in sorted(terms):
+            selected = pattern[:pos] + (term,) + pattern[pos + 1 :]
+            for match in store.graph.triples(selected):
+                if terms.isdisjoint(match[:pos]):
+                    yield match
+
+
+def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False):
+    bounds(offset, limit)
+    bounds(edge_offset, edge_limit)
+    result = page(items, offset, limit)
+    ids = result["items"]
+    if triples:
+        ids = dict.fromkeys(row[side] for row in ids for side in ("subject", "object"))
+    nodes = {}
+    missing = []
+    for id in ids:
+        row = store.rows.get(id)
+        if not row or row["deleted"]:
+            missing.append(id)
+        else:
+            nodes[id] = catalog.node(store, row, edge_offset, edge_limit)
+    result.update(nodes=nodes, missing=missing)
+    return result
+
+
+def _traverse(store, key, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit, goal=None):
+    bounds(edge_offset, edge_limit)
+    result = walk(store, key, direction, relation, kind, depth, limit, budget, goal)
+    result["nodes"] = [catalog.node(view, row, edge_offset, edge_limit) for view, row in result["nodes"]]
+    return result
 
 
 class RelationsOperations:
@@ -61,16 +95,20 @@ class RelationsOperations:
     @operation()
     def triples(
         self,
+        phrase: str = "",
         *,
         subject: str | None = None,
         predicate: str | None = None,
         object: str | None = None,
         offset: int = 0,
         limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
     ):
-        """List matching subject, predicate and object IDs. Omit any position to match all values there."""
-        matches = self.graph.triples(tuple(map(_term, (subject, predicate, object))))
-        return _page((dict(zip(COLUMNS, map(key, triple))) for triple in matches), offset, limit)
+        """List directed triples and their endpoint nodes. Combine exact ID filters or omit all for the graph. A positional term matches an ID, name or alias in any position. Page node edges separately."""
+        pattern = tuple(map(_term, (subject, predicate, object)))
+        rows = (dict(zip(COLUMNS, map(key, triple))) for triple in _matches(self, pattern, phrase))
+        return _hits(self, rows, offset, limit, edge_offset, edge_limit, triples=True)
 
     @operation()
     def subjects(
@@ -80,9 +118,12 @@ class RelationsOperations:
         object: str | None = None,
         offset: int = 0,
         limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
     ):
-        """List distinct subject IDs for the given predicate and/or object."""
-        return _page(map(key, self.graph.subjects(_term(predicate), _term(object), unique=True)), offset, limit)
+        """List distinct source IDs and their nodes for a predicate and/or object. Page node edges separately."""
+        ids = self.graph.subjects(_term(predicate), _term(object), unique=True)
+        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
 
     @operation()
     def predicates(
@@ -93,8 +134,13 @@ class RelationsOperations:
         offset: int = 0,
         limit: int = 50,
     ):
-        """List distinct predicates connecting the given subject and/or object."""
-        return _page(map(key, self.graph.predicates(_term(subject), _term(object), unique=True)), offset, limit)
+        """Group directed matches by predicate ID. Each count covers distinct subjects and objects matching the supplied filters."""
+        bounds(offset, limit)
+        s, o = _term(subject), _term(object)
+        ids = self.graph.predicates(s, o, unique=True)
+        result = page(map(key, ids), offset, limit)
+        result["counts"] = {predicate: self.graph.store.counts(s, uri(predicate), o) for predicate in result["items"]}
+        return result
 
     @operation()
     def objects(
@@ -104,9 +150,12 @@ class RelationsOperations:
         predicate: str | None = None,
         offset: int = 0,
         limit: int = 50,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
     ):
-        """List distinct object IDs for the given subject and/or predicate."""
-        return _page(map(key, self.graph.objects(_term(subject), _term(predicate), unique=True)), offset, limit)
+        """List distinct target IDs and their nodes for a subject and/or predicate. Page node edges separately."""
+        ids = self.graph.objects(_term(subject), _term(predicate), unique=True)
+        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
 
     @operation()
     def path(
@@ -119,11 +168,13 @@ class RelationsOperations:
         depth: int = 20,
         limit: int = 100,
         budget: int = 500,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
         as_of: str | None = None,
     ):
-        """Find a shortest bounded path."""
+        """Return one shortest path, its directed edges and nodes. Set direction to out, in or both. Check truncated before concluding no path exists."""
         self.get(target)
-        return walk(self, source, direction, relation, None, depth, limit, budget, target)
+        return _traverse(self, source, direction, relation, None, depth, limit, budget, edge_offset, edge_limit, target)
 
     @operation()
     def trace(
@@ -136,10 +187,12 @@ class RelationsOperations:
         depth: int = 5,
         limit: int = 100,
         budget: int = 500,
+        edge_offset: int = 0,
+        edge_limit: int = 20,
         as_of: str | None = None,
     ):
-        """Traverse dependencies or consumers."""
-        return walk(self, id, direction, relation, kind, depth, limit, budget)
+        """Traverse triples and derived references breadth first. Bound the walk by depth, node limit and edge budget."""
+        return _traverse(self, id, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit)
 
     @operation("write", entity_write=True)
     def cite(

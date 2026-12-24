@@ -25,7 +25,7 @@ Factbase supports trusted local Python extensions through `.factbase/app.py`. Ex
 
 ## Disclosure and operation rules
 
-Search, discovery, and views return existing short fields (`name`, optional `summary`, `id`, `type`, `ref`) plus bounded diagnostics. Missing fields remain absent. `read` is the explicit deep read. Limits, depth, budgets, `next_offset`, `truncated`, `missing`, and `unindexed` are part of the boundary.
+`ls` lists registered directories. `find` and graph hits expose stored metadata, custom properties and one page of directed background edges. Neighbors remain IDs. `discover` and views expose only their declared fields. `read` retrieves content and direct relations. Missing fields remain absent. Follow `next_offset` separately for hits and edges. Check `truncated`, `missing`, `unindexed`, depth and budgets before claiming completeness.
 
 A write uses one transaction. Node writes return the stored revision. Graph writes return the number of changes. Use `ObjectRef` for pinned node references. Historical views omit current triples. Exact values use decimal strings or `Decimal`. Formula evaluation is closed and bounded. Extensions run with current user permissions, are not a sandbox, and are bypassed by `--safe`.
 

@@ -25,9 +25,7 @@ def properties(row):
 
 def names(value):
     """Whether a value is a list of nonblank names, the only form `aliases` may take."""
-    return isinstance(value, list) and all(
-        isinstance(name, str) and name.strip() for name in value
-    )
+    return isinstance(value, list) and all(isinstance(name, str) and name.strip() for name in value)
 
 
 def aliases(row):

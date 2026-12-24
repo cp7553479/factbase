@@ -257,7 +257,7 @@ def test_fact_content_and_evidence_pins(tmp_path):
         kb.read("verified", trace=True).provenance["citations"][0]["field"] == "amount"
     )
     kb.save(Entity("x", "note", 3, id="x", rev=1))
-    assert kb.read("y", direction="in", relation="reference").entities[0].value == 3
+    assert kb.read("y", direction="in", relation="reference", expand=True).entities[0].value == 3
     doc = kb.save(
         Entity(
             "inline",

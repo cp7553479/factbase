@@ -33,7 +33,7 @@ $FB cite --help
 确认文件类型后再登记：
 
 ```sh
-$FB search source --scope entity --limit 50
+$FB find source --source-kind entity --limit 50
 ```
 
 
@@ -100,7 +100,7 @@ $FB add anthropic works-with partner-aws
 先找候选，再深入读取选定对象：
 
 ```sh
-$FB search Anthropic --limit 20
+$FB find Anthropic --limit 20
 $FB discover compute --view summary --limit 20 --budget 500 --json
 $FB query --kind observation --where '{"subject":"anthropic"}'
 $FB read anthropic --json
@@ -109,7 +109,7 @@ $FB path anthropic partner-aws --depth 3 --budget 100
 $FB trace claude-3 --direction out --relation supported-by
 ```
 
-在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 是有边界的只读查询；`reason --json` 计算有边界的逻辑蕴含，不会替研究者解决冲突来源。
+在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 只提供有界的只读查询。OWL 推理交给外部工具，冲突来源由研究者判断。
 
 ## 6. 商业模式：沿证据链写
 

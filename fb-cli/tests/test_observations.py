@@ -89,11 +89,12 @@ def test_optional_fields_are_omitted_and_derived_is_distinct(p):
     assert p.read(derived.entity.id).entity.rev == derived.entity.rev
 
 
-def test_search_returns_observation_summary_only(p):
+def test_find_exposes_observation_properties(p):
     result = p.observe(**observe_args())
-    search = p.search("Acme FY2024 revenue")
+    search = p.find("Acme FY2024 revenue")
     assert search["total"] == 1
     item = search["items"][0]
     assert item["id"] == result.entity.id
     assert item["type"] == "Observation"
-    assert "value" not in item and "period" not in item
+    assert item["properties"]["value"] == "1250.000000"
+    assert item["properties"]["period"] == observe_args()["period"]

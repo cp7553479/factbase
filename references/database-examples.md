@@ -16,7 +16,9 @@ The reference template in [`references/templates/research-project/`](templates/r
 cp -R /path/to/factbase/references/templates/research-project/. DIR/
 cd DIR
 $FB init
-$FB register entities/sqlite_example.py --json
+sqlite3 knowledge.sqlite 'CREATE TABLE revenue(fiscal_year TEXT, amount TEXT)'
+$FB register entities --recursive
+$FB find tables --source-kind python --limit 1 --json
 $FB read sqlite_example --params '{"limit": 5}' --json
 ```
 
@@ -120,12 +122,12 @@ Register both. Each is then found through the description it declares, and read 
 ```sh
 $FB register entities/net_sales.py
 $FB register entities/greater_china_sales.py
-$FB search "net sales" --scope python --json
+$FB find "net sales" --source-kind python --json
 $FB read net_sales --params '{"periods": ["FY2024Q1", "FY2024Q2"]}' --json
 ```
 
-The read returns the rows in period order, whichever order the periods were given in:
+With a populated `net_sales` table, the `data` field contains the selected rows in period order. Example output for that field follows.
 
 ```json
-{"data": {"rows": [{"amount": "120000.00", "period": "FY2024Q1"}, {"amount": "90000.00", "period": "FY2024Q2"}]}, "id": "net_sales", "name": "Apple Net Sales", "ref": "factbase://net_sales#1", "refreshed_at": "2026-12-23T14:34:40.235719+00:00", "type": "entity", "url": "entities/net_sales.py"}
+{"rows": [{"amount": "120000.00", "period": "FY2024Q1"}, {"amount": "90000.00", "period": "FY2024Q2"}]}
 ```

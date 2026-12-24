@@ -4,11 +4,14 @@ import re
 from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
+from ..integrations.okf import parse_ref
 from ..reasoning.graph import active, authored
 from ..reasoning.ontology import aliases, properties
-from ..records import require
+from ..records import integer_in, require
+from ..store import ID, is_id
 from .catalog import group, identity, paginate
-from .text import fields, select_text
+from .text import select_text
+from .triples import bounds
 
 ROOTS = {
     "files": "Registered files in their project directories",
@@ -37,7 +40,9 @@ def taxonomy(store, links=None):
     children = defaultdict(set)
     members = defaultdict(set)
     warnings = []
-    for e in authored(store) if links is None else links:
+    if links is None:
+        links = (edge for predicate in ("topic", "broader", "narrower", "alias", "related") for edge in authored(store, predicate=predicate))
+    for e in links:
         a, b = e.source, e.target
         if e.relation == "topic":
             members[b].add(a)
@@ -62,51 +67,35 @@ def taxonomy(store, links=None):
     return parents, children, members, sorted(set(warnings))
 
 
-def browse(store, path, depth, offset, limit, *, lookup=False):
-    require(0 <= depth <= 32, "invalid file depth")
-    path = path.strip("/")
+def browse(store, path, depth, offset, limit):
+    bounds(offset, limit)
+    require(integer_in(depth, 1, 32), "invalid directory depth (1–32)")
+    path = path.strip("/").removeprefix("./")
     if path == ".":
         path = ""
+    if path and path.split("/", 1)[0] not in ROOTS:
+        path = "files/" + path
     tree = defaultdict(dict)
 
-    def add(base, key, row=None, field=None):
+    def add(base, key, row=None):
+        if key in tree[base]:
+            return tree[base][key]["virtual"]
         full = (base + "/" + key).strip("/")
         if row:
             item = dict(identity(row), directory=False)
         else:
-            readme = (
-                readmes.get(full.removeprefix("files/")) if base.startswith("files") else None
-            )
-            description = (
-                ROOTS.get(key, "") if not base else directory_summary(readme) if readme else ""
-            )
+            readme = readmes.get(full.removeprefix("files/")) if base.startswith("files") else None
+            description = ROOTS.get(key, "") if not base else directory_summary(readme) if readme else ""
             item = {"name": key, "url": "/" + full, "directory": True}
             if description:
                 item["description"] = description
-        tree[base][key] = dict(item, virtual=full, field=field)
+        tree[base][key] = dict(item, virtual=full, field=None)
         return full
-
-    leaves = {}
-
-    def leaf(base, row):
-        leaves[add(base, row["id"], row)] = row
-
-    def add_fields(branch, row):
-        for name, _ in fields(row):
-            if "/" not in name:
-                add(branch, name, row, name)
-        for ref in row["data"].get("evidence", []):
-            proof = store.get(ref, row["data"]["evidence_revs"][ref])
-            add(branch, "@" + ref, proof)
 
     for key in ROOTS:
         add("", key)
-    rows = active(store)
-    readmes = {
-        r["path"].removesuffix("README.md").rstrip("/"): r
-        for r in rows
-        if r["path"] and r["path"].endswith("README.md") and r["body"] is not None
-    }
+    rows = [] if not path and depth == 1 else active(store)
+    readmes = {file.removesuffix("/README.md"): row for row in rows if (file := row["path"]) and file.endswith("/README.md") and row["body"] is not None}
 
     def descend(base):
         """Only populate ancestors and directories inside the depth window."""
@@ -136,22 +125,18 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
                 add(base, parts[-1], row)
         root = group(row)
         if descend(root):
-            if root == "types":
-                # A type lists its members, so the definition is not expanded into fields.
-                add(root, row["id"], row)
-            else:
-                leaf(root, row)
+            add(root, row["id"], row)
         if descend("types/" + row["type"]):
-            leaf("types/" + row["type"], row)
-    parents, children, members, warnings = taxonomy(store)
+            add("types/" + row["type"], row["id"], row)
     branches = set()
-    for row in rows:
-        if row["type"] == "topic" and descend("topics") and not parents[row["id"]]:
-            branches.add(add("topics", row["id"], row))
+    warnings = []
+    if descend("topics"):
+        parents, children, members, warnings = taxonomy(store)
+        for row in rows:
+            if row["type"] == "topic" and not parents[row["id"]]:
+                branches.add(add("topics", row["id"], row))
 
     def expand(base):
-        if base in leaves:
-            add_fields(base, leaves.pop(base))
         if base not in branches:
             return
         key = base.split("/")[-1]
@@ -160,7 +145,7 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
                 branches.add(add(base, child, store.get(child)))
         for member in sorted(members[key]):
             if member in store.rows and not store.rows[member]["deleted"]:
-                leaf(base, store.get(member))
+                add(base, member, store.get(member))
 
     base = ""
     for name in path.split("/") if path else []:
@@ -168,9 +153,7 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
         require(name in tree[base], "unknown virtual path: " + path)
         item = tree[base][name]
         base = item["virtual"]
-    if lookup:
-        require(path and "ref" in item, "expected object path")
-        return item
+    description = item.get("description") if path else None
     items = []
     total = 0
     queue = deque([(path, 0)])
@@ -186,69 +169,107 @@ def browse(store, path, depth, offset, limit, *, lookup=False):
             total += 1
             if n + 1 < depth:
                 queue.append((item["virtual"], n + 1))
-    return paginate(items, offset, limit, total=total, warnings=warnings)
+    result = paginate(items, offset, limit, total=total, warnings=warnings, depth=depth)
+    if description:
+        result["description"] = description
+    return result
 
 
-def virtual_item(store, key):
+def named(store, name):
+    """Return all exact display-name and alias hits, preserving distinct IDs."""
+    if store.historical:
+        return [row for row in active(store) if not row["data"].get("implicit") and (row["name"] == name or name in aliases(row))]
+    ids = {key for (key,) in store.db.execute("select id from nodes where name=? and not deleted", (name,))}
+    linked = {e.target for key in ids for e in authored(store, subject=key, predicate="alias")}
+    ids.update(linked)
+    ids.update(key for (key,) in store.db.execute("select id from aliases where name=?", (name,)))
+    rows = (store.get(key) for key in ids)
+    return sorted((row for row in rows if not row["data"].get("implicit")), key=lambda row: row["seq"])
+
+
+def virtual_item(store, key, rev):
+    """Resolve a virtual path against the selected revision, without enumerating the tree."""
     path = key.removeprefix("/")
-    if not path.startswith(("entities/", "types/", "topics/", "views/")):
-        return None
-    require(
-        key.startswith("/") or not any(r["path"] == key for r in active(store)),
-        "ambiguous path; use @ID#REV or /files/PATH",
-    )
-    return browse(store, path, 0, 0, 1, lookup=True)
+    error = "unknown virtual path: " + path
+    if not key.startswith("/"):
+        require(not store.registrations((key,), rev), "ambiguous path; use @ID#REV or /files/PATH")
+    root, name, *tail = path.split("/")
+    if root == "views":
+        require(len(tail) == 1 and name, error)
+        return tail[0], rev, None, name
+    require(is_id(name), error)
+    if root == "topics":
+        fixed = rev is not None or store.historical
+        require(not (fixed and tail) and store.get(name, rev)["type"] == "topic", error)
+        if fixed:
+            return name, rev, None, None
+        parents, children, members, _ = taxonomy(store)
+        require(not parents[name], error)
+        while tail and tail[0] in children[name]:
+            name, *tail = tail
+        if not tail:
+            return name, rev, None, None
+        require(tail[0] in members[name], error)
+        name, *tail = tail
+        row = store.get(name)
+    elif root == "types" and tail:
+        member, *tail = tail
+        row = store.get(member, rev)
+        require(row["type"] == name, error)
+    else:
+        row = store.get(name, rev)
+        require(group(row) == root, error)
+    if not tail:
+        return row["id"], rev, None, None
+    require(len(tail) == 1 and tail[0], error)
+    field = tail[0]
+    if field.startswith("@") and field[1:] in row["data"].get("evidence", ()):
+        proof = field[1:]
+        return proof, row["data"]["evidence_revs"][proof], None, None
+    return row["id"], rev, field, None
+
+
+def select(store, key, rev=None):
+    """Return the object ID, revision and optional field or view of a read."""
+    require(isinstance(key, str) and key, "expected object path")
+    if key.startswith(("@", "factbase://")):
+        if key.startswith("@"):
+            match = re.fullmatch(rf"@({ID})(?:#([1-9]\d*))?", key)
+            require(match, "invalid reference")
+            key, fragment = match.groups()
+            pin = int(fragment) if fragment else None
+        else:
+            key, pin = parse_ref(key)
+        require(pin is None or rev is None or rev == pin, "revision mismatch")
+        if rev is None:
+            rev = pin
+        if "/" in key:
+            path = key.split("/", 1)[1]
+            ids = store.registrations((path, "/" + path), rev, alias=path)
+            require(len(ids) == 1, "missing or ambiguous: factbase://" + key)
+            key = ids.pop()
+    elif key.removeprefix("/").startswith(("entities/", "types/", "topics/", "views/")):
+        return virtual_item(store, key, rev)
+    elif "/" in key or key not in store.rows:
+        path = key.removeprefix("/").removeprefix("files/")
+        found = store.registrations((key, path), rev)
+        require(len(found) <= 1, "ambiguous path; use @ID#REV or /files/PATH")
+        require(found, "missing: " + key)
+        key = found.pop()
+    return key, rev, None, None
 
 
 def resolve(store, key, rev=None):
-    if isinstance(key, str) and key.startswith("factbase://"):
-        from ..integrations.okf import parse_ref
-
-        key, uri_rev = parse_ref(key)
-        rev = uri_rev if rev is None else rev
-        if "/" in key and key not in store.rows:
-            namespace, path = key.split("/", 1)
-            matches = [
-                r
-                for r in active(store)
-                if r["path"] == path
-                or r["path"] == "/" + path
-                or r["meta"].get("namespace") == namespace
-            ]
-            exact = [r for r in matches if r["path"] in (path, "/" + path)]
-            if len(exact) == 1:
-                key = exact[0]["id"]
-            elif not exact:
-                candidates = [
-                    r
-                    for r in active(store)
-                    if r["id"] == path or path in aliases(r)
-                ]
-                require(len(candidates) == 1, "missing: factbase://" + key)
-                key = candidates[0]["id"]
-    if key.startswith("@"):
-        match = re.fullmatch(r"@([\w:-]+)(?:#([1-9]\d*))?", key)
-        require(match, "invalid reference")
-        key, pin = match.groups()
-        if pin:
-            require(rev is None or rev == int(pin), "revision mismatch")
-            rev = int(pin)
-    elif "/" in key or key not in store.rows:
-        item = virtual_item(store, key)
-        if item:
-            require(not item["field"], "expected object path")
-            return resolve(store, item["ref"], rev)
-        path = key.removeprefix("/").removeprefix("files/")
-        found = [r["id"] for r in active(store) if r["path"] in (key, path)]
-        require(len(found) <= 1, "ambiguous path; use @ID#REV or /files/PATH")
-        require(found, "missing: " + key)
-        key = found[0]
+    key, rev, field, view = select(store, key, rev)
+    require(field is None, "expected object path")
+    require(view is None or view in VIEWS or view in store.app.entries["view"], "unknown view")
     return key, rev
 
 
 def excerpt(store, row, field, page, line, count):
+    require(integer_in(line, 1), "invalid line")
+    bounds(line - 1, count)
     field, value = select_text(store, row, field, page)
-    require(line >= 1, "invalid line")
     lines = value.splitlines()
     result = paginate(lines, line - 1, count)
     return dict(identity(row), field=field, page=page, line=line, **result)

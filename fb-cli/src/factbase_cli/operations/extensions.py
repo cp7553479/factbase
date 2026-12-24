@@ -1,5 +1,7 @@
 """Grouped extensions operations."""
 
+from copy import deepcopy
+
 from ..runtime.dispatch import operation, operation_theme
 
 
@@ -25,12 +27,7 @@ class ExtensionsOperations:
                 "description": spec.description,
                 "mode": spec.mode,
                 "theme": operation_theme(name),
-                "parameters": {
-                    key: {
-                        **param,
-                    }
-                    for key, param in spec.parameters.items()
-                },
+                "parameters": deepcopy(spec.parameters),
             }
             for name, spec in operations.items()
             if spec.public

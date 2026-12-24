@@ -27,8 +27,8 @@ def test_topics_and_structured_search(kb):
     kb.put("杭州北站", "station", {}, id="station1")
     kb.add("forecast", "topic", "weather")
     kb.add("forecast", "observed", "station1")
-    assert kb.search("杭州北站")["items"][0]["id"] == "station1"
-    hit = kb.search("人工记录")["items"][0]
+    assert kb.find("杭州北站")["items"][0]["id"] == "station1"
+    hit = kb.find("人工记录")["items"][0]
     assert hit["source_kind"] == "entity"
     for name in ["science", "city"]:
         assert (

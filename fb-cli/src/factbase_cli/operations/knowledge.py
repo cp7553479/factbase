@@ -176,9 +176,7 @@ class KnowledgeOperations:
             data["period"] = period
         if currency is not None:
             data["currency"] = currency
-        data.update(
-            title=name, type="DerivedObservation", value_type="expression"
-        )
+        data.update(title=name, type="DerivedObservation", value_type="expression")
         return save(self, uuid4().hex if id is None else id, data, None, None, expected)
 
     @operation("write", entity_write=True)
@@ -277,14 +275,10 @@ def _replace(self, id, expected, *, data=None, path=None, body=None):
         require(pin is None or pin == expected, "revision conflict")
     old = self.rows.get(id, {})
     require(not old.get("deleted"), "restore first")
-    require(
-        old.get("data", {}).get("kind") != "okf", "okf bundle member"
-    )
+    require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
     if old.get("path") and old["body"] is None:
         require(body is None, "binary resource")
-        return register_resource(
-            self, path or old["path"], id, data, expected, old["format"]
-        )
+        return register_resource(self, path or old["path"], id, data, expected, old["format"])
     return save(
         self,
         id,

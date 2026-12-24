@@ -100,11 +100,7 @@ def code(name, text):
 
 
 def env_keys(text):
-    return [
-        line.split("=", 1)[0].strip().removeprefix("export ")
-        for line in text.splitlines()
-        if "=" in line and not line.lstrip().startswith("#")
-    ]
+    return [line.split("=", 1)[0].strip().removeprefix("export ") for line in text.splitlines() if "=" in line and not line.lstrip().startswith("#")]
 
 
 def flagged(text, redact):
@@ -126,24 +122,14 @@ def export(source, destination, include=(), redact=()):
     plan, skeleton, skipped, env = {}, set(), [], {}
     for base, dirs, files in os.walk(source):
         # Tool state lives in dot-directories; links are never followed.
-        drop = [
-            d
-            for d in sorted(dirs)
-            if d.startswith(".") or d in PRUNED or (Path(base) / d).is_symlink()
-        ]
+        drop = [d for d in sorted(dirs) if d.startswith(".") or d in PRUNED or (Path(base) / d).is_symlink()]
         skipped += [(Path(base) / d).relative_to(source).as_posix() + "/" for d in drop]
         dirs[:] = [d for d in dirs if d not in drop]
         skeleton.update((Path(base) / d).relative_to(source).as_posix() for d in dirs)
         for name in sorted(files):
             path = Path(base) / name
             relative = path.relative_to(source).as_posix()
-            kind = (
-                "env"
-                if name in ENV
-                else "text"
-                if path.suffix in TEXT or path.suffix in include
-                else None
-            )
+            kind = "env" if name in ENV else "text" if path.suffix in TEXT or path.suffix in include else None
             if path.is_symlink() or kind is None:
                 skipped.append(relative)
                 continue
@@ -161,17 +147,8 @@ def export(source, destination, include=(), redact=()):
                 plan[relative] = text
     if env:
         plan[".env.example"] = "".join(f"{key}=\n" for key in env)
-    problems = [
-        f"{name}:{line} {reason}"
-        for name, text in sorted(plan.items())
-        for line, reason in flagged(text, redact)
-    ]
-    problems += [
-        f"{name} contains {term}"
-        for name in sorted(plan.keys() | skeleton)
-        for term in redact
-        if term.lower() in name.lower()
-    ]
+    problems = [f"{name}:{line} {reason}" for name, text in sorted(plan.items()) for line, reason in flagged(text, redact)]
+    problems += [f"{name} contains {term}" for name in sorted(plan.keys() | skeleton) for term in redact if term.lower() in name.lower()]
     if problems:
         raise ValueError("export aborted: " + "; ".join(problems))
     for directory in skeleton:

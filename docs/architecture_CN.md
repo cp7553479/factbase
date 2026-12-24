@@ -52,6 +52,10 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 
 ## 读取与扩展
 
-`search` 检索结构化实体及图上下文，`full-text-search` 独立检索 Markdown 与 PDF 正文，可选向量召回返回语义评分。搜索与列目录不执行 Python。只有实时 `read` 才在子进程内用已校验字节执行 `get(context, params)`，使用项目导入根和显式预算。原始、历史和安全模式读取均不执行。详见 [Python 实体](../references/python-entities.md)。
+`ls` 浏览目录。`find` 默认匹配已存元数据，先筛选、排序和去重，再分页。可选向量召回只采纳当前修订。`full-text-search` 返回文档片段。`find` 的 fulltext 和 hybrid 模式复用文本定位，只显示位置。
+
+命中节点带元数据、自定义属性和独立的背景边分页。投影先按主语索引读取出边，再按宾语索引读取入边，自环只列一次。`triples` 把命中边放在 `items`，把端点放在 `nodes`。`predicates` 按过滤条件统计不同主语和宾语的数量。`trace` 广度优先遍历，`path` 只返回最短路径。
+
+只有实时 `read` 才会执行 Python 实体。它先校验参数对象和执行预算，再将经过 Store 哈希校验的文件字节交给子进程。原始读取、历史读取和字段摘录都不执行实体。安全模式拒绝执行。详见 [Python 实体](../references/python-entities.md)。
 
 受信任扩展使用本机权限。Connector 只提供有界、只读投影。证据记录可定位的原文，来源评估由消费项目负责。外部推理及 HTTP、MCP、SPARQL、OWL、SHACL 服务由宿主或扩展提供。

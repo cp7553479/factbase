@@ -1,15 +1,17 @@
-from collections import deque
+from collections import defaultdict, deque
 from copy import copy
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
+from itertools import chain
 
 from markdown_it import MarkdownIt
 
 from ..integrations.okf import resolve, resources
 from ..persistence.triples import key as term_id
 from ..persistence.triples import uri
-from ..records import require
+from ..records import integer_in, require
+from ..store import is_id
 from .fel import REF, Engine, analyze, markdown_body
-from .ontology import node_type, properties
+from .ontology import node_type
 
 
 @dataclass(frozen=True, order=True)
@@ -19,6 +21,13 @@ class Edge:
     relation: str
     pin: int = 0
     category: str = "semantic"
+
+    def triple(self, anchor, revisions=None):
+        result = {"subject": self.source, "predicate": self.relation, "object": self.target}
+        result["direction"] = "both" if self.source == self.target else "out" if self.source == anchor else "in"
+        if revisions:
+            result.update(category=self.category, subject_rev=revisions[0], object_rev=revisions[1])
+        return result
 
 
 def active(store):
@@ -36,12 +45,8 @@ def references(store, row, errors):
     key, data = row["id"], row["data"]
     results = set()
     codec = store.app.entries["codec"].get(row["value_type"])
-    if store.historical and store.app.versions().get(
-        "codec:" + row["value_type"]
-    ) != store.versions(row).get("codec:" + row["value_type"]):
-        errors.append(
-            "historical component unavailable: codec:" + row["value_type"]
-        )
+    if store.historical and store.app.versions().get("codec:" + row["value_type"]) != store.versions(row).get("codec:" + row["value_type"]):
+        errors.append("historical component unavailable: codec:" + row["value_type"])
         codec = None
     if codec and hasattr(codec.fn, "dependencies"):
         for ref in codec.fn.dependencies(data.get("value")):
@@ -51,11 +56,7 @@ def references(store, row, errors):
         results.add(Edge(key, parent, "extends", pin, "schema"))
     for field in ("evidence", "args"):
         for target in data.get(field, []):
-            results.add(
-                Edge(
-                    key, target, field, data.get("evidence_revs", {}).get(target, 0), "reference"
-                )
-            )
+            results.add(Edge(key, target, field, data.get("evidence_revs", {}).get(target, 0), "reference"))
     for field in ("source", "s"):
         if field in data:
             results.add(
@@ -98,9 +99,7 @@ def references(store, row, errors):
                     }
                     if not previous and not name.endswith(".md"):
                         continue
-                    require(
-                        len(previous) == 1, "missing or ambiguous link: " + name
-                    )
+                    require(len(previous) == 1, "missing or ambiguous link: " + name)
                     target = previous.pop()
             results.add(Edge(key, target, "link", category="reference"))
         for expr in [
@@ -114,9 +113,7 @@ def references(store, row, errors):
                 except ValueError as exc:
                     errors.append(f"{key}: {exc}")
                     continue
-                results.add(
-                    Edge(key, r["id"], "depends", int(pin or 0), "dependency")
-                )
+                results.add(Edge(key, r["id"], "depends", int(pin or 0), "dependency"))
     except ValueError as exc:
         errors.append(f"{key}: {exc}")
     return results
@@ -127,103 +124,135 @@ def edges(store, rows, errors):
     return sorted([*authored(store), *(edge for row in rows for edge in references(store, row, errors))])
 
 
-def _references(store, errors, relation):
-    return sorted(
-        e for row in active(store) for e in references(store, row, errors)
-        if (e.relation == relation if relation else e.category != "schema")
-    )
-
-
-def _adjacent(store, current, direction, relation, refs):
+def incident(store, key, direction="both", relation=None):
+    """Use the subject and object indexes. A loop appears once, in stored orientation."""
     if direction != "in":
-        yield from authored(store, subject=current, predicate=relation)
+        yield from authored(store, subject=key, predicate=relation)
     if direction != "out":
-        yield from authored(store, predicate=relation, object=current)
-    yield from refs
+        for edge in authored(store, predicate=relation, object=key):
+            if direction == "in" or edge.source != key:
+                yield edge
 
 
-def walk(
-    store, key, direction, relation, kind, depth, limit, budget, goal=None, expand=False
-):
-    require(
-        direction in ("in", "out", "both") and min(depth, limit, budget) >= 0,
-        "invalid traversal",
-    )
-    errors = []
-    all_edges = _references(store, errors, relation)
-    seen = {(key, store.get(key)["rev"])}
-    links = []
-    nodes = []
-    truncated = False
+class Traversal:
+    """Resolve graph neighbors and, on demand, derived references in each view."""
+
+    def __init__(self, direction, relation, kind):
+        require(direction in ("in", "out", "both"), "invalid direction: use in, out or both")
+        require(relation is None or is_id(relation), "expected a Factbase relation ID")
+        require(kind is None or is_id(kind), "invalid type")
+        self.direction = direction
+        self.relation = relation
+        self.kind = kind
+        self.errors = []
+        self.refs = {}
+
+    def derived(self, store, key):
+        if self.relation and self.relation not in {"depends", "embed", "link", "type", "extends", "evidence", "args", "s", "source"}:
+            return
+        if self.direction == "out":
+            adjacent = references(store, store.get(key), self.errors)
+        else:
+            if store.cutoff not in self.refs:
+                index = defaultdict(list)
+                for row in active(store):
+                    for edge in references(store, row, self.errors):
+                        index[edge.target].append(edge)
+                        if self.direction == "both" and edge.source != edge.target:
+                            index[edge.source].append(edge)
+                self.refs[store.cutoff] = index
+            adjacent = self.refs[store.cutoff][key]
+        for edge in sorted(adjacent):
+            if self.relation:
+                if edge.relation == self.relation:
+                    yield edge
+            elif edge.category != "schema":
+                yield edge
+
+    def matching(self, store, key, *, derived=True):
+        edges = incident(store, key, self.direction, self.relation)
+        if derived:
+            edges = chain(edges, self.derived(store, key))
+        rev = store.get(key)["rev"]
+        for edge in edges:
+            reverse = edge.target == key
+            if reverse and edge.pin and edge.pin != rev:
+                continue
+            row = self.endpoint(store, key, edge) if self.kind else None
+            if self.kind and (not row or node_type(row) != self.kind):
+                continue
+            yield edge, row
+
+    def endpoint(self, store, key, edge):
+        try:
+            return store.get(edge.source) if edge.target == key else store.get(edge.target, edge.pin or None)
+        except ValueError as exc:
+            self.errors.append(str(exc))
+
+    def neighbors(self, store, key, edges):
+        rev = store.get(key)["rev"]
+        for edge, row in edges:
+            row = row or self.endpoint(store, key, edge)
+            if row:
+                yield edge, row, (row["rev"], rev) if edge.target == key else (rev, row["rev"])
+
+
+def walk(store, key, direction, relation, kind, depth, limit, budget, goal=None):
+    """Breadth first traversal. A path result includes only its shortest route."""
+    require(integer_in(depth, 1, 32) and integer_in(limit, 1, 1000) and integer_in(budget, 0, 50000), "invalid traversal bounds")
+    traversal = Traversal(direction, relation, kind)
+    root = key, store.get(key)["rev"]
+    seen = {root}
     included = set()
-    queue = deque([(key, [key], store, all_edges)])
-    path = []
+    queue = deque([(key, store, [])])
+    nodes = []
+    links = []
+    truncated = False
+
+    def result(nodes, edges, path):
+        return {
+            "nodes": nodes,
+            "edges": edges,
+            "path": path,
+            "truncated": truncated,
+            "errors": sorted(set(traversal.errors)),
+        }
+
+    if key == goal:
+        return result([], [], [key])
     while queue:
-        current, trail, view, neighborhood = queue.popleft()
-        if current == goal:
-            path = trail
-            break
-        for edge in _adjacent(view, current, direction, relation, neighborhood):
-            if edge.source == current and direction != "in":
-                other = edge.target
-                pin = edge.pin
-            elif edge.target == current and direction != "out":
-                other = edge.source
-                pin = 0
-            else:
-                continue
-            try:
-                row = view.get(other, pin or None)
-            except ValueError as exc:
-                errors.append(str(exc))
-                continue
-            if kind and node_type(row) != kind:
-                continue
-            source_rev = view.get(edge.source)["rev"]
-            target_rev = edge.pin or view.get(edge.target)["rev"]
-            if (
-                edge.target == current
-                and edge.pin
-                and edge.pin != view.get(current)["rev"]
-            ):
-                continue
-            identity = (edge, source_rev, target_rev)
+        current, view, trail = queue.popleft()
+        edges = traversal.matching(view, current)
+        for edge, row, revisions in traversal.neighbors(view, current, edges):
+            identity = edge, revisions
             if identity in included:
                 continue
-            known = (other, row["rev"]) in seen
-            if len(trail) > depth or (not known and len(nodes) >= limit) or budget <= 0:
+            if len(trail) == depth:
                 truncated = True
-                continue
+                break
+            point = row["id"], row["rev"]
+            if len(links) >= budget or (point not in seen and len(nodes) >= limit):
+                truncated = True
+                queue.clear()
+                break
             included.add(identity)
-            budget -= 1
-            link = dict(asdict(edge), source_rev=source_rev, target_rev=target_rev)
+            link = edge.triple(current, revisions)
             links.append(link)
-            if known:
+            if point in seen:
                 continue
-            seen.add((other, row["rev"]))
-            nodes.append(
-                row
-                if expand
-                else {
-                    "id": other,
-                    "rev": row["rev"],
-                    "kind": node_type(row),
-                    "title": properties(row).get("title"),
-                    "path": row["path"],
-                }
-            )
-            if pin:
-                historical = copy(view)
-                historical.freeze(row)
-                queue.append(
-                    (other, trail + [other], historical, _references(historical, errors, relation))
+            seen.add(point)
+            target = view
+            if edge.pin and edge.target == row["id"]:
+                target = copy(view)
+                target.freeze(row)
+            node = (target, row)
+            nodes.append(node)
+            steps = trail + [(node, link)]
+            if goal == row["id"]:
+                return result(
+                    [item for item, _ in steps],
+                    [step for _, step in steps],
+                    [key, *(item["id"] for (_, item), _ in steps)],
                 )
-            else:
-                queue.append((other, trail + [other], view, neighborhood))
-    return {
-        "nodes": nodes,
-        "edges": links,
-        "truncated": truncated,
-        "errors": sorted(set(errors)),
-        "path": path,
-    }
+            queue.append((row["id"], target, steps))
+    return result([], [], []) if goal else result(nodes, links, [])

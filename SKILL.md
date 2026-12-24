@@ -29,7 +29,7 @@ $FB register notes --recursive
 - Declare a type ID with `type` in Markdown front matter or `FACTBASE_ENTITY`. Both reject `kind`. Use `--type` for a one-time override. Only the default `entity` can fall back to `type:entity` when its ID is occupied. Passing back the resolved ID keeps the existing revision if the file and metadata are unchanged.
 - No name or description is required. The display name falls back to the ID. The file path supplies `url`. Add `description`, `keywords` and `aliases` for discovery.
 - After an external edit, register the same path again. Pass `--expected REV` to require a particular revision or `--expected 0` for creation only. Recursive registration skips ordinary Python helpers, symlinks and runtime directories. A broken declaration on an already registered Python entity aborts the whole batch.
-- Only a live `read` runs a registered Python entity. Review its code first. `--raw`, `--rev` and `--as-of` keep it inactive. `--safe` skips extensions and refuses live execution. Keep credentials in the environment or an ignored project-local file.
+- Only a live `read` runs a registered Python entity. Review the code first. Pass a JSON object for `--params` and a nonnegative `--max-rows`. A field excerpt, `--raw`, `--rev` or `--as-of` keeps the entity inactive. `--safe` skips extensions and refuses live execution. Keep credentials in the environment or an ignored project-local file.
 
 ## Connect entities
 
@@ -47,7 +47,8 @@ Use `remove` with the intended filters. **With no filters it clears every triple
 
 ## Discover, read and revise
 
-- `list` shows one registered directory level. `search` matches structured entity fields and graph context. `full-text-search` searches Markdown and PDF bodies. Discovery never runs Python. `query` filters fields. `discover`, `view-schema` and `view-query` expose bounded projections.
+- Browse registered directories with `ls`. Use `find` for nodes and `full-text-search` for document snippets. `find --type company` selects an effective type ID. `find --source-kind python` inspects declarations without running them. Use `query` for exact record values and `discover`, `view-schema` or `view-query` for allowlisted projections.
+- Inspect each hit's metadata and custom `properties`. `triples` returns matches in `items` and endpoints in `nodes`. A node's `edges` lists its direct incoming and outgoing triples. To continue that page, pass `edges.next_offset` as `--edge-offset` with the same `--edge-limit`. See [retrieval](references/retrieval.md) for independent paging and live read limits.
 - `resolve` finds names and aliases. `describe` reads pinned definitions. `validate` checks kind. `path` and `trace` follow bounded connections. Inspect source files, evidence and locator positions before relying on a candidate. Check `truncated`, `next_offset`, `missing` and `unindexed`.
 - `put` stores a typed value or creates managed Markdown. `apply` accepts one completed creation payload for `put`. `update` replaces named fields and `edit` replaces a unique literal. Use the revision you read. `delete` tombstones a node and can remove its Markdown file. `log` lists node revisions. Run `check` to diagnose broken references, file drift, constraints and formulas.
 - `cite` records a URL or a pinned object with a locator. It never fetches the URL. `observe` stores exact decimals and `derive-observation` stores an expression. `eval` computes FEL and `render` evaluates Markdown without changing its source.

@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 from markdown_it import MarkdownIt
 from ruamel.yaml import YAML, YAMLError
 
-from ..records import instant, require
+from ..records import instant, integer_in, require
 
 
 def resolve(path, href):
@@ -98,9 +98,7 @@ ENTITY = "FACTBASE_ENTITY"
 def assignment(tree):
     """The top-level `FACTBASE_ENTITY = literal` statement, if the file has one."""
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id == ENTITY for t in node.targets
-        ):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == ENTITY for t in node.targets):
             return node
 
 
@@ -116,9 +114,7 @@ def declaration(path, raw):
     if node is None:
         return None
     try:
-        value = json.loads(
-            json.dumps(ast.literal_eval(node.value), default=str, allow_nan=False)
-        )
+        value = json.loads(json.dumps(ast.literal_eval(node.value), default=str, allow_nan=False))
     except (SyntaxError, TypeError, ValueError):
         return None
     require(isinstance(value, dict), ENTITY + " must be a dict literal")
@@ -139,9 +135,7 @@ def is_python(row):
     """Whether a row is a registered Python entity. Only a file resource qualifies:
     `register` sets its marker from the declaration, while Markdown and records
     hold user data that may carry a field of the same name."""
-    return bool(
-        row["path"] and row["body"] is None and row["data"].get("provider") == "python"
-    )
+    return bool(row["path"] and row["body"] is None and row["data"].get("provider") == "python")
 
 
 def parse(path, raw):
@@ -227,18 +221,15 @@ os._exit(status)
 """
 
 
-def read_python(
-    store, row, *, params=None, timeout=10, max_rows=1000, max_bytes=1_000_000
-):
+def read_python(store, row, *, params, timeout, max_rows, max_bytes):
     """Run a registered Python entity once in a fresh interpreter.
 
     Only the Store-verified bytes of the registered revision are executed. This
     is a local trust boundary, not a sandbox: the limits bound waiting time and
     disclosure, they do not isolate the entity's code.
     """
-    require(params is None or isinstance(params, dict), "params must be a JSON object")
     context = {"id": row["id"], "project": str(store.root)}
-    call = json.dumps([context, params or {}, (max_rows, max_bytes)])
+    call = json.dumps([context, params, (max_rows, max_bytes)], allow_nan=False)
     try:
         process = subprocess.run(
             [sys.executable, "-P", "-c", RUNNER, str(store.asset(row["path"])), call],
@@ -255,35 +246,27 @@ def read_python(
         value = None
     if not isinstance(value, dict) or "data" not in value:
         error = value.get("error") if isinstance(value, dict) else None
-        raise RuntimeError(
-            f"provider {row['id']} failed: "
-            + str(error or f"exit code {process.returncode}")
-        )
+        raise RuntimeError(f"provider {row['id']} failed: " + str(error or f"exit code {process.returncode}"))
     return value["data"]
 
 
 def ref(id, rev=None, *, namespace=None, path=None):
     """Format the stable Agent-facing resource reference."""
+    require(rev is None or integer_in(rev, 1), "invalid factbase revision")
     if namespace is not None or path is not None:
         require(isinstance(namespace, str) and namespace, "namespace required")
-        require(
-            isinstance(path, str) and path and not path.startswith("/"), "path required"
-        )
-        value = "factbase://" + namespace.rstrip("/") + "/" + path
-        return value + (f"#{rev}" if rev is not None else "")
+        require(isinstance(path, str) and path and not path.startswith("/"), "path required")
+        id = namespace.rstrip("/") + "/" + path
     require(isinstance(id, str) and id, "resource ID required")
-    require(
-        rev is None or (isinstance(rev, int) and rev > 0), "invalid factbase revision"
-    )
     return "factbase://" + id + (f"#{rev}" if rev is not None else "")
 
 
 def parse_ref(value):
     """Parse a factbase:// reference without exposing filesystem URLs."""
     uri = urlsplit(value)
-    require(uri.scheme == "factbase" and uri.netloc, "invalid factbase reference")
+    require(uri.scheme == "factbase" and uri.netloc and not re.search(r"[?\t\n\r]", value), "invalid factbase reference")
     rev = uri.fragment
-    require(not rev or re.fullmatch(r"[1-9]\d*", rev), "invalid factbase revision")
+    require("#" not in value or re.fullmatch(r"[1-9]\d*", rev), "invalid factbase revision")
     return (uri.netloc + uri.path).lstrip("/"), int(rev) if rev else None
 
 

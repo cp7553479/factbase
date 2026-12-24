@@ -1,13 +1,11 @@
 """Shared write helpers used by grouped Factbase operations."""
 
-import re
-
 from ..entity import ObjectRef
 from ..integrations import okf
 from ..provenance import locate
 from ..reasoning.ontology import names
 from ..records import require, verify_binding
-from ..store import ID
+from ..store import is_id
 
 
 def attach(data, evidence):
@@ -28,8 +26,7 @@ def validate(store, data, *, bind=False):
     for field in ("args", "evidence"):
         items = data.get(field, [])
         require(
-            isinstance(items, list)
-            and all(isinstance(i, str) and re.fullmatch(ID, i) for i in items),
+            isinstance(items, list) and all(is_id(i) for i in items),
             "invalid " + field,
         )
     for field in ("source", "target", "s"):

@@ -227,13 +227,7 @@ class Entity(Generic[T]):
         )
         value = row["body"] if row["body"] is not None else data.get("value")
         if row["value_type"] == "record":
-            value = {
-                k: v
-                for k, v in data.items()
-                if k
-                not in ("title", "type", "value_type", "content_format")
-                and not (k == "kind" and v == row["type"])
-            }
+            value = {k: v for k, v in data.items() if k not in ("title", "type", "value_type", "content_format") and not (k == "kind" and v == row["type"])}
         if isinstance(value, dict) and data.get("kind") in ("document", "evidence"):
             # Legacy PDF coordinates are JSON floats, not business quantities.
             if value.get("boxes"):

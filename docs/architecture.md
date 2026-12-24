@@ -52,6 +52,10 @@ The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispa
 
 ## Read and extension boundaries
 
-`search` retrieves structured entity candidates, including graph context. `full-text-search` handles Markdown and PDF bodies. Optional vector hits carry a semantic score. Search and listing never execute Python. Only a live `read` of a registered Python entity runs `get(context, params)` in a child process with verified bytes, the project import root and explicit budgets. Raw, historical and safe reads do not execute it. See [Python entities](../references/python-entities.md).
+`ls` browses directories. `find` matches stored metadata by default. Its filters, ranking and deduplication run before paging. Optional vector recall is tied to the active node references. `full-text-search` returns document snippets. Explicit fulltext and hybrid modes of `find` reuse those locators without exposing snippets.
+
+A node hit includes metadata, custom properties and one independent edge page. The projection reads outgoing triples by subject, then incoming triples by object, skipping duplicate loops. `triples` separates matching `items` from endpoint `nodes`. `predicates` counts distinct endpoints after filtering. `trace` traverses breadth first and `path` returns a shortest route.
+
+Only a live `read` runs a Python entity. It validates the parameter object and budgets before passing verified bytes to a child process. Raw, historical and excerpt reads keep the entity inactive. Safe mode refuses execution. See [Python entities](../references/python-entities.md).
 
 Trusted extensions run with local permissions. A connector supplies a bounded read-only projection. Evidence proves what was recorded at a locator, while source assessment belongs to the consuming project. External inference and hosted HTTP, MCP, SPARQL, OWL and SHACL services remain outside the core.

@@ -116,25 +116,25 @@ def test_graph(p):
     p.put("ref", "entity", {"value": "[doc](notes/doc.md)", "path": "ref.md"}, id="ref")
     assert p.path("ref", "a", relation="link")["path"] == ["ref", "doc", "a"]
     assert len(p.query(kind="person")) == 3
-    assert p.search("FB:A")["total"] == 0
+    assert p.find("FB:A")["total"] == 0
     assert p.full_text_search("FB:A")["items"][0]["source_kind"] == "document_chunk"
 
 
-def test_search_fuzzy_is_explicit(p):
+def test_find_fuzzy_is_explicit(p):
     p.put("doc", "entity", {"value": "The observability report", "path": "notes/doc.md"}, id="doc")
-    assert p.search("observabilty")["total"] == 0
+    assert p.find("observabilty")["total"] == 0
     assert p.full_text_search("observabilty", fuzzy=True)["total"] == 1
 
 
-def test_search_returns_compact_entity_summary(p):
+def test_find_excludes_text_content(p):
     p.put("compact", "note", {"value": "long body", "value_type": "text"}, id="compact")
-    item = p.search("compact")["items"][0]
+    item = p.find("compact")["items"][0]
     assert item["name"] == "compact"
     assert "summary" not in item
     assert "body" not in item
 
 
-def test_search_filters_sorts_and_paginates(p):
+def test_full_text_filters_sorts_and_paginates(p):
     p.put("zeta", "entity", {"value": "shared term", "path": "notes/zeta.md"}, id="zeta")
     p.put("alpha", "entity", {"value": "shared term", "path": "notes/alpha.md"}, id="alpha")
     result = p.full_text_search("shared", limit=1, path="notes/alpha.md")
@@ -143,7 +143,7 @@ def test_search_filters_sorts_and_paginates(p):
     assert result["next_offset"] is None
 
 
-def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path):
+def test_find_semantic_uses_registered_nodes(tmp_path):
     class Provider:
         model = "test"
         version = "1"
@@ -152,6 +152,7 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
             return [[1.0, 0.0] for _ in texts]
 
     project = Factbase(tmp_path, embedding_provider=Provider())
+    project.put("vector", "note", {}, id="vector")
     project.semantic_index.upsert(
         "factbase://vector#1",
         "vector text",
@@ -161,11 +162,11 @@ def test_search_semantic_scope_merges_vector_hits_and_checks_conflicts(tmp_path)
         model="test",
         version="1",
     )
-    result = project.search("query", scope="semantic", limit=1)
+    result = project.find("query", mode="semantic", limit=1)
     assert result["items"][0]["source_kind"] == "semantic"
     assert result["items"][0]["semantic_score"] == 1.0
-    with pytest.raises(ValueError, match="conflicting source_kind and scope"):
-        project.search("query", scope="semantic", source_kind="entity")
+    with pytest.raises(ValueError, match="invalid source_kind"):
+        project.find("query", source_kind="semantic")
 
 
 def test_lightweight_ontology_operations(p):
@@ -304,7 +305,7 @@ def test_schema_and_read_only(p):
         for value in vars(cls).values()
         if hasattr(value, "operation") and value.operation.public
     }
-    assert p.schema()["read"]["parameters"]["depth"]["default"] == 1
+    assert p.schema()["read"]["parameters"]["offset"]["default"] == 0
     p.put("a", "entity", {"value": "`= 1 + 1`", "path": "a.md"}, id="a")
     file = p.root / "a.md"
     db = p.root / ".factbase/facts.sqlite"

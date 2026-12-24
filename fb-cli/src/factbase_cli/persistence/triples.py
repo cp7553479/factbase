@@ -58,6 +58,20 @@ class SQLite(Store):
         for row in self.db.execute("select subject,predicate,object from triples" + clause + " order by " + order, values):
             yield tuple(map(URIRef, row)), iter(())
 
+    def counts(self, subject, predicate, object):
+        """Count the distinct endpoints of one predicate within its index range."""
+        if subject is not None and object is not None:
+            return {"subjects": 1, "objects": 1}
+        clause, values = _match((subject, predicate, object))
+        if subject is not None or object is not None:
+            count = self.db.execute("select count(*) from triples" + clause, values).fetchone()[0]
+            return {
+                "subjects": 1 if subject is not None else count,
+                "objects": 1 if object is not None else count,
+            }
+        subjects, objects = self.db.execute("select count(distinct subject),count(distinct object) from triples" + clause, values).fetchone()
+        return {"subjects": subjects, "objects": objects}
+
     def __len__(self, context=None):
         if self.historical:
             return 0

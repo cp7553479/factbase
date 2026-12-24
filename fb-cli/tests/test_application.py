@@ -207,7 +207,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
         )
         == result.to_dict()
     )
-    assert p.read("f", view="dependencies").rows[0]["target"] == "a"
+    assert p.read("f", view="dependencies").rows[0]["object"] == "a"
     assert len(p.read("a", view="timeline", as_of="before").rows) == 1
     assert isinstance(p.read("a", view="table"), Projection)
     assert "seq" not in result.to_dict()["entity"]
@@ -226,7 +226,7 @@ def test_identity_writeback_and_graph(project):
     assert {item["id"] for item in p.resolve("same")} == {"a", "b"}
     p.add("a", "peer", "b")
     p.add("b", "peer", "a")
-    assert len(p.read("a", expand=True, depth=10).entities) == 1
+    assert len(p.trace("a", depth=10)["nodes"]) == 1
     assert p.read("a", expand=True, budget=0).diagnostics["truncated"]
     result = p.update(
         "b",

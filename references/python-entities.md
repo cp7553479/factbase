@@ -27,7 +27,7 @@ def get(context, params):
 ```
 
 - `name`, `description`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `name` names the entity and a declared `title` does not; without a `name` the ID does. Data written with the entity may not give it another name: that fails with `entity name mismatch: NAME`. Results always report the registered path as `url`, and a declared `url` must equal that path.
-- `description` says what knowledge the entity provides; `search` and `list` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both and a formula that uses it fails with `ambiguous alias: NAME`. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
+- `description` says what knowledge the entity provides; `find` and `ls` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both and a formula that uses it fails with `ambiguous alias: NAME`. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
 - Declare the type ID with `type`, which defaults to `entity`. The `register --type` option overrides it for that call only. A top-level `kind` field prevents registration, including during a directory scan.
 - The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
@@ -69,10 +69,15 @@ rows = kb.read("apple_china_revenue", params={"year": "FY2024"})["data"]["rows"]
 
 ## Read
 
-A live `read` runs `get` once in a fresh child process and returns its value:
+A live `read` runs `get` once in a fresh child process. The result includes a separate page of direct `relations` and its `diagnostics`. Live reads accept `--format json` or `--format text`. Use `--raw` for a stored view, trace or storage diagnostics. `--relation` takes a predicate ID.
 
 ```sh
 $FB read apple_china_revenue --params '{"year": "FY2024"}' --json
+```
+
+Selected output fields are shown below.
+
+```json
 {
   "id": "apple_china_revenue",
   "ref": "factbase://apple_china_revenue#1",
@@ -88,15 +93,15 @@ $FB read apple_china_revenue --params '{"year": "FY2024"}' --json
 | --- | --- |
 | `context["id"]` | Entity ID. |
 | `context["project"]` | Absolute path of the project root. |
-| `params` | The decoded `--params` object, `{}` when omitted. It must be a JSON object. |
+| `params` | The decoded `--params` object, `{}` when omitted. It must be a JSON object. Explicit `null` fails before the entity runs. |
 
 Return a dict, a list, or a scalar; a value that is not a dict is returned as `{"data": value}`. Values are encoded to JSON in this order: `Decimal` as an exact decimal string, `date`/`datetime`/`time` as ISO 8601, sets as sorted lists, and any other object as `str(value)`. NaN and infinity are rejected.
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `--timeout` | 10 | Seconds the child process may run. |
-| `--max-rows` | 1000 | Rows of a `rows` list to keep; more rows are cut and `truncated: true` is added to `data`. |
-| `--max-bytes` | 1000000 | Largest result accepted; a larger result fails with `result exceeds max_bytes=N`. |
+| `--timeout` | 10 | Positive integer number of seconds the child process may run. |
+| `--max-rows` | 1000 | Nonnegative row count. Excess rows set `data.truncated` to true. |
+| `--max-bytes` | 1000000 | Positive byte limit. A larger result fails with `result exceeds max_bytes=N`. |
 
 A result is a live representation, not a stored fact. `read ID --raw` returns the stored registration with the declaration in `provenance.meta`. `--rev` and `--as-of` never execute: they return the registration of the selected revision, and need `--raw` once the file has been registered again, because a plain read first verifies the bytes of that revision (`resource revision unavailable: ID#REV`). Only a live read accepts `--params`; anywhere else it fails with `params applies only to a live read of a Python entity`, so a stored registration is never mistaken for a result.
 
@@ -105,7 +110,7 @@ A result is a live representation, not a stored fact. `read ID --raw` returns th
 - The child uses the interpreter that runs Factbase, with the project root as working directory and first on `sys.path`. Import project helpers by their package path, as in `from helpers import db`, and install drivers such as `psycopg` or `pymysql` into that interpreter. A project module that has the name of a standard-library module shadows it.
 - Only the registered revision is executed, taken from bytes that the Store has hash-verified. An edited file runs after it is registered again.
 - `print()` output, tracebacks, and anything native libraries write goes to stderr. A failing `get` prints its traceback and the CLI reports `{"error": "provider ID failed: ErrorType: message"}` with exit code 2.
-- `search`, `list`, and `schema` never execute an entity. Search returns its metadata with `source_kind: "python"`, so the Agent chooses what to run.
+- `ls`, `find`, graph queries, field excerpts and `schema` never execute entities. Use `find --source-kind python` to inspect declarations.
 
 ## Trust
 

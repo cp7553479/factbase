@@ -5,17 +5,20 @@ import hashlib
 import json
 from datetime import UTC, datetime
 
+from ..entity import Entity
 from ..integrations import okf, templates
-from ..projections import navigation
-from ..projections.views import knowledge, project, revision_summary
+from ..projections import navigation, triples
+from ..projections.views import knowledge, project, public, revision_summary
 from ..reasoning import ontology
 from ..reasoning.fel import Engine, markdown_body
-from ..reasoning.graph import active, authored, edges
+from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
-from ..records import dump, require
+from ..records import dump, integer_in, require
 from ..runtime.dispatch import operation
 from ..store import content, markdown
 from .helpers import validate
+
+_NO_PARAMS = {}
 
 
 class InspectionOperations:
@@ -46,46 +49,60 @@ class InspectionOperations:
         direction: str = "both",
         relation: str | None = None,
         kind: str | None = None,
-        depth: int = 1,
+        offset: int = 0,
         limit: int = 20,
         budget: int = 100,
         expand: bool = False,
         diagnostics: bool = False,
         view: str | None = None,
         format: str = "json",
-        params: dict | None = None,
+        params: dict = _NO_PARAMS,
         timeout: int = 10,
         max_rows: int = 1000,
         max_bytes: int = 1_000_000,
     ):
-        """Read ID, path or @ID#REV; line/page are one-based, count controls excerpts. A live read of a Python entity runs `get(context, params)` under `timeout`, `max_rows` and `max_bytes`; `raw`, `rev` or `as_of` never run it."""
-        virtual = id.removeprefix("/")
-        item = navigation.virtual_item(self, id)
-        if item:
-            if item["field"]:
-                require(field in (None, item["field"]), "field mismatch")
-                field = item["field"]
-            if virtual.startswith("views/"):
-                view = virtual.split("/")[1]
-            id = item["ref"] if "/@" in virtual else item["id"]
-        id, rev = navigation.resolve(self, id, rev)
-        provider = self.get(id, rev=rev)
-        live = okf.is_python(provider) and rev is None and not self.historical and not raw
+        """Read content and direct relations by ID, path or @ID#REV. Use expand for neighbors or line/page for excerpts. Live Python reads run get(context, params) with a JSON object. Use raw for stored views, trace or diagnostics."""
+        require(isinstance(params, dict), "params must be a JSON object")
+        require(integer_in(max_rows, 0), "max_rows must be a nonnegative integer")
+        require(integer_in(max_bytes, 1), "max_bytes must be a positive integer")
+        require(integer_in(timeout, 1), "timeout must be a positive integer")
+        require(all(isinstance(flag, bool) for flag in (raw, trace, expand, diagnostics)), "expected boolean read flags")
+        id, rev, selected_field, selected_view = navigation.select(self, id, rev)
+        if selected_field is not None:
+            require(field in (None, selected_field), "field mismatch")
+            field = selected_field
+        if selected_view is not None:
+            require(view in (None, selected_view), "view mismatch")
+            view = selected_view
+        row = self.get(id, rev)
+        excerpt = any(x is not None for x in (field, page, line, count))
+        live = okf.is_python(row) and rev is None and not (self.historical or raw or excerpt)
         require(
-            params is None or live,
+            params is _NO_PARAMS or live,
             "params applies only to a live read of a Python entity",
         )
+        if live or excerpt:
+            require(view is None and not trace and not diagnostics, "view, trace and diagnostics require a stored node read")
+            require(format in ("json", "text"), "invalid format for live read or excerpt: use json or text")
         if live:
-            # Only a live read runs the entity; revisions, snapshots and raw
-            # reads return the stored registration. Safe mode refuses, because
-            # the entity is project code.
             require(
                 not self.safe,
                 "python entity execution is skipped by --safe; add --raw for the stored registration",
             )
+            links, neighbors, details = triples.direct(
+                self,
+                id,
+                direction,
+                relation,
+                kind,
+                offset,
+                limit,
+                budget,
+                expand,
+            )
             result = okf.read_python(
                 self,
-                provider,
+                row,
                 params=params,
                 timeout=timeout,
                 max_rows=max_rows,
@@ -93,17 +110,20 @@ class InspectionOperations:
             )
             return {
                 "id": id,
-                "ref": okf.ref(id, provider["rev"]),
-                "name": provider["name"],
-                "type": provider["type"],
-                "url": provider["path"],
+                "ref": okf.ref(id, row["rev"]),
+                "name": row["name"],
+                "type": row["type"],
+                "url": row["path"],
                 "refreshed_at": datetime.now(UTC).isoformat(),
                 "data": result,
+                "relations": links,
+                "entities": [public(Entity.from_row(n)) for n in neighbors],
+                "diagnostics": details,
             }
-        if any(x is not None for x in (field, page, line, count)):
+        if excerpt:
             return navigation.excerpt(
                 self,
-                self.get(id, rev),
+                row,
                 field,
                 page,
                 1 if line is None else line,
@@ -118,7 +138,8 @@ class InspectionOperations:
             direction=direction,
             relation=relation,
             kind=kind,
-            depth=depth,
+            offset=offset,
+            include_relations=True,
             limit=limit,
             budget=budget,
             expand=expand,
@@ -130,21 +151,7 @@ class InspectionOperations:
     @operation()
     def resolve(self, name: str, *, as_of: str | None = None):
         """List all exact name and alias matches with stable ID and revision."""
-        aliases = {
-            e.target
-            for e in authored(self, predicate="alias")
-            if self.rows.get(e.source, {}).get("name") == name
-        }
-        return [
-            {k: r[k] for k in ("id", "name", "type", "rev")}
-            for r in active(self)
-            if not r["data"].get("implicit")
-            and (
-                r["id"] in aliases
-                or r["name"] == name
-                or name in ontology.aliases(r)
-            )
-        ]
+        return [{k: row[k] for k in ("id", "name", "type", "rev")} for row in navigation.named(self, name)]
 
     @operation()
     def log(self, id: str, *, as_of: str | None = None):
@@ -200,6 +207,7 @@ class InspectionOperations:
 
     @operation()
     def validate(self, id: str, *, kind: str | None = None):
+        """Check whether an active node exists and optionally matches a stored kind. Returns valid and field errors."""
         errors = []
         row = next((r for r in active(self) if r["id"] == id), None)
         if row is None:

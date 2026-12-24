@@ -19,6 +19,11 @@ def require(ok, msg):
         raise ValueError(msg)
 
 
+def integer_in(value, minimum, maximum=None):
+    """Test an integer range without treating booleans as counts."""
+    return type(value) is int and value >= minimum and (maximum is None or value <= maximum)
+
+
 def instant(s):
     d = datetime.fromisoformat(s)
     require(d.tzinfo or len(s) == 10, "timezone required")

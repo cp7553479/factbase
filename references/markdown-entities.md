@@ -21,7 +21,7 @@ Company profile and supporting material.
 $FB register entities/apple.md
 $FB read apple --raw --json
 $FB resolve AAPL
-$FB search iphone
+$FB find iphone
 $FB full-text-search "supporting material"
 ```
 
@@ -53,4 +53,4 @@ $FB update summary 1 '{"body":"Reviewed text"}'
 $FB edit summary 'Reviewed' 'Final' 2
 ```
 
-A registered directory `README.md` supplies the description used by `list`. See [directory browsing](directory-browsing.md) and [Python entities](python-entities.md).
+A registered directory `README.md` supplies the description used by `ls`. See [directory browsing](directory-browsing.md) and [Python entities](python-entities.md).

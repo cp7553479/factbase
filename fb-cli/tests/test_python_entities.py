@@ -70,10 +70,7 @@ def write(project, name, text):
 
 
 def entity(name, body):
-    return (
-        f'FACTBASE_ENTITY = {{"name": "{name}", "description": "test entity", '
-        f'"url": "entities/{name}.py"}}\n' + body
-    )
+    return f'FACTBASE_ENTITY = {{"name": "{name}", "description": "test entity", "url": "entities/{name}.py"}}\n' + body
 
 
 def cli(monkeypatch, capsys, root, *args, code=0):
@@ -91,9 +88,7 @@ def test_declaration_is_literal_metadata_and_never_executes():
         "url": "n.py",
     }
     # Only a name, description or url that is a string with content counts.
-    assert declaration(
-        "n.py", b"FACTBASE_ENTITY = {'name': '  N  ', 'url': 7, 'description': ' '}\n"
-    ) == {"name": "N"}
+    assert declaration("n.py", b"FACTBASE_ENTITY = {'name': '  N  ', 'url': 7, 'description': ' '}\n") == {"name": "N"}
     # Ordinary scripts, sources Python cannot parse and nested or non-literal
     # declarations are plain resources: nothing is imported, executed or
     # rejected at scan time.
@@ -141,9 +136,7 @@ def test_register_binds_declared_metadata_and_revisions(p, tmp_path):
     # A declared semantic type is used like a Markdown header's; --type overrides it.
     write(p, "entities/typed.py", "FACTBASE_ENTITY = {'name': 'Typed', 'type': 'dataset'}\n")
     assert p.register("entities/typed.py").entity.type == "dataset"
-    write(
-        p, "entities/typed.py", "FACTBASE_ENTITY = {'name': 'Typed', 'type': 'dataset'}\n# edited\n"
-    )
+    write(p, "entities/typed.py", "FACTBASE_ENTITY = {'name': 'Typed', 'type': 'dataset'}\n# edited\n")
     assert p.register("entities/typed.py", type="table", expected=1).entity.type == "table"
 
     write(p, "entities/revenue.py", ENTITY + "\n# edited\n")
@@ -203,7 +196,7 @@ def test_register_accepts_only_a_canonical_path_inside_the_project(p, tmp_path):
             p.register(path)
     with pytest.raises(ValueError, match="missing: outside"):
         p.read("outside", raw=True)
-    assert {i["id"] for i in p.list("/files/entities")["items"]} == {"revenue"}
+    assert {i["id"] for i in p.ls("/files/entities")["items"]} == {"revenue"}
 
 
 def recorder(root, calls, monkeypatch, home, **options):
@@ -288,9 +281,7 @@ class Policy(PolicyHooks):
         return result
 
 
-def test_an_empty_project_refuses_the_root_type_id_before_any_extension_runs(
-    tmp_path, monkeypatch, capsys
-):
+def test_an_empty_project_refuses_the_root_type_id_before_any_extension_runs(tmp_path, monkeypatch, capsys):
     root = tmp_path / "empty"
     Factbase(root).init()
     calls, policy = tmp_path / "calls.jsonl", []
@@ -302,21 +293,12 @@ def test_an_empty_project_refuses_the_root_type_id_before_any_extension_runs(
     def state():
         """The project files outside the index and the rows the index holds."""
         with sqlite3.connect(root / ".factbase" / "facts.sqlite") as db:
-            rows = [
-                db.execute(f"select count(*) from {table}").fetchone()[0]
-                for table in ("revisions", "entities", "commits", "snapshots", "catalog_fts")
-            ]
-        files = {
-            str(path.relative_to(root)): path.read_bytes()
-            for path in root.rglob("*")
-            if path.is_file() and ".factbase" not in path.parts
-        }
+            rows = [db.execute(f"select count(*) from {table}").fetchone()[0] for table in ("revisions", "entities", "commits", "snapshots", "catalog_fts")]
+        files = {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".factbase" not in path.parts}
         return files, rows
 
     def noted():
-        return (
-            [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
-        )
+        return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
 
     # The first registration would create the root type under the same ID.
     untouched = state()
@@ -333,9 +315,7 @@ def test_an_empty_project_refuses_the_root_type_id_before_any_extension_runs(
         ("register", "entities/type.py"),
         ("register", "entities/ok.py", "--id", "type", "--type", "dataset"),
     ):
-        assert json.loads(cli(monkeypatch, capsys, root, *args, code=2)) == {
-            "error": "reserved ID: type"
-        }
+        assert json.loads(cli(monkeypatch, capsys, root, *args, code=2)) == {"error": "reserved ID: type"}
         assert (noted(), policy, state()) == ([], [], untouched)
 
     # A registration that does not take the root type's ID then goes on as usual.
@@ -435,7 +415,7 @@ def test_a_registration_settles_its_input_before_any_extension_runs(recorded, p,
         kb.register("entities/typed.py", id="vetoed")
     veto.unlink()
     assert notes(calls) == [["middleware", "register"]]
-    assert "dataset" not in {item["name"] for item in kb.list("/types")["items"]}
+    assert "dataset" not in {item["name"] for item in kb.ls("/types")["items"]}
     notes(calls)
 
     # A definition that follows the rules and an entity that satisfies it register as before.
@@ -566,9 +546,7 @@ def test_a_refused_write_reads_no_relation_after_its_first_violation(p, monkeypa
     assert p.check()["ok"]
 
 
-def test_a_field_the_content_handler_supplies_is_held_to_its_type_when_it_exists(
-    recorded, p, tmp_path
-):
+def test_a_field_the_content_handler_supplies_is_held_to_its_type_when_it_exists(recorded, p, tmp_path):
     kb = recorded
     calls = tmp_path / "calls.jsonl"
     body = "\n\n\ndef get(context, params):\n    return {}\n"
@@ -643,9 +621,7 @@ def test_a_required_extracted_field_holds_the_value_the_handler_returns(recorded
     assert kb.check()["ok"]
 
 
-def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registration(
-    recorded, p, tmp_path
-):
+def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registration(recorded, p, tmp_path):
     kb = recorded
     calls, nested = tmp_path / "calls.jsonl", tmp_path / "nested.json"
     body = "\n\n\ndef get(context, params):\n    return {}\n"
@@ -655,9 +631,9 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
         nested.write_text(json.dumps({"name": operation, "args": args}))
 
     def ids(path):
-        """The IDs listed at PATH; `list` reaches the middleware, so its notes are dropped."""
+        """The IDs listed at PATH; ls reaches the middleware, so its notes are dropped."""
         notes(calls)
-        found = {item["id"] for item in kb.list(path)["items"]}
+        found = {item["id"] for item in kb.ls(path)["items"]}
         notes(calls)
         return found
 
@@ -677,7 +653,7 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
         ["before_commit", "register"],
         ["after_commit", "register"],
     ]
-    types = {item["name"]: item["rev"] for item in kb.list("types")["items"]}
+    types = {item["name"]: item["rev"] for item in kb.ls("types")["items"]}
     assert types == {"entity": 1, "market": 1, "type": 1}
     assert ids("entities") == {"other", "sales"}
 
@@ -707,7 +683,9 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
     write(p, "entities/fair.py", 'FACTBASE_ENTITY = {"name": "Fair", "type": "bazaar"}\n' + body)
     nest(
         "put",
-        name="Bazaar", type="type", id="bazaar",
+        name="Bazaar",
+        type="type",
+        id="bazaar",
         content={"value": {"fields": {"extracted": {"type": "text"}}}},
         expected=0,
     )
@@ -776,7 +754,7 @@ def test_the_explicit_type_wins_over_the_declared_one_in_one_place(p):
         p.read("overridden", raw=True).entity.type,
         p.read("blank", raw=True).entity.type,
     ) == ("entity", "dataset")
-    assert [item["id"] for item in p.list("/types/dataset")["items"]] == ["blank"]
+    assert [item["id"] for item in p.ls("/types/dataset")["items"]] == ["blank"]
 
 
 def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
@@ -792,7 +770,7 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
     p.register("entities/onlytitle.py")
 
     # A declared `title` never names the entity: the declared `name` does, else the ID.
-    listed = {item["id"]: item["name"] for item in p.list("/files/entities")["items"]}
+    listed = {item["id"]: item["name"] for item in p.ls("/files/entities")["items"]}
     assert (listed["both"], listed["onlytitle"]) == ("Correct", "onlytitle")
     assert p.read("onlytitle", raw=True).entity.name == "onlytitle"
 
@@ -845,9 +823,7 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
     p.put("Seven", "entity", {}, id="seven")
     p.update("seven", 1, {"data": {"name": 7}})
     assert p.read("seven", raw=True).entity.name == "seven"
-    assert {"numbered", "headtitle", "padded"} <= {
-        item["id"] for item in p.full_text_search("Text")["items"]
-    }
+    assert {"numbered", "headtitle", "padded"} <= {item["id"] for item in p.full_text_search("Text")["items"]}
 
 
 def test_missing_metadata_never_blocks_writing_reading_or_search(p):
@@ -889,8 +865,8 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
             {"data": name},
         )
         listed = [
-            p.search(name, scope="python")["items"],
-            p.list("/files/entities")["items"],
+            p.find(name, source_kind="python")["items"],
+            p.ls("/files/entities")["items"],
         ]
         for hit in (next(i for i in items if i["id"] == name) for items in listed):
             assert (hit["name"], hit["url"]) == (title, f"entities/{name}.py")
@@ -901,10 +877,7 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
 
     # A file without a declared name keeps the name it is written with.
     write(p, "entities/nameless.py", "FACTBASE_ENTITY = {}\n")
-    assert (
-        p.put("Given", "entity", {"path": "entities/nameless.py"}, id="nameless").entity.name
-        == "Given"
-    )
+    assert p.put("Given", "entity", {"path": "entities/nameless.py"}, id="nameless").entity.name == "Given"
     assert p.register("entities/nameless.py", expected=1).entity.name == "Given"
 
 
@@ -933,9 +906,7 @@ def test_live_read_bounds_rows_bytes_and_waiting(p):
     result = p.read("revenue", params={"limit": 5}, max_rows=2)
     assert len(result["data"]["rows"]) == 2
     assert result["data"]["truncated"] is True
-    with pytest.raises(
-        RuntimeError, match="provider revenue failed: ValueError: result exceeds max_bytes=200"
-    ):
+    with pytest.raises(RuntimeError, match="provider revenue failed: ValueError: result exceeds max_bytes=200"):
         p.read("revenue", max_bytes=200)
     write(
         p,
@@ -977,9 +948,7 @@ def test_live_read_encodes_database_values(p):
     write(p, "entities/values.py", source)
     p.register("entities/values.py")
     assert p.read("values")["data"] == {
-        "rows": [
-            {"day": "2024-09-28", "at": "2024-09-28T08:00:00", "amount": "66.72", "ratio": 0.5}
-        ],
+        "rows": [{"day": "2024-09-28", "at": "2024-09-28T08:00:00", "amount": "66.72", "ratio": 0.5}],
         "list": [1, 2],
     }
 
@@ -990,12 +959,7 @@ def test_live_read_keeps_stdout_for_the_result(p):
         "entities/noisy.py",
         entity(
             "noisy",
-            "import subprocess\n"
-            "import sys\n"
-            "def get(context, params):\n"
-            "    subprocess.run([sys.executable, '-c', \"print('grandchild noise')\"], check=True)\n"
-            "    print('entity noise')\n"
-            "    return [{'n': 1}]\n",
+            "import subprocess\nimport sys\ndef get(context, params):\n    subprocess.run([sys.executable, '-c', \"print('grandchild noise')\"], check=True)\n    print('entity noise')\n    return [{'n': 1}]\n",
         ),
     )
     p.register("entities/noisy.py")
@@ -1083,7 +1047,7 @@ def test_a_provider_field_in_user_data_never_marks_an_entity(p, tmp_path):
     for key in ("apple", "record"):
         with pytest.raises(ValueError, match="params applies only to a live read"):
             p.read(key, params={"touch": str(marker)})
-    assert p.search("record", scope="python")["items"] == []
+    assert p.find("record", source_kind="python")["items"] == []
     assert not marker.exists()
 
 
@@ -1102,8 +1066,7 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
         write(
             p,
             f"entities/bad{number}.py",
-            f"FACTBASE_ENTITY = {{'name': 'Bad', 'aliases': {literal}}}\n"
-            "\n\ndef get(context, params):\n    return {}\n",
+            f"FACTBASE_ENTITY = {{'name': 'Bad', 'aliases': {literal}}}\n\n\ndef get(context, params):\n    return {{}}\n",
         )
         p.register(f"entities/bad{number}.py")
         write(p, f"entities/note{number}.md", f"---\nid: note{number}\nname: Note\naliases: {yaml}\n---\nBody.\n")
@@ -1116,7 +1079,7 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
     assert p.eval("@net.value")["value"] == "0.10"
     # Such a value declares no alias at all: it is never matched as a substring.
     assert p.resolve("AAPL") == [] and p.resolve("china") == []
-    listed = {i["id"]: i for i in p.list("/files/entities")["items"]}
+    listed = {i["id"]: i for i in p.ls("/files/entities")["items"]}
     for number in range(len(values)):
         assert "aliases" not in listed[f"bad{number}"] and "aliases" not in listed[f"note{number}"]
     assert listed["revenue"]["aliases"] == ["china-revenue"]
@@ -1130,16 +1093,11 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
         p.read("factbase://kb/china-revenue")
 
 
-README = (
-    "---\nname: Entities\ndescription: Authored and dynamic knowledge.\n---\n# Entities\n\nBody.\n"
-)
-APPLE = (
-    "---\nid: apple\ntype: company\ndescription: Apple Inc. profile\n"
-    "keywords: [Apple, iPhone]\naliases: [AAPL]\n---\n# Apple\n\nFacts stay in the file.\n"
-)
+README = "---\nname: Entities\ndescription: Authored and dynamic knowledge.\n---\n# Entities\n\nBody.\n"
+APPLE = "---\nid: apple\ntype: company\ndescription: Apple Inc. profile\nkeywords: [Apple, iPhone]\naliases: [AAPL]\n---\n# Apple\n\nFacts stay in the file.\n"
 
 
-def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypatch):
+def test_find_and_ls_expose_metadata_without_executing(p, tmp_path, monkeypatch):
     p.register("entities/revenue.py")
     write(p, "entities/README.md", README)
     p.register("entities/README.md", id="readme")
@@ -1157,7 +1115,7 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
     )
     p.register("entities/guard.py")
 
-    hit = next(i for i in p.search("china")["items"] if i["id"] == "revenue")
+    hit = next(i for i in p.find("china")["items"] if i["id"] == "revenue")
     assert (hit["name"], hit["description"], hit["url"]) == (
         "Apple China Revenue",
         "Apple revenue in China by fiscal year",
@@ -1166,9 +1124,9 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
     assert hit["keywords"] == ["Apple", "China", "revenue"]
     assert hit["source_kind"] == "python"
     assert "rows" not in hit
-    assert [i["id"] for i in p.search("china", scope="python")["items"]] == ["revenue"]
-    assert "revenue" not in {i["id"] for i in p.search("china", scope="entity")["items"]}
-    note = next(i for i in p.search("iphone")["items"] if i["id"] == "apple")
+    assert [i["id"] for i in p.find("china", source_kind="python")["items"]] == ["revenue"]
+    assert "revenue" not in {i["id"] for i in p.find("china", source_kind="entity")["items"]}
+    note = next(i for i in p.find("iphone")["items"] if i["id"] == "apple")
     assert (note["description"], note["keywords"], note["aliases"], note["url"]) == (
         "Apple Inc. profile",
         ["Apple", "iPhone"],
@@ -1178,7 +1136,7 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
     assert [r["id"] for r in p.resolve("china-revenue")] == ["revenue"]
     assert [r["id"] for r in p.resolve("AAPL")] == ["apple"]
 
-    roots = p.list()["items"]
+    roots = p.ls()["items"]
     assert {i["name"] for i in roots} == {
         "files",
         "entities",
@@ -1186,16 +1144,14 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
         "topics",
         "views",
     }
-    assert all(
-        i["directory"] is True and i["url"] == "/" + i["name"] and i["description"] for i in roots
-    )
-    (entities,) = p.list("files")["items"]
+    assert all(i["directory"] is True and i["url"] == "/" + i["name"] and i["description"] for i in roots)
+    (entities,) = p.ls("files")["items"]
     assert (entities["name"], entities["directory"], entities["description"]) == (
         "entities",
         True,
         "Authored and dynamic knowledge.",
     )
-    children = p.list("/files/entities")["items"]
+    children = p.ls("/files/entities")["items"]
     assert {(i["url"], i["name"]) for i in children} == {
         ("entities/README.md", "Entities"),
         ("entities/apple.md", "apple"),
@@ -1207,13 +1163,13 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
     p.register("sources/README.md", id="sources")
     write(p, "drafts/README.md", "# Drafts\n")
     p.register("drafts/README.md", id="drafts")
-    listed = {i["name"]: i for i in p.list("files")["items"]}
+    listed = {i["name"]: i for i in p.ls("files")["items"]}
     assert [listed[name].get("description") for name in ("drafts", "entities", "sources")] == [
         None,
         "Authored and dynamic knowledge.",
         "Quarterly filings.",
     ]
-    assert {i["id"] for i in p.list("entities")["items"]} == {
+    assert {i["id"] for i in p.ls("entities")["items"]} == {
         "readme",
         "apple",
         "guard",
@@ -1221,12 +1177,12 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
         "sources",
         "drafts",
     }
-    definitions = p.list("types")["items"]
+    definitions = p.ls("types")["items"]
     assert "entity" in {i["name"] for i in definitions}
     assert all(i["type"] == "type" and i["directory"] is False for i in definitions)
     assert p.read("/types/company").entity.type == "type"
-    assert [i["id"] for i in p.list("/types/company")["items"]] == ["apple"]
-    page = p.list("entities", limit=2)
+    assert [i["id"] for i in p.ls("/types/company")["items"]] == ["apple"]
+    page = p.ls("entities", limit=2)
     assert len(page["items"]) == 2 and page["truncated"] is True and page["next_offset"] == 2
     assert not marker.exists()
 
@@ -1234,13 +1190,9 @@ def test_search_and_list_expose_metadata_without_executing(p, tmp_path, monkeypa
 def test_cli_registers_and_reads_with_params(p, monkeypatch, capsys):
     out = cli(monkeypatch, capsys, p.root, "register", "entities/revenue.py", "--json")
     assert json.loads(out)["entity"]["name"] == "Apple China Revenue"
-    result = json.loads(
-        cli(monkeypatch, capsys, p.root, "read", "revenue", "--params", '{"limit": 1}', "--json")
-    )
+    result = json.loads(cli(monkeypatch, capsys, p.root, "read", "revenue", "--params", '{"limit": 1}', "--json"))
     assert result["data"]["rows"] == [{"fy": "FY2026", "revenue": "66.72"}]
     assert result["url"] == "entities/revenue.py"
     write(p, "entities/tool.py", "print('ordinary')\n")
-    error = json.loads(
-        cli(monkeypatch, capsys, p.root, "register", "entities/tool.py", "--json", code=2)
-    )
+    error = json.loads(cli(monkeypatch, capsys, p.root, "register", "entities/tool.py", "--json", code=2))
     assert error["error"] == "not a declared Python entity: entities/tool.py"

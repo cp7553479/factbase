@@ -253,6 +253,38 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## 参考资料
 
-- [Markdown 与记录](references/markdown-entities.md) · [按指标取数](references/database-examples.md#one-entity-per-metric) · [导出模板](references/template-export.md)
-- [目录浏览](references/directory-browsing.md) · [检索与投影](references/retrieval-projections.md) · [知识整理方法](references/knowledge-methodology.md)
-- [Python SDK](references/sdk.md) · [操作参考](references/api-reference.md) · [扩展与适配器](references/extensions-and-adapters.md) · [页面服务](references/web-server.md)
+### 建库与建模
+
+- [安装与入门](README_CN.md#安装)（[英文](README.md#install)）介绍如何安装 PDF 和页面依赖，并用临时库练习登记、连边和查询。
+- [存储与备份](docs/architecture.md#state-and-identity)说明哪些数据保存在文件和 SQLite 中、哪些索引可以重建，以及数据库结构不兼容时如何处理。
+- [设计节点与关系](references/knowledge-modeling.md)帮助判断何时把主张单独建成节点，并示范如何定义必填字段、类型继承和关系两端的约束。
+
+### 登记文件与动态取数
+
+- [登记 Markdown](references/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
+- [编写 Python 实体](references/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
+- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。
+
+### 定位实体与追踪关系
+
+- [按目录浏览](references/directory-browsing.md)解释 `ls` 的虚拟目录、同名文件夹的访问方式，以及目录摘要取自哪份 README。
+- [从线索查到原文](references/retrieval.md)按已知名称、字段或关系选择命令，示范如何分开翻阅命中项和直接关系，再按行号或页码回读原文。
+- [理解检索排序](references/retrieval-projections.md)解释字段分块、向量排序和文本补充匹配。更换模型或排查漏召回时，可核对索引重建步骤和候选预算。
+
+### 筛选材料与核验证据
+
+- [筛选可入库的事实](references/knowledge-methodology.md)说明如何评估来源、拆分可独立举证的陈述、辨别同名实体和保留冲突说法。
+- [固定引文与核对修订](references/provenance-and-integrity.md)示范如何把主张追溯到指定修订的原句，并说明字符偏移、行页编号和 `check` 能发现的问题。
+- [从财报提取观测](references/research-workflow.md)示范如何登记公司、定位原表中的销售额、记录期间与单位，再从观测回查证据。
+
+### 调用 SDK 与开发扩展
+
+- [Python SDK](references/sdk_CN.md)（[英文](references/sdk.md)）示范如何在脚本中登记、查询和遍历关系，说明返回结构、分页和事务边界。
+- [逐项核对操作参数](references/api-reference.md#public-operations)列出库内操作的用途、参数类型、必填项和默认值。
+- [选择扩展方式](references/extensions-and-adapters.md)区分 Python 实体、项目命令、页面应用和远程适配器，说明执行权限与嵌套写入失败的处理方式。
+
+### 复用模板与启动服务
+
+- [搭建研究项目](references/templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
+- [从已有项目导出模板](references/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
+- [在同一端口托管多个库](references/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

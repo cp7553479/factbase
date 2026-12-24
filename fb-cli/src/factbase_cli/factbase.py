@@ -51,12 +51,14 @@ class Factbase(
         return load(self.root, self.safe)
 
     @classmethod
-    def _operations(cls, app):
+    def _operations(cls, app=None):
         operations = {}
         for base in cls.__mro__:
             for value in vars(base).values():
                 if hasattr(value, "operation"):
                     operations[value.operation.name] = value.operation
+        if app is None:
+            return operations
         for name, item in app.entries["command"].items():
             require(name not in operations, "reserved core command: " + name)
             operations[name] = OperationSpec.from_handler(name, item.fn, write=item.write, extension=True)

@@ -1,4 +1,5 @@
 import argparse
+import getpass
 import json
 import sys
 
@@ -41,7 +42,9 @@ def main():
 
 
 def run():
-    bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    help_flags = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    help_flags.add_argument("-h", "--help", action="store_true")
+    bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False, parents=[help_flags])
     bootstrap.add_argument("--project", default=".")
     bootstrap.add_argument("--actor")
     bootstrap.add_argument("--safe", action="store_true")
@@ -66,9 +69,18 @@ def run():
             raise RuntimeError(f'{exc}. Install the web extra with "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"') from exc
         serve(**vars(args))
         return 0
-    store = Store(options.project, options.actor)
-    store.app = load(store.root, options.safe)
-    store.operations = Factbase._operations(store.app)
+    store = Store(options.project, options.actor or getpass.getuser())
+    store.operations = Factbase._operations()
+    command = options.rest[0] if options.rest else None
+    # Core commands can be parsed before loading any project code. Extension
+    # commands need the project's signature, including for their own help.
+    if options.help or command not in store.operations or command in ("schema", "vocabulary"):
+        if command and not options.help and command not in store.operations and not options.safe:
+            flags, _ = help_flags.parse_known_args(options.rest[1:])
+            if not flags.help and (store.folder / "app.py").is_file() and store.file.exists():
+                store._check_schema()
+        store.app = load(store.root, options.safe)
+        store.operations = Factbase._operations(store.app)
     public_schema = store.operations["schema"].handler(store)
     parser = argparse.ArgumentParser(
         prog="factbase",
@@ -94,6 +106,7 @@ def run():
     for name, spec in public_schema.items():
         cmd = commands.add_parser(
             name,
+            allow_abbrev=False,
             help=spec["description"],
             description=_operation_help(spec),
             formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -142,8 +155,9 @@ def run():
     if spec.mode == "local":
         result = spec.handler(store, **args)
     else:
-        project = Factbase(store.root, options.actor, safe=options.safe)
-        project.application = store.app
+        project = Factbase(store.root, store.actor, safe=options.safe)
+        if spec.extension:
+            project.application = store.app
         result = project.call(command, **args)
     if isinstance(result, Projection) and not compact and command != "read":
         print(Renderer().render(result))

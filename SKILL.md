@@ -73,6 +73,67 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 - 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
 - `put` 和 `observe` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/knowledge-modeling.md)。
 
+### 登记 Markdown 文件
+
+在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。文件头放可筛选的属性，正文写口径和来源位置。按原文替换占位符，把 `sales_policy` 换成[已登记的来源或引文 ID](#管理来源事实与判断)。
+
+```markdown
+---
+name: 销售额
+type: metric
+source_table: "<TABLE>"
+---
+# 销售额
+按 <PERIOD_COLUMN> 定位 <VALUE_COLUMN>，采用<统计口径> [[crite:sales_policy]]（<来源版本及章节>）。
+```
+
+先查路径绑定。新文件按下例登记，已有文件沿用原 ID 和当前修订号。读回时看 `provenance.meta` 和 `entity.content.value`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" find --path notes/sales.md --json
+"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 0
+"<SKILL_DIR>/bin/factbase" read sales --raw --json
+```
+
+### 从模板创建 Python 实体
+
+在项目根目录复制[研究项目模板](templates/research-project/README.md)中的 SQLite 实体和共用取数模块，保留已有文件。默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 [`SQLITE_PATH`](references/database-examples.md#connection-settings) 指定。
+
+```sh
+mkdir -p entities helpers
+cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
+cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
+```
+
+在新文件中保留 `from helpers import db`。将顶层 `FACTBASE_ENTITY` 的 `id` 设为 `sales_by_period`，`url` 改为新路径，按实际口径填写名称、说明和参数。将 `get(context, params)` 中列出数据表的代码改为[参数化查询](references/python-entities.md#declare-the-entity)，用 `params["period"]` 绑定期间值，返回 `{"rows": rows}`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
+"<SKILL_DIR>/bin/factbase" read sales_by_period --params '{"period":"<PERIOD>"}' --json
+```
+
+用实体 ID 实时读取，核对 `data.rows` 里的期间和金额。检索命中的固定 `ref` 只返回登记内容。
+
+### 扩充属性、类型和谓词
+
+给 [Markdown 示例](#登记-markdown-文件)中的 `notes/sales.md` 补单位时，在文件头加入 `unit: "<UNIT>"`，按来源填值。将 `1` 换成当前修订号，重登后查 `properties.unit`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 1
+"<SKILL_DIR>/bin/factbase" find --type metric --where '{"unit":"<UNIT>"}' --json
+```
+
+下例分别定义要求填写单位的子类型和限制两端类型的谓词。新定义用新 ID。修改已有定义时，先读出完整定义，合并字段、继承和约束后按当前修订号写回。
+
+```sh
+"<SKILL_DIR>/bin/factbase" put 金额指标 type '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --id amount_metric --expected 0
+"<SKILL_DIR>/bin/factbase" put 查询指标 predicate '{"value":{"domain":"entity","range":"metric"}}' --id queries --expected 0
+```
+
+已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
+
+确认 `sales_by_period` 确实查询该指标后，按 `sales_by_period → queries → sales` 的方向[建立并查看关系](#建立关系与追踪路径)。
+
 ## 检索与读取
 
 ### 按目录浏览
@@ -120,6 +181,20 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 ```
 
 实时读取前检查代码。`--params` 接受 JSON 对象，`--max-rows` 为非负整数。字段摘录、`--raw`、`--rev`、`--as-of` 和类型视图均不执行实体。
+
+### 核对字段和关系
+
+前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。`schema` 列的是操作参数。
+
+```sh
+"<SKILL_DIR>/bin/factbase" find --type type --json
+"<SKILL_DIR>/bin/factbase" find --type predicate --json
+"<SKILL_DIR>/bin/factbase" predicates --json
+"<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --limit 3 --json
+"<SKILL_DIR>/bin/factbase" read '<SAMPLE_ID>' --view types --json
+```
+
+`find --type` 只查指定类型，子类型需分别查。将命中的样本 ID 填入 `<SAMPLE_ID>`。对照样本的 `properties` 和类型链各层的 `fields`、`required`，区分实填属性与声明字段。
 
 ## 管理来源、事实与判断
 
@@ -265,146 +340,41 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## WORKFLOW
 
-### 写入知识实体
+### 把一份资料整理入库
 
-先确定问题和来源。在[知识库根目录](#初始化知识库)浏览目录说明，沿用已有位置。下文用“销售额”示范命名，表、列、期间、单位和口径等占位符按来源替换。
+1. 围绕要回答的问题，标出有依据的陈述及其出处。查找已有对象和来源，涉及同一条知识时[更新原条目](#用新材料更新已有知识)。
+2. [浏览目录](#按目录浏览)，按 README 的收录范围和同类条目选位置。没有合适的目录再新建。空库可用 `notes/` 放说明，`entities/` 放动态查询，`helpers/` 放共用取数代码。
+3. 定义和适用条件写入 [Markdown](#登记-markdown-文件)，来源披露的数值按期间[记录为观测](#保存原始观测)。登记文件后更新[目录 README](references/directory-readme.md)，标明何时读哪一条。交回条目 ID、文件路径和来源位置。
 
-```sh
-"<SKILL_DIR>/bin/factbase" ls /files --depth 2 --json
-"<SKILL_DIR>/bin/factbase" find --path notes/sales.md --json
-```
+### 查清一条知识和它的出处
 
-有匹配时，用 `read ID --raw` 核对来源和 ID。同一对象沿用原 ID，更新时把示例中 `--expected` 的值换成当前修订号。原始数据留在来源端，按需[登记引文和定位](#管理来源事实与判断)。
+1. 有 ID 或路径就直接读对应条目。只有名称、关键词或字段值时，先[找出候选](#定位与读取实体)，按对象、期间和口径选定条目。
+2. 要解释对象之间的联系，查[关系和路径](#建立关系与追踪路径)。要找谁提过它，查[正文引用](#正文引用)。要核实说法，沿[证据](references/provenance-and-integrity.md)回到对应版本的原文。
+3. 给出答案、适用范围和可复核的原文位置。查不到时说明查过的范围和缺少的依据，不据此断言事实不存在。
 
-空库可用 `mkdir -p notes entities helpers` 分别建目录存放口径、动态查询和共用取数代码。
+### 列出一份材料值得提取的维度
 
-**补目录说明。** 在 `notes/README.md` 的文件头写明收录范围和何时查这里。随实体入库，按[目录 README 写作指南](references/directory-readme.md)在正文补上选读清单和本目录的字段要求。
+1. 先确定要按什么条件筛选或比较。比如跨期比较时，从表头和脚注核对期间边界、单位和统计范围。
+2. 对照[已有定义和同类样本](#核对字段和关系)，分清哪些字段由类型要求、哪些只在部分样本中出现，哪些信息已由关系表达。
+3. 逐项列出含义、适用对象和原文位置，标明可复用的字段或关系。把来源支持但库里尚未覆盖的维度单列为候选。
 
-```markdown
----
-description: 收录指标定义。核对统计口径时看这里。
----
-# 指标口径
-```
+### 让知识库支持一个新维度
 
-`entities/README.md` 沿用这个格式，[目录摘要](#按目录浏览)写“收录动态查询。按期间取数时看这里。”两个文件同名，首次登记时分别指定 ID。
+1. 先看现有字段和关系能否回答问题。含义相同、叫法不同的，沿用原定义并补充说明。
+2. 可直接筛选的值用属性，同类对象共用的字段约束放在类型上，两个对象之间的联系用有方向的谓词。[按需扩充定义](#扩充属性类型和谓词)，保留原约束。
+3. 选一条有依据的记录补齐信息，按用户的条件查询。交回命中结果，说明适用范围和哪些旧条目仍需补录。
 
-```sh
-"<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
-"<SKILL_DIR>/bin/factbase" register entities/README.md --id entities_index --expected 0
-"<SKILL_DIR>/bin/factbase" ls /files --json
-```
+### 把经常变化的值做成可查询的知识
 
-若 `notes` 也收录来源，将其 `description` 改为“收录指标定义和来源。核对统计口径或追查原表时看这里。”按原路径重登，再看摘要。
+1. 明确查询对象、输入条件、单位和计算口径。要最新值就实时取数，要复算历史值还需保留来源版本和原始观测。
+2. [从模板创建 Python 实体](#从模板创建-python-实体)，按记录键只取必要字段。返回结果时保留[输入和来源定位](#管理来源事实与判断)。
+3. 用已知样本核对结果。交回实体 ID、查询条件、结果和源记录的位置。
 
-```sh
-"<SKILL_DIR>/bin/factbase" register notes/README.md --expected 1
-"<SKILL_DIR>/bin/factbase" ls /files --json
-```
+### 用新材料更新已有知识
 
-**用 Markdown 写口径。** 将可筛选的属性放进 `notes/sales.md` 的文件头，正文写定义和来源位置。登记后核对 `provenance.meta` 和 `entity.content.value`。
-
-```markdown
----
-name: 销售额
-type: metric
-source_table: "<TABLE>"
----
-# 销售额
-<统计口径>。见<来源版本及章节>，按 <PERIOD_COLUMN> 定位 <VALUE_COLUMN>。
-```
-
-```sh
-"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 0
-"<SKILL_DIR>/bin/factbase" read sales --raw --json
-```
-
-**用 Python 按需取数。** 从 Skill 的[研究项目模板](templates/research-project/README.md)复制实体和缺少的辅助模块。沿用项目的[连接设置](references/database-examples.md#connection-settings)。模板默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 `SQLITE_PATH` 指定。
-
-```sh
-cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
-cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
-```
-
-在新文件中保留 `from helpers import db`，替换顶层声明和 `get`。填写选定的 `id`，将 `url` 改成新路径。按来源填写表名、列名和单位，期间值通过参数绑定。
-
-```python
-FACTBASE_ENTITY = {
-    "id": "sales_by_period", "name": "分期销售额", "type": "entity",
-    "url": "entities/sales_by_period.py", "description": "按期间查销售额（<UNIT>）",
-    "parameters": {"period": "期间键"}, "source_table": "<TABLE>",
-}
-
-def get(context, params):
-    sql = "SELECT <PERIOD_COLUMN>, <VALUE_COLUMN> FROM <TABLE> WHERE <PERIOD_COLUMN> = ?"
-    rows = db.query(context["project"], "sqlite", sql, (params["period"],))
-    return {"rows": rows}
-```
-
-登记后用实体 `id` 和已知期间实时读取，将 `data.rows` 中的期间和金额与原表核对。检索命中的固定 `ref` 只返回登记内容。
-
-```sh
-"<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
-"<SKILL_DIR>/bin/factbase" read sales_by_period --params '{"period":"<PERIOD>"}' --json
-```
-
-### 查询知识实体
-
-- 已知 ID 或路径，直接 `read`。只有名称或别名，先 `resolve 销售额`，按来源选定 ID。
-- 有关键词，用 `find 销售额 --field body` 查正文。已有字段值，用 `find --type metric --where '{"source_table":"<TABLE>"}'` 精确筛选。需要上下文时按[命中位置回读](#检索与读取)。
-- 查对象间的[关系](#建立关系与追踪路径)用 `triples`，查谁提及它用 [`references ID --direction in`](#正文引用)，查判断依据用 [`read ID --trace`](#管理来源事实与判断)。
-
-### 列出维度
-
-面对一份源文件，先看库里定义了什么、实际用了什么。没有独立的 `dimension` 命令，`schema` 列的是操作参数。
-
-```sh
-"<SKILL_DIR>/bin/factbase" find --type type --json
-"<SKILL_DIR>/bin/factbase" find --type predicate --json
-"<SKILL_DIR>/bin/factbase" predicates --json
-"<SKILL_DIR>/bin/factbase" find --type metric --limit 3 --json
-"<SKILL_DIR>/bin/factbase" read sales --view types --json
-```
-
-前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。
-
-`find --type metric` 只查该类型，子类型需分别查。看样本的 `properties` 找实填属性，再逐行看类型链的 `fields` 和 `required`，包括继承的字段。例中 `source_table` 已有值，`metric` 尚未声明字段。
-
-对照问题回看源文。例如要跨期比较销售额，就查表头的期间、单位和脚注中的统计范围。把有原文依据且现有字段未覆盖的项列为候选，记下页码、表行或记录键。
-
-### 新增维度
-
-按用途选下面的做法。新定义用新 ID。需改已有定义时，先 `read` 取完整内容，保留原字段、继承和约束，合并后按[当前修订号写回](#登记文件与写入节点)。
-
-**单个对象补属性。** 来源注明单位时，在 `notes/sales.md` 文件头加入 `unit: "<UNIT>"`，重登后查 `properties.unit`。
-
-```sh
-"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 1
-"<SKILL_DIR>/bin/factbase" find --type metric --where '{"unit":"<UNIT>"}' --json
-```
-
-**同类对象共用约束。** 若金额指标都必须有单位，创建继承 `metric` 的子类型。已有实体不会自动迁移。
-
-```sh
-"<SKILL_DIR>/bin/factbase" put 金额指标 type '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --id amount_metric --expected 0
-```
-
-要让 `sales` 采用新约束，在文件头填好 `unit` 并改成 `type: amount_metric`，重登后核对类型链。
-
-```sh
-"<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 2
-"<SKILL_DIR>/bin/factbase" read sales --view types --json
-```
-
-父类型修订后，要让已有文件采用新约束，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
-
-**两个实体间增加关系。** 要表达“哪个查询提供哪个指标”，先定义谓词。核实查询确实返回该指标后再连边，按三项读回。
-
-```sh
-"<SKILL_DIR>/bin/factbase" put 查询指标 predicate '{"value":{"domain":"entity","range":"metric"}}' --id queries --expected 0
-"<SKILL_DIR>/bin/factbase" add sales_by_period queries sales
-"<SKILL_DIR>/bin/factbase" triples --subject sales_by_period --predicate queries --object sales --json
-```
+1. 对照原条目、证据和新材料，判断是更正原说法、新增期间，还是不同口径下的另一种说法。
+2. 更正时沿用原 ID，[修订条目](#修订与检查)并说明依据。新期间另记观测，口径不同或互相冲突的陈述分别保留。
+3. 沿引用和关系找出受影响的结论，按新证据复核。交回变更前后的修订、结论变化和仍未解决的分歧。
 
 ### RULES
 

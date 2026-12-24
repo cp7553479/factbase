@@ -26,7 +26,7 @@ description: 收录<对象及范围>。要<解决的问题>时看这里。<相�
 
 ## 确定写入维度
 
-从本目录要支持的问题出发，按[列出维度](../SKILL.md#列出维度)核对类型和谓词定义、同类样本及实际关系。用 `read ID --view types` 逐层看继承的字段和必填要求。样本 `properties` 中出现的值只能说明有人填过。
+从本目录要支持的问题出发，[列出材料中值得提取的维度](../SKILL.md#列出一份材料值得提取的维度)，核对类型和谓词定义、同类样本及实际关系。用 `read ID --view types` 逐层看继承的字段和必填要求。样本 `properties` 中出现的值只能说明有人填过。
 
 把每个候选维度与原文、表头或脚注对照，注明适用对象和依据。需要按值筛选的放在节点属性里，两个独立实体间可核实的联系用[有向关系](../SKILL.md#建立关系与追踪路径)，口径和例外写正文，版本、页码、表行或记录键写入[来源定位](../SKILL.md#管理来源事实与判断)。
 
@@ -34,7 +34,7 @@ description: 收录<对象及范围>。要<解决的问题>时看这里。<相�
 
 ## 从口径目录选读一个实体
 
-在已初始化的空库练习时，先用 `mkdir -p notes` 建目录。按[写入知识实体](../SKILL.md#写入知识实体)中的 Markdown 示例填写并登记 `notes/sales.md`。再把来源中的期间划分规则和对应章节写入 `notes/periods.md`，用 `"<SKILL_DIR>/bin/factbase" register notes/periods.md --expected 0` 登记。示例名称按项目替换。
+在已初始化的空库练习时，先用 `mkdir -p notes` 建目录并[登记来源](../SKILL.md#管理来源事实与判断)。按 [Markdown 示例](../SKILL.md#登记-markdown-文件)填写并登记 `notes/sales.md`。再把期间划分规则和对应章节写入 `notes/periods.md`，紧贴陈述[标注来源](../SKILL.md#正文引用)，用 `"<SKILL_DIR>/bin/factbase" register notes/periods.md --expected 0` 登记。示例名称按项目替换。
 
 将以下内容保存到 `notes/README.md`。
 

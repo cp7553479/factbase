@@ -8,7 +8,7 @@ from heapq import nsmallest
 
 from ..integrations.okf import is_python
 from ..persistence.index import create, revision, unavailable
-from ..reasoning.ontology import names
+from ..reasoning.ontology import is_implicit_type, names
 from ..records import dump, require
 from . import semantic
 from .text import PDF_REQUIRED, fields, pages, sections
@@ -78,7 +78,7 @@ def refresh(store, row, *, previous=None):
     searchable = not row["deleted"] and not (
         row["data"].get("kind") == "okf" and row["data"].get("parsed", {}).get("searchable") is False
     )
-    embed = searchable and store.embedding_provider is not None and not row["data"].get("implicit")
+    embed = searchable and store.embedding_provider is not None and not is_implicit_type(row["data"])
     prior = None
     if previous:
         seq = previous["seq"]
@@ -186,7 +186,7 @@ def node(row, edges):
 
 
 def scope(row, where, source_kind, pattern, path, kind):
-    if row["data"].get("implicit") or kind is not None and row["type"] != kind:
+    if is_implicit_type(row["data"]) or kind is not None and row["type"] != kind:
         return False
     if path is not None and row["path"] != path:
         return False
@@ -221,8 +221,9 @@ def locate(row, text, needle, field):
 
 def browse_rows(store, kind, source_kind):
     """Sort head metadata first. Fetch complete revisions only for the page."""
-    sql = """select n.id,n.name,r.path,n.seq from nodes n join revisions r using(seq)
-             where not n.deleted and not coalesce(json_extract(r.payload,'$.data.implicit'),0)"""
+    sql = """select n.id,n.name,r.path,n.seq,
+                    case when n.type='type' then json_extract(r.payload,'$.data') end
+             from nodes n join revisions r using(seq) where not n.deleted"""
     args = []
     if kind:
         sql += " and n.type=?"
@@ -231,7 +232,9 @@ def browse_rows(store, kind, source_kind):
         sql += """ and (r.path is not null and json_type(r.payload,'$.body')='null'
                         and json_extract(r.payload,'$.data.provider') is 'python')=?"""
         args.append(source_kind == "python")
-    for key, name, path, seq in store.db.execute(sql, args):
+    for key, name, path, seq, definition in store.db.execute(sql, args):
+        if definition and is_implicit_type(json.loads(definition)):
+            continue
         yield dict(id=key, name=name, path=path, seq=seq), {"score": 1}
 
 

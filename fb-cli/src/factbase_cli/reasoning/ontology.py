@@ -9,6 +9,11 @@ def properties(row):
     return row["meta"] | row["data"]
 
 
+def is_implicit_type(data):
+    """Store creates type stubs with kind alone. Authored records declare type."""
+    return data.get("kind") == "type" and "type" not in data and data.get("implicit") is True
+
+
 def names(value):
     """Whether a value is a list of nonblank names, the only form `aliases` may take."""
     return isinstance(value, list) and all(isinstance(name, str) and name.strip() for name in value)

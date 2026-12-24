@@ -101,7 +101,7 @@ def index(store):
 
 def candidates(store, field, seq, kind, filtered):
     """Stream only current blocks. Load a revision for property filters, once per node."""
-    sql = """select n.id,n.name,n.path,c.seq,
+    sql = """select n.id,n.name,c.seq,
                     json_group_array(json_array(c.field,c.page,c.line,c.start,c.end,json(c.vector))) as blocks
              from catalog_chunks c join nodes n on n.seq=c.seq
              where c.model=? and c.version=? and not n.deleted"""
@@ -110,13 +110,12 @@ def candidates(store, field, seq, kind, filtered):
         if value is not None:
             sql += f" and {column}=?"
             params.append(value)
-    sql += " group by c.seq"
+    sql = f"from ({sql} group by c.seq) hits join revisions r using(seq)"
     if filtered:
-        sql = f"select seq,payload,blocks from ({sql}) join revisions using(seq)"
-        for seq, payload, blocks in store.db.execute(sql, params):
+        for seq, payload, blocks in store.db.execute("select seq,r.payload,blocks " + sql, params):
             yield revision((seq, payload)), blocks
     else:
-        for key, name, path, seq, blocks in store.db.execute(sql, params):
+        for key, name, path, seq, blocks in store.db.execute("select hits.id,name,r.path,seq,blocks " + sql, params):
             yield dict(id=key, name=name, path=path, seq=seq), blocks
 
 

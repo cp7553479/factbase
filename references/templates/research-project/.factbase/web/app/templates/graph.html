@@ -17,7 +17,7 @@
 {% if company %}<a href="{{ link('graph', center=company.id) }}">公司中心</a>{% endif %}
 </form>
 {% if catalog %}
-<p class="muted">{{ catalog.total }} 个候选{% if catalog.warnings %} · 未启用语义检索，显示文字匹配结果{% endif %}</p>
+<p class="muted">{{ catalog.total }} 个候选{% if catalog.warnings %} · {{ '部分节点缺少向量，已补充文字匹配结果' if catalog.index == 'vector' else '语义检索暂不可用，显示文字匹配结果' }}{% endif %}</p>
 <nav class="candidates" aria-label="候选节点">
 {% for n in nodes %}<a href="{{ link(center=n.id, edge=None, edge_offset=None, rev=None) }}" title="{{ n.id }}" {% if current and n.id == current.entity.id %}aria-current="true"{% endif %}>{% if browse %}<small>{{ n.get('properties', {}).get('as_of', '') }}</small>{% endif %} {{ n.id if n.name|external else n.name }}</a>{% endfor %}
 </nav>

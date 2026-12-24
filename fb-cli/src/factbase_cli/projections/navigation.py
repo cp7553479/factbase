@@ -7,7 +7,7 @@ from graphlib import CycleError, TopologicalSorter
 from ..application import BUILTINS
 from ..integrations.okf import parse_ref
 from ..reasoning.graph import active, authored
-from ..reasoning.ontology import aliases, properties
+from ..reasoning.ontology import aliases, is_implicit_type, properties
 from ..records import integer_in, require
 from ..store import ID, is_id
 from .catalog import group, identity, paginate
@@ -179,13 +179,13 @@ def browse(store, path, depth, offset, limit):
 def named(store, name):
     """Return all exact display-name and alias hits, preserving distinct IDs."""
     if store.historical:
-        return [row for row in active(store) if not row["data"].get("implicit") and (row["name"] == name or name in aliases(row))]
+        return [row for row in active(store) if not is_implicit_type(row["data"]) and (row["name"] == name or name in aliases(row))]
     ids = {key for (key,) in store.db.execute("select id from nodes where name=? and not deleted", (name,))}
     linked = {e.target for key in ids for e in authored(store, subject=key, predicate="alias")}
     ids.update(linked)
     ids.update(key for (key,) in store.db.execute("select id from aliases where name=?", (name,)))
     rows = (store.get(key) for key in ids)
-    return sorted((row for row in rows if not row["data"].get("implicit")), key=lambda row: row["seq"])
+    return sorted((row for row in rows if not is_implicit_type(row["data"])), key=lambda row: row["seq"])
 
 
 def virtual_item(store, key, rev):

@@ -105,6 +105,33 @@ def test_find_filters_ranks_and_deduplicates_before_paging(kb):
     assert kb.find("Report 1", limit=1)["items"][0]["id"] == "n7"
 
 
+def test_implicit_property_does_not_hide_authored_nodes(kb):
+    kb.put("Statement", "type", {"value": {"implicit": True}}, id="statement")
+    kb.put("Memo", "statement", {"value": {"implicit": "false", "description": "plain record"}}, id="memo")
+    kb.snapshot("saved")
+    assert [item["id"] for item in kb.find(type="type")["items"]] == ["statement"]
+    assert kb.find("plain", field="description", where={"id": "memo"})["total"] == 1
+    assert kb.resolve("Memo", as_of="saved")[0]["id"] == "memo"
+    assert not kb.resolve("type")
+
+
+def test_vector_ties_use_registered_spelling_before_paging(kb):
+    class Provider:
+        model = "local"
+        version = "1"
+
+        def embed(self, texts):
+            return [[1, 0] for _ in texts]
+
+    configured = Factbase(kb.root, embedding_provider=Provider())
+    register(configured, "first", "Z.md", "same")
+    register(configured, "second", "a.md", "same")
+    for filters in ({}, {"source_kind": "entity"}, {"pattern": "*.md"}):
+        options = dict(phrase="query", field="body", limit=1, **filters)
+        assert configured.find(**options, budget=1)["items"][0]["path"] == "Z.md"
+        assert configured.find(**options, budget=2, offset=1)["items"][0]["path"] == "a.md"
+
+
 def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb):
     calls = []
 
@@ -118,7 +145,7 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
 
     configured = Factbase(kb.root, embedding_provider=Provider())
     for key in "abc":
-        configured.put(key, "note", {"value": {"region": key != "a", "description": "阵雨\n\n小雨"}}, id=key)
+        configured.put(key, "note", {"value": {"region": key != "a", "implicit": True, "description": "阵雨\n\n小雨"}}, id=key)
     calls.clear()
     for invalid in ({"limit": 0}, {"offset": -1}, {"limit": True}, {"edge_offset": False}, {"budget": 1.5}):
         with pytest.raises(ValueError):

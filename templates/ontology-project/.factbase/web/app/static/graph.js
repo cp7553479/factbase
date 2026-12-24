@@ -223,16 +223,18 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
   function highlight(next, reveal = false) {
     view = next
     selected = view.key
-    for (const [el, id] of targets) if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', id === selected)
+    for (const [el, id] of targets) el.setAttribute('aria-pressed', id === selected)
     light(selected)
     if (reveal) locate(selected, false)
   }
   function bind(el, key) {
-    targets.set(el, key)
     el.onclick = () => select(key)
     el.onpointerenter = e => { if (e.pointerType === 'mouse' && !pointers.size) light(key) }
     el.onpointerleave = () => light(selected)
-    el.onfocus = () => { if (el.matches(':focus-visible')) locate(key, false) }
+    if (el.tagName === 'BUTTON') {
+      targets.set(el, key)
+      el.onfocus = () => { if (el.matches(':focus-visible')) locate(key, false) }
+    }
   }
   function draw(next, animate = false) {
     view = next
@@ -251,7 +253,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     }
     for (const [key, {line, label}] of relations) {
       if (!graph.edges.has(key)) {
-        targets.delete(line); targets.delete(label)
+        targets.delete(label)
         line.remove(); label.remove(); relations.delete(key)
       }
     }

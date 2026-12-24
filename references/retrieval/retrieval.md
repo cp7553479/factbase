@@ -1,6 +1,6 @@
 # Locate and read knowledge
 
-Use the [quick start](../../README.md#quick-start) project before its final removal. `FB` points to the installed command or checkout launcher. Use `--json` for structured results.
+Use the project from [Find a patent from a fragment of a note](../../docs/patent-lookup.md). `FB` points to the installed command or checkout launcher. Use `--json` for structured results.
 
 | Starting point | Operation | Result |
 | --- | --- | --- |

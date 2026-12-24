@@ -1,14 +1,14 @@
 # Factbase 中文指南
 
-用 Factbase，你可以把分散的笔记、报告和数据逐步整理成一个本地知识库。登记过的文件可以一起搜索，相关记录可以连起来。想核对某个数字或说法时，还能沿着引用找到当时读到的原文。
+Factbase 是用于研究和项目协作的本地知识库。登记想留存的文件后，就可以搜索文件内容、连接相关记录，并在笔记中引用对应的原文段落。
 
 [English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
-- **研究资料**。用 Markdown 写读书笔记，把引文固定到读过的那一版报告。即使报告有更新，仍能核对原句。
-- **项目交接**。把设计决策和促成这项决策的故障报告关联起来。同事找到决策记录，就能接着读当时的报告。
-- **指标跟踪**。把披露值、期间和单位一起保存。需要最新数据时，也可以[用 Python 查询数据库](references/entities/database-examples.md#one-entity-per-metric)。
+## 可以用来做什么
 
-平时用 CLI 查资料，需要重复执行的查询可以用 SDK 写进脚本。文件照常用你熟悉的编辑器修改。
+在同一个项目里整理研究笔记、工作决策和指标。用记得的词找回资料，顺着关系读到相关记录，再核对某个说法的出处。Markdown 照常用熟悉的编辑器修改，重新登记文件时会保留已有关系。
+
+记录披露值时，可以同时保存它的期间和单位。要查最新值，可以[用 Python 查询数据库](references/entities/database-examples.md#one-entity-per-metric)。平时用命令行查阅资料，需要重复执行的查询可以通过 Python SDK 写进自己的脚本。
 
 ## 安装
 
@@ -28,52 +28,23 @@ export FB="$PWD/.venv/bin/factbase"
 
 ## 快速开始
 
-同事只记得有一件关于镜头组件的专利，找不到编号了。怎么查到这件专利，再确认它属于哪个专利组合？
-
-### 登记笔记
-
-在源码目录外新建一个临时项目。下面三份虚构的笔记分别介绍公司、专利组合和一件专利。
+先在临时目录创建项目，登记一份 Markdown 文件，再试着搜索和读取。要用自己的文件练习，可以在项目目录中运行，并换成实际文件路径。
 
 ```sh
-DEMO=$(mktemp -d)
-cd "$DEMO"
+PROJECT=$(mktemp -d)
+cd "$PROJECT"
 "$FB" init
-mkdir notes
-printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Alder Optics owns the portfolio.' > notes/alder.md
-printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Portfolio includes P001.' > notes/patents.md
-printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
-"$FB" register notes --recursive
+printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
+"$FB" register notes.md
+"$FB" find 'original records' --field body --json
+"$FB" read notes --field body --json
 ```
 
-每份笔记登记后都有一个 ID。这里的 `alder`、`patents` 和 `lens` 来自文件名。命令会提示缺少 `notes/README.md`，建议你补一份目录简介。这个示例可以直接继续。
-
-### 查找编号
-
-```sh
-"$FB" find assembly --field body --json
-"$FB" read lens --json
-```
-
-`find` 找到 `lens`，命中片段是 `Lens assembly.`，编号在 `properties.serial` 里，值为 `P001`。`read` 读出这份笔记的全文。
-
-## 继续读取
-
-按笔记内容记下两条关系，再查公司和这件专利之间的路径。
-
-```sh
-"$FB" add alder owns patents
-"$FB" add patents contains lens
-"$FB" path alder lens --direction out --json
-"$FB" read patents --json
-```
-
-路径从 `alder` 经过 `patents` 到达 `lens`。专利组合的笔记里写着 `Portfolio includes P001.`，同事可以据此核对你添加的关系。
-
-修改文件后重新登记，就能更新正文并保留关系。可以用这个项目试试[更多查询](references/retrieval/retrieval.md)。**不带筛选条件执行 `remove` 会删除全部关系。**
+`find` 返回笔记和命中的片段，`read` 显示正文。文件名给这份笔记提供了 ID `notes`。修改文件后，重新登记即可更新条目。
 
 ## 接下来可以做什么
 
-- [回查财务数字](docs/financial-research-case-study_CN.md)，或[复盘一次发布决策](docs/release-decision_CN.md)。保存笔记时可以不附证据，需要记录出处时再[引用具体段落](docs/source-evidence-guide_CN.md)。
+- [查找专利及其关系](docs/patent-lookup_CN.md)、[回查财务数字](docs/financial-research-case-study_CN.md)，或[复盘一次发布决策](docs/release-decision_CN.md)。保存笔记时可以不附证据，需要记录出处时再[引用具体段落](docs/source-evidence-guide_CN.md)。
 - 需要[定义指标](references/modeling/observation-types.md)时，可以编辑模板中的[类型文件](templates/basic-project/types/README.md)。普通 `init` 不复制模板。`init --template basic-project` 只补齐缺失的文件。查看定义后，再登记需要的类型。
 - 用 `"$FB" find --help` 查看筛选条件，用 `"$FB" --safe schema --json` 列出核心操作。CLI 显示帮助和列出操作时都不会建库。默认情况下，顶层帮助、`schema` 和扩展命令的帮助可能以当前用户权限执行 `.factbase/app.py`。在命令前加 `--safe` 可跳过扩展，同时禁用 [Python 实时读取](references/entities/python-entities.md)。要查看已登记的内容，给 `read` 加上 `--raw`。
 
@@ -83,7 +54,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 
 ## 页面服务
 
-要在浏览器里查看专利组合，在临时项目中安装网页依赖并复制页面文件。
+要在浏览器里打开项目，先安装网页依赖，再把页面模板复制到项目中。
 
 ```sh
 "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"

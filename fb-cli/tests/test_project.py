@@ -274,3 +274,16 @@ def test_body_references_are_separate_from_links_and_triples(p):
     assert [(edge["category"], edge["object"]) for edge in p.read("a", relation="link").relations] == [
         ("semantic", "c"), ("reference", "c"),
     ]
+
+
+def test_references_follow_table_cells(p):
+    p.put("Target", "entity", {}, id="t")
+    source = p.root / "report.md"
+    header = "| Symbol | Metric |\n|---|---|\n"
+    source.write_text(header + "| ` | [[crite:t]] |\n| ` | same |")
+    p.register("report.md")
+    assert p.references("t", direction="in")["items"][0]["id"] == "report"
+    source.write_text(header + "| a | b | [[crite:t]] |")
+    p.register("report.md")
+    assert not p.references("report")["items"]
+    assert p.references("report", rev=1)["items"][0]["id"] == "t"

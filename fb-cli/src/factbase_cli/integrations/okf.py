@@ -25,6 +25,7 @@ def crite(md):
         state.pos = match.end()
         return True
 
+    md.enable("table")
     md.inline.ruler.after("link", "crite", mention)
 
 

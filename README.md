@@ -67,13 +67,13 @@ The first page gives `edges.next_offset=1`. The next page ends the list. The bod
 - `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
 - Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
 - A [Python entity](references/entities/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/entities/database-examples.md).
-- Use `observe` for exact decimal observations.
+- For measurements, copy the [type files](templates/basic-project/types/README.md) you need or run `"$FB" init --template basic-project` to fill missing files. Plain `init` skips templates. Review and edit the files, then `register` the numeric type before the optional money type. Use `put` for records. See the [step-by-step guide](references/modeling/observation-types.md) and [filing example](references/modeling/research-workflow.md).
 
 ## Keep a project
 
 Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, keep the original intact and start any new project in a different directory. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
 
-[Markdown and records](references/entities/markdown-entities.md) · [One entity per metric](references/entities/database-examples.md#one-entity-per-metric) · [Filing example](references/modeling/research-workflow.md) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
+[Markdown and records](references/entities/markdown-entities.md) · [One entity per metric](references/entities/database-examples.md#one-entity-per-metric) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
 
 ## Serve pages
 

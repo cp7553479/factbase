@@ -1,15 +1,19 @@
 # Pin evidence to a source revision
 
-A node ID identifies an object. An `ObjectRef` can fix its revision. A locator selects a position inside the cited content. Run the example in an empty project after [installing Factbase](../../README.md#install).
+A node ID identifies an object. An `ObjectRef` can fix its revision. A locator selects a position inside the cited content. Run the example in an empty project after [installing Factbase](../../README.md#install). Review the [measurement types](../../templates/basic-project/types/README.md) before registering them.
 
 ```sh
-"$FB" init
-printf '%s\n' 'Sample revenue 125.00 USD.' > statement.md
+"$FB" init --template basic-project
+"$FB" register types/Observation.md --expected 0
+"$FB" register types/MoneyObservation.md --expected 0
+printf '%s\n' 'Sample revenue 125.00 USD million for Example Co, FY2024.' > statement.md
 "$FB" register statement.md
 "$FB" cite '@statement#1' --id revenue_line --locator '{"field":"body","line":1,"offset":15,"quote":"125.00"}'
-"$FB" put 'Sample revenue' claim '{"value":{"amount":"125.00","currency":"USD"}}' --id revenue --evidence '["revenue_line"]'
+"$FB" put 'Sample revenue' money_observation '{"value":{"subject":"Example Co","metric":"revenue","period":"FY2024","value":"125.00","currency":"USD","unit":"百万美元"}}' --id revenue --evidence '[{"id":"revenue_line","rev":1}]'
 "$FB" add revenue_line supports revenue
-"$FB" read revenue --trace --json
+"$FB" read '@revenue#1' --field value --json
+"$FB" read '@revenue#1' --trace --json
+"$FB" log revenue --json
 "$FB" read '@statement#1' --field body --line 1 --count 1 --json
 "$FB" check --json
 ```

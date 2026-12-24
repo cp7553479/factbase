@@ -12,7 +12,7 @@ Use this contract to decide what a caller can store, what a result represents an
 
 ## Evidence and observations
 
-An assertion records a statement. An observation records a measurement. Keep its subject, period, unit, currency where applicable and evidence with the value. Use exact decimal strings or `Decimal`. Pin input revisions when a calculation must be reproducible.
+Measurements are ordinary project records. Review and register the optional [type definitions](../templates/basic-project/types/README.md), then use `put` with a subject, metric, period, value, unit and evidence. The money subtype also requires currency. Preserve precision with decimal strings or `Decimal` and pin input revisions for reproducible calculations.
 
 `cite` records a location. It never fetches a URL. `check` can detect broken references, inconsistent internal quotations, file drift and invalid constraints. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its evidence](../references/modeling/research-workflow.md).
 

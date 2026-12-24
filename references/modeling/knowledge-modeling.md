@@ -7,6 +7,8 @@
 
 For a statement that needs its own evidence, confidence, validity period or value, record the statement as a node and use triples to connect it to the relevant entities. Pin evidence to the revision that supports the statement. Use exact decimals for measurements and keep observed and derived values distinct.
 
+For measurements, the [type templates](../../templates/basic-project/types/README.md) are editable Markdown. Copy the files you need and register the parent before its subtype. See [a filing example](research-workflow.md) for writing records with pinned evidence.
+
 The [architecture guide](../../docs/architecture.md) describes the shared Store, transaction, graph and projection boundaries.
 
 ## Define and inspect constraints

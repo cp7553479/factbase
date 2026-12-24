@@ -53,12 +53,12 @@ The Python SDK method `kb.references(id, *, direction="out", limit=20, offset=0,
 ## Add records and connect nodes
 
 ```sh
-"$FB" put "Sales" metric '{"value":{"description":"Reported sales","unit":"USD"}}' --id sales
+"$FB" put "Sales" metric '{"value":{"description":"Reported sales","currency":"USD","unit":"millions of US dollars"}}' --id sales
 "$FB" add apple reports sales
 "$FB" objects --subject apple --predicate reports
 ```
 
-Keep amounts exact with decimal strings or `Decimal`. Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](../sdk/README.md) for all six graph operations.
+For a reported amount, [register the money type and pin the evidence](../modeling/research-workflow.md). Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](../sdk/README.md) for all six graph operations.
 
 ## Write managed Markdown
 

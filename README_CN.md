@@ -67,7 +67,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 - `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
 - 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
 - [Python 实体](references/entities/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/entities/database-examples.md)。
-- `observe` 记录精确十进制观测。
+- 记录数值时，按需复制[类型文件](templates/basic-project/types/README.md)，或用 `"$FB" init --template basic-project` 补齐缺失文件。普通 `init` 不复制模板。查看并编辑后，先 `register` 数值类型，需要金额时再登记子类型，然后用 `put` 写记录。参见[观测类型选用指南](references/modeling/observation-types.md)。
 
 ## 保存项目
 

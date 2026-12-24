@@ -29,6 +29,16 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 "<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init
 ```
 
+### 选择项目模板
+
+普通 `init` 不复制模板。需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套文件，在项目根目录执行下列命令。
+
+```sh
+"<SKILL_DIR>/bin/factbase" init --template basic-project --json
+```
+
+`added` 列出本次补齐的文件。已有定制保留，复制不会登记类型或写入样例。查看[目录说明](templates/basic-project/types/README.md)，按需修改文件，再按[选用指南](references/modeling/observation-types.md)先登记父类型，后登记子类型。
+
 ### 用 Git 追踪知识文件的变更（可选，推荐长期维护的知识库使用）
 
 需要单独追踪 Markdown 和 Python 文件时，使用 `init --git`。Factbase 会在知识库根目录尝试初始化本地 Git 仓库，结果见 `git.initialized`。
@@ -55,6 +65,16 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 "<SKILL_DIR>/bin/factbase" vocabulary --json
 ```
 
+核心有 24 个公开操作，按 `schema` 的主题选用。另用 [`serve`](#启动页面服务) 启动页面服务。
+
+| 要做什么 | 操作 |
+| --- | --- |
+| [建库与查看能力](#初始化知识库) | `init`、`schema`、`vocabulary` |
+| [登记、写入](#登记文件与写入节点)、[修订](#修订与检查)或[删除](#移除关系与删除节点) | `register`、`put`、`update`、`edit`、`delete` |
+| [浏览目录与筛选节点](#检索与读取) | `ls`、`find` |
+| [读取](#定位与读取实体)、[查正文引用](#正文引用)与[核查历史](#修订与检查) | `resolve`、`read`、`references`、`log`、`check` |
+| [管理关系与路径](#建立关系与追踪路径)、[登记证据](#管理来源事实与判断) | `add`、`remove`、`triples`、`subjects`、`predicates`、`objects`、`trace`、`path`、`cite` |
+
 ## 登记文件与写入节点
 
 描述对象的简单值放在属性里。对象或陈述需要独立引用、单独举证或与其他对象建立关系时，将其建为节点。
@@ -71,11 +91,13 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 - 两种文件都用 `type` 声明类型，拒绝顶层 `kind`。`--type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
 - `name` 缺省时显示 ID，`url` 来自文件路径。用 `description`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
 - 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
-- `put` 和 `observe` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
+- `put` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
 
 ### 登记 Markdown 文件
 
-在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。文件头放可筛选的属性，正文写口径和来源位置。按原文替换占位符，把 `sales_policy` 换成[已登记的来源或引文 ID](#管理来源事实与判断)。
+项目内的 `.md` 文件只写正文即可登记。可选的 YAML 文件头以 `---` 开始和结束，`id`、`name` 和 `type` 均可省略。需要按属性筛选时，把属性放在文件头。
+
+在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。按原文替换占位符，把 `sales_policy` 换成[已登记的来源或引文 ID](#管理来源事实与判断)。
 
 ```markdown
 ---
@@ -105,7 +127,20 @@ cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entiti
 cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 ```
 
-在新文件中保留 `from helpers import db`。将顶层 `FACTBASE_ENTITY` 的 `id` 设为 `sales_by_period`，`url` 改为新路径，按实际口径填写名称、说明和参数。将 `get(context, params)` 中列出数据表的代码改为[参数化查询](references/entities/python-entities.md#declare-the-entity)，用 `params["period"]` 绑定期间值，返回 `{"rows": rows}`。
+将新建的 `entities/sales_by_period.py` 改为下例。登记时只静态解析顶层 `FACTBASE_ENTITY` 字典字面量。实时读取才需要 `get(context, params)`，返回值应能用 JSON 表示。
+
+```python
+from helpers import db
+
+FACTBASE_ENTITY = {"id": "sales_by_period", "name": "按期间查询销售额"}
+
+def get(context, params):
+    sql = "SELECT <PERIOD_COLUMN>, <VALUE_COLUMN> FROM <TABLE> WHERE <PERIOD_COLUMN> = ?"
+    rows = db.query(context["project"], "sqlite", sql, (params["period"],))
+    return {"rows": rows}
+```
+
+把表名和列名换成已核对的标识符。查询只读，期间值通过 `?` [绑定](references/entities/python-entities.md#declare-the-entity)，不拼进 SQL。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
@@ -234,15 +269,23 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" read '@<SOURCE_ID>#<SOURCE_REV>' --trace --json
 ```
 
-用引文中的定位和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另用 `observe` 记录[原始观测](references/modeling/research-workflow.md)并固定证据修订。
+用引文中的定位和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另存[原始观测](#保存原始观测)并固定证据修订。
 
 ## 保存原始观测
 
-`observe` 依次接收名称、主体、指标、十进制数值、期间 JSON、三字母币种代码和单位。期间可用时点 `instant` 或区间 `interval`。仅记录来源披露的值，保留原币种和单位。用 `--evidence` 关联上文的引文，`<SOURCE_REV>` 替换为整数。
+按项目已登记的类型用 `put` 写记录。采用[观测模板](#选择项目模板)时，先在项目根目录登记所需定义。下例首次登记父类型，金额记录再执行第二条。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" observe '<OBS_NAME>' '<SUBJECT_ID>' '<INPUT_METRIC>' '<DECIMAL>' '{"type":"interval","start":"<START>","end":"<END>"}' '<CURRENCY>' '<UNIT>' --id '<OBS_ID>' --evidence '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
-"<SKILL_DIR>/bin/factbase" read '<OBS_ID>' --trace --json
+"<SKILL_DIR>/bin/factbase" register types/Observation.md --expected 0
+"<SKILL_DIR>/bin/factbase" register types/MoneyObservation.md --expected 0
+```
+
+普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文引文的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](templates/basic-project/types/MoneyObservation.md)。
+
+```sh
+"<SKILL_DIR>/bin/factbase" put '<OBS_NAME>' numeric_observation '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --evidence '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
+"<SKILL_DIR>/bin/factbase" read '@<OBS_ID>#<REV>' --field value --json
+"<SKILL_DIR>/bin/factbase" read '@<OBS_ID>#<REV>' --trace --json
 ```
 
 ## 正文引用
@@ -440,6 +483,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ### 复用模板与启动服务
 
+- [选用观测类型](references/modeling/observation-types.md)示范如何单独复制、按依赖登记、写入并更正记录。按[目录](templates/basic-project/types/README.md)选择[数值观测](templates/basic-project/types/Observation.md)或[金额观测](templates/basic-project/types/MoneyObservation.md)。
 - [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
 - [从已有项目导出模板](references/projects/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
 - [在同一端口托管多个库](references/projects/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

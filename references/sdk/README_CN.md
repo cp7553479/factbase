@@ -24,7 +24,7 @@ with TemporaryDirectory(prefix="Factbase demo ") as root:
 | 登记文件、写记录、改正文或删除节点 | [实体写入与修订](writing.md) · `register`、`put`、`update`、`edit`、`delete` |
 | 从目录、名称或关键词找到原文，按需执行 Python | [检索与读取](reading.md) · `ls`、`find`、`resolve`、`read` |
 | 查谁提到谁、连接对象或追踪路径 | [有向关系与正文引用](relations.md) · `add`、`remove`、`triples`、`subjects`、`predicates`、`objects`、`path`、`trace`、`references` |
-| 固定引文、保存观测或核查历史 | [来源、观测与核查](evidence.md) · `cite`、`observe`、`log`、`check` |
+| 固定引文、保存观测或核查历史 | [来源、观测与核查](evidence.md) · `cite`、`put`、`log`、`check` |
 
 ## 接入应用
 

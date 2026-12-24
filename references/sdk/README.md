@@ -24,7 +24,7 @@ The following guides are in Chinese, with standalone Python examples.
 - [Write and revise entities](writing.md) covers registration, records, revision checks, targeted edits and deletion.
 - [Find and read entities](reading.md) covers directories, aliases, field filters, paging, pinned types and live Python results.
 - [Query directed relations and body references](relations.md) covers triple patterns, projections, shortest paths, traversal and Markdown mentions.
-- [Record and audit evidence](evidence.md) covers source locators, exact observations, revision history and integrity checks.
+- [Record and audit evidence](evidence.md) covers source locators, registered measurement types, revision history and integrity checks.
 
 ## Shared service and adapters
 

@@ -6,6 +6,8 @@ This document is generated from the public `schema --json` contract. The schema 
 
 ## Public operations
 
+The core exposes 24 operations. `serve` is a separate [CLI entry point](../projects/web-server.md#start).
+
 ### `add`
 
 Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate.
@@ -110,34 +112,6 @@ Parameters
 - `offset` (int, default `0`)
 - `predicate` (str, default `None`)
 - `subject` (str, default `None`)
-
-### `observe`
-
-Create a Decimal financial Observation; no currency or unit conversion is performed.
-
-Parameters
-- `accounting_basis` (str, default `None`)
-- `as_of` (str, default `None`)
-- `collected` (str, default `None`)
-- `currency` (str, required)
-- `dependencies` (list, default `None`)
-- `evidence` (list, default `None`)
-- `expected` (int, default `0`)
-- `fetched` (str, default `None`)
-- `id` (str, default `None`)
-- `metric` (str, required)
-- `name` (str, required)
-- `observed` (str, default `None`)
-- `period` (dict, required)
-- `precision_policy` (dict, default `None`)
-- `quality_status` (str, default `'unverified'`)
-- `source_revision` (dict, default `None`)
-- `state` (str, default `None`)
-- `subject` (str, required)
-- `superseded_by` (str, default `None`)
-- `unit` (str, required)
-- `valid_time` (str, default `None`)
-- `value` (str, required)
 
 ### `path`
 
@@ -312,5 +286,5 @@ Discover active predicate policies and content codecs.
 - `add` accepts three IDs. Graph filters use `--subject`, `--predicate` and `--object` where applicable. Omitted positions are wildcards. An unfiltered `remove` clears the graph. Follow `next_offset` while a query reports `truncated`.
 - `ls` browses directories. `find` and graph queries expose metadata, properties and separately paged direct edges. Phrase hits include snippets and locators. Use `read --view types` for the type chain bound to a revision. Only a live `read` runs a Python entity.
 - `init --git` attempts local Git initialization and records the result in `.factbase/activity.jsonl`. The user or agent manages subsequent Git operations directly.
-- `init --template NAME` copies the files the project still lacks from the Skill template `NAME` and lists them as `added`. Existing files, data and customized pages stay. See [Web server](../projects/web-server.md#templates).
+- `init --template NAME` copies the files the project still lacks from the Skill template `NAME` and lists them as `added`. Existing files, data and customized pages stay. See [type templates](../modeling/observation-types.md) and [web pages](../projects/web-server.md#templates).
 - Historical helpers for snapshots, diffs, presentation and restore remain internal to Python and are excluded from the public CLI schema.

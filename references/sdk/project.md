@@ -31,6 +31,8 @@ def hello(tx):
 
 第一行输出 `.factbase read 50`。无参数的 `init()` 返回存储目录的路径字符串。要从[研究项目模板](../../templates/research-project/README.md)补齐文件，按[安装指南](../../README_CN.md#安装)设置 `FB_ROOT` 指向 Skill 根目录，再调 `kb.init(template="research-project")`。结果字典的 `folder` 和 `added` 给出目录与新增文件。只有显式传入 `git=True` 才尝试初始化本地 Git，结果在 `git` 中。
 
+要用[观测类型模板](../modeling/observation-types.md)，同样设置 `FB_ROOT` 后调用 `kb.init(template="basic-project")`。复制不会登记类型。见[按依赖登记并写入金额](evidence.md)。
+
 ## 判断能调用什么
 
 [`schema`](api-reference.md#schema) 按操作名返回说明、模式、主题和参数。这里第二行输出 `extension hello`。调用项目命令用 `kb.call(命令名, **参数)`。即使只查能力，普通实例的首次操作也会按当前权限加载 `.factbase/app.py`。确认代码可信后再启用，每个实例只加载一次。更新扩展后重新构造实例。

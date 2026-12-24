@@ -12,7 +12,7 @@
 - 所收集的公开记录没有披露哪些商业与财务变量？
 - 哪些投资假设来自证据，什么新证据会推翻它们？
 
-先记录研究笔记、范围、收集日期和排除项。它们不是 Anthropic 的事实。一个足够的小本体包括 `Company`、`Product`、`Model`、`Partner`、`FundingEvent`、`Observation`、`Source`、`Claim`、`Risk` 和 `Market`。只有在对象有稳定身份、且确实参与论证时才创建它。
+先记录研究笔记、范围、收集日期和排除项。它们不是 Anthropic 的事实。一个足够的小本体包括 `Company`、`Product`、`Model`、`Partner`、`FundingEvent`、`money_observation`、`Source`、`Claim`、`Risk` 和 `Market`。只有在对象有稳定身份、且确实参与论证时才创建它。
 
 ## 1. 先建来源台账，再建事实库
 
@@ -24,7 +24,7 @@ cd "$DEMO"
 "$FB" init
 "$FB" schema --json
 "$FB" put --help
-"$FB" observe --help
+"$FB" register --help
 "$FB" add --help
 "$FB" cite --help
 ```
@@ -54,14 +54,22 @@ cd "$DEMO"
 "$FB" put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
-只有当来源给出准确的十进制数、币种、期间、报告主体和范围时，才把“报道金额”写成 observation。`observe` 用来记录测量值，不用来表示“未知”：
+仅当来源披露报告主体、金额、币种、计量单位、期间和范围时才建金额记录。以下承诺属于虚构的 `demo_issuer`。从[观测模板](../references/modeling/observation-types.md)补齐文件，查看后先登记父类型，再登记金额子类型。
 
 ```sh
+"$FB" init --template basic-project
+cat types/Observation.md types/MoneyObservation.md
+"$FB" register types/Observation.md --expected 0
+"$FB" register types/MoneyObservation.md --expected 0
 "$FB" put 'Example issuer' company '{"value":{"scope":"exercise"}}' --id demo_issuer
-"$FB" observe 'Sample commitment' demo_issuer commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
+printf '%s\n' 'demo_issuer 2023-09-25 commitment USD 123.45 million' > pledge.md
+"$FB" register pledge.md
+"$FB" cite '@pledge#1' --id pledge_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer 2023-09-25 commitment USD 123.45 million"}'
+"$FB" put 'Sample commitment' money_observation '{"value":{"subject":"demo_issuer","metric":"commitment","period":"2023-09-25","value":"123.45","currency":"USD","unit":"百万美元"}}' --id demo_commitment --evidence '[{"id":"pledge_line","rev":1}]'
+"$FB" read demo_commitment --view types --json
 ```
 
-示例金额属于 `demo_issuer`。保存真实记录时，使用来源中的原始数值并固定证据。Factbase 不换算币种或单位。
+币种 `USD` 与单位“百万美元”分别记录，数值仍为 `123.45`。项目负责核对计量口径，不自动换算。
 
 ## 3. 公司研究模板
 
@@ -103,7 +111,7 @@ cd "$DEMO"
 ```sh
 "$FB" find Anthropic --limit 20
 "$FB" find compute --limit 20 --budget 500 --json
-"$FB" find --type Observation --where '{"subject":"demo_issuer"}'
+"$FB" find --type money_observation --where '{"subject":"demo_issuer"}'
 "$FB" read anthropic --json
 "$FB" read '@claude-3#1' --field claim --line 1 --count 20
 "$FB" path anthropic partner-aws --depth 3 --budget 100
@@ -144,10 +152,19 @@ cd "$DEMO"
 记录同一虚构主体、期间和币种的两条原始观测。
 
 ```sh
-"$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
-"$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
-"$FB" read demo_revenue --json
-"$FB" read demo_cost --json
+printf '%s\n' 'demo_issuer FY2024 revenue USD 45.00 million' > revenue.md
+printf '%s\n' 'demo_issuer FY2024 cost of sales USD 27.50 million' > cost.md
+"$FB" register revenue.md
+"$FB" register cost.md
+"$FB" cite '@revenue#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 revenue USD 45.00 million"}'
+"$FB" cite '@cost#1' --id cost_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 27.50 million"}'
+"$FB" put 'Sample revenue' money_observation '{"value":{"subject":"demo_issuer","metric":"revenue","period":"FY2024","value":"45.00","currency":"USD","unit":"百万美元"}}' --id demo_revenue --evidence '[{"id":"revenue_line","rev":1}]'
+"$FB" put 'Sample cost of sales' money_observation '{"value":{"subject":"demo_issuer","metric":"cost_of_sales","period":"FY2024","value":"27.50","currency":"USD","unit":"百万美元"}}' --id demo_cost --evidence '[{"id":"cost_line","rev":1}]'
+"$FB" read '@demo_revenue#1' --field value --json
+"$FB" read '@demo_cost#1' --field value --json
+"$FB" read '@demo_revenue#1' --trace --json
+"$FB" read '@demo_cost#1' --trace --json
+"$FB" log demo_revenue --json
 ```
 
 核对两个金额及其所属期间。示例与 Anthropic 的财务数据无关。

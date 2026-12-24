@@ -5,6 +5,10 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 
 # Factbase 使用流程
 
+Factbase 是基于本体（Ontology）和本地文件的知识库管理系统。本体定义实体的类型、属性和关系。用 Markdown 记录知识，用 Python 从原始数据源取数并计算。
+
+用 `register` 原位登记文件后，用 `find` 查找实体，用 `read` 查看详情。用 `references` 查看文档正文引用了哪些实体，或反查哪些文档引用了某个实体。正文引用不会自动建立实体间的关系。
+
 **FactBase CLI** `"<SKILL_DIR>/bin/factbase"`
 
 `<SKILL_DIR>` 代表本文件所在目录的绝对路径。

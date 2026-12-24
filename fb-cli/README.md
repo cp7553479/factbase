@@ -15,4 +15,4 @@ Run in an empty project directory to inspect the installed contract.
 "$FB" register --help
 ```
 
-The CLI and SDK use local SQLite storage. For [project pages](../references/web-server.md), export `FB_ROOT` pointing to the Skill directory so the installed command can find `repositories.json` and `references/templates/`. Use `factbase serve --registry FILE` for a standalone registry.
+The CLI and SDK use local SQLite storage. For [project pages](../references/web-server.md), export `FB_ROOT` pointing to the Skill directory so the installed command can find `repositories.json` and [`templates/`](../templates/). Use `factbase serve --registry FILE` for a standalone registry.

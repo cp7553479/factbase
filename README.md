@@ -87,8 +87,8 @@ Run these commands from the repository root.
 cd "$FB_ROOT"
 .venv/bin/python -m pip install -e './fb-cli[pdf,web]' pytest ruff
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts templates
 git diff --check
 ```
 
-[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Template export](references/template-export.md) · [Web server](references/web-server.md)
+[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Research project template](templates/research-project/README.md) · [Template export](references/template-export.md) · [Web server](references/web-server.md)

@@ -87,8 +87,8 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 cd "$FB_ROOT"
 .venv/bin/python -m pip install -e './fb-cli[pdf,web]' pytest ruff
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts templates
 git diff --check
 ```
 
-[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [模板导出](references/template-export.md) · [Web 服务器](references/web-server.md)
+[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [研究项目模板](templates/research-project/README.md) · [模板导出](references/template-export.md) · [Web 服务器](references/web-server.md)

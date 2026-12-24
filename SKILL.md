@@ -293,11 +293,11 @@ source_table: "<TABLE>"
 "<SKILL_DIR>/bin/factbase" read sales --raw --json
 ```
 
-**用 Python 按需取数。** 从 Skill 的[研究项目模板](references/templates/research-project/README.md)复制实体和缺少的辅助模块。沿用项目的[连接设置](references/database-examples.md#connection-settings)。模板默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 `SQLITE_PATH` 指定。
+**用 Python 按需取数。** 从 Skill 的[研究项目模板](templates/research-project/README.md)复制实体和缺少的辅助模块。沿用项目的[连接设置](references/database-examples.md#connection-settings)。模板默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 `SQLITE_PATH` 指定。
 
 ```sh
-cp -n "<SKILL_DIR>/references/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
-cp -n "<SKILL_DIR>/references/templates/research-project/helpers/db.py" helpers/db.py
+cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
+cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 ```
 
 在新文件中保留 `from helpers import db`，替换顶层声明和 `get`。填写选定的 `id`，将 `url` 改成新路径。按来源填写表名、列名和单位，期间值通过参数绑定。
@@ -411,7 +411,7 @@ def get(context, params):
 
 - [登记 Markdown](references/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
 - [编写 Python 实体](references/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
-- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](references/templates/research-project/entities/sqlite_example.py)和[取数模块](references/templates/research-project/helpers/db.py)。
+- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](templates/research-project/entities/sqlite_example.py)和[取数模块](templates/research-project/helpers/db.py)。
 
 ### 定位实体与追踪关系
 
@@ -434,6 +434,6 @@ def get(context, params):
 
 ### 复用模板与启动服务
 
-- [搭建研究项目](references/templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
+- [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
 - [从已有项目导出模板](references/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
 - [在同一端口托管多个库](references/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

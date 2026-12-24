@@ -15,9 +15,9 @@ dist/
 /repositories.json
 # Keep the page sources in project templates.
 .factbase/
-!references/templates/*/.factbase/
-references/templates/*/.factbase/*
-!references/templates/*/.factbase/web/
+!templates/*/.factbase/
+templates/*/.factbase/*
+!templates/*/.factbase/web/
 !**/.factbase/web/**/build/
 !**/.factbase/web/**/dist/
 **/.factbase/web/**/.*

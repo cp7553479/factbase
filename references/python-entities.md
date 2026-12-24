@@ -10,7 +10,7 @@ Follow [Install](../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Use 
 DEMO=$(mktemp -d)
 cd "$DEMO"
 mkdir entities
-cp -R "$FB_ROOT/references/templates/research-project/helpers" .
+cp -R "$FB_ROOT/templates/research-project/helpers" .
 export SQLITE_PATH=knowledge.sqlite
 sqlite3 knowledge.sqlite "CREATE TABLE china_revenue(fiscal_year TEXT, revenue TEXT);
 INSERT INTO china_revenue VALUES ('FY2024','66.72');"

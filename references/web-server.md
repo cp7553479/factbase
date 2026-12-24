@@ -12,14 +12,14 @@ The `web` extra adds FastAPI, Uvicorn and Jinja2. You can initialize and export 
 
 ## Templates
 
-For example, create two projects next to the Skill checkout using the [research project template](templates/research-project/).
+For example, create two projects next to the Skill checkout using the [research project template](../templates/research-project/).
 
 ```sh
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template research-project
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/metrics" init --template research-project
 ```
 
-`init --template NAME` uses `$FB_ROOT/references/templates/NAME/`. It prepares storage and copies missing files, including `.factbase/web/`. The result lists new files under `added`. Each project has its own data and editable copy of the read-only pages. Register knowledge files separately with `register PATH`.
+`init --template NAME` uses `$FB_ROOT/templates/NAME/`. It prepares storage and copies missing files, including `.factbase/web/`. The result lists new files under `added`. Each project has its own data and editable copy of the read-only pages. Register knowledge files separately with `register PATH`.
 
 Run the same command on an existing project to fill gaps. It preserves existing files, custom pages and the database. Review changes to existing page code manually. See [template export](template-export.md) to turn an existing project into a reusable template.
 

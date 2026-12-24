@@ -12,8 +12,13 @@ from .helpers import restore as restore_revision
 from .registration import commit, register_files, register_resource
 
 
+def _put_args(name, content, confidence, **_):
+    require(name.strip() and isinstance(content, dict), "invalid entity")
+    validate_confidence(confidence)
+
+
 class KnowledgeOperations:
-    @operation("write", entity_write=True)
+    @operation("write", entity_write=True, validate=_put_args)
     def put(
         self,
         name: str,
@@ -26,8 +31,6 @@ class KnowledgeOperations:
         confidence: str | None = None,
     ):
         """Save a typed value or file reference. Use type for field definitions, predicate for endpoint constraints, and expected for revisions."""
-        require(name.strip() and isinstance(content, dict), "invalid entity")
-        validate_confidence(confidence)
         key = uuid4().hex if id is None else id
         c = Content(**content)
         data = dict(c.value) if c.value_type == "record" else {}

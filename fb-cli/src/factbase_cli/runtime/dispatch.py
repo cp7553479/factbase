@@ -53,24 +53,27 @@ def operation_theme(name):
     return "extension"
 
 
-def resolve(store, spec, params):
-    """Validate a call and settle the input of an operation that commits later."""
+def validate(spec, params):
+    """Check core arguments without a project, session or extension callbacks."""
+    if spec.extension:
+        return
     if "expected" in params:
         expected = params["expected"]
         require(
             (expected is None and spec.parameters["expected"]["default"] is None) or (type(expected) is int and expected >= 0),
             "expected revision required",
         )
-    return spec.handler(store, **params) if spec.commit else None
+    if check := spec.handler._validate:
+        defaults = {k: p["default"] for k, p in spec.parameters.items() if not p["required"] and k not in params}
+        check(**defaults, **params)
 
 
 def invoke(store, spec, params, resolved=None):
     if spec.extension:
         return spec.handler(Transaction(store, spec.write), **params)
     if spec.commit:
-        result = spec.commit(store, resolve(store, spec, params) if resolved is None else resolved)
+        result = spec.commit(store, spec.handler(store, **params) if resolved is None else resolved)
     else:
-        resolve(store, spec, params)
         result = spec.handler(store, **params)
     if not spec.entity_write:
         return result
@@ -102,6 +105,7 @@ class Transaction:
             target = copy(store) if fn.mode == "read" and not fn.extension else store
             if self.write and target is not store:
                 target.embedding_provider = None
+            validate(fn, params)
             return deepcopy(invoke(target, fn, params))
         except Exception:
             if fn.write:
@@ -126,7 +130,7 @@ class Transaction:
         return self._store.app.entries["parser"][name].fn(text)
 
 
-def dispatch(store, spec, params, collect=None):
+def dispatch(store, spec, params, *, checked=False, collect=None):
     write = spec.write
     name = spec.name
     # An observation's as_of is a field of the stored value.
@@ -136,12 +140,16 @@ def dispatch(store, spec, params, collect=None):
         tx = Transaction(store, write)
         # An operation with a `commit` hook settles its input first, so a refused
         # write reaches no policy hook, middleware, or callback.
-        resolved = resolve(store, spec, params) if spec.commit else None
+        if spec.commit and not checked:
+            validate(spec, params)
+        resolved = spec.handler(store, **params) if spec.commit else None
         chain = list(store.app.entries["middleware"].values())
 
         def run(index):
             try:
                 if index == len(chain):
+                    if not checked and not spec.commit:
+                        validate(spec, params)
                     return invoke(store, spec, params, resolved)
                 return chain[index].fn(tx, name, lambda: run(index + 1))
             except Exception:
@@ -188,8 +196,8 @@ def dispatch(store, spec, params, collect=None):
     return result
 
 
-def operation(mode="read", *, entity_write=False, public=True, commit=None):
-    """Register an operation; `commit` performs what the handler settled before extensions ran."""
+def operation(mode="read", *, entity_write=False, public=True, commit=None, validate=None):
+    """Register an operation with optional argument checks and a separate commit step."""
 
     def register(fn):
         sig = inspect.signature(fn, eval_str=True)
@@ -206,6 +214,7 @@ def operation(mode="read", *, entity_write=False, public=True, commit=None):
             params.pop(next(iter(sig.parameters)))
             return dispatch(store, spec, params)
 
+        fn._validate = validate
         call.operation = spec
         return call
 

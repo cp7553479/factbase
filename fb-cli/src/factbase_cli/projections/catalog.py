@@ -9,10 +9,10 @@ from heapq import nsmallest
 from ..integrations.okf import is_python
 from ..persistence.index import create, revision, unavailable
 from ..reasoning.ontology import is_implicit_type, names
-from ..records import dump, require
+from ..records import dump
 from . import semantic
 from .text import PDF_REQUIRED, fields, pages, sections
-from .triples import backgrounds, bounds
+from .triples import backgrounds
 
 
 def group(row):
@@ -334,16 +334,6 @@ def query(
     edge_limit=20,
     budget=500,
 ):
-    require(path is None or isinstance(path, str), "invalid path")
-    require(where is None or isinstance(where, dict), "expected field mapping")
-    require(field is None or isinstance(field, str) and field.strip() and field == field.strip(), "invalid field")
-    require(
-        isinstance(pattern, str) and pattern and len(pattern) <= 1024 and pattern.count("/") < 128,
-        "invalid path pattern",
-    )
-    require(isinstance(phrase, str) and len(phrase) <= 1024, "invalid phrase")
-    bounds(offset, limit)
-    bounds(edge_offset, edge_limit)
     where = where or {}
     diagnostics = {"missing": [], "unindexed": [], "index": "structured"}
     phrase = phrase.strip()

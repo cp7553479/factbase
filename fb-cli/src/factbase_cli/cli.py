@@ -1,15 +1,18 @@
 import argparse
+import getpass
 import json
 import sys
 from contextlib import suppress
 from shlex import quote
 
-from .application import CommittedError
+from .application import CommittedError, load
 from .factbase import OPERATION_THEMES, Factbase
 from .persistence import references
 from .projections.navigation import directory_summary
 from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
+from .runtime.dispatch import dispatch, validate
+from .store import Store
 
 
 def _operation_help(spec):
@@ -76,7 +79,9 @@ def main():
 
 
 def run():
-    bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    help_flags = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    help_flags.add_argument("-h", "--help", action="store_true")
+    bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False, parents=[help_flags])
     bootstrap.add_argument("--project", default=".")
     bootstrap.add_argument("--actor")
     bootstrap.add_argument("--safe", action="store_true")
@@ -101,8 +106,20 @@ def run():
             raise RuntimeError(f'{exc}. Install the web extra with "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"') from exc
         serve(**vars(args))
         return 0
-    project = Factbase(options.project, options.actor, safe=options.safe)
-    public_schema = project.schema()
+    store = Store(options.project, options.actor or getpass.getuser())
+    store.operations = Factbase._operations()
+    command = options.rest[0] if options.rest else None
+    # Core commands can be parsed before loading any project code. Extension
+    # commands need the project's signature, including for their own help.
+    core = store.operations.get(command)
+    if command and not core and not options.help and not options.safe:
+        flags, _ = help_flags.parse_known_args(options.rest[1:])
+        if not flags.help and (store.folder / "app.py").is_file() and store.file.exists():
+            store._check_schema()
+    if options.help or not core or (core.mode == "local" and command != "init"):
+        store.app = load(store.root, options.safe)
+        store.operations = Factbase._operations(store.app)
+    public_schema = store.operations["schema"].handler(store)
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
@@ -127,6 +144,7 @@ def run():
     for name, spec in public_schema.items():
         cmd = commands.add_parser(
             name,
+            allow_abbrev=False,
             help=spec["description"],
             description=_operation_help(spec),
             formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -178,7 +196,15 @@ def run():
         with suppress(Exception):
             reminders.extend(_reminders(store))
 
-    result = project._call(command, args, collect)
+    spec = store.operations[command]
+    if spec.mode == "local":
+        result = spec.handler(store, **args)
+    else:
+        validate(spec, args)
+        project = Factbase(store.root, store.actor, safe=options.safe)
+        if spec.extension:
+            project.application = store.app
+        result = dispatch(project._store(), spec, args, checked=True, collect=collect)
     if isinstance(result, Projection) and not compact and command != "read":
         print(Renderer().render(result))
     elif isinstance(result, (KnowledgeResult, Projection)):
@@ -196,9 +222,9 @@ def run():
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     if command == "check" and not result["ok"]:
         return 1
-    with suppress(OSError, ValueError):
+    with suppress(Exception):
         for line in reminders:
-            print("[FACTBASE REMINDER]", line, file=sys.stderr)
+            print("[FACTBASE REMINDER]", line.replace("\r", "\\r").replace("\n", "\\n"), file=sys.stderr)
     return 0
 
 

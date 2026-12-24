@@ -32,5 +32,6 @@ Keep implementation constraints here. Put setup and usage in the [README](README
 
 ## Change discipline
 
+- Keep all knowledge bases outside the Factbase source tree. Use a dedicated temporary directory for each test project.
 - Keep `docs/` for user manuals, developer manuals and usage cases. Keep temporary evaluations, task results, worker state, validation logs and delivery reports outside it.
 - Keep checkout launchers on the same package entry point. Check affected documentation with code changes. Keep the [operation reference](references/sdk/api-reference.md) aligned with the public schema. Update both README indexes and links when moving or removing documents.

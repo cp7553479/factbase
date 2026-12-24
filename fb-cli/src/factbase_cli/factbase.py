@@ -50,12 +50,15 @@ class Factbase(
     def application(self):
         return load(self.root, self.safe)
 
-    def _operations(self, app):
+    @classmethod
+    def _operations(cls, app=None):
         operations = {}
-        for cls in type(self).__mro__:
-            for value in vars(cls).values():
+        for base in cls.__mro__:
+            for value in vars(base).values():
                 if hasattr(value, "operation"):
                     operations[value.operation.name] = value.operation
+        if app is None:
+            return operations
         for name, item in app.entries["command"].items():
             require(name not in operations, "reserved core command: " + name)
             operations[name] = OperationSpec.from_handler(name, item.fn, write=item.write, extension=True)
@@ -72,15 +75,12 @@ class Factbase(
         return store
 
     def call(self, command, **options):
-        return self._call(command, options)
-
-    def _call(self, command, options, collect=None):
         store = self._store()
         spec = store.operations.get(command)
         require(spec and spec.public, "unknown command: " + command)
         if spec.mode == "local":
             return spec.handler(store, **options)
-        return dispatch(store, spec, options, collect)
+        return dispatch(store, spec, options)
 
     def encode(self, name, value):
         """Convert a native project value to a portable content envelope."""

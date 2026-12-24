@@ -8,8 +8,30 @@ from ..runtime.dispatch import operation
 from ..store import is_id
 
 
+def _ls_args(depth, offset, limit, **_):
+    bounds(offset, limit)
+    require(integer_in(depth, 1, 32), "invalid directory depth (1–32)")
+
+
+def _find_args(
+    phrase, field, where, type, source_kind, path, pattern, sort,
+    offset, limit, edge_offset, edge_limit, budget, **_,
+):
+    require(sort in ("relevance", "ref", "name"), "invalid find sort")
+    require(source_kind in (None, "entity", "python"), "invalid source_kind")
+    require(type is None or is_id(type), "invalid type")
+    require(integer_in(budget, 1, 50000), "invalid find budget")
+    require(path is None or isinstance(path, str), "invalid path")
+    require(where is None or isinstance(where, dict), "expected field mapping")
+    require(field is None or isinstance(field, str) and field.strip() and field == field.strip(), "invalid field")
+    require(isinstance(pattern, str) and pattern and len(pattern) <= 1024 and pattern.count("/") < 128, "invalid path pattern")
+    require(isinstance(phrase, str) and len(phrase) <= 1024, "invalid phrase")
+    bounds(offset, limit)
+    bounds(edge_offset, edge_limit)
+
+
 class RetrievalOperations:
-    @operation()
+    @operation(validate=_ls_args)
     def ls(
         self,
         path: str = "/",
@@ -39,7 +61,7 @@ class RetrievalOperations:
         """Rebuild search projections from active revisions."""
         return catalog.rebuild(self)
 
-    @operation()
+    @operation(validate=_find_args)
     def find(
         self,
         phrase: str = "",
@@ -59,10 +81,6 @@ class RetrievalOperations:
         as_of: str | None = None,
     ):
         """Find nodes by phrase or exact filters. Restrict field to a name, body or property path. Phrase hits include the best snippet, field, line and optional page. Page direct edges separately."""
-        require(sort in ("relevance", "ref", "name"), "invalid find sort")
-        require(source_kind in (None, "entity", "python"), "invalid source_kind")
-        require(type is None or is_id(type), "invalid type")
-        require(integer_in(budget, 1, 50000), "invalid find budget")
         return catalog.query(
             self,
             field=field,

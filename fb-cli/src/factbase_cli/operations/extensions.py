@@ -13,16 +13,17 @@ class ExtensionsOperations:
     @operation("local")
     def init(self, *, git: bool = False, template: str | None = None):
         """Initialize storage, fill missing files from a named Skill template and optionally initialize local Git."""
-        folder = self.initialize()
-        if template is None and not git:
-            return folder
-        result = {"folder": folder}
         if template is not None:
             source = skill_root() / "templates" / template
             require(
                 template and not template.startswith(".") and Path(template).name == template and source.is_dir() and not source.is_symlink(),
                 "unknown template: " + template,
             )
+        folder = self.initialize()
+        if template is None and not git:
+            return folder
+        result = {"folder": folder}
+        if template is not None:
             result["added"] = self.fill(source)
         if git:
             result["git"] = self.initialize_git()

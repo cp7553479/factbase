@@ -50,10 +50,11 @@ class Factbase(
     def application(self):
         return load(self.root, self.safe)
 
-    def _operations(self, app):
+    @classmethod
+    def _operations(cls, app):
         operations = {}
-        for cls in type(self).__mro__:
-            for value in vars(cls).values():
+        for base in cls.__mro__:
+            for value in vars(base).values():
                 if hasattr(value, "operation"):
                     operations[value.operation.name] = value.operation
         for name, item in app.entries["command"].items():

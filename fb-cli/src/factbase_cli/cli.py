@@ -2,10 +2,11 @@ import argparse
 import json
 import sys
 
-from .application import CommittedError
+from .application import CommittedError, load
 from .factbase import OPERATION_THEMES, Factbase
 from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
+from .store import Store
 
 
 def _operation_help(spec):
@@ -65,8 +66,10 @@ def run():
             raise RuntimeError(f'{exc}. Install the web extra with "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"') from exc
         serve(**vars(args))
         return 0
-    project = Factbase(options.project, options.actor, safe=options.safe)
-    public_schema = project.schema()
+    store = Store(options.project, options.actor)
+    store.app = load(store.root, options.safe)
+    store.operations = Factbase._operations(store.app)
+    public_schema = store.operations["schema"].handler(store)
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
@@ -135,7 +138,13 @@ def run():
     compact = args.pop("json")
     if command == "read" and not compact:
         args.setdefault("format", "text")
-    result = project.call(command, **args)
+    spec = store.operations[command]
+    if spec.mode == "local":
+        result = spec.handler(store, **args)
+    else:
+        project = Factbase(store.root, options.actor, safe=options.safe)
+        project.application = store.app
+        result = project.call(command, **args)
     if isinstance(result, Projection) and not compact and command != "read":
         print(Renderer().render(result))
     elif isinstance(result, (KnowledgeResult, Projection)):

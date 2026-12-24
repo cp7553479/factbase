@@ -62,7 +62,7 @@ function remember() {
     scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true',
     opened: Array.from(inspector.querySelectorAll('details'), d => d.open)}
 }
-function move(next, {replace = false, animate = false, reveal = false, restore = false} = {}) {
+function move(next, {replace = false, animate = false, reveal = false, restore = false, detail} = {}) {
   if (!restore) {
     if (!replace) { remember(); offset = historyViews.length ? offset + 1 : 0 }
     historyViews.splice(offset, Infinity, next)
@@ -87,7 +87,7 @@ function move(next, {replace = false, animate = false, reveal = false, restore =
   else url.searchParams.delete('rev')
   history.replaceState(null, '', url)
   setSheet(restore ? !!next.full : !!view.document && mobile.matches)
-  render(restore, request.signal)
+  render(restore, request.signal, detail)
 }
 function travel(delta) {
   if (!historyViews[offset + delta]) return
@@ -179,20 +179,21 @@ async function openNode(id, rev, replace = false, asDocument = false) {
     move({...view, key: null, document: {id, rev}}, {replace})
     return
   }
-  const signal = request.signal
-  try {
-    if (!nodes.has(id)) {
-      const data = await read(path(id), {}, signal)
-      nodes.set(id, {...data.entity, properties: data.provenance.meta || {}})
+  let detail
+  if (!nodes.has(id)) {
+    const signal = request.signal
+    detail = read(path(id), {}, signal)
+    try {
+      const {entity} = await detail
+      nodes.set(id, {id, name: entity.name, type: entity.type})
+    } catch {
+      if (signal.aborted) return
     }
-    const n = nodes.get(id)
-    if ((site.root_type && n.type !== site.root_type && !types.has(n.type)) || ['source', 'evidence', 'relation_evidence', 'type', 'predicate'].includes(n.type)) {
-      openNode(id, null, replace, true)
-    } else move(viewOf(id), {replace})
-  } catch (error) {
-    if (signal.aborted) return
-    move({...view, key: null, document: {id}}, {replace})
   }
+  const n = nodes.get(id)
+  const showDocument = !n || (site.root_type && n.type !== site.root_type && !types.has(n.type)) ||
+    ['source', 'evidence', 'relation_evidence', 'type', 'predicate'].includes(n.type)
+  move(showDocument ? {...view, key: null, document: {id}} : viewOf(id), {replace, detail})
 }
 
 function title(kind, text, id, symbol) {
@@ -353,7 +354,7 @@ async function neighbors(id, direction, offset, signal) {
   for (const n of Object.values(page.nodes)) nodes.set(n.id, n)
   return page
 }
-async function render(restore, signal) {
+async function render(restore, signal, detail) {
   const panel = el('div', 'reader')
   inspector.replaceChildren(panel)
   inspector.scrollTop = 0
@@ -382,7 +383,7 @@ async function render(restore, signal) {
       await typePanel(info, n)
     } else {
       const adjacent = doc ? null : view.pages.get(id) || Promise.all(directions.map(d => neighbors(id, d, 0, signal)))
-      const detail = read(path(id), {rev: doc?.rev}, signal)
+      detail ??= read(path(id), {rev: doc?.rev}, signal)
       const [result, links] = await Promise.allSettled([detail, adjacent])
       if (signal.aborted) return
       let references

@@ -1,44 +1,8 @@
 """Evidence and locator validation over Store revisions and project files."""
 
-import re
 from urllib.parse import urlsplit
 
 from .records import instant, require
-
-
-def locate_file(store, locator):
-    """Verify the project-file position bound to a node."""
-    require(
-        isinstance(locator, dict)
-        and isinstance(locator.get("path"), str)
-        and locator["path"]
-        and set(locator) <= {"path", "line", "count", "quote"},
-        "invalid file locator",
-    )
-    line, count, quote = (locator.get(key) for key in ("line", "count", "quote"))
-    require(
-        all(type(n) is int and n > 0 for n in (line, count) if n is not None)
-        and (quote is None or isinstance(quote, str) and quote),
-        "invalid file locator",
-    )
-    file = store.local(locator["path"])
-    require(file.is_file(), "missing locator file: " + locator["path"])
-    if line is None and count is None and quote is None:
-        return
-    try:
-        text = file.read_text(encoding="utf8")
-    except UnicodeDecodeError as exc:
-        raise ValueError("locator requires a text file: " + locator["path"]) from exc
-    starts = [0] + [match.end() for match in re.finditer("\n", text)]
-    first = line or 1
-    last = first + count - 1 if count is not None else len(starts)
-    require(
-        first <= last <= len(starts), "file locator out of range: " + locator["path"]
-    )
-    window = text[starts[first - 1] : starts[last] if last < len(starts) else len(text)]
-    require(
-        quote is None or quote in window, "locator quote mismatch: " + locator["path"]
-    )
 
 
 def locate(store, citation):

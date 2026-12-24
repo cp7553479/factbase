@@ -21,19 +21,16 @@ class RetrievalOperations:
     ):
         """Filter live nodes by exact data fields."""
         require(where is None or isinstance(where, dict), "expected object")
-        return [
-            summary(Entity.from_row(r))
-            for r in active(self)
-            if (not kind or r["type"] == kind or ontology.node_type(r) == kind)
-            and all(
-                (k in ontology.properties(r) and ontology.properties(r)[k] == v)
-                or (
-                    k in {"name", "id", "type", "path", "format", "value_type"}
-                    and r[k] == v
-                )
-                for k, v in (where or {}).items()
-            )
-        ]
+        results = []
+        for row in active(self):
+            if kind and row["type"] != kind and ontology.node_type(row) != kind:
+                continue
+            if where:
+                fields = ontology.properties(row)
+                if not all((k in fields and fields[k] == v) or (k in {"name", "id", "type", "path", "format", "value_type"} and row[k] == v) for k, v in where.items()):
+                    continue
+            results.append(summary(Entity.from_row(row)))
+        return results
 
     @operation()
     def discover(

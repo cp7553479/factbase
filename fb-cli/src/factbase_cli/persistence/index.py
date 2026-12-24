@@ -60,6 +60,11 @@ class Heads(Mapping):
             raise KeyError(key)
         return self.cache[key]
 
+    def live(self, key):
+        """Return the active revision of an exact ID in this view, or None."""
+        row = self.get(key) if isinstance(key, str) else None
+        return row if row and not row["deleted"] else None
+
     def project(self, row, path_key):
         db = self.db
         fields = properties(row)

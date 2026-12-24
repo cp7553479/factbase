@@ -4,6 +4,8 @@ from ..integrations.okf import is_python
 from ..reasoning.ontology import properties
 from ..records import dump, integer_in, require
 
+PDF_REQUIRED = "install factbase-cli[pdf]"
+
 
 def fields(row):
     yield "id", row["id"]
@@ -38,7 +40,7 @@ def pages(store, row):
         with pymupdf.open(stream=raw, filetype="pdf") as doc:
             text = {str(i): page.get_text() for i, page in enumerate(doc, 1)}
     except ImportError:
-        return {}, "install factbase[pdf]"
+        return {}, PDF_REQUIRED
     except Exception as exc:  # noqa: BLE001 - optional extractor must not block registration
         return {}, f"PDF: {exc}"
     blank = [k for k, v in text.items() if not v.strip()]

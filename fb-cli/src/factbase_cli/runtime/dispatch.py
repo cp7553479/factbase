@@ -26,12 +26,9 @@ OPERATION_THEMES = {
         "resolve",
         "describe",
         "log",
-        "diff",
-        "snapshot",
         "check",
         "validate",
         "render",
-        "present",
     },
     "search_structured_query": {
         "find",
@@ -94,7 +91,7 @@ def resolve(store, spec, params):
 
 def invoke(store, spec, params, resolved=None):
     if spec.extension:
-        return spec.handler(Transaction(store, spec.mode == "write"), **params)
+        return spec.handler(Transaction(store, spec.write), **params)
     if spec.commit:
         result = spec.commit(store, resolve(store, spec, params) if resolved is None else resolved)
     else:
@@ -130,7 +127,7 @@ class Transaction:
             target = copy(store) if fn.mode == "read" and not fn.extension else store
             return deepcopy(invoke(target, fn, params))
         except Exception:
-            if fn.mode == "write":
+            if fn.write:
                 store.rollback_only = True
             raise
 
@@ -153,7 +150,7 @@ class Transaction:
 
 
 def dispatch(store, spec, params):
-    write = spec.mode == "write"
+    write = spec.write
     name = spec.name
     # An observation's as_of is a field of the stored value.
     with store.session(write, None if name == "observe" else params.get("as_of")):
@@ -207,44 +204,25 @@ def dispatch(store, spec, params):
     return result
 
 
-def operation(mode="read", *, command=None, entity_write=False, public=True, commit=None):
+def operation(mode="read", *, entity_write=False, public=True, commit=None):
     """Register an operation; `commit` performs what the handler settled before extensions ran."""
+
     def register(fn):
         sig = inspect.signature(fn, eval_str=True)
+        spec = OperationSpec.from_handler(fn.__name__.replace("_", "-"), fn, mode=mode, entity_write=entity_write, public=public, commit=commit, signature=sig)
 
         @wraps(fn)
         def call(self, *args, **kwargs):
             args = sig.bind(self, *args, **kwargs)
             args.apply_defaults()
             store = self._store()
-            if command:
-                require(
-                    command in store.app.entries["command"]
-                    and store.app.entries["command"][command].fn is fn,
-                    "application changed during dispatch",
-                )
-            if mode == "local":
+            if spec.mode == "local":
                 return fn(store, *args.args[1:], **args.kwargs)
             params = dict(args.arguments)
             params.pop(next(iter(sig.parameters)))
-            return dispatch(store, call.operation, params)
+            return dispatch(store, spec, params)
 
-        call.mode = mode
-        call.entity_write = entity_write
-        call.extension = command is not None
-        call.commit = commit
-        call.public = public
-        call.command = command or fn.__name__.replace("_", "-")
-        call.operation = OperationSpec.from_handler(call.command, fn, mode=mode, extension=command is not None)
-        call.operation = call.operation.__class__(
-            **{
-                **call.operation.__dict__,
-                "handler": fn,
-                "commit": commit,
-                "entity_write": entity_write,
-                "public": public,
-            }
-        )
+        call.operation = spec
         return call
 
     return register

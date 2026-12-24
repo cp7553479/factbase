@@ -3,14 +3,12 @@ import json
 import re
 import subprocess
 import sys
-from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from markdown_it import MarkdownIt
 from ruamel.yaml import YAML, YAMLError
 
-from ..records import instant, integer_in, require
+from ..records import integer_in, require
 
 
 def resolve(path, href):
@@ -138,29 +136,6 @@ def is_python(row):
     return bool(row["path"] and row["body"] is None and row["data"].get("provider") == "python")
 
 
-def parse(path, raw):
-    if not path.endswith(".md"):
-        return {"kind": "asset"}
-    _, meta, body = split(raw.decode("utf8"))
-    # index/log are bundle control documents, not entities unless they opt in
-    # with a type. Plain Markdown without a type is a non-searchable asset.
-    kind = {"index.md": "index", "log.md": "log"}.get(
-        PurePosixPath(path).name, "concept" if meta.get("type") else "other"
-    )
-    searchable = bool(meta.get("type"))
-    links = resources(meta)
-    for token in MarkdownIt().parse(body):
-        for child in token.children or []:
-            if child.type in ("link_open", "image"):
-                links.append(child.attrGet("href") or child.attrGet("src") or "")
-    return {
-        "kind": kind,
-        "searchable": searchable,
-        "meta": meta,
-        "links": [{"href": h, "target": resolve(path, h)} for h in links],
-    }
-
-
 # The child reserves stdout for the result: descriptor 1 becomes stderr, so
 # print(), native libraries and spawned processes cannot corrupt it. -P keeps
 # the runner's own imports on the standard library; the entity then runs as a
@@ -268,33 +243,3 @@ def parse_ref(value):
     rev = uri.fragment
     require("#" not in value or re.fullmatch(r"[1-9]\d*", rev), "invalid factbase revision")
     return (uri.netloc + uri.path).lstrip("/"), int(rev) if rev else None
-
-
-def status(x):
-    m = x.get("meta", {})
-    v = m.get("verified") or []
-    tier = 0
-    fresh = "unknown"
-    for e in v if isinstance(v, list) else [v]:
-        try:
-            if instant(e["at"]) >= instant(
-                (m.get("generated") or {}).get("at", "0001-01-01")
-            ):
-                tier = max(tier, 2 if e["by"].startswith("human:") else 1)
-        except (KeyError, ValueError, TypeError, AttributeError):
-            continue
-    if m.get("stale_after") not in (None, ""):
-        try:
-            fresh = (
-                "stale"
-                if instant(m["stale_after"])
-                <= datetime.now(UTC).isoformat(timespec="microseconds")
-                else "fresh"
-            )
-        except (ValueError, TypeError, AttributeError):
-            fresh = "malformed"
-    return dict(
-        x,
-        trust=["unverified", "machine-confirmed", "human-reviewed"][tier],
-        freshness=fresh,
-    )

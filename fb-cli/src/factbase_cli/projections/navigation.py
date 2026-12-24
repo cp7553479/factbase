@@ -141,11 +141,11 @@ def browse(store, path, depth, offset, limit):
             return
         key = base.split("/")[-1]
         for child in sorted(children[key]):
-            if child in store.rows and not store.rows[child]["deleted"]:
-                branches.add(add(base, child, store.get(child)))
+            if row := store.rows.live(child):
+                branches.add(add(base, child, row))
         for member in sorted(members[key]):
-            if member in store.rows and not store.rows[member]["deleted"]:
-                add(base, member, store.get(member))
+            if row := store.rows.live(member):
+                add(base, member, row)
 
     base = ""
     for name in path.split("/") if path else []:

@@ -14,7 +14,7 @@ from ..reasoning.graph import active
 from ..reasoning.ontology import names
 from ..records import dump, require
 from .semantic import EmbeddingUnavailable
-from .text import fields, pages
+from .text import PDF_REQUIRED, fields, pages
 from .triples import background, bounds
 
 
@@ -281,8 +281,8 @@ def candidates(store, where, type, path):
     """Use the narrowest indexed selector available in this view."""
     if "id" in where or path is not None:
         key = where["id"] if "id" in where else store.owner(path)
-        row = store.rows.get(key) if isinstance(key, str) else None
-        if row and not row["deleted"] and (type is None or row["type"] == type):
+        row = store.rows.live(key)
+        if row and (type is None or row["type"] == type):
             yield row
     elif type is not None and not store.historical:
         yield from store.rows.of_type(type)
@@ -417,7 +417,7 @@ def text_hits(store, selected, phrase, fuzzy, diagnostics, snippets):
                     if row["format"] == "pdf" or row["path"].lower().endswith(".pdf"):
                         import pymupdf  # noqa: F401 - same capability required for readback
                 except ImportError:
-                    issue = "install factbase[pdf]"
+                    issue = PDF_REQUIRED
                 except (ValueError, OSError) as exc:
                     issue = str(exc)
                 else:

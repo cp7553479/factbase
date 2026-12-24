@@ -57,11 +57,9 @@ class KnowledgeOperations:
             data["confidence"] = str(confidence)
         if type in ("type", "formula", "evidence", "predicate"):
             data["kind"] = type
-        require(not self.rows.get(key, {}).get("deleted"), "restore first")
-        require(
-            self.rows.get(key, {}).get("data", {}).get("kind") != "okf",
-            "okf bundle member",
-        )
+        old = self.rows.get(key, {})
+        require(not old.get("deleted"), "restore first")
+        require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
         if c.path and c.path.endswith(".md"):
             require(isinstance(c.value, str), "expected Markdown text")
             return save(
@@ -71,7 +69,7 @@ class KnowledgeOperations:
                 c.value,
                 c.path,
                 expected,
-                header=self.rows.get(key, {}).get("header", ""),
+                header=old.get("header", ""),
             )
         if c.path:
             require(c.value is None and c.expression is None, "use a file reference")

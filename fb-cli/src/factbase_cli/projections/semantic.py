@@ -6,7 +6,6 @@ import json
 import math
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -43,24 +42,6 @@ class VectorIndex(Protocol):
         budget: int = 100,
         type: str | None = None,
     ) -> list[dict]: ...
-
-
-@dataclass(frozen=True)
-class SemanticDocument:
-    ref: str
-    text: str
-    name: str = ""
-    summary: str = ""
-    content_hash: str | None = None
-    kind: str = "entity"
-
-
-def relation_text(
-    subject: str, predicate: str, object_: str, *, enriched: str | None = None
-) -> str:
-    """Canonical relation text, optionally followed by human-readable enrichment."""
-    base = f"{subject} {predicate} {object_}"
-    return base if not enriched else f"{base}\n{enriched}"
 
 
 class SQLiteVectorIndex:
@@ -137,11 +118,3 @@ class SQLiteVectorIndex:
                 }
             )
         return sorted(out, key=lambda x: x["score"], reverse=True)[:limit]
-
-
-def require_provider(provider: EmbeddingProvider | None) -> EmbeddingProvider:
-    if provider is None:
-        raise EmbeddingUnavailable(
-            "semantic search unavailable: configure an EmbeddingProvider"
-        )
-    return provider

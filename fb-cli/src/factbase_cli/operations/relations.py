@@ -50,8 +50,8 @@ def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False
     nodes = {}
     missing = []
     for id in ids:
-        row = store.rows.get(id)
-        if not row or row["deleted"]:
+        row = store.rows.live(id)
+        if row is None:
             missing.append(id)
         else:
             nodes[id] = catalog.node(store, row, edge_offset, edge_limit)

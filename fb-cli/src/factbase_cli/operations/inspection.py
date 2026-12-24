@@ -209,7 +209,7 @@ class InspectionOperations:
     def validate(self, id: str, *, kind: str | None = None):
         """Check whether an active node exists and optionally matches a stored kind. Returns valid and field errors."""
         errors = []
-        row = next((r for r in active(self) if r["id"] == id), None)
+        row = self.rows.live(id)
         if row is None:
             errors.append({"field": "id", "message": "unknown object"})
         elif kind and row["data"].get("kind") != kind:

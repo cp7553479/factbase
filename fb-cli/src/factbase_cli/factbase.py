@@ -2,7 +2,7 @@ import getpass
 from dataclasses import asdict
 from pathlib import Path
 
-from .application import load
+from .application import OperationSpec, load
 from .contracts import (
     ConnectorRegistry,
     PolicyHooks,
@@ -23,16 +23,10 @@ from .operations.retrieval import RetrievalOperations
 from .projections import navigation
 from .projections.semantic import SQLiteVectorIndex
 from .records import require
-from .runtime.dispatch import OPERATION_THEMES as _OPERATION_THEMES
-from .runtime.dispatch import Transaction as _Transaction
-from .runtime.dispatch import (
-    dispatch,
-    operation,
-)
+from .runtime.dispatch import OPERATION_THEMES as OPERATION_THEMES
+from .runtime.dispatch import Transaction as Transaction
+from .runtime.dispatch import dispatch
 from .store import Store
-
-OPERATION_THEMES = _OPERATION_THEMES
-Transaction = _Transaction
 
 
 class Factbase(
@@ -82,10 +76,7 @@ class Factbase(
                     operations[value.operation.name] = value.operation
         for name, item in app.entries["command"].items():
             require(name not in operations, "reserved core command: " + name)
-            wrapper = operation("write" if item.write else "read", command=name)(
-                item.fn
-            )
-            operations[name] = wrapper.operation
+            operations[name] = OperationSpec.from_handler(name, item.fn, write=item.write, extension=True)
         return operations
 
     def _store(self):

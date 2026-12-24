@@ -52,7 +52,7 @@ class OntologyOperations:
     @operation()
     def type_describe(self, id: str):
         """Look up a type definition by its exact node ID. An absent node returns null."""
-        return next((r for r in active(self) if r["id"] == id), None)
+        return self.rows.live(id)
 
     @operation("write")
     def property_define(
@@ -90,7 +90,7 @@ class OntologyOperations:
     @operation()
     def property_describe(self, id: str):
         """Look up a property definition by its exact node ID. An absent node returns null."""
-        return next((r for r in active(self) if r["id"] == id), None)
+        return self.rows.live(id)
 
     @operation("write")
     def relation_define(
@@ -126,5 +126,5 @@ class OntologyOperations:
     @operation()
     def relation_describe(self, id: str):
         """Read the predicate definition for an exact ID."""
-        row = self.rows.get(id)
-        return row if row and not row["deleted"] and row["type"] == "predicate" else None
+        row = self.rows.live(id)
+        return row if row and row["type"] == "predicate" else None

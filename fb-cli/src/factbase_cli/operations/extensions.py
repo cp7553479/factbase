@@ -17,11 +17,6 @@ class ExtensionsOperations:
     @operation("local")
     def schema(self):
         """Describe Python operations and CLI parameters."""
-        operations = (
-            self.operations
-            if hasattr(self, "operations")
-            else self._operations(self.application)
-        )
         return {
             name: {
                 "description": spec.description,
@@ -29,7 +24,7 @@ class ExtensionsOperations:
                 "theme": operation_theme(name),
                 "parameters": deepcopy(spec.parameters),
             }
-            for name, spec in operations.items()
+            for name, spec in self.operations.items()
             if spec.public
         }
 

@@ -17,6 +17,8 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 使用 Python 3.11 或更高版本。库内命令前可加 `--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
 
+`register`（含 `--recursive`）、`put`、`update`、`edit` 等命令成功新增或修订实体文件后，CLI 会在 stderr 逐行输出 `[FACTBASE REMINDER]`，提示子目录直属 `README.md` 缺失、未登记或没有可用摘要，以及新增或改动的 Markdown 正文中无法解析的 `[[crite:ID]]`。提醒不影响 stdout、`--json` 结果或退出码。
+
 ## 初始化知识库
 
 将知识库根目录 `<PROJECT_DIR>` 设在 Skill 目录之外，测试时使用独立的临时目录。

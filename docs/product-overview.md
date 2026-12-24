@@ -29,7 +29,7 @@ Attach a citation when the location or version of the source matters. For an exc
 
 ## Retrieve current information or reconstruct an earlier result
 
-Use search to narrow the candidates. A text hit can show the matching passage and where it occurs. Open the record to read the full text, retrieve its fields, or check its source. To reproduce an earlier memo, read the revision that the memo actually used.
+Use search to narrow the candidates. A text hit can show the matching passage and where it occurs. Open the record to read the full text, retrieve its fields, or check its source. To reproduce an earlier memo, read the revision that the memo actually used. Relationship queries show the current graph. If an old decision relies on a particular relationship, record it in the revision of the note that explains the decision.
 
 A Python-backed entry can read a current value from a database or an input file. That value can change even when the entry's Python file stays the same. If you need to compare runs or recover an earlier value, save the reported value and keep the relevant input version. The [release decision example](release-decision.md) walks through that choice.
 

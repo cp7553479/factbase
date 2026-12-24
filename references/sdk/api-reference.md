@@ -1,6 +1,6 @@
 # Factbase API reference
 
-This document is generated from the public `schema --json` contract. The schema and each operation's `--help` remain authoritative.
+This document follows the public `schema --json` contract. The schema and each operation's `--help` remain authoritative.
 
 [Python SDK](README.md) · [中文示例](README_CN.md) · [建库](project.md) · [写入](writing.md) · [检索](reading.md) · [关系与引用](relations.md) · [观测与核查](evidence.md)
 

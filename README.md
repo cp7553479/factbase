@@ -4,7 +4,7 @@ Factbase is a local knowledge base for research and project work. Register your 
 
 Keep writing Markdown in the editor you already use. Register a changed file to update the entry and keep its relationships. Use the command line for a lookup, the Python SDK to repeat a query in a script, or the browser to explore the connections.
 
-[中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
+[中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
 ## What you can do with it
 
@@ -45,8 +45,10 @@ printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
 ## Where to go next
 
 - [Find a patent and explore its relationships](docs/patent-lookup.md), [trace a financial figure](docs/financial-research-case-study.md) or [revisit a release decision](docs/release-decision.md). You can save notes without evidence and [cite a specific passage](docs/source-evidence-guide.md) when you need a record of the source.
-- [Define measurements](references/modeling/observation-types.md) with editable [type files](templates/basic-project/types/README.md). Plain `init` skips templates. `init --template basic-project` copies missing files only. Review the definitions and register the ones you want.
-- Inspect filters with `"$FB" find --help` or list core operations with `"$FB" --safe schema --json`. The CLI can show help and list operations without creating a database. By default, top-level help, `schema` and extension command help can run `.factbase/app.py` with your permissions. Use `--safe` before the command to skip extensions and block live [Python reads](references/entities/python-entities.md). Add `--raw` to `read` for the stored registration.
+- [Define measurements (Chinese)](references/modeling/observation-types.md) with editable [type files (Chinese guide)](templates/basic-project/types/README.md). Plain `init` skips templates. `init --template basic-project` copies missing files only. Review the definitions and register the ones you want.
+- Inspect filters with `"$FB" find --help` or list core operations with `"$FB" --safe schema --json`.
+
+Help and schema commands can run without creating a database. For other operations, start in the project directory or select it with `--project DIR`. By default, top-level help, `schema` and extension command help can run `.factbase/app.py` with your permissions. Use `--safe` before the command to skip extensions and block live [Python reads](references/entities/python-entities.md).
 
 ## Keep a project
 
@@ -61,15 +63,15 @@ To open your project in a browser, install the web dependencies and copy the pag
 "$FB" init --template ontology-project
 ```
 
-The [browser template](templates/ontology-project/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
+The [browser template (Chinese guide)](templates/ontology-project/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
 ## Development
 
-GitHub Issues are disabled for this repository. To report a bug with a fix or a reproducer, include the steps, expected result and actual result in your [pull request](https://github.com/cp7553479/factbase/pulls).
+Contribute code or documentation through a [pull request](https://github.com/cp7553479/factbase/pulls). The repository currently has GitHub Issues disabled. For a fix or a bug reproducer, include the steps, expected result and actual result.
 
 Create a branch in your fork or checkout. Follow the [engineering rules](AGENTS.md), keep the change focused and update affected examples and docs. If a public operation changes, update the [API reference](references/sdk/api-reference.md) to match the schema.
 
-Use the environment from [Install](#install) to run the test suite and check code style.
+The tests live in `fb-cli/tests`. Use the environment from [Install](#install) to run the test suite and check code style.
 
 ```sh
 cd "$FB_ROOT"
@@ -82,3 +84,7 @@ git diff --check
 A passing run shows the pytest count and `All checks passed!` from Ruff. `git diff --check` is silent on success.
 
 Push your branch and open the PR against `cp7553479/factbase:main`. Explain what changed and include the checks you ran and their results.
+
+## License
+
+Factbase is licensed under the [Apache License, Version 2.0](LICENSE.md).

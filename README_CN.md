@@ -46,7 +46,9 @@ printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
 
 - [查找专利及其关系](docs/patent-lookup_CN.md)、[回查财务数字](docs/financial-research-case-study_CN.md)，或[复盘一次发布决策](docs/release-decision_CN.md)。保存笔记时可以不附证据，需要记录出处时再[引用具体段落](docs/source-evidence-guide_CN.md)。
 - 需要[定义指标](references/modeling/observation-types.md)时，可以编辑模板中的[类型文件](templates/basic-project/types/README.md)。普通 `init` 不复制模板。`init --template basic-project` 只补齐缺失的文件。查看定义后，再登记需要的类型。
-- 用 `"$FB" find --help` 查看筛选条件，用 `"$FB" --safe schema --json` 列出核心操作。CLI 显示帮助和列出操作时都不会建库。默认情况下，顶层帮助、`schema` 和扩展命令的帮助可能以当前用户权限执行 `.factbase/app.py`。在命令前加 `--safe` 可跳过扩展，同时禁用 [Python 实时读取](references/entities/python-entities.md)。要查看已登记的内容，给 `read` 加上 `--raw`。
+- 用 `"$FB" find --help` 查看筛选条件，用 `"$FB" --safe schema --json` 列出核心操作。
+
+CLI 显示帮助和列出操作时不会建库。运行其他操作时，请先进入目标项目，或用 `--project DIR` 明确指定目录。默认情况下，顶层帮助、`schema` 和扩展命令的帮助可能以当前用户权限执行 `.factbase/app.py`。在命令前加 `--safe` 可以跳过扩展，并禁用 [Python 实时读取](references/entities/python-entities.md)。
 
 ## 保存项目
 
@@ -65,11 +67,11 @@ printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
 
 ## 开发验证
 
-本仓库未启用 GitHub Issues。提交修复或复现示例时，在 [Pull Request](https://github.com/cp7553479/factbase/pulls) 中写明复现步骤、预期结果和实际结果。
+欢迎通过 [Pull Request](https://github.com/cp7553479/factbase/pulls) 贡献代码和文档。仓库目前关闭了 Issues。如果提交的是修复或可复现的问题，请写明步骤、预期结果和实际结果。
 
 在自己的 fork 或本地仓库中创建分支。遵循[工程规则](AGENTS.md)，一次聚焦一项改动，同步更新受影响的示例和文档。调整公开操作时，按 schema 更新 [API 参考](references/sdk/api-reference.md)。
 
-用[安装](#安装)时建好的环境运行测试和代码风格检查。
+测试位于 `fb-cli/tests`。用[安装](#安装)时建好的环境运行测试和代码风格检查。
 
 ```sh
 cd "$FB_ROOT"
@@ -82,3 +84,7 @@ git diff --check
 通过时，pytest 会列出通过的测试数，Ruff 会显示 `All checks passed!`，`git diff --check` 没有输出。
 
 推送分支，向 `cp7553479/factbase:main` 提交 PR，说明改动内容、运行过的检查及结果。
+
+## 许可证
+
+Factbase 使用 [Apache 2.0 许可证](LICENSE.md)。

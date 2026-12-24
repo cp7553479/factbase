@@ -70,4 +70,4 @@ Use `put` when Factbase should create a file. The Store adds an ID to a new head
 "$FB" edit summary 'Reviewed' 'Final' 2
 ```
 
-A registered `README.md` directly inside a directory supplies the description used by `ls`. See [directory browsing](directory-browsing.md) and [Python entities](python-entities.md).
+A registered `README.md` directly inside a directory supplies the description used by `ls`. See [directory browsing](../SKILL.md#按目录浏览) and [Python entities](python-entities.md).

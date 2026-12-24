@@ -9,8 +9,30 @@ build/
 dist/
 .DS_Store
 .env
+.env.*
+!.env.example
 .claude/
+/repositories.json
+# Keep the page sources in project templates.
 .factbase/
+!references/templates/*/.factbase/
+references/templates/*/.factbase/*
+!references/templates/*/.factbase/web/
+!**/.factbase/web/**/build/
+!**/.factbase/web/**/dist/
+**/.factbase/web/**/.*
+!**/.factbase/web/**/.env.example
+**/.factbase/web/**/node_modules/
+**/.factbase/web/**/cache/
+**/.factbase/web/**/venv/
+**/.factbase/web/**/*.sqlite*
+**/.factbase/web/**/*.db*
+**/.factbase/web/**/*.log
+**/.factbase/web/**/*.key
+**/.factbase/web/**/*.pem
+**/.factbase/web/**/credentials.json
+**/.factbase/web/**/secrets.json
+**/.factbase/web/**/repositories.json
 .ruff_cache/
 # Local-only benchmark data and runners; never publish these artifacts.
 .benchmarks/

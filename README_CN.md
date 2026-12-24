@@ -6,7 +6,7 @@ Factbase 用稳定 ID 标识 Markdown 文件、Python 查询和结构化记录�
 
 ## 安装
 
-从仓库根目录开始，使用 Python 3.11 或更高版本。需要检索 PDF 文本时，把 `'./fb-cli'` 换成 `'./fb-cli[pdf]'`。后续示例在同一个终端环境里运行。
+从仓库根目录开始，使用 Python 3.11 或更高版本。附加组件 `pdf` 用于检索 PDF 文本，`web` 用于启动页面服务，例如 `'./fb-cli[web]'`。后续示例在同一个终端环境里运行。
 
 ```sh
 python3.11 -m venv .venv
@@ -73,16 +73,20 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 
 [Markdown 与记录](references/markdown-entities.md) · [按指标拆分实体](references/database-examples.md#one-entity-per-metric) · [财报操作示例](references/research-workflow.md) · [来源与证据](docs/source-evidence-guide_CN.md) · [财务研究案例](docs/financial-research-case-study_CN.md)
 
+## 页面服务
+
+用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template research-project` 可一次初始化知识库和 FastAPI 页面。在 `$FB_ROOT/repositories.json` 中登记可信的知识库，从任意目录运行 `"$FB_ROOT/bin/factbase" serve`，即可分别访问 `http://127.0.0.1:8000/仓库名/`。登记格式、页面定制和刷新方式见 [Web 服务器](references/web-server.md)。
+
 ## 开发验证
 
 在仓库根目录执行以下命令。
 
 ```sh
 cd "$FB_ROOT"
-.venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
+.venv/bin/python -m pip install -e './fb-cli[pdf,web]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
 git diff --check
 ```
 
-[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [模板导出](references/template-export.md)
+[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [模板导出](references/template-export.md) · [Web 服务器](references/web-server.md)

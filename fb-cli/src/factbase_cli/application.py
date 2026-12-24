@@ -149,7 +149,7 @@ class Registry:
                 )
             if kind == "command":
                 require(
-                    name not in ("trust", "fingerprint", "untrust"), "reserved command"
+                    name not in ("trust", "fingerprint", "untrust", "serve"), "reserved command"
                 )
                 params = list(inspect.signature(fn, eval_str=True).parameters.values())
                 require(params, "command needs transaction")

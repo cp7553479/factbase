@@ -2,7 +2,7 @@
 
 [中文版本 / Chinese version](sdk_CN.md) · [Semantic contract](../docs/semantic-contract.md)
 
-This reference describes the implemented Python SDK and the shared application boundary. It does not promise an HTTP or MCP server; those remain host responsibilities.
+This reference describes the Python SDK and the shared application boundary. To host project pages that call the SDK, see [Web server](web-server.md).
 
 ## Use the SDK
 

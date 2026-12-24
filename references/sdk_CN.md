@@ -2,7 +2,7 @@
 
 [English version](sdk.md) · [语义契约](../docs/semantic-contract_CN.md)
 
-本文说明当前已实现的 Python SDK 和共享应用边界；不把 HTTP 或 MCP 服务写成现有能力。HTTP/MCP 的边界与插件方向见文末。
+本文说明 Python SDK 和共享应用边界。托管调用 SDK 的项目页面，见 [Web 服务器](web-server.md)。
 
 ## 当前 Python SDK
 

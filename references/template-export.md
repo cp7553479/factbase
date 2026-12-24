@@ -1,6 +1,6 @@
 # Template export
 
-`scripts/export_template.py` turns a finished project into a template that keeps its directories, Python entities, and helper modules while removing instance values and secrets. It is a Skill script, not a Factbase operation: it reads the project directory and never opens the Store.
+`scripts/export_template.py` reads a project directory and writes a reusable template without opening the Store. It clears instance values in entity declarations and preserves the project's helpers and page sources.
 
 After [installation](../README.md#install), try the export on the database template. Use a new destination for each run.
 
@@ -22,11 +22,12 @@ The export lists `files` and `skipped`. Expect three Python entities in the new 
 | `.py` files | Kept as they are, except the `FACTBASE_ENTITY` declaration. |
 | `.md` files | YAML field names kept at every level, comments removed, every value cleared, body removed. A file without a YAML header, or with a header of comments only, is exported empty; a header that is not a mapping fails with `FILE: expected YAML mapping`. |
 | `.env`, `.env.example` | Merged into `.env.example` with variable names only. |
-| Dot-directories, `venv`, `node_modules`, `__pycache__` | Skipped: `.git`, `.factbase`, and `.claude` never leave the project. |
+| `.factbase/web/` | Page sources, templates and static files keep their original bytes, including binary assets. The local file exclusions below still apply. |
+| Local files | Skip the rest of `.factbase/`, other hidden paths, virtual environments, caches, `node_modules`, `repositories.json`, SQLite files, `.log`, `.key`, `.pem`, `credentials.json` and `secrets.json`. |
 | Symlinks | Skipped and never followed. |
-| Any other file | Skipped unless its suffix is given with `--include`, which copies the text file verbatim. |
+| Other files outside `.factbase/web/` | Skipped unless `--include` names their suffix. Included files must be UTF-8 text. |
 
-Databases and activity logs are excluded by default: a SQLite file or a `.jsonl` log leaves only through an explicit `--include`. Git history and Factbase revisions live in `.git/` and `.factbase/`, which are never exported. An empty directory is kept, so a path such as `data/` survives without its database.
+`--include` does not override local file exclusions. An empty directory such as `data/` survives without its database. Check that page code and assets contain only content intended for reuse.
 
 ## Template metadata
 
@@ -44,8 +45,8 @@ Python code is not rewritten. A company name inside a query or a condition stays
 
 ## Credential check
 
-Before writing, every line of the template is checked for a quoted value assigned to a name such as `PASSWORD`, `API_KEY`, `TOKEN`, or `SECRET`, a URL with an embedded `password`, and known key formats such as an AWS access key ID, a `sk-` key, a GitHub token, or a private key block. A match aborts the export; there is no override. Reword or remove the line. The check is a safety net for common shapes, not a proof that a template is free of secrets: review the result before publishing it.
+Before writing, every line of the template, page code included, is checked for a quoted value assigned to a name such as `PASSWORD`, `API_KEY`, `TOKEN`, or `SECRET`, a URL with an embedded `password`, and known key formats such as an AWS access key ID, a `sk-` key, a GitHub token, or a private key block. A match aborts the export; there is no override. Reword or remove the line. The check is a safety net for common shapes, not a proof that a template is free of secrets: review the result before publishing it.
 
 ## Use an exported template
 
-Copy the helper modules, entity files and `.env.example` into the project. Fill in the Markdown and Python declarations, then use `register PATH` for a single file or `register entities --recursive` for the directory. Registration leaves existing files in place. The template excludes the project graph, so add the supported relations for this project explicitly.
+A template kept under `$FB_ROOT/references/templates/` is installed into a project with `init --template NAME`, which copies only the files the project lacks, pages included; see [Templates](web-server.md#templates). Otherwise copy the helper modules, entity files, `.factbase/web` and `.env.example` into the project. Fill in the Markdown and Python declarations, then use `register PATH` for a single file or `register entities --recursive` for the directory. Registration leaves existing files in place. The template excludes the project graph, so add the supported relations for this project explicitly.

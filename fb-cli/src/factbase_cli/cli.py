@@ -47,6 +47,25 @@ def run():
     bootstrap.add_argument("rest", nargs=argparse.REMAINDER)
     options, _ = bootstrap.parse_known_args()
     root = options.project
+    if options.rest and options.rest[0] == "serve":
+        control = argparse.ArgumentParser(
+            prog="factbase serve",
+            allow_abbrev=False,
+            description="Serve the knowledge bases of a registry, each under /<repository name>/.",
+            epilog="Registry, templates and page conventions: references/web-server.md",
+        )
+        control.add_argument("--port", type=int, default=8000, help="listen on 127.0.0.1 (default port 8000)")
+        control.add_argument("--reload", action="store_true", help="restart when a Python file under .factbase/web changes")
+        control.add_argument("--registry", help="JSON file mapping repository names to knowledge base roots (default: repositories.json in the Skill root)")
+        if sys.argv[1] != "serve":
+            control.error("serve uses the registry and takes no project options")
+        args = control.parse_args(options.rest[1:])
+        try:
+            from .serve import serve
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(f'{exc}. Install the web extra with "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"') from exc
+        serve(**vars(args))
+        return 0
     if options.rest and options.rest[0] in ("fingerprint", "trust", "untrust"):
         control = argparse.ArgumentParser(prog="factbase " + options.rest[0])
         if options.rest[0] == "trust":
@@ -67,6 +86,7 @@ def run():
         epilog="\n".join(
             [
                 "Instance controls: fingerprint, trust DIGEST, untrust",
+                "Web server: serve [--port PORT] [--reload] [--registry FILE]",
                 "",
                 "Operation themes:",
             ]

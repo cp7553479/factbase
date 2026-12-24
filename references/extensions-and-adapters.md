@@ -7,6 +7,7 @@ Choose an extension by the work it must do.
 | Query a project database on demand | [Python entity](python-entities.md) | A live `read` calls `get(context, params)` in a child process. The project owns its helpers and credentials. |
 | Inspect a bounded SQLite projection | `connector-describe` and `connector-query` | The built-in connector accepts read-only SQL. Rows remain projections. |
 | Add a command, policy or renderer | `Application` in `.factbase/app.py` | Reviewed extensions run with the current user's permissions. |
+| Serve local project pages | [FastAPI application](web-server.md) in `.factbase/web/app/main.py` | `serve` imports the registered applications with the current user's permissions. |
 | Serve a remote client | Host adapter | The host owns transport, authentication, authorization and deployment. |
 
 ## Review local code

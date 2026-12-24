@@ -1,6 +1,6 @@
 ---
 name: factbase
-description: "Use for project knowledge in Factbase. Register Markdown or Python files, connect entities through SQLite triples, inspect evidence, work with formulas and retrieve local knowledge with the CLI or SDK."
+description: "Use for project knowledge in Factbase. Register Markdown or Python files, connect entities through SQLite triples, inspect evidence, work with formulas, retrieve local knowledge with the CLI or SDK, and serve a knowledge base's pages with factbase serve."
 ---
 
 # Factbase agent workflow
@@ -16,7 +16,7 @@ cd "$DEMO"
 "$FB" --safe schema --json
 ```
 
-`init` prepares local storage. `init --git` optionally attempts local Git initialization. Use Git directly for history. Back up `.factbase/facts.sqlite` along with project files. SQLite holds the authored graph and node revisions, so re-registering files alone cannot restore a project. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, preserve the original project and use a separate directory for a new one.
+`init` prepares local storage. `--git` optionally attempts local Git initialization, and `--template NAME` also copies the files of a Skill template that the project lacks. Use Git directly for history. Back up `.factbase/facts.sqlite` along with project files. SQLite holds the authored graph and node revisions, so re-registering files alone cannot restore a project. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, preserve the original project and use a separate directory for a new one.
 
 ## Bind knowledge to files
 
@@ -73,9 +73,17 @@ Browse first, then read the selected entity. Here the raw read returns the store
 - `type-define`, `type-list`, `type-describe`, `property-define`, `property-list`, `property-describe`, `relation-define`, `relation-list` and `relation-describe` manage lightweight definitions. `vocabulary` describes predicate and codec policies. `connector-describe` and `connector-query` expose a bounded read-only SQLite projection.
 - Use `schema` with `--json` and an operation's `--help` for parameters and defaults. Research gaps, placeholders, source assessment and report preparation belong to the consuming workflow.
 
+## Serve pages
+
+- [Initialize a knowledge base and its pages together](references/web-server.md#templates) with `"$FB" --project DIR init --template research-project`.
+- [Register one or more knowledge bases](references/web-server.md#register) by editing `$FB_ROOT/repositories.json`. Keep existing entries. Each name becomes a URL prefix on the same port.
+- [Start the server](references/web-server.md#start) with `"$FB_ROOT/bin/factbase" serve`. Review the registered applications first. They run with your permissions.
+- [Customize or run one application](references/web-server.md#write-pages) in `.factbase/web/`. Keep the default pages read-only.
+- [Refresh data or reload code](references/web-server.md#refresh) after a change.
+
 ## References
 
 - [Markdown and records](references/markdown-entities.md) · [Python entities](references/python-entities.md) · [Database helpers](references/database-examples.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Template export](references/template-export.md)
 - [Directory browsing](references/directory-browsing.md) · [Retrieval](references/retrieval.md) · [FEL](docs/formulas-fel.md)
 - [Filing example](references/research-workflow.md) · [Methodology](references/knowledge-methodology.md) · [Modeling](references/knowledge-modeling.md) · [Evidence and integrity](references/provenance-and-integrity.md)
-- [SDK](references/sdk.md) · [Operation reference](references/api-reference.md) · [Projections](references/retrieval-projections.md) · [Extensions](references/extensions-and-adapters.md)
+- [SDK](references/sdk.md) · [Operation reference](references/api-reference.md) · [Projections](references/retrieval-projections.md) · [Extensions](references/extensions-and-adapters.md) · [Web server](references/web-server.md)

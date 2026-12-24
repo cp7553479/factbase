@@ -58,8 +58,8 @@
 {% if result %}
 <section><h3>支撑章节</h3>
 {% for chapter in result.entities %}
-<details><summary>{{ chapter.name }}</summary>
-<div class="body">{{ m.body(chapter.value, chapter.id if chapter.content.format == "markdown" else none) }}</div>
+<details data-references="{{ request.url_for('references', id=chapter.id).path }}"><summary>{{ chapter.name }}</summary>
+<div class="body">{{ chapter.value|markdown(deferred=true) if chapter.content.format == "markdown" else m.body(chapter.value) }}</div>
 <a href="{{ link('graph', center=chapter.id) }}">查看相关节点</a>{{ m.refs(chapter.evidence) }}
 </details>
 {% else %}<p class="muted">尚未关联研究章节。</p>{% endfor %}

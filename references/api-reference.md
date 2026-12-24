@@ -2,6 +2,8 @@
 
 This document is generated from the public `schema --json` contract. The schema and each operation's `--help` remain authoritative.
 
+[Python SDK](sdk.md) · [中文示例](sdk_CN.md) · [建库](sdk/project.md) · [写入](sdk/writing.md) · [检索](sdk/reading.md) · [关系与引用](sdk/relations.md) · [观测与核查](sdk/evidence.md)
+
 ## Public operations
 
 ### `add`

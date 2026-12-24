@@ -430,7 +430,12 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ### 调用 SDK 与开发扩展
 
-- [Python SDK](references/sdk_CN.md)（[英文](references/sdk.md)）示范如何在脚本中登记、查询和遍历关系，说明返回结构、分页和事务边界。
+- [Python SDK 入门](references/sdk_CN.md)（[英文](references/sdk.md)）说明运行前提、最小读写示例和共享服务的事务边界。
+- [项目初始化与能力发现](references/sdk/project.md)示范如何打开已有库、新建项目、查询操作参数和按需加载可信扩展。
+- [实体写入与修订](references/sdk/writing.md)示范如何原位登记文件、写入记录、按修订号替换正文或修改一处文字，以及删除指定节点。
+- [检索与读取](references/sdk/reading.md)示范如何按目录、别名或字段定位实体，翻页回读原句、查看类型链并按需执行 Python 查询。
+- [有向关系与正文引用](references/sdk/relations.md)区分正文提及和业务关系，示范如何查询两端、统计谓词、追踪路径和移除指定三元组。
+- [来源、观测与核查](references/sdk/evidence.md)示范如何给观测绑定引文、回读固定修订的原文、查询历史并检查项目完整性。
 - [逐项核对操作参数](references/api-reference.md#public-operations)列出库内操作的用途、参数类型、必填项和默认值。
 - [选择扩展方式](references/extensions-and-adapters.md)区分 Python 实体、项目命令、页面应用和远程适配器，说明执行权限与嵌套写入失败的处理方式。
 

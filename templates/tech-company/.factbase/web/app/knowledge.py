@@ -132,7 +132,9 @@ class Reader:
         offset = 0
         while True:
             page = self.kb.find("", offset=offset, limit=1000, edge_limit=1, **query)
-            yield from map(_node, page["items"])
+            for node in map(_node, page["items"]):
+                node.setdefault("properties", {})
+                yield node
             if page["next_offset"] is None:
                 return
             offset = page["next_offset"]

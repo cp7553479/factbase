@@ -1,14 +1,18 @@
 # Factbase engineering rules
 
+Factbase is a cross-domain knowledge management foundation built on local files and ontologies. Before extending the core, identify the capability missing across domains. If existing nodes, types, predicates, field constraints, evidence, revisions and generic reads and writes suffice, use them directly. Never add built-in CLI commands, SDK methods, database special cases, core models or execution branches solely for application convenience.
+
 Keep implementation constraints here. Put setup and usage in the [README](README.md), agent workflows in [SKILL.md](SKILL.md), and design explanations in the [architecture guide](docs/architecture.md) and its [Chinese edition](docs/architecture_CN.md).
 
 ## Architecture and data ownership
 
+- Define domain objects, metrics, currencies and units in the consuming project or in reusable files under the repository's top-level `templates/`. Use project extensions for domain-specific behavior. For example, define the currency field on the project's invoice type and use an extension for overdue reminders.
+- Templates are optional, editable files. During `init --template`, copy only missing template files and preserve existing customizations. Applying a template must never register declarations, write sample knowledge, execute template code or activate a domain model. Users choose and edit files, then explicitly `register` declarations or write nodes with `put`.
 - `Factbase` is the runtime facade. `Operation` is the serializable application boundary. The consuming repository owns project management, research questions, source assessment and conclusions.
 - A `Node` is the persisted unit. `Entity` is its domain value, `KnowledgeObject` its protocol and `store.Node` / `store.Revision` its persistence shapes. Use `ObjectRef` and `factbase://ID#REV` for identity and `Locator` for bounded source positions. Paths, aliases and names resolve to IDs. Provider parameters never change identity.
 - Markdown and Python files stay in the consuming project. `Store` owns path binding, byte hashes, immutable node revisions, tombstones, snapshots, staging, atomic replacement and recovery. A change reason belongs to history. Preserve separate hashes for file bytes and normalized content.
 - An authored relation is one directed `(subject, predicate, object)` triple between live node IDs. Use the session's RDFLib `Graph` directly. Its SQLite store uses the existing `facts.sqlite` connection and the indexed `triples` table. Never open another graph connection, copy the graph into memory, commit in the adapter or write relations to files, node metadata or revision rows. The graph represents current state. Fixed historical selectors must never borrow live triples.
-- Type nodes own field definitions and pinned parents. Predicate nodes own domain and range. Keep observations, evidence, sources and claims as nodes. Use exact decimals or decimal strings for quantities. Keep evidence references pinned where required. Derived document links and type references belong to traversal projections. They never create authored triples.
+- Type nodes own field definitions and pinned parents. Enforce the same type constraints at every write entry point. Predicate nodes own domain and range. Use properties for simple values. Create a separate node only when the value or observation needs its own references, relations, evidence or history. Use exact decimals or decimal strings for quantities. Keep evidence references pinned where required. Derived document links and type references belong to traversal projections. They never create authored triples.
 - Only indexes and caches are rebuildable. Preserve `.factbase/facts.sqlite` with the project. Reject an unsupported schema before recovery or writes, including when the meaning of an indexed key changes. File history belongs to the user or agent using Git directly. Only explicit `init --git` may attempt local initialization. Never stage, commit, manage branches or remotes, or push from Factbase.
 
 ## Operations and writes
@@ -32,5 +36,6 @@ Keep implementation constraints here. Put setup and usage in the [README](README
 
 ## Change discipline
 
+- When removing an operation, migrate its callers and examples and delete its special cases. Leave no aliases, fallbacks, obsolete entry points or duplicate implementations. Preserve user data, identities, evidence and history.
 - Keep `docs/` for user manuals, developer manuals and usage cases. Keep temporary evaluations, task results, worker state, validation logs and delivery reports outside it.
 - Keep checkout launchers on the same package entry point. Check affected documentation with code changes. Keep the [operation reference](references/sdk/api-reference.md) aligned with the public schema. Update both README indexes and links when moving or removing documents.

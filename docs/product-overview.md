@@ -32,12 +32,12 @@ The path is explicit and reviewable:
 4. **Atomize supported claims.** Store independently supportable facts as nodes or observations. Keep measurements, definitions, events, relationships, and derived values distinct. For observations, record applicable time, unit, currency where relevant, and quality status; Factbase does not perform automatic unit or currency conversion.
 5. **Attach evidence.** Use `cite` for a URL or a pinned Factbase object. Internal citations can include a quote, line, or offset. Record evidence on claim nodes and pin the source revision when needed.
 6. **Add relations.** `add` connects two IDs. `triples` matches edges by subject, predicate or object.
-7. **Read back and validate.** Search or discover candidates first, then use `read`, `trace`, or a bounded graph operation for detail. Writes use revision checks, commit through the Store, and are read back before a result is returned. `check` validates the project’s references, and related consistency rules.
+7. **Read back and validate.** Use `find` to select candidates, then use `read`, `trace`, or a bounded graph operation for detail. Writes use revision checks, commit through the Store, and are read back before a result is returned. `check` validates the project’s references, and related consistency rules.
 
 This path keeps acquisition, source judgment, authored facts, evidence, and derived conclusions distinguishable. A search hit, vector candidate, or logical entailment is returned with its status; it is not silently written as an authored fact.
 
 
-Factbase uses progressive disclosure. `find` returns metadata, custom properties and paged direct edges. `discover` and views return selected short fields. `read` is the explicit deep read for bodies, fields, evidence, and file-backed content. Use `full-text-search --fuzzy` for approximate word matches. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
+Factbase uses progressive disclosure. `find` returns metadata, custom properties and paged direct edges. Phrase hits include a short matching snippet and its location. `read` is the explicit deep read for bodies, fields, evidence, and file-backed content. Semantic search is optional, budgeted vector candidate recall and requires an embedding provider.
 
 
 ## Core boundaries

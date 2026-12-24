@@ -4,6 +4,7 @@ import re
 from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
+from ..application import BUILTINS
 from ..integrations.okf import parse_ref
 from ..reasoning.graph import active, authored
 from ..reasoning.ontology import aliases, properties
@@ -20,7 +21,7 @@ ROOTS = {
     "topics": "Topic hierarchy and members",
     "views": "Read-only projections of every node",
 }
-VIEWS = ("overview", "table", "timeline", "dependencies", "evidence")
+VIEWS = BUILTINS["view"]
 
 
 def directory_summary(row):

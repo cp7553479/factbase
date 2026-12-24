@@ -148,9 +148,7 @@ def run():
         print(dump(result))
     elif isinstance(result, str):
         print(result)
-    elif command == "query":
-        for row in result:
-            print(describe(row))
+
     else:
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     if command == "check" and not result["ok"]:

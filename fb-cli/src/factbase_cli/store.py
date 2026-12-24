@@ -572,8 +572,9 @@ class Store:
             key = item["key"]
             require(key not in inputs, "duplicate resource ID: " + key)
             inputs[key] = item
-            if ontology.node_type(item) == "type":
-                parents = ontology.properties(item).get("extends", [])
+            fields = ontology.properties(item)
+            if fields.get("type") == "type":
+                parents = fields.get("extends", [])
                 require(isinstance(parents, list), "invalid extends")
                 types.add(key, *parents)
                 if key != "type":

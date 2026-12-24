@@ -57,41 +57,9 @@ def test_templates(kb):
     templates = kb.root / ".factbase/templates"
     for channel in ("output", "context"):
         (templates / channel).mkdir(parents=True, exist_ok=True)
-    payload = {
-        "operation": "put",
-        "params": {
-            "name": "Work",
-            "type": "type",
-            "content": {"value": {}},
-            "id": "work",
-            "expected": 0,
-        },
-    }
-    kb.apply(payload)
-    payload = {
-        "operation": "put",
-        "params": {
-            "name": "Article",
-            "type": "type",
-            "content": {"value": {"extends": ["work"]}},
-            "id": "article",
-            "expected": 0,
-        },
-    }
-    kb.apply(payload)
-    payload = {
-        "operation": "put",
-        "params": {
-            "name": "A",
-            "type": "article",
-            "content": {"value": "draft"},
-            "id": "art",
-            "expected": 0,
-        },
-    }
-    assert kb.apply(payload).entity.value == "draft"
-    with pytest.raises(ValueError):
-        kb.apply(payload)
+    kb.put("Work", "type", {}, id="work")
+    kb.put("Article", "type", {"value": {"extends": ["work"]}}, id="article")
+    kb.put("A", "article", {"value": "draft"}, id="art")
     kb.put("Report", "note", {"value": "summary"}, id="r")
     kb.add("art", "derived_from", "work")
     (templates / "output/default.md").write_text("default")
@@ -109,8 +77,6 @@ def test_templates(kb):
         kb.present("art", template="unsafe")
     with pytest.raises(ValueError):
         kb.present("art", template="../x")
-    with pytest.raises(ValueError):
-        kb.apply({"operation": "delete", "params": {"expected": 0}})
 
 
 def test_investment_research_details_remain_visible_in_generic_views(kb):
@@ -151,7 +117,7 @@ def test_resource_history(kb):
     kb.put("transcript", "entity", {"value": "Extract", "path": "study.md"}, id="transcript")
     kb.add("paper1", "has_representation", "transcript")
     kb.snapshot("original")
-    result = kb.full_text_search("rainfall")
+    result = kb.find("rainfall", field="body")
     hit = result["items"][0]
     assert "no text layer" in result["unindexed"][0]["reason"]
     kb.cite(hit["ref"], locator={"page": 1, "quote": "rainfall", "offset": 9})
@@ -162,5 +128,5 @@ def test_resource_history(kb):
     ]
     path.unlink()
     for snapshot in [None, "original"]:
-        result = kb.full_text_search("rainfall", pattern="**/*.pdf")
+        result = kb.find("rainfall", field="body", pattern="**/*.pdf")
         assert not result["items"] and "unavailable" in result["unindexed"][0]["reason"]

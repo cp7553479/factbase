@@ -22,17 +22,6 @@ _NO_PARAMS = {}
 
 class InspectionOperations:
     @operation()
-    def describe(self, id: str, *, rev: int | None = None, as_of: str | None = None):
-        """Read the exact type and inherited definitions bound to a revision."""
-        row = self.get(id, rev)
-        if not row["type_rev"]:
-            return []
-        return [
-            revision_summary(rule)
-            for rule in ontology.definitions(self, row["type"], row["type_rev"])
-        ]
-
-    @operation()
     def read(
         self,
         id: str,
@@ -60,7 +49,7 @@ class InspectionOperations:
         max_rows: int = 1000,
         max_bytes: int = 1_000_000,
     ):
-        """Read content and direct relations by ID, path or @ID#REV. Use expand for neighbors or line/page for excerpts. Live Python reads run get(context, params) with a JSON object. Use raw for stored views, trace or diagnostics."""
+        """Read by ID, path or @ID#REV. Use line/page for excerpts, expand for neighbors, raw for stored content, view=types for pinned definitions or trace for evidence. Live Python reads run get(context, params)."""
         require(isinstance(params, dict), "params must be a JSON object")
         require(integer_in(max_rows, 0), "max_rows must be a nonnegative integer")
         require(integer_in(max_bytes, 1), "max_bytes must be a positive integer")
@@ -75,6 +64,7 @@ class InspectionOperations:
             view = selected_view
         row = self.get(id, rev)
         excerpt = any(x is not None for x in (field, page, line, count))
+        raw = raw or view == "types"
         live = okf.is_python(row) and rev is None and not (self.historical or raw or excerpt)
         require(
             params is _NO_PARAMS or live,
@@ -138,7 +128,7 @@ class InspectionOperations:
             relation=relation,
             kind=kind,
             offset=offset,
-            include_relations=True,
+            include_relations=view != "types",
             limit=limit,
             budget=budget,
             expand=expand,
@@ -203,17 +193,6 @@ class InspectionOperations:
         )
         projection = project(self, result, view, "json")
         return templates.present(self, result, projection, channel, template)
-
-    @operation()
-    def validate(self, id: str, *, kind: str | None = None):
-        """Check whether an active node exists and optionally matches a stored kind. Returns valid and field errors."""
-        errors = []
-        row = self.rows.live(id)
-        if row is None:
-            errors.append({"field": "id", "message": "unknown object"})
-        elif kind and row["data"].get("kind") != kind:
-            errors.append({"field": "kind", "message": "unexpected kind"})
-        return {"valid": not errors, "errors": errors}
 
     @operation()
     def check(self, *, as_of: str | None = None):

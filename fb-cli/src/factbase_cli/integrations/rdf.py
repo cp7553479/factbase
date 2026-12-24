@@ -32,7 +32,7 @@ def export(store, namespace="https://factbase.local/id/", include_body=False):
             continue
         key, data = row["id"], row.get("data", {})
         s = iri(key)
-        add(s, "a", iri(data.get("kind", data.get("type", "Entity"))))
+        add(s, "a", iri(row["type"]))
         add(s, "fb:id", _esc(key))
         add(s, "fb:revision", str(row["rev"]))
         if row.get("body") and not include_body:

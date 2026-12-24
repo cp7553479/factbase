@@ -79,7 +79,7 @@ print(rows)
 
 ## Read
 
-A live `read` runs `get` once in a fresh child process. The result includes a separate page of direct `relations` and its `diagnostics`. Live reads accept `--format json` or `--format text`. Use `--raw` for a stored view, trace or storage diagnostics. `--relation` takes a predicate ID.
+A live `read` runs `get` once in a fresh child process. The result includes a separate page of direct `relations` and its `diagnostics`. Live reads accept `--format json` or `--format text`. Use `--view types` to inspect the pinned type chain without executing Python. Use `--raw` for other stored views, trace or storage diagnostics. `--relation` takes a predicate ID.
 
 ```sh
 "$FB" read apple_china_revenue --params '{"year": "FY2024"}' --json

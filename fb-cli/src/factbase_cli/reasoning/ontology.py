@@ -34,18 +34,18 @@ def aliases(row):
     return value if names(value) else []
 
 
-def node_type(row):
-    fields = properties(row)
-    return fields.get("type", fields.get("kind", row.get("type", "entity")))
-
-
-def definitions(store, kind, rev, trail=()):
+def definitions(store, kind, rev, trail=(), seen=None):
     require(kind not in trail, "inheritance cycle")
+    if seen is None:
+        seen = set()
+    if (kind, rev) in seen:
+        return
+    seen.add((kind, rev))
     rule = store.get(kind, rev)
     require(rule["type"] == "type", "expected type: " + kind)
     yield rule
     for parent, pin in rule["parents"].items():
-        yield from definitions(store, parent, pin, trail + (kind,))
+        yield from definitions(store, parent, pin, trail + (kind,), seen)
 
 
 def validate_fields(fields, rule, key, declaration=False, defer=()):

@@ -50,7 +50,7 @@ Citation 是独立的证据记录。把证据附在每一条主张节点上。Lo
 ```sh
 "$FB" read COMPANY --rev 2 --json
 "$FB" read 'factbase://COMPANY#2' --json
-"$FB" describe COMPANY --rev 2 --json
+"$FB" read COMPANY --rev 2 --view types --json
 ```
 
 `read` 接受 ID、路径或 `@ID#REV`；`--line`/`--page` 是从 1 开始的摘录选择器，`--count` 限制摘录长度。`--as-of` 选择固定的历史边界，不会刷新资源，也不会重新解释动态元数据。只有确实需要深层字段或依赖遍历时，才使用 `--expand` 或 `--trace`。

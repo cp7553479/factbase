@@ -119,21 +119,16 @@ def search(store, phrase, field, seq, kind, eligible, diagnostics):
                 return
             if query is None:
                 return
+        best = None
+        for key, page, line, start, end, vector in json.loads(blocks):
+            if len(query) != len(vector):
+                continue
             diagnostics["index"] = "vector"
-        hits = (score(query, block) for block in json.loads(blocks))
-        best = max(filter(None, hits), key=lambda h: h["score"], default=None)
+            cosine = sum(a * b for a, b in zip(query, vector))
+            if cosine <= 0 or best and cosine <= best["score"]:
+                continue
+            best = dict(score=cosine, field=key, line=line, match_start=start, match_end=end)
+            if page:
+                best["page"] = page
         if best:
             yield row, best
-
-
-def score(query, block):
-    field, page, line, start, end, vector = block
-    if len(query) != len(vector):
-        return None
-    cosine = sum(a * b for a, b in zip(query, vector))
-    if cosine <= 0:
-        return None
-    hit = dict(score=cosine, field=field, line=line, match_start=start, match_end=end)
-    if page:
-        hit["page"] = page
-    return hit

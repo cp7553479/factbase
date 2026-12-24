@@ -146,7 +146,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
     p.call("sample", key="a", text="14", expected=1)
     result = p.read("note", as_of="before", trace=True)
     assert isinstance(result, KnowledgeResult) and "10" in result.entity.content.value
-    assert "14" in p.read("note").entity.content.value and p.get("note").entity.content.value == body
+    assert "14" in p.read("note").entity.content.value and p.read("note", raw=True).entity.content.value == body
     assert result.context["components"]["view:card"] == "1"
     assert (
         json.loads(
@@ -197,7 +197,7 @@ def test_identity_writeback_and_graph(project):
     )
     with pytest.raises(ValueError, match="revision conflict"):
         p.update("b", 1, {"data": {"value": 2}})
-    assert p.get("a").entity.rev == 1 and p.get("b").entity.rev == 2
+    assert p.read("a", raw=True).entity.rev == 1 and p.read("b", raw=True).entity.rev == 2
     assert {(e.id, e.rev) for e in p.read("a", expand=True).entities} == {
         ("b", 2),
     }
@@ -251,4 +251,4 @@ def swallow(tx):
     safe = Factbase(p.root, safe=True)
     assert safe.read("first", raw=True).entity.content.value == 2
     safe.put("plain", "entity", {"value": {"value": 1}}, id="plain")
-    assert safe.get("plain").entity.rev == 1
+    assert safe.read("plain", raw=True).entity.rev == 1

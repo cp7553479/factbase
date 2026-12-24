@@ -102,7 +102,7 @@ def test_extension_and_predicate_constraints_share_the_pinned_type_chain(tmp_pat
     kb.put("Statement", "type", {"value": {"extends": ["Report", "Budget"]}}, id="Statement")
     kb.put("Owner", "Owner", {}, id="a")
     kb.put("Statement", "Statement", {}, id="z")
-    kb.relation_define("owns", domain="Person", range="Budget")
+    kb.put("owns", "predicate", {"value": {"domain": "Person", "range": "Budget"}}, id="owns")
     kb.add("a", "owns", "z")
     for subject, target, error in (
         ("person", "z", "domain expects Org"),
@@ -179,7 +179,7 @@ def notify(name,result):
         kb.add("a", "holding", "c")
     with pytest.raises(ValueError, match="share"):
         kb.save(replace(stake, content={"share": 2}))
-    assert kb.get("stake").entity == stake
+    assert kb.read("stake", raw=True).entity == stake
     kb.save(replace(stake, content={"share": Decimal("0.20")}))
     with pytest.raises(ValueError, match="conflict"):
         kb.save(stake)
@@ -206,7 +206,7 @@ def notify(name,result):
     )
     with pytest.raises(CommittedError):
         kb.save(Entity("late", "note", "notice", id="late"))
-    assert kb.get("late").entity.rev == 1
+    assert kb.read("late", raw=True).entity.rev == 1
     assert kb.delete("late", expected=1).entity.deleted
     assert kb.restore("late", expected=2).entity.rev == 3
     assert kb.check()["ok"]

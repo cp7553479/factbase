@@ -18,9 +18,9 @@ An assertion records a statement. An observation records a measurement. Keep its
 
 ## Progressive disclosure (渐进式披露)
 
-`ls` browses registered directories. `find` and graph hits expose stored metadata, custom properties and one page of direct edges. Neighbors remain IDs. Follow `next_offset` separately for hits and edges. `full-text-search` returns snippets with locators. Use `read` for content and direct relations.
+`ls` browses registered directories. `find` and graph hits expose stored metadata, custom properties and one page of direct edges. Neighbors remain IDs. Follow `next_offset` separately for hits and edges. Phrase hits include snippets with locators. Use `read` for content and direct relations.
 
-`discover` and `view-query` expose fields allowed by the selected view. Respect each operation's depth, row, byte or time budget. Check `truncated`, `missing` and `unindexed` before treating results as complete.
+`read --view types` shows the definitions pinned to a revision. Respect each operation's depth, row, byte or time budget. Check `truncated`, `missing` and `unindexed` before treating results as complete.
 
 ## Adapter boundary
 

@@ -10,7 +10,6 @@ from ..persistence.triples import key as term_id
 from ..persistence.triples import uri
 from ..records import integer_in, require
 from ..store import is_id
-from .ontology import node_type
 
 
 @dataclass(frozen=True, order=True)
@@ -168,7 +167,7 @@ class Traversal:
             if reverse and edge.pin and edge.pin != rev:
                 continue
             row = self.endpoint(store, key, edge) if self.kind else None
-            if self.kind and (not row or node_type(row) != self.kind):
+            if self.kind and (not row or row["type"] != self.kind):
                 continue
             yield edge, row
 

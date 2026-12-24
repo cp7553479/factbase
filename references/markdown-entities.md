@@ -22,7 +22,7 @@ Company profile and supporting material.
 "$FB" read apple --raw --json
 "$FB" resolve AAPL
 "$FB" find iphone
-"$FB" full-text-search "supporting material"
+"$FB" find "supporting material" --field body
 ```
 
 `register` leaves the original bytes alone. It accepts a declared `id` or `--id`. Both must match if supplied. The path's existing binding takes precedence over the default file stem. Valid IDs contain letters, digits, underscores, hyphens or colons. Give files with duplicate or unsuitable stems explicit IDs.

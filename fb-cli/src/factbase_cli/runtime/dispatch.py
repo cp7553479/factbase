@@ -17,25 +17,17 @@ OPERATION_THEMES = {
         "update",
         "edit",
         "delete",
-        "apply",
         "observe",
         "register",
     },
     "read_audit": {
         "read",
         "resolve",
-        "describe",
         "log",
         "check",
-        "validate",
     },
     "search_structured_query": {
         "find",
-        "full-text-search",
-        "query",
-        "discover",
-        "view-schema",
-        "view-query",
         "ls",
     },
     "relations_evidence": {
@@ -49,19 +41,7 @@ OPERATION_THEMES = {
         "path",
         "trace",
     },
-    "ontology_schema": {
-        "vocabulary",
-        "type-define",
-        "type-describe",
-        "type-list",
-        "property-define",
-        "property-describe",
-        "property-list",
-        "relation-define",
-        "relation-describe",
-        "relation-list",
-    },
-    "project_contract": {"init", "schema"},
+    "project_contract": {"init", "schema", "vocabulary"},
 }
 
 
@@ -184,7 +164,7 @@ def dispatch(store, spec, params):
             elif isinstance(result, RegistrationBatch):
                 written = result.revisions()
             else:
-                require(not spec.entity_write and not spec.commit and name != "apply", "writeback changed by callback")
+                require(not spec.entity_write and not spec.commit, "writeback changed by callback")
                 written = ()
             for key, rev in written:
                 require(store.rows[key]["rev"] == rev, "writeback changed by callback")

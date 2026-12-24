@@ -157,7 +157,7 @@ def test_recursive_registration_is_atomic_and_skips_helpers(tmp_path):
         kb.register("entities")
     with pytest.raises(ValueError, match="duplicate resource ID"):
         kb.register("entities", recursive=True)
-    assert kb.query() == []
+    assert kb.find()["items"] == []
     (folder / "b.py").write_text("FACTBASE_ENTITY = {}\n")
     result = kb.register(".", recursive=True)
     assert [(row["id"], row["path"]) for row in result["nodes"]] == [
@@ -189,14 +189,14 @@ def test_recursive_registration_resolves_definitions_independently_of_file_order
     (tmp_path / "z.md").write_text("---\nid: Document\ntype: type\nrequired: [owner]\n---\n")
     with pytest.raises(ValueError, match="a: missing owner"):
         kb.register(".", recursive=True)
-    assert kb.query() == []
+    assert kb.find()["items"] == []
 
     note.write_text("---\ntype: Report\nowner: Author\n---\nPublished")
     kb.register(".", recursive=True)
     note.write_text(note.read_text() + " again")
     revisions = kb.register(".", recursive=True)["nodes"]
     assert {row["id"]: row["rev"] for row in revisions} == {"a": 2, "Document": 1, "Report": 1}
-    assert [(row["id"], row["rev"]) for row in kb.describe("a")] == [("Report", 1), ("Document", 1)]
+    assert [(row["id"], row["rev"]) for row in kb.read("a", view="types").rows] == [("Report", 1), ("Document", 1)]
 
 
 def test_incompatible_path_index_is_refused_before_recovery_or_writes(tmp_path):
@@ -287,7 +287,7 @@ def test_predicate_requires_the_pinned_type_id_even_when_names_match(tmp_path):
     kb = Factbase(tmp_path)
     kb.put("Memo", "type", {}, id="Other")
     kb.put("Note", "Other", {}, id="a")
-    kb.relation_define("belongs", domain="Memo")
+    kb.put("belongs", "predicate", {"value": {"domain": "Memo"}}, id="belongs")
     with pytest.raises(ValueError, match="belongs: domain expects Memo"):
         kb.add("a", "belongs", "Other")
 
@@ -329,8 +329,8 @@ def test_file_registration_drops_internal_kind_and_preserves_unchanged_pin(tmp_p
     kb.put("P", "predicate", {"path": filename, "value": value}, id="p")
     assert kb.register(filename, type="Memo").entity.type == "Memo"
     assert kb.register(filename).entity.type == "entity"
-    assert kb.relation_list() == []
+    assert kb.find(type="predicate")["items"] == []
     kb.put("Entity", "type", {}, id="entity", expected=1)
     assert kb.register(filename, type="entity").entity.rev == 3
     assert kb.register(".", recursive=True)["nodes"] == [{"id": "p", "rev": 3, "path": filename}]
-    assert kb.describe("p")[0]["rev"] == 1
+    assert kb.read("p", view="types").rows[0]["rev"] == 1

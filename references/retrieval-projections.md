@@ -6,7 +6,7 @@
 
 `find` searches names, aliases, descriptions, bodies, keywords and stored properties. Use `field="address.city"` for one nested property. Restrict candidates with `type`, `where`, `source_kind`, `path` or `pattern`. A bare exact ID selects its current node. Empty phrases browse the filtered set. Historical reads and searches within a write transaction use stored text.
 
-Each hit includes the pinned reference and, for a phrase, the matching field, one-based line and optional page. Use `read` with those coordinates. Only `full-text-search` includes a snippet. Text queries use FTS5 where available. Short terms, historical queries and fuzzy document matches can require scanning. Check `unindexed` for unavailable resources.
+Each hit includes the pinned reference and, for a phrase, the matching field, one-based line and optional page. Use `read` with those coordinates. `snippet` shows up to 200 characters of the best matching line or vector block. Text queries use FTS5 where available. Short terms and historical queries can require scanning. Check `unindexed` for unavailable resources.
 
 The default order is descending score, then path and ID. `sort="name"` uses the case-folded display name and ID. `sort="ref"` uses the ID. Only the returned page loads direct edges.
 
@@ -19,7 +19,3 @@ Writes invalidate obsolete chunks in the transaction. After commit the provider 
 `find` ranks matching model and version blocks directly within the requested scope. Long fields split at paragraphs and at 1,024 characters. The best positive cosine score per node supplies the locator. `match_start` and `match_end` are zero-based character offsets in the field or page, with an exclusive end. The vector budget limits distinct nodes before paging (default 500, maximum 50,000). Check `budget_reached` before treating `total` as exhaustive.
 
 With no eligible vectors or an unavailable provider, the same call searches text. Provider failures appear in `warnings`. Search never calls a Python entity's `get`. Use [live read](python-entities.md) explicitly.
-
-## Other projections
-
-`query` filters stored values by field equality. `view-schema` describes the fields allowed by `view-query`. `discover` matches a phrase within the selected view before paging. Increase the view budget if the result reports a budget cutoff. Use `find` to rank across the entire candidate set.

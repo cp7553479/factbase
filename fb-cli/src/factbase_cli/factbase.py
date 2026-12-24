@@ -4,7 +4,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .application import OperationSpec, load
-from .contracts import PolicyHooks, ReviewRecord
+from .contracts import PolicyHooks
 from .entity import (
     Content,
     Entity,
@@ -13,10 +13,8 @@ from .entity import (
 from .operations.extensions import ExtensionsOperations
 from .operations.inspection import InspectionOperations
 from .operations.knowledge import KnowledgeOperations
-from .operations.ontology import OntologyOperations
 from .operations.relations import RelationsOperations
 from .operations.retrieval import RetrievalOperations
-from .projections import navigation
 from .projections.semantic import EmbeddingProvider
 from .records import require
 from .runtime.dispatch import OPERATION_THEMES as OPERATION_THEMES
@@ -30,7 +28,6 @@ class Factbase(
     InspectionOperations,
     RelationsOperations,
     RetrievalOperations,
-    OntologyOperations,
     ExtensionsOperations,
 ):
     def __init__(
@@ -92,23 +89,6 @@ class Factbase(
         codec = self.application.resolve("codec", content.value_type)
         return codec.fn.decode(content.value) if codec else content.native
 
-    def review_record(self, record: ReviewRecord):
-        """Persist a review as a regular revision, bound to target and revision."""
-        target, revision = navigation.resolve(self, record.target, record.revision)
-        self.get(target, rev=revision)
-        return self.put(
-            record.kind,
-            "Review",
-            {
-                "kind": "review",
-                **record.to_dict(),
-                "target": target,
-                "revision": revision,
-            },
-            id=record.id,
-            expected=0,
-        )
-
     def save(self, entity: Entity):
         """Persist a native entity using optimistic revision checks."""
         evidence = [
@@ -124,6 +104,3 @@ class Factbase(
             evidence=evidence,
             confidence=entity.confidence,
         )
-
-    def get(self, id, **options):
-        return self.read(id, raw=True, **options)

@@ -1,14 +1,11 @@
 """Rank current node references, then project only the requested page."""
 
 import json
-import re
 import sqlite3
-from difflib import SequenceMatcher
 from fnmatch import fnmatchcase
 from functools import lru_cache
 from heapq import nsmallest
 
-from ..contracts import SearchHit
 from ..integrations.okf import is_python
 from ..persistence.index import create, revision, unavailable
 from ..reasoning.ontology import names
@@ -16,14 +13,6 @@ from ..records import dump, require
 from . import semantic
 from .text import PDF_REQUIRED, fields, pages, sections
 from .triples import background, bounds
-
-
-def make_hit(info, **extras):
-    """Convert the established result mapping into the shared serializable hit."""
-    fields = SearchHit.__dataclass_fields__
-    base = {key: info.get(key, extras.pop(key, None)) for key in fields if key != "extras"}
-    declared = {key: value for key, value in info.items() if key not in fields}
-    return {k: v for k, v in SearchHit(**base, extras=declared | extras).to_dict().items() if v is not None}
 
 
 def group(row):
@@ -186,16 +175,6 @@ def node(store, row, edge_offset, edge_limit):
     return item
 
 
-def match_position(text, needle, fuzzy):
-    text = text.casefold()
-    pos = text.find(needle)
-    if pos < 0 and fuzzy:
-        for word in re.finditer(r"\S+", text):
-            if SequenceMatcher(None, needle, word.group()).ratio() >= 0.8:
-                return word.start()
-    return pos
-
-
 def scope(row, where, source_kind, pattern, path, kind):
     if row["data"].get("implicit") or kind is not None and row["type"] != kind:
         return False
@@ -207,38 +186,34 @@ def scope(row, where, source_kind, pattern, path, kind):
         return False
     if where:
         attrs = attributes(row)
-        values = attrs | identity(row, attrs) | {k: row[k] for k in ("path", "format", "value_type")}
+        values = row["meta"] | row["data"] | identity(row, attrs) | {k: row[k] for k in ("path", "format", "value_type")}
         return all(k in values and dump(values[k]) == dump(v) for k, v in where.items())
     return True
 
 
-def locate(row, text, needle, field, fuzzy, snippets):
+def locate(row, text, needle, field):
     best = None
     for key, page, value in sections(row, text):
         if field and field != key:
             continue
         for line, part in enumerate(value.splitlines(), 1):
-            pos = match_position(part, needle, fuzzy)
+            folded = part.casefold()
+            pos = folded.find(needle)
             if pos < 0:
                 continue
-            score = {"name": 5, "aliases": 3, "id": 3, "path": 2}.get(key, 1) + int(part.casefold() == needle)
+            score = {"name": 5, "aliases": 3, "id": 3, "path": 2}.get(key, 1) + int(folded == needle)
             if best is None or score > best["score"]:
-                best = dict(score=score, field=key, line=line)
+                best = dict(score=score, field=key, line=line, snippet=snippet(part, pos))
                 if page:
                     best["page"] = page
-                    if snippets:
-                        best["field"] = "page"
-                if snippets:
-                    best["snippet"] = snippet(part, pos)
     return best
 
 
-def text_rows(store, narrow, kind, needle, fuzzy, diagnostics):
+def text_rows(store, narrow, kind, needle, diagnostics):
     if narrow is not None:
         yield narrow
     elif (
         not store.historical
-        and not fuzzy
         and len(needle) >= 3
         and "\x00" not in needle
         and index_state(store) == "ready"
@@ -289,8 +264,6 @@ def query(
     limit,
     path,
     field=None,
-    snippets=False,
-    fuzzy=False,
     type=None,
     where=None,
     source_kind=None,
@@ -299,7 +272,6 @@ def query(
     edge_limit=20,
     budget=500,
 ):
-    require(isinstance(fuzzy, bool), "fuzzy must be a boolean")
     require(path is None or isinstance(path, str), "invalid path")
     require(where is None or isinstance(where, dict), "expected field mapping")
     require(field is None or isinstance(field, str) and field.strip() and field == field.strip(), "invalid field")
@@ -307,7 +279,7 @@ def query(
         isinstance(pattern, str) and pattern and len(pattern) <= 1024 and pattern.count("/") < 128,
         "invalid path pattern",
     )
-    require(isinstance(phrase, str) and len(phrase) <= 1024 and (not snippets or phrase.strip()), "invalid phrase")
+    require(isinstance(phrase, str) and len(phrase) <= 1024, "invalid phrase")
     bounds(offset, limit)
     bounds(edge_offset, edge_limit)
     where = where or {}
@@ -318,7 +290,7 @@ def query(
         narrow = store.rows.live(where["id"] if "id" in where else store.owner(path))
         if not narrow:
             return paginate([], offset, limit, **diagnostics)
-    elif phrase and not snippets and field in (None, "id"):
+    elif phrase and field in (None, "id"):
         narrow = store.rows.live(phrase)
 
     def eligible(row):
@@ -327,12 +299,10 @@ def query(
     ranked = []
     vector_search = (
         phrase
-        and not snippets
         and not store.historical
         and store.embedding_provider is not None
         and field not in ("id", "path")
-        and "id" not in where
-        and not (narrow and narrow["id"] == phrase)
+        and not (field is None and narrow and narrow["id"] == phrase)
     )
     if vector_search:
         index_state(store)
@@ -344,8 +314,10 @@ def query(
                 if "page" in hit:
                     if "data" not in row:
                         row = store.rows[row["id"]]
-                    if str(hit["page"]) not in resource_pages(store, row, diagnostics):
+                    page = resource_pages(store, row, diagnostics).get(str(hit["page"]))
+                    if page is None:
                         continue
+                    hit["snippet"] = page[hit["match_start"] : hit["match_end"]][:200]
                 ranked.append((row, hit))
 
     def relevance(item):
@@ -361,8 +333,8 @@ def query(
         needle = phrase.casefold()
         if needle:
             diagnostics["index"] = "scan"
-        for row in text_rows(store, narrow, type, needle, fuzzy, diagnostics):
-            if not eligible(row) or snippets and is_python(row):
+        for row in text_rows(store, narrow, type, needle, diagnostics):
+            if not eligible(row):
                 continue
             if not needle:
                 ranked.append((row, {"score": 1}))
@@ -370,7 +342,7 @@ def query(
             text = {}
             if field in (None, "body") and row["path"] and row["body"] is None and not is_python(row):
                 text = resource_pages(store, row, diagnostics)
-            hit = locate(row, text, needle, field, fuzzy, snippets)
+            hit = locate(row, text, needle, field)
             if hit:
                 ranked.append((row, hit))
 
@@ -384,10 +356,11 @@ def query(
     result = paginate(ranked, offset, limit, **diagnostics)
 
     def project(row, hit):
-        if snippets:
-            return make_hit(identity(row) | {"source_kind": "document_chunk"}, **hit)
         if "data" not in row:
             row = store.rows[row["id"]]
+        if "match_start" in hit and "page" not in hit:
+            value = next(value for key, value in fields(row) if key == hit["field"])
+            hit["snippet"] = value[hit["match_start"] : hit["match_end"]][:200]
         return node(store, row, edge_offset, edge_limit) | hit
 
     result["items"] = [project(row, hit) for row, hit in result["items"]]

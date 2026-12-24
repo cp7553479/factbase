@@ -54,7 +54,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 ```sh
 "$FB" find Patents --edge-limit 1 --json
 "$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
-"$FB" full-text-search assembly --pattern 'notes/*.md' --json
+"$FB" find assembly --field body --pattern 'notes/*.md' --json
 "$FB" trace alder --direction out --depth 2 --json
 "$FB" path alder lens --direction out --json
 "$FB" read '@lens#1' --field body --line 1 --count 1 --json
@@ -63,7 +63,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 
 第一页给出 `edges.next_offset=1`，第二页读完。全文检索找到 `Lens assembly.`，最短路径经过 `patents`。删除返回 `removed=1`，保留 `alder → owns → patents`。
 
-- `find` 检索已存字段和正文，用 `--field` 限定 `name`、`aliases`、`description`、`body` 或属性路径。独立的 `full-text-search` 返回正文片段与位置。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
+- `find` 检索已存字段和正文，用 `--field` 限定 `name`、`aliases`、`description`、`body` 或属性路径。带检索词的命中项包含片段、字段、行号和适用的页码。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
 - `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
 - 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
 - [Python 实体](references/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/database-examples.md)。

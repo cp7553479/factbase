@@ -198,6 +198,21 @@ def test_one_port_serves_each_registered_knowledge_base_under_its_name(tmp_path)
     assert not (elsewhere / ".factbase").exists()
 
 
+def test_research_graph_search_reads_stored_python_nodes(tmp_path, monkeypatch):
+    monkeypatch.setenv("FB_ROOT", str(ROOT))
+    project = Factbase(tmp_path / "research")
+    project.init(template="research-project")
+    (project.root / "metric.py").write_text('FACTBASE_ENTITY = {"description": "periodic"}\nraise RuntimeError("live read")\n')
+    project.register("metric.py")
+    project.put("Report", "note", {}, id="report")
+    project.add("metric", "supports", "report")
+    names = registry(tmp_path / "repositories.json", research="research")
+    with serving(tmp_path, "--registry", str(names)) as (base, server):
+        ready(base, server)
+        status, _, body = get(base, "/research/graph?q=periodic&edge=metric%20supports%20report")
+        assert status == 200 and b"Report" in body and b"metric supports report" in body
+
+
 def test_reload_applies_code_template_and_data_changes(tmp_path):
     for label in ("alpha", "beta"):
         build(tmp_path / label, label)

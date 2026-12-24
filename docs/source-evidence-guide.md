@@ -45,7 +45,7 @@ Read the exact object, field, or revision explicitly:
 ```sh
 "$FB" read COMPANY --rev 2 --json
 "$FB" read 'factbase://COMPANY#2' --json
-"$FB" describe COMPANY --rev 2 --json
+"$FB" read COMPANY --rev 2 --view types --json
 ```
 
 `read` accepts an ID, path, or `@ID#REV` form; `--line`/`--page` are one-based excerpt selectors and `--count` bounds the excerpt. `--as-of` selects a fixed historical boundary. It does not refresh a resource or reinterpret dynamic metadata. Use `--expand` or `--trace` only when the deeper fields or dependency traversal are needed.

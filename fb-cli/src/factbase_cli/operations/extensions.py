@@ -1,6 +1,7 @@
 """Grouped extensions operations."""
 
 from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 
 from ..records import require
@@ -39,4 +40,16 @@ class ExtensionsOperations:
             }
             for name, spec in self.operations.items()
             if spec.public
+        }
+
+    @operation("local")
+    def vocabulary(self):
+        """Discover active predicate policies and content codecs."""
+        return {
+            "predicates": {
+                name: asdict(item.fn)
+                for name, item in self.app.entries["predicate"].items()
+            },
+            "codecs": sorted(self.app.entries["codec"]),
+            "versions": self.app.versions(),
         }

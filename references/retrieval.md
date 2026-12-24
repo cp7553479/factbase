@@ -7,7 +7,7 @@ Use the [quick start](../README.md#quick-start) project before its final removal
 | A directory | [`ls`](directory-browsing.md) | Registered children in breadth-first order |
 | A topic or field value | `find` | Ranked nodes, properties and direct edges |
 | Exact name or alias | `resolve` | Every matching ID and revision |
-| A passage | `full-text-search` | Document snippets and locators |
+| A passage | `find TERM --field body` | Nodes with snippets and locators |
 | A directed connection | `triples` | Matching edges and their endpoint nodes |
 | One end of an edge | `subjects`, `predicates`, `objects` | Distinct IDs in the requested position |
 | A chain of relations | `trace`, `path` | A bounded walk or shortest path |
@@ -21,12 +21,11 @@ Use the [quick start](../README.md#quick-start) project before its final removal
 "$FB" find --type company --where '{"region":"West"}' --sort name --json
 "$FB" find --path notes/lens.md --json
 "$FB" find assembly --field body --pattern 'notes/*.md' --json
-"$FB" full-text-search assembly --pattern 'notes/*.md' --json
 ```
 
-Search all stored fields and bodies, or choose one with `--field`, for example `name`, `aliases`, `description`, `body` or `address.city`. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties.type`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both. `full-text-search --fuzzy` enables approximate word matching.
+Search all stored fields and bodies, or choose one with `--field`, for example `name`, `aliases`, `description`, `body` or `address.city`. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties.type`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both.
 
-`find` finds nodes by text and returns a field, one-based line and optional page. Only `full-text-search` returns the snippet as a `document_chunk`. Both support registered Markdown, text, code and PDF documents. Install the PDF extra for PDF text. Check `unindexed` for unavailable files or missing text layers.
+Each phrase hit includes `snippet`, `field`, a one-based `line` and an optional `page`. Pass the hit’s `ref` and coordinates to `read` for the surrounding text. Search covers registered Markdown, text, code and PDF documents. Install the PDF extra for PDF text. Check `unindexed` for unavailable files or missing text layers.
 
 For automatic vector recall, see [retrieval projections](retrieval-projections.md).
 

@@ -76,7 +76,7 @@ def test_find_optional_fields_chinese_filters_and_body(kb):
     assert kb.find("运河", where={"station": 12}, pattern="reports/*.md")["items"][0]["id"] == "east"
     assert not kb.find(where={"station": "12"})["items"]
     (hit,) = kb.find("降雨量")["items"]
-    assert hit["line"] == 2 and hit["field"] == "body" and "正文" not in str(hit)
+    assert hit["line"] == 2 and hit["field"] == "body" and hit["snippet"] == "正文降雨量"
     assert kb.read(hit["ref"], line=hit["line"])["items"] == ["正文降雨量"]
     kb.update("east", 1, {"body": "更新"})
     assert kb.find("降雨量", field="body", as_of=kb.log("east")[0]["at"])["total"] == 1
@@ -214,6 +214,7 @@ def test_provider_metadata_only_until_explicit_current_read(kb):
     kb.read(key, rev=1)
     kb.read(key, as_of="stored")
     kb.read(key, raw=True)
+    assert kb.read(key, view="types").rows[0]["id"] == "dataset"
     with pytest.raises(ValueError, match="safe"):
         Factbase(kb.root, safe=True).read(key)
     for options in ({"max_rows": -1}, {"params": None}, {"view": "timeline"}, {"format": "bogus"}, {"relation": "invalid ID"}, {"limit": True}, {"raw": 0}):
@@ -262,3 +263,24 @@ def test_virtual_paths_use_the_pinned_node_and_never_live_membership(kb):
         kb.read("/types/paper/x", rev=1)
     with pytest.raises(ValueError, match="unknown field"):
         kb.read("/entities/x/editor", rev=1)
+
+
+def test_vector_excerpt_uses_the_winning_block_and_survives_rebuild(kb):
+    class Provider:
+        model = "weather"
+        version = "1"
+
+        def embed(self, texts):
+            return [[1, 0] if text in ("rain", "阵雨") else [0, 1] for text in texts]
+
+    register(kb, "report", "report.md", "---\ndescription: 阵雨\n---\n" + "x" * 1100 + "\n\n阵雨")
+    configured = Factbase(kb.root, embedding_provider=Provider())
+    configured.rebuild_index()
+    hit, = configured.find("rain", field="body", where={"id": "report"})["items"]
+    assert (hit["snippet"], hit["match_start"], hit["match_end"], hit["line"]) == ("阵雨", 1102, 1104, 3)
+    assert configured.read(hit["ref"], field=hit["field"], line=hit["line"])["items"] == ["阵雨"]
+    configured.edit("report", "阵雨", "晴", 1)
+    assert configured.find("rain", field="body")["total"] == 0
+    assert configured.find("rain", field="description")["items"][0]["rev"] == 2
+    configured.delete("report", expected=2)
+    assert configured.find("rain")["total"] == 0

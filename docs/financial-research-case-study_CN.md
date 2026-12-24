@@ -102,8 +102,8 @@ cd "$DEMO"
 
 ```sh
 "$FB" find Anthropic --limit 20
-"$FB" discover compute --view summary --limit 20 --budget 500 --json
-"$FB" query --kind observation --where '{"subject":"demo_issuer"}'
+"$FB" find compute --limit 20 --budget 500 --json
+"$FB" find --type Observation --where '{"subject":"demo_issuer"}'
 "$FB" read anthropic --json
 "$FB" read '@claude-3#1' --field claim --line 1 --count 20
 "$FB" path anthropic partner-aws --depth 3 --budget 100

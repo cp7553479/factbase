@@ -54,16 +54,16 @@ Continue in the same project. The first two calls page through the collection's 
 ```sh
 "$FB" find Patents --edge-limit 1 --json
 "$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
-"$FB" full-text-search assembly --pattern 'notes/*.md' --json
+"$FB" find assembly --field body --pattern 'notes/*.md' --json
 "$FB" trace alder --direction out --depth 2 --json
 "$FB" path alder lens --direction out --json
 "$FB" read '@lens#1' --field body --line 1 --count 1 --json
 "$FB" remove --subject patents --predicate contains --object lens
 ```
 
-The first page gives `edges.next_offset=1`. The next page ends the list. Full-text search finds `Lens assembly.` and the path runs through `patents`. The removal returns `removed=1` and leaves `alder → owns → patents` intact.
+The first page gives `edges.next_offset=1`. The next page ends the list. The body search finds `Lens assembly.` and the path runs through `patents`. The removal returns `removed=1` and leaves `alder → owns → patents` intact.
 
-- `find` searches stored fields and bodies. Use `--field name`, `--field aliases`, `--field description`, `--field body` or a property path to narrow the search. `full-text-search` returns document snippets and locators. See [retrieval](references/retrieval.md) for filters, scores and paging.
+- `find` searches stored fields and bodies. Use `--field name`, `--field aliases`, `--field description`, `--field body` or a property path to narrow the search. Phrase hits include a snippet, field, line and optional page. See [retrieval](references/retrieval.md) for filters, scores and paging.
 - `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
 - Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
 - A [Python entity](references/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/database-examples.md).
@@ -77,7 +77,7 @@ Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot res
 
 ## Serve pages
 
-Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each trusted project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/web-server.md) for the registry format, custom pages and reload behavior.
+Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/web-server.md) for the registry format, custom pages and reload behavior.
 
 ## Development
 

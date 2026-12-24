@@ -497,7 +497,7 @@ def test_the_root_type_is_held_to_its_own_definition(recorded, p, tmp_path):
 def test_check_reports_each_violation_while_a_write_stops_at_the_first(p):
     p.put("Firm", "Issuer", {}, id="a")
     p.put("Paper", "Report", {}, id="t")
-    p.relation_define("files", domain="Issuer", range="Report")
+    p.put("files", "predicate", {"value": {"domain": "Issuer", "range": "Report"}}, id="files")
     p.add("a", "files", "t")
     p.add("a", "related", "a")
 
@@ -522,7 +522,7 @@ def test_check_reports_each_violation_while_a_write_stops_at_the_first(p):
 def test_a_refused_write_reads_no_relation_after_its_first_violation(p, monkeypatch):
     source = write(p, "entities/fiscal.py", 'FACTBASE_ENTITY = {"type": "Issuer"}\n')
     p.register("entities/fiscal.py")
-    p.relation_define("files", domain="Issuer", range="Report")
+    p.put("files", "predicate", {"value": {"domain": "Issuer", "range": "Report"}}, id="files")
     for n in range(5):
         p.put("Document", "Report", {}, id=f"doc{n}")
         p.add("fiscal", "files", f"doc{n}")
@@ -821,7 +821,7 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
     p.put("Seven", "entity", {}, id="seven")
     p.update("seven", 1, {"data": {"name": 7}})
     assert p.read("seven", raw=True).entity.name == "seven"
-    assert {"numbered", "headtitle", "padded"} <= {item["id"] for item in p.full_text_search("Text")["items"]}
+    assert {"numbered", "headtitle", "padded"} <= {item["id"] for item in p.find("Text", field="body")["items"]}
 
 
 def test_missing_metadata_never_blocks_writing_reading_or_search(p):

@@ -13,5 +13,5 @@
 - [Registration and writes](../AGENTS.md#operations-and-writes) cover file binding, type selection, planned writes and transaction ownership. [Discovery and extensions](../AGENTS.md#discovery-and-extensions) govern metadata and live Python execution.
 - [Retrieval boundaries](../references/retrieval-projections.md) govern directory browsing, entity discovery, graph search and explicit provider reads.
 - No `CurrentMaterialization` protocol was added: current materialization is a Store concern, with no separate live-cache contract.
-- `PolicyHooks` has a real dispatch path; `ReviewRecord` has a real explicit `Factbase.review_record` path. Neither is removed.
-- Lightweight ontology APIs use flat operations (`type-define/list/describe`, `property-define/list/describe`, `relation-define/list/describe`, `validate`) and ordinary Store Nodes. Definitions use explicit `kind` values, preserving inline content compatibility and avoiding a second schema or property store.
+- `PolicyHooks` wraps dispatch. Keep project-specific annotations in ordinary typed records.
+- Use [type and predicate nodes](../references/knowledge-modeling.md) for enforced constraints. Inspect pinned type chains through `read`.

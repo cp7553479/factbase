@@ -25,12 +25,12 @@ cd "$DEMO"
 
 ```sh
 mkdir -p notes
-printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
+printf '%s\n' 'Rain in April' > notes/rain.md
 "$FB" put rain observation '{"value":"15","value_type":"decimal"}' --id rain
 "$FB" register notes/rain.md --id note
 "$FB" register notes --recursive
 "$FB" edit note Rain Rainfall 1
-"$FB" apply '{"operation":"put","params":{"name":"wind","type":"observation","content":{"value":"3","value_type":"decimal"},"id":"wind","expected":0}}'
+"$FB" put wind observation '{"value":"3","value_type":"decimal"}' --id wind --expected 0
 ```
 
 `register` 原位登记 Markdown 或声明了 `FACTBASE_ENTITY` 的 Python 文件。文件声明的 ID 和 `--id` 必须一致，未指定时优先沿用路径绑定，新文件默认采用文件名去掉扩展名后的部分。单文件支持 `--expected REV`，传零表示仅创建。
@@ -39,7 +39,7 @@ printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
 
 目录使用 `--recursive`，跳过普通 Python 辅助脚本和符号链接。已登记的 Python 实体如果缺失有效声明，整批登记都会失败。
 
-`update` 按读取到的修订号替换指定的 `data`、`body` 或 `path` 字段。`apply` 接受一份 `expected=0` 的 `put` 参数包。
+`update` 按读取到的修订号替换指定的 `data`、`body` 或 `path` 字段。创建节点用 `put`，默认 `--expected 0`。
 
 ## 关系与证据
 
@@ -70,11 +70,10 @@ printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
 
 ```sh
 "$FB" find rain --source-kind entity --limit 20
-"$FB" full-text-search rain --pattern '**/*.md' --limit 20
-"$FB" query --kind observation --where '{"value":"15"}'
-"$FB" discover rain --view summary --limit 20 --budget 500 --json
+"$FB" find rain --field body --pattern '**/*.md' --limit 20
+"$FB" find --type observation --where '{"value":"15"}'
 "$FB" resolve rain
-"$FB" describe rain
+"$FB" read rain --view types --json
 "$FB" ls /files/notes --json
 "$FB" read '@note#1' --field body --line 1 --count 20
 "$FB" log rain --json
@@ -82,7 +81,7 @@ printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
 
 `ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索已存字段与正文。用 `--field` 限定字段，例如 `name`、`aliases`、`description`、`body` 或 `address.city`。可用 `--type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort name` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
 
-`find --field body` 返回正文定位，`full-text-search` 还返回匹配片段。配置向量提供方并建立索引后，`find` 自动按目标字段的向量分块召回。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
+带检索词的 `find` 返回每个节点的最佳命中字段、片段、行号和适用的页码。用 `--field body` 只搜正文。配置向量提供方并建立索引后，`find` 自动按目标字段的向量分块召回。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
 
 `read` 接受 ID、文件路径或固定引用。修订号是正整数，引用末尾不能留空的 `#`，也不能用查询参数指定修订。类型和字段按所选修订解析。话题成员依赖当前图，历史读取请直接用成员的固定引用。默认返回内容和最多 20 条直接关系，按 `diagnostics.next_offset` 用 `--offset` 继续读取。`--expand` 会附带直接邻居的已存值。多跳和最短路径分别用 `trace` 和 `path`。`log` 列出节点修订。
 
@@ -92,10 +91,29 @@ printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
 
 ```sh
 "$FB" observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
-"$FB" type-define Company
-"$FB" property-define revenue --domain Company --value-type decimal
-"$FB" relation-define owns --domain Company --range Company
+"$FB" put Company type '{"value":{"fields":{"revenue":{"type":"decimal","required":true}}}}' --id company
+"$FB" put Subsidiary type '{"value":{"extends":["company"]}}' --id subsidiary
+"$FB" put Owns predicate '{"value":{"domain":"company","range":"company"}}' --id owns
+"$FB" put Parent company '{"value":{"revenue":"12.50"}}' --id parent
+"$FB" put Child subsidiary '{"value":{"revenue":"2.00"}}' --id child
+"$FB" add parent owns child
+"$FB" read '@child#1' --view types --json
+"$FB" find --type type
+"$FB" find --type predicate
+"$FB" check
 ```
+
+子公司继承 `company` 的必填十进制字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `put --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。`observe` 记录的节点类型为 `Observation`。
+
+## 页面服务
+
+`init --template research-project` 可同时安装研究页。按[页面服务指南](../references/web-server.md)登记项目后启动服务。
+
+```sh
+"$FB_ROOT/bin/factbase" serve
+```
+
+`serve` 按注册表挂载多个项目，不接受 `--project`。每个项目维护自己的 `.factbase/web/`。
 
 ## Python 模块入口
 

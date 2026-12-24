@@ -27,8 +27,8 @@ def test_definition_lineage(db):
     ).entity
     sub = db.save(Entity("岩石", "type", {"extends": [base.id]}, id="rock")).entity
     a, b = [db.save(Entity("花岗岩", sub.id, {"count": 2})).entity for _ in range(2)]
-    assert a.id != b.id and db.get(a.id).entity.content.value == {"count": 2}
-    assert db.get(a.id).entity == a
+    assert a.id != b.id and db.read(a.id, raw=True).entity.content.value == {"count": 2}
+    assert db.read(a.id, raw=True).entity == a
     with pytest.raises(ValueError):
         db.save(Entity("石英", sub.id, {"count": "two"}))
     db.save(
@@ -38,10 +38,10 @@ def test_definition_lineage(db):
     )
     db.save(sub)
     assert (
-        db.describe(a.id)[1]["content"]["value"]["fields"]["count"]["meaning"] == "件数"
+        db.read(a.id, view="types").rows[1]["fields"]["count"]["meaning"] == "件数"
     )
     assert (
-        db.describe(db.save(Entity("石英", sub.id, {"count": "ABC"})).entity.id)[1][
+        db.read(db.save(Entity("石英", sub.id, {"count": "ABC"})).entity.id, view="types").rows[1][
             "rev"
         ]
         == 2

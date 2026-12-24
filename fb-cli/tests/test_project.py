@@ -112,15 +112,14 @@ def test_graph(p):
     p.put("doc", "entity", {"value": "[a](fb:a)", "path": "notes/doc.md"}, id="doc")
     p.put("ref", "entity", {"value": "[doc](notes/doc.md)", "path": "ref.md"}, id="ref")
     assert p.path("ref", "a", relation="link")["path"] == ["ref", "doc", "a"]
-    assert len(p.query(kind="person")) == 3
+    assert p.find(type="person")["total"] == 3
     assert p.find("FB:A")["items"][0]["field"] == "body"
-    assert p.full_text_search("FB:A")["items"][0]["source_kind"] == "document_chunk"
+    assert p.find("FB:A", field="body")["items"][0]["snippet"] == "[a](fb:a)"
 
 
-def test_literal_and_approximate_document_matches(p):
+def test_literal_document_matches(p):
     p.put("doc", "entity", {"value": "The observability report", "path": "notes/doc.md"}, id="doc")
     assert p.find("observabilty")["total"] == 0
-    assert p.full_text_search("observabilty", fuzzy=True)["total"] == 1
 
 
 def test_find_excludes_text_content(p):
@@ -134,7 +133,7 @@ def test_find_excludes_text_content(p):
 def test_full_text_filters_sorts_and_paginates(p):
     p.put("zeta", "entity", {"value": "shared term", "path": "notes/zeta.md"}, id="zeta")
     p.put("alpha", "entity", {"value": "shared term", "path": "notes/alpha.md"}, id="alpha")
-    result = p.full_text_search("shared", limit=1, path="notes/alpha.md")
+    result = p.find("shared", field="body", limit=1, path="notes/alpha.md")
     assert result["total"] == 1
     assert result["items"][0]["id"] == "alpha"
     assert result["next_offset"] is None
@@ -157,21 +156,18 @@ def test_find_semantic_uses_registered_nodes(tmp_path):
         project.find("query", source_kind="semantic")
 
 
-def test_lightweight_ontology_operations(p):
-    created = p.type_define("Invoice", id="invoice")
-    assert created["id"] == "invoice"
-    p.property_define(
-        "total", domain="Invoice", value_type="decimal", id="invoice_total"
-    )
-    p.relation_define(
-        "issued_by", domain="Invoice", range="Company", id="invoice_issued_by"
-    )
-    assert p.type_list()[0]["name"] == "Invoice"
-    assert p.property_describe("invoice_total")["id"] == "invoice_total"
-    assert p.relation_list()[0]["name"] == "issued_by"
-    assert p.validate("invoice", kind="TypeDefinition")["valid"]
-    invalid = p.validate("invoice", kind="PropertyDefinition")
-    assert invalid["valid"] is False and invalid["errors"][0]["field"] == "kind"
+def test_type_constraints_survive_data_replacement_and_pin_inheritance(p):
+    p.put("Invoice", "type", {"value": {"fields": {"total": {"type": "decimal", "required": True}}}}, id="invoice")
+    p.put("Receipt", "type", {"value": {"extends": ["invoice"]}}, id="receipt")
+    p.put("Sale", "receipt", {"value": {"total": "3.50"}}, id="sale")
+    with pytest.raises(ValueError, match="missing total"):
+        p.update("sale", 1, {"data": {}})
+    p.put("Invoice", "type", {"value": {"required": ["issuer"]}}, id="invoice", expected=1)
+    p.put("Receipt", "type", {"value": {"extends": ["invoice"]}}, id="receipt", expected=1)
+    p.update("sale", 1, {"data": {"issuer": "company"}})
+    assert p.read("@sale#1", view="types").rows[1]["fields"]["total"]["type"] == "decimal"
+    assert p.read("sale", view="types").rows[1]["required"] == ["issuer"]
+    assert p.find(type="receipt", where={"issuer": "company"})["total"] == 1
 
 
 def test_failed_commit_and_interrupted_write(p, monkeypatch):
@@ -215,7 +211,7 @@ def test_dimensions_pins_and_sources(p):
     assert p.check()["ok"]
     for i in ["one", "two"]:
         p.put(i, "claim", {"value": {"p": "speed", "value": len(i), "aliases": ["speed"]}}, id=i)
-    assert len(p.query(where={"p": "speed"})) == 2
+    assert p.find(where={"p": "speed"})["total"] == 2
     assert len(p.resolve("speed")) == 2
 
 

@@ -61,7 +61,7 @@ def validate(store, data, *, bind=False):
 def save(store, key, data, body, path, expected=None, *, header="", binding=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
-    if data.get("type") in ("evidence", "type"):
+    if data.get("type") in ("evidence", "type", "predicate"):
         data["kind"] = data["type"]
     validate(store, data, bind=True)
     require((path is None) == (body is None), "Markdown needs path and body")

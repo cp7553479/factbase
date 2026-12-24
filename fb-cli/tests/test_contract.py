@@ -14,12 +14,12 @@ def kb(tmp_path):
 def test_public_results_and_readback(kb):
     first = kb.save(Entity("paper", "note", "hello", id="item"))
     second = kb.save(replace(first.entity, content="world"))
-    assert second == Factbase(kb.root).get("item") == kb.read("item")
+    assert second == Factbase(kb.root).read("item", raw=True) == kb.read("item")
     assert second.entity.content.value == "world"
     assert first.entity.rev == 1 and second.entity.rev == 2
     with pytest.raises(TypeError):
         second["data"]
-    for entry in (first, second, kb.get("item"), kb.read("item")):
+    for entry in (first, second, kb.read("item", raw=True), kb.read("item")):
         assert isinstance(entry, KnowledgeResult) and not hasattr(entry, "_row")
         assert set(entry.to_dict()) == {
             "entity",
@@ -30,10 +30,9 @@ def test_public_results_and_readback(kb):
             "diagnostics",
         }
     for result in (
-        kb.query(),
         kb.find("world"),
         kb.log("item"),
-        kb.describe("item"),
+        kb.read("item", view="types").rows,
         kb.diff("item", 1, 2),
     ):
         for field in ("sha256", "seq", "header", "parents", "data", "meta", "type_rev"):
@@ -65,14 +64,14 @@ def test_every_single_write_checks_revision(kb, options):
     ):
         with pytest.raises(ValueError, match="expected revision|revision conflict"):
             op()
-        assert Factbase(kb.root).get("a") == result
+        assert Factbase(kb.root).read("a", raw=True) == result
         assert (kb.root / "a.md").read_bytes() == original
     deleted = kb.delete("a", expected=2)
     assert deleted.context["deleted"] and deleted.entity.rev == 3
     with pytest.raises(ValueError):
         kb.restore("a", **options)
     assert not (kb.root / "a.md").exists() and kb.log("a")[-1]["deleted"]
-    assert kb.restore("a", expected=3) == Factbase(kb.root).get("a")
+    assert kb.restore("a", expected=3) == Factbase(kb.root).read("a", raw=True)
     assert kb.restore("a", 1, expected=4).entity.content.value == "first"
     assert (kb.root / "a.md").read_text().endswith("first")
 
@@ -111,10 +110,10 @@ def test_local_python_tree_isolation_and_log(kb):
     assert other.read("f", view="badge").rows == [{"label": "TWO"}]
     with pytest.raises(ValueError, match="revision conflict"):
         kb.call("overwrite")
-    assert kb.get("f").entity.rev == 1
+    assert kb.read("f", raw=True).entity.rev == 1
     (kb.root / "labels.py").write_text("LABEL='new'")
     assert Factbase(kb.root).read("f", view="badge").rows == [{"label": "NEW"}]
-    assert Factbase(kb.root, safe=True).get("f").entity.value == 3
+    assert Factbase(kb.root, safe=True).read("f", raw=True).entity.value == 3
 
 
 def test_lazy_import_and_optional_command(kb):
@@ -143,11 +142,11 @@ def test_optional_fields_and_values(kb):
     }
     kb.put("样本", "调查", {"value": data}, id="样本")
     assert kb.resolve("现场 调查")[0]["id"] == "样本"
-    assert kb.get("样本").entity.value["备注"] is None
+    assert kb.read("样本", raw=True).entity.value["备注"] is None
     for change in ({"备注": False}, {"金额": None}, {"金额": "无"}, {"aliases": [""]}):
         with pytest.raises(ValueError):
             kb.put("样本", "调查", {"value": data | change}, id="样本", expected=1)
-    assert kb.get("样本").entity.rev == 1
+    assert kb.read("样本", raw=True).entity.rev == 1
     with pytest.raises(ValueError, match="float"):
         kb.save(Entity("浮点", "数值", 0.1))
     with pytest.raises(ValueError, match="invalid object ID"):

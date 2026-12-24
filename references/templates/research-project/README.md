@@ -18,7 +18,7 @@ With the SDK and `web` extra installed, start the app from the project root and 
 (cd .factbase/web && "$PYTHON" -m uvicorn app.main:app --host 127.0.0.1 --port 8000)
 ```
 
-To serve several projects together, add the project root to the Skill's `repositories.json` and run the Skill's `bin/factbase serve`. An entry `{"research":"/absolute/path/to/project"}` mounts the app at `/research/`. The project chooses its own routes and files. This app offers only reads. Use trusted projects and providers because a live metric runs local Python with the server's permissions.
+To serve several projects together, add the project root to the Skill's `repositories.json` and run the Skill's `bin/factbase serve`. An entry `{"research":"/absolute/path/to/project"}` mounts the app at `/research/`. The project chooses its own routes and files. This app offers only reads. Project extensions and live metrics run with the server's permissions. Inspect the code before serving a project.
 
 | View | How the page gets its content |
 | --- | --- |
@@ -26,6 +26,8 @@ To serve several projects together, add the project root to the Skill's `reposit
 | `/graph` | Search by phrase or open `?center=ID`. Follow the arrow from subject to object. Select the edge for its endpoints' citations. Browse by date or compare two IDs. A fixed `rev` shows the stored revision without current edges. |
 | `/period` | Choose a registered Python metric and a period, for example `?id=revenue&scope=2025Q4`. The page calls `read` only for that metric and its matching period codes. |
 | `/sources` | Browse evidence grouped by URL on each page. Follow an evidence link to its pinned revision. |
+
+The graph calls `find(q, where=selected)` on the cached project instance. For vector recall, pass the project’s provider to `Factbase(ROOT, embedding_provider=provider)` in `.factbase/web/app/main.py`. Use the same model and version for writes and run `kb.rebuild_index()` on a configured SDK instance to index existing data. With no provider the page searches stored text.
 
 For a period metric, declare `"parameters": {"periods": ["2025Q3", "2025Q4"]}` in `FACTBASE_ENTITY`, in display order with the latest period last. `get(context, params)` receives the selected list in `params["periods"]`. Return a dictionary such as `{"rows":[{"period":"2025Q4","amount":"12.3400","unit":"USD million"}]}`. Rows can include `assurance`, `basis`, `table_or_formula`, `url`, `pdf_page`, `footer` and `line`. Register changed entity files with Factbase. Refresh the same URL to read new database values.
 

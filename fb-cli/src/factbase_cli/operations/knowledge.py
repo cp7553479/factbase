@@ -6,7 +6,7 @@ from ..entity import Content, validate_confidence
 from ..finance import observation
 from ..projections import navigation
 from ..records import require
-from ..runtime.dispatch import Transaction, operation
+from ..runtime.dispatch import operation
 from .helpers import attach, save
 from .helpers import restore as restore_revision
 from .registration import commit, register_files, register_resource
@@ -25,7 +25,7 @@ class KnowledgeOperations:
         evidence: list | None = None,
         confidence: str | None = None,
     ):
-        """Save content as a JSON value or file reference. Use strings for exact decimals."""
+        """Save a typed value or file reference. Use type for field definitions, predicate for endpoint constraints, and expected for revisions."""
         require(name.strip() and isinstance(content, dict), "invalid entity")
         validate_confidence(confidence)
         key = uuid4().hex if id is None else id
@@ -54,8 +54,6 @@ class KnowledgeOperations:
             data["content_format"] = c.format
         if confidence is not None:
             data["confidence"] = str(confidence)
-        if type in ("type", "evidence", "predicate"):
-            data["kind"] = type
         old = self.rows.get(key, {})
         require(not old.get("deleted"), "restore first")
         require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
@@ -195,20 +193,6 @@ class KnowledgeOperations:
             r = self.get(id, rev)
         return restore_revision(self, r, expected)
 
-    @operation("write")
-    def apply(self, payload: dict):
-        """Create an entity from a completed put payload with expected=0."""
-        require(
-            isinstance(payload, dict) and payload.get("operation") == "put",
-            "invalid apply payload",
-        )
-        params = payload.get("params")
-        require(
-            isinstance(params, dict) and params.get("expected") == 0,
-            "apply payload with expected=0 required",
-        )
-        return Transaction(self, True).call(payload["operation"], **params)
-
     @operation("write", entity_write=True)
     def edit(
         self,
@@ -249,6 +233,8 @@ def _replace(self, id, expected, *, data=None, path=None, body=None):
     old = self.rows.get(id, {})
     require(not old.get("deleted"), "restore first")
     require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
+    if data is not None and old:
+        data = {"type": old["type"], **data}
     if old.get("path") and old["body"] is None:
         require(body is None, "binary resource")
         return register_resource(self, path or old["path"], id, data, expected, old["format"])

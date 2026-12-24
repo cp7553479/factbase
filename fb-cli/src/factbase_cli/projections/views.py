@@ -7,6 +7,7 @@ from markdown_it import MarkdownIt
 from ..entity import Entity
 from ..integrations.okf import embedded_view, markdown_body
 from ..provenance import locate
+from ..reasoning import ontology
 from ..records import dump, require
 from .triples import direct
 
@@ -163,27 +164,39 @@ class Renderer:
 
 def project(store, result, view, format):
     entity = result.entity
-    versions = store.versions(store.get(entity.id, entity.rev))
+    row = store.get(entity.id, entity.rev)
+    versions = store.versions(row)
     app = store.app
     custom = app.resolve("view", view, versions)
     context = dict(result.context)
     context["components"] = dict(context["components"])
     key = "view:" + view
     context["components"][key] = app.versions().get(key, "core:1")
-    first = summary(entity)
-    if "rendered" in context:
-        first["value"] = context["rendered"]
     if custom:
         rows = custom.fn(result)
-    elif view == "overview":
-        rows = [first, *(summary(e) for e in result.entities)]
-        rows.extend(result.relations)
-        if "citations" in result.provenance:
-            rows.append(result.provenance)
-        if "storage" in result.diagnostics:
-            rows.append(result.diagnostics["storage"])
-    elif view == "table":
-        rows = [first, *(summary(e) for e in result.entities)]
+    elif view in ("overview", "table"):
+        rows = [summary(entity), *(summary(e) for e in result.entities)]
+        if "rendered" in context:
+            rows[0]["value"] = context["rendered"]
+        if view == "overview":
+            rows.extend(result.relations)
+            if "citations" in result.provenance:
+                rows.append(result.provenance)
+            if "storage" in result.diagnostics:
+                rows.append(result.diagnostics["storage"])
+    elif view == "types":
+        rules = ontology.definitions(store, entity.id, entity.rev) if entity.type == "type" else ontology.held(store, row)
+        rows = []
+        for rule in rules:
+            fields = ontology.properties(rule)
+            rows.append({
+                "id": rule["id"],
+                "rev": rule["rev"],
+                "name": rule["name"],
+                "extends": rule["parents"],
+                "fields": fields.get("fields", {}),
+                "required": fields.get("required", []),
+            })
     elif view == "timeline":
         rows = [
             {

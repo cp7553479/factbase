@@ -1,0 +1,34 @@
+name: Feature request
+description: A capability is missing for a problem the current operations cannot express.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you need to record or verify, stated before any proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: attempted
+    attributes:
+      label: What you tried
+      description: The operations, types or extensions you already tried, with the exact command or definition.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: The behavior you expect, with an example command where possible.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true
+        - label: Existing operations, types and extensions cannot express this need.
+          required: true

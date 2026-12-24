@@ -1,0 +1,50 @@
+name: Bug report
+description: A command, operation or page behaves contrary to its documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Search open and closed issues before filing. One problem per report. Full context is in the contribution guide.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, copy-pasted, starting from a clean project directory. Do not summarize or paraphrase.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Full output, including JSON and standard error.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, output of `.venv/bin/python --version`, package version, and whether `--safe` was used.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction notes
+      description: Confirm the reproduction uses fictional data only, with credentials and private paths removed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true
+        - label: The commands were run in a project directory (or with `--project DIR`).
+          required: true

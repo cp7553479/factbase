@@ -1,0 +1,32 @@
+name: Documentation issue
+description: A page is outdated, incorrect or unclear.
+labels: [documentation]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: Page path and section heading, for example `references/retrieval/retrieval.md` under "Paging".
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: Quote the sentence exactly, then state whether it is outdated, incorrect or unclear.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction
+      description: The wording you expect, or the result you measured. Include the output of the documented commands if you ran them.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true

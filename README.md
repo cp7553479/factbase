@@ -1,22 +1,20 @@
 # Factbase
 
-Factbase is a local knowledge base for research that gets challenged. Financial analysis, due diligence, engineering postmortems — anywhere a number or a decision will eventually be questioned, the question "how do you know?" needs an answer your notes can give.
+Factbase is a local knowledge base for research that must withstand scrutiny. It is intended for work such as financial analysis, due diligence and engineering postmortems, where conclusions are revisited long after they are written and the basis for each claim should remain inspectable.
 
-The pain is rarely in finding the information. It shows up afterward, quietly. A figure you quoted from a filing gets corrected, and the memo keeps citing something that no longer exists. A supplier relationship points the wrong way in your notes and nobody notices until the model breaks. A total you summed from line items turns out to include items the table never listed. A conviction you hold can no longer be reconstructed, because the notes kept the conclusion and dropped the passage behind it.
+Four ideas shape the tool. A user-defined **ontology** gives entries, fields and relations a shared meaning. **Provenance** binds each claim to the passage and revision it came from. Two kinds of knowledge coexist. Reported values are recorded exactly as disclosed; dynamic values are read from a database at the time they are requested. All data remains **local**, consisting of plain Markdown files and a single SQLite file beside them, with no account and no cloud service.
 
-Four ideas shape the tool. An **ontology** you define gives entries, fields and relations a shared meaning. **Provenance** ties every claim to the passage and revision it came from. **Two kinds of knowledge** sit side by side: reported values recorded exactly as disclosed, and living values read from your database at the moment you ask. And everything stays **local** — plain Markdown files you own, one SQLite file beside them, no account and no cloud.
-
-Work on the command line, repeat a query from a script through the Python SDK, or open the project in a local graph browser and walk from a company to its products, its customers and the filings behind them. If you read filings and write memos, [trace a corrected financial figure](docs/financial-research-case-study.md) to see the whole loop in one sitting.
+The command line supports ad hoc lookups, the Python SDK supports scripted queries, and a local graph browser renders the ontology for interactive exploration, from a company to its products, customers and the filings behind them. The [financial research case study](docs/financial-research-case-study.md) demonstrates the complete workflow.
 
 [中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
 ## An ontology that grows with your domain
 
-You can start with plain notes. No vocabulary is required, and the first week of a project usually does not need one. When the same distinction keeps coming up, define it once instead of restating it in every note.
+A project may begin with plain notes, and no vocabulary is required initially. When a distinction recurs across records, define it once rather than restating it in each note.
 
-A **type** is an editable Markdown file that names its required fields — subject, period, unit, whatever your domain needs. A **predicate** is a named, directed relation that can declare which types it connects, and `add` refuses a connection that breaks the rule. Types can extend other types, so `money_observation` inherits every field of `numeric_observation` and adds a currency. Once definitions are registered, records written against them share the same field names and constraints. Without that shared shape, free text quietly forks: `revenue`, `Revenue` and `total revenue` pile up as different strings, and no filter can bring them back together. With it, a filter, a comparison or a graph query written six months later still means what it meant the day you wrote it.
+A **type** is an editable Markdown file that declares its required fields, such as subject, period or unit, according to the needs of the domain. A **predicate** is a named, directed relation that may declare which types it connects, and `add` rejects a connection that violates the constraint. Types can extend other types, so `money_observation` inherits every field of `numeric_observation` and adds a currency. Once definitions are registered, records written against them share the same field names and constraints. Free text without this shared structure diverges; `revenue`, `Revenue` and `total revenue` accumulate as distinct strings that no filter can reconcile. With it, a filter, a comparison or a graph query retains its meaning for the life of the project.
 
-`init --template` copies starter ontologies into the project. They fill in missing files only and register nothing; read the definitions, edit what does not fit, and register the ones you want.
+`init --template` copies starter ontologies into the project. They fill in missing files only and perform no registration; review the definitions, adjust any that do not fit, and register those you intend to use.
 
 | Template | What it gives you |
 | --- | --- |
@@ -25,33 +23,37 @@ A **type** is an editable Markdown file that names its required fields — subje
 | `research-project` | Research pages that connect an investment judgment to the records it draws on |
 | `ontology-project` | The read-only ontology browser on its own |
 
-## Provenance you can audit
+## Auditable provenance
 
-Every claim can carry its evidence. `cite` records a quote and its position inside a specific revision of a source file. `put --evidence` attaches that citation to the record, and `read --trace` shows the passage with a `verified` flag telling you whether the quote still sits at the recorded position. If a source file is edited later, `check` reports the drift until the file is registered again.
+Every claim can carry its evidence. `cite` records a quote and its position within a specific revision of a source file. `put --evidence` attaches the citation to the record, and `read --trace` displays the passage with a `verified` flag indicating whether the quote still appears at the recorded position. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
 
-History is kept per record, so a fixed read such as `@alder_founding#1` returns exactly what a memo cited months ago — the sentence, the fields, the value. When the filing is later corrected, the correction becomes revision 2 beside it. The memo and the current filing are both checkable, and the difference between them sits in `log` rather than in someone's memory.
+History is maintained per record, so a fixed read such as `@alder_founding#1` returns exactly what a memo cited months earlier, including the sentence, the fields and the value. When the source is later corrected, the correction becomes revision 2 beside it. Both the memo and the current filing remain checkable, and the difference between them is recorded in `log`.
 
-One line matters here. Factbase verifies wording and position, and it never judges whether a sentence is true. That judgment stays yours. What changes is that anyone can now inspect what you read, when you read it, and whether the source still says the same thing.
+One boundary deserves emphasis. Factbase verifies wording and position; it does not evaluate whether a statement is true. That judgment remains with the author. What the record adds is that any reader can inspect what was read, when it was read, and whether the source still states the same thing.
 
-## Reported values and living values
+Recording who made a statement is the closest practicable substitute for verifying it. An issuer projection, a counterparty account of the same arrangement, a court filing and a journalist summary are four distinct claims. Fields are user-definable, so the disclosure nature should be recorded on the entry. A projection, read beside a signed contract, supports conclusions that neither document supports on its own.
 
-Two kinds of numbers live in a research project, and they need different treatment.
+## Reported values and dynamic values
 
-A value that was reported once — quarterly revenue, a purchase commitment, a headcount — belongs in a **record**: an entry with its period, unit and currency, kept as an exact decimal string. The unit goes in as printed; Factbase never converts currencies or units for you. A type can make these fields required, so a record without its period fails to write.
+Research projects contain two kinds of values, and they require different treatment.
 
-Aggregation hides a second trap. An issuer's stated total and your sum of its line items are different facts with different scopes — filing totals can include items no line item names. Record each figure as printed, and when you genuinely need an aggregate, write it as its own record with its own basis and its own citation. Nothing blends silently.
+A value reported once, such as quarterly revenue, a purchase commitment or a headcount, belongs in a **record**, an entry carrying its period, unit and currency, preserved as an exact decimal string. Units are stored as printed; Factbase does not convert currencies or units. A type may declare these fields required, in which case a record missing its period cannot be written.
 
-A value that keeps changing does not belong in a record at all. Copying it guarantees staleness — someone has to remember to refresh it, and every reader has to guess how old it is. A small **Python entry** reads it from your database at the moment you ask, so there is nothing to refresh and nothing to doubt. The entry's file stays the same; the answer moves with the data.
+Totals require the same discipline. An issuer stated total and a sum computed from its line items are different facts with different scopes, since filing totals may include items that no line item names. Record each figure as printed, and where an aggregate is required, store it as a separate record with its own basis and citation.
 
-The rule of thumb is simple. Record what was reported, query what is true now. To reproduce an earlier memo, read the record revision the memo cited — live reads serve only the present. Live reads run with your permissions, `--raw` shows the stored registration instead, and `--safe` skips all extensions.
+A value that changes continuously does not belong in a record. A small **Python entry** reads it from the database at the time it is requested, so the figure is current whenever it is viewed. The entry's file remains unchanged; the returned value follows the data.
 
-## Made for research that gets challenged
+The general principle is to record values as they were reported and to query values that must remain current. To reproduce an earlier memo, read the record revision the memo cited; live reads serve only the present. Live reads execute with the user's permissions, `--raw` displays the stored registration instead, and `--safe` skips all extensions.
 
-Each of these failures has a matching habit. Register the filing, transcript or spec sheet as a source, cite the sentence a figure came from, and store the figure as an observation with its period and unit — so a corrected filing leaves your citation intact, and the gap between what you read and what the company says now is visible in `log`. Connect the actors with directed relations — company to product, investor to company, supplier to capacity agreement — so a swapped direction is a visible statement you can fix, not a half-remembered sentence in prose. The tech-company template adds a convention for tying each relation to its supporting passage, with the nature of the disclosure recorded alongside, so an issuer projection never sits in your notes disguised as a signed contract.
+## A workflow for research under scrutiny
 
-When someone challenges a number in your memo, `read --trace` walks from the number to the sentence, in the version you actually read. That single command is the difference between defending the work and re-doing it.
+The distinctions that safeguard a conclusion are established at recording time. Register the filing, transcript or specification as a source. Cite the sentence a figure came from, and store the figure as an observation with its period and unit. A corrected filing then leaves the earlier citation intact, and the gap between what was read and what the company currently states remains visible in `log`. Connect the parties with directed relations, such as company to product, investor to company or supplier to capacity agreement, so that direction is a property of the data and can be verified at a glance. The tech-company template adds a convention for tying each relation to its supporting passage, with the disclosure nature recorded alongside, so that projected figures remain distinguishable from contracted obligations.
 
-[Trace a corrected financial figure](docs/financial-research-case-study.md) runs this loop on a gross-profit question. [The public filing walkthrough](references/modeling/research-workflow.md) records a filing URL and its locators without fetching anything, so the exercise works offline. When the question is whether a decision still holds, [revisit a release decision](docs/release-decision.md) mixes recorded evidence with live test results.
+When a figure in a memo is questioned, `read --trace` traces it to the sentence, in the version that was actually read. This distinguishes defending the work from repeating it.
+
+The same practices scale to automated pipelines. Capture workers deliver raw extracts; a single writer stores records with evidence attached; `check` reports every entry whose pinned quote no longer matches; and a traced read-back precedes publication. The gate is identical whether the writer is a person or a script.
+
+[Trace a corrected financial figure](docs/financial-research-case-study.md) applies this workflow to a gross-profit question. [The public filing walkthrough](references/modeling/research-workflow.md) records a filing URL and its locators without fetching anything, so the exercise can be completed offline. When the question is whether a decision still holds, [revisit a release decision](docs/release-decision.md) combines recorded evidence with live test results.
 
 ## Install
 
@@ -67,7 +69,7 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-Keep this shell open. `FB` points to the installed command, `FB_ROOT` is the checkout the examples use to find templates, and `PYTHON` runs scripts in the same environment. Keep the knowledge base you work on in its own directory, outside the checkout; the examples below create one in a temporary directory. For PDF text search, install `'./fb-cli[pdf]'` in place of `'./fb-cli'`.
+Keep this shell open. `FB` points to the installed command, `FB_ROOT` is the checkout used by the examples to find templates, and `PYTHON` runs scripts in the same environment. Keep the knowledge base in its own directory, outside the checkout; the examples below create one in a temporary directory. For PDF text search, install `'./fb-cli[pdf]'` in place of `'./fb-cli'`.
 
 ## Quick start
 
@@ -83,11 +85,11 @@ printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
 "$FB" read notes --field body --json
 ```
 
-`find` returns the note with a matching snippet, and `read` shows its body. The filename gives the note its ID, `notes`. The next four sections build on this same project.
+`find` returns the note with a matching snippet, and `read` displays its body. The filename provides the note with its ID, `notes`. The next four sections build on this project.
 
 ### Keep the earlier wording
 
-History is kept per record. Correct the note, register it again, and both versions stay readable.
+History is maintained per record. Correct the note and register it again; both versions remain readable.
 
 ```sh
 printf '%s\n' '# Project notes' 'Keep the original records; review after the audit.' > notes.md
@@ -101,7 +103,7 @@ printf '%s\n' '# Project notes' 'Keep the original records; review after the aud
 
 ### Attach evidence to a statement
 
-A claim can point at the passage it came from. Register a source file and the subject it describes, cite the sentence, and write the claim with the citation attached.
+A claim can reference the passage it came from. Register a source file and the subject it describes, cite the sentence, and write the claim with the citation attached.
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
@@ -114,7 +116,7 @@ printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' 
 "$FB" read alder_founding --trace
 ```
 
-`cite` stores the quote and its position, pinned to revision 1 of `founding`. `put` writes the claim record with that citation attached, and `add` records a directed relation; both endpoints must already exist. `read --trace` lists the citation with `verified: true`, which means the quote was found at the given position in that revision.
+`cite` stores the quote and its position, pinned to revision 1 of `founding`. `put` writes the claim record with the citation attached, and `add` records a directed relation; both endpoints must already exist. `read --trace` lists the citation with `verified: true`, indicating that the quote was found at the given position in that revision.
 
 ### Correct a statement
 
@@ -129,11 +131,11 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" read '@alder_founding#1' --field date
 ```
 
-`--expected 1` tells `put` which revision you believe is current. If another terminal wrote revision 2 first, the write fails with a revision conflict and nothing changes. `log` lists both revisions, and the fixed read still returns `2019-04-11`.
+`--expected 1` tells `put` which revision is believed to be current. If another terminal has already written revision 2, the write fails with a revision conflict and no data changes. `log` lists both revisions, and the fixed read still returns `2019-04-11`.
 
 ### Record a reported value
 
-Give reported numbers a shared shape so filters and comparisons work later. Copy the observation types into the project, register one, then put a figure with its citation.
+Give reported figures a shared structure so that filters and comparisons remain possible later. Copy the observation types into the project, register one, then write a figure with its citation.
 
 ```sh
 "$FB" init --template basic-project
@@ -145,7 +147,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 "$FB" read alder_q2_revenue --trace
 ```
 
-The type requires subject, metric, period, value and unit, so a record without one of them fails to write. Amounts stay decimal strings — `"42.0"` remains `"42.0"` when you read it back. Money adds a required currency through the `money_observation` type, which extends `numeric_observation`.
+The type requires subject, metric, period, value and unit; a record missing any of them cannot be written. Amounts remain decimal strings; `"42.0"` reads back as `"42.0"`. The `money_observation` type extends `numeric_observation` and adds a required currency.
 
 ## Know before you write
 
@@ -182,7 +184,7 @@ To open your project in a browser, install the web dependencies and copy the pag
 
 The [browser template (Chinese guide)](templates/ontology-project/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
-The graph view renders your ontology as it is. Clicking a node shows its fields and body, with the citations and source links collected in an annotations panel; clicking an edge names its subject, predicate and object and lists the evidence records behind it. A plus sign on a node expands all of its direct neighbors, and the type view shows fields, supertypes and direct instances with inheritance drawn in. Search, keyboard navigation and deep links to `?node=ID` come with the template.
+The graph view renders the ontology as declared. Selecting a node displays its fields and body, with citations and source links collected in an annotations panel; selecting an edge names its subject, predicate and object and lists the evidence records behind it. A plus sign on a node expands all of its direct neighbors, and the type view displays fields, supertypes and direct instances with inheritance indicated. Search, keyboard navigation and deep links of the form `?node=ID` are provided by the template.
 
 ## Keep a project
 
@@ -216,7 +218,7 @@ Back up the project files **together with `.factbase/facts.sqlite`**. The files 
 
 ## Development
 
-Contribute code or documentation through a [pull request](https://github.com/cp7553479/factbase/pulls). The repository currently has GitHub Issues disabled. For a fix or a bug reproducer, include the steps, expected result and actual result.
+Contribute through [issues](https://github.com/cp7553479/factbase/issues) and [pull requests](https://github.com/cp7553479/factbase/pulls). The [contribution guide](CONTRIBUTING.md) states what a bug report, a documentation issue and a feature request must include.
 
 Create a branch in your fork or checkout. Follow the [engineering rules](AGENTS.md), keep the change focused and update affected examples and docs. If a public operation changes, update the [API reference](references/sdk/api-reference.md) to match the schema, and check whether a test pins the wording of a page you touched.
 

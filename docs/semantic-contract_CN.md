@@ -27,6 +27,6 @@
 | 组件 | 职责 |
 | --- | --- |
 | 应用服务 | CLI 和 SDK 共用操作定义和分发。外部适配器负责 HTTP API 和 MCP 托管。 |
-| 本体与 RDF | 本地定义约束节点和谓词。Turtle 仅作为内部投影。OWL 推理、SHACL、SPARQL 和联邦查询交给[外部系统](ontology-comparisons.md)。 |
+| 本体与 RDF | 本地定义约束节点和谓词。OWL 推理、SHACL、SPARQL 和联邦查询交给[外部系统](ontology-comparisons.md)。 |
 | 向量候选索引 | 提供可选召回。把候选写成事实前应先复核来源。 |
 | OKF 提供方与项目扩展 | 本地代码以当前权限运行。`--safe` 跳过项目扩展。只有实时 `read` 才会执行已登记的 Python 实体。 |

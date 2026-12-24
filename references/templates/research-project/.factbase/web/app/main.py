@@ -126,7 +126,13 @@ def graph(
     choices.update({row["other"]: row["name"] for row in links})
     compared = []
     if left and right and not rev:
-        compared = [current if key == pick else kb().read(key, raw=True, trace=True, budget=0) for key in (left, right)]
+        loaded = {item.entity.id: item for item in endpoints}
+        if current:
+            loaded[pick] = current
+        for key in (left, right):
+            if key not in loaded:
+                loaded[key] = kb().read(key, raw=True, trace=True, budget=0)
+            compared.append(loaded[key])
     return page(
         request,
         "graph",
@@ -156,11 +162,12 @@ def period(request: Request, id: str = "", scope: str = "", offset: int = 0):
     ctx = context()
     site = ctx["site"]
     catalog = kb().find(source_kind="python", sort="name", offset=offset, limit=250, edge_limit=1)
-    metrics = {n["id"]: n for n in catalog["items"] if knowledge.periods(n)}
-    if id and id not in metrics and (offset or catalog["truncated"]):
+    nodes = {n["id"]: n for n in catalog["items"]}
+    if id and id not in nodes and (offset or catalog["truncated"]):
         extra = kb().find(source_kind="python", where={"id": id}, edge_limit=1)["items"]
-        if extra and knowledge.periods(extra[0]):
-            metrics[id] = extra[0]
+        if extra:
+            nodes[id] = extra[0]
+    metrics = {key: node for key, node in nodes.items() if knowledge.periods(node)}
     defaults = [site.get("bridge", {}).get("total"), *site.get("kpis", [])]
     key = id or next((k for k in defaults if k in metrics), next(iter(metrics), ""))
     metric = metrics.get(key)

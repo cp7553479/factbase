@@ -31,7 +31,7 @@ The graph calls `find(q, where=selected)` on the cached project instance. For ve
 
 For a period metric, declare `"parameters": {"periods": ["2025Q3", "2025Q4"]}` in `FACTBASE_ENTITY`, in display order with the latest period last. `get(context, params)` receives the selected list in `params["periods"]`. Return a dictionary such as `{"rows":[{"period":"2025Q4","amount":"12.3400","unit":"USD million"}]}`. Rows can include `assurance`, `basis`, `table_or_formula`, `url`, `pdf_page`, `footer` and `line`. Register changed entity files with Factbase. Refresh the same URL to read new database values.
 
-Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of the two-period `bridge`, and the metadata fields in `facets`. The overview queries each selected metric once for its last two declared periods. Use `files` to publish individual project-relative paths, with a link label or `null` for files linked only from a source. Map source URLs to published paths in `documents` for PDF page links. The template publishes no project files by default.
+Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of the two-period `bridge`, and the metadata fields in `facets`. The overview queries each displayed metric once for up to two recent periods. It runs bridge-only metrics when the total and every step declare the same two latest periods. Use `files` to publish individual project-relative paths, with a link label or `null` for files linked only from a source. Map source URLs to published paths in `documents` for PDF page links. The template publishes no project files by default.
 
 ## Query a database
 

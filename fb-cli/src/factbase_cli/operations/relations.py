@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from ..persistence.triples import COLUMNS, key, uri
 from ..projections import catalog, navigation
-from ..projections.triples import bounds, page
+from ..projections.triples import background, backgrounds, bounds, page
 from ..reasoning import rules
 from ..reasoning.graph import walk
 from ..records import require
@@ -54,15 +54,16 @@ def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False
         if row is None:
             missing.append(id)
         else:
-            nodes[id] = catalog.node(store, row, edge_offset, edge_limit)
-    result.update(nodes=nodes, missing=missing)
+            nodes[id] = row
+    edges = backgrounds(store, nodes, edge_offset, edge_limit)
+    result.update(nodes={id: catalog.node(row, edges[id]) for id, row in nodes.items()}, missing=missing)
     return result
 
 
 def _traverse(store, key, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit, goal=None):
     bounds(edge_offset, edge_limit)
     result = walk(store, key, direction, relation, kind, depth, limit, budget, goal)
-    result["nodes"] = [catalog.node(view, row, edge_offset, edge_limit) for view, row in result["nodes"]]
+    result["nodes"] = [catalog.node(row, background(view, row["id"], edge_offset, edge_limit)) for view, row in result["nodes"]]
     return result
 
 

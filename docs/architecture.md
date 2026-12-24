@@ -48,11 +48,11 @@ Graph membership is independent of file registration. Remove incoming and outgoi
 3. `Store.commit` appends changed node revisions, reads back the inserted payload and updates the lookup and text indexes. Managed Markdown edits use staging, atomic replacement and a recovery journal. RDFLib uses the session connection for every graph mutation.
 4. Writes check affected constraints and stop at the first violation. `check` performs a full integrity audit and collects independent diagnostics. A nested write failure aborts the outer transaction even when caught. Only the session commits. A failed post-commit callback raises `CommittedError` with the committed result.
 
-The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispatch, `operations/` owns application behavior, `store.py` and `persistence/` own storage, `reasoning/` owns validation and traversal, `projections/` owns retrieval and presentation, and `integrations/` handles documents, Python providers, templates and RDF export.
+The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispatch, `operations/` owns application behavior, `store.py` and `persistence/` own storage, `reasoning/` owns validation and traversal, `projections/` owns retrieval and presentation, and `integrations/` handles documents, Python providers and templates.
 
 ## Read and extension boundaries
 
-`ls` browses directories. [`find`](../references/retrieval-projections.md) ranks active field chunks when vectors are available and searches text otherwise. Embedding runs after commit, outside the write lock. A phrase hit carries the winning snippet and coordinates. `read --view types` projects the pinned definitions used for validation.
+`ls` browses directories. [`find`](../references/retrieval-projections.md) ranks active field chunks and searches text for nodes without eligible vectors. Embedding runs after commit, outside the write lock. A phrase hit carries the winning snippet and coordinates. `read --view types` projects the pinned definitions used for validation.
 
 A node hit includes metadata, custom properties and one independent edge page. The projection reads outgoing triples by subject, then incoming triples by object, skipping duplicate loops. `triples` separates matching `items` from endpoint `nodes`. `predicates` counts distinct endpoints after filtering. `trace` traverses breadth first and `path` returns a shortest route.
 

@@ -153,7 +153,7 @@ class Planned(NamedTuple):
 
 
 class Store:
-    RUNTIME_DIRS = ("templates/input", "templates/output", "templates/context")
+    RUNTIME_DIRS = ("templates/output", "templates/context")
     safe: bool = False
     app: Application
     handlers: dict
@@ -795,7 +795,7 @@ class Store:
         self.written[key] = (self.written[key][0] if key in self.written else old, item)
         from .projections import catalog
 
-        catalog.refresh(self, item, previous=old.get("seq"))
+        catalog.refresh(self, item, previous=old)
         return item
 
     def append(

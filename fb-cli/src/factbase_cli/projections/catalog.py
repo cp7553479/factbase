@@ -12,7 +12,7 @@ from ..reasoning.ontology import names
 from ..records import dump, require
 from . import semantic
 from .text import PDF_REQUIRED, fields, pages, sections
-from .triples import background, bounds
+from .triples import backgrounds, bounds
 
 
 def group(row):
@@ -75,21 +75,31 @@ def refresh(store, row, *, previous=None):
     if state == "unavailable":
         # Committed atomically with the first revision missed by this index.
         db.execute("create table if not exists catalog_dirty (marker integer)")
-    if previous is not None:
-        if state == "ready":
-            db.execute("delete from catalog_fts where rowid=?", (previous,))
-        if store.has_chunks:
-            db.execute("delete from catalog_chunks where seq=?", (previous,))
-    if row["deleted"] or (
+    searchable = not row["deleted"] and not (
         row["data"].get("kind") == "okf" and row["data"].get("parsed", {}).get("searchable") is False
-    ):
+    )
+    embed = searchable and store.embedding_provider is not None and not row["data"].get("implicit")
+    prior = None
+    if previous:
+        seq = previous["seq"]
+        cached = None
+        if state == "ready":
+            if embed and previous["path"] and previous["body"] is None and not is_python(previous):
+                record = db.execute("select pages from catalog_fts where rowid=?", (seq,)).fetchone()
+                cached = record and record[0]
+            db.execute("delete from catalog_fts where rowid=?", (seq,))
+        if store.has_chunks:
+            if embed:
+                prior = semantic.previous_vectors(store, previous, cached)
+            db.execute("delete from catalog_chunks where seq=?", (seq,))
+    if not searchable:
         store.to_embed.pop(row["id"], None)
         return
-    if state != "ready" and store.embedding_provider is None:
+    if state != "ready" and not embed:
         return
     text, issue = pages(store, row)
-    if store.embedding_provider is not None and not row["data"].get("implicit"):
-        store.to_embed[row["id"]] = (row, text)
+    if embed:
+        store.to_embed[row["id"]] = (row, text, prior)
     if state != "ready":
         return
     body = "\n".join([v for _, v in fields(row)] + list(text.values())).casefold()
@@ -164,14 +174,14 @@ def attributes(row):
     return attrs
 
 
-def node(store, row, edge_offset, edge_limit):
+def node(row, edges):
     """One hit. Keep user properties separate from identity and query fields."""
     attrs = attributes(row)
     item = identity(row, attrs)
     custom = {k: v for k, v in attrs.items() if k not in item or item[k] != v}
     if custom:
         item["properties"] = custom
-    item["edges"] = background(store, row["id"], edge_offset, edge_limit)
+    item["edges"] = edges
     return item
 
 
@@ -209,26 +219,50 @@ def locate(row, text, needle, field):
     return best
 
 
-def text_rows(store, narrow, kind, needle, diagnostics):
+def browse_rows(store, kind, source_kind):
+    """Sort head metadata first. Fetch complete revisions only for the page."""
+    sql = """select n.id,n.name,r.path,n.seq from nodes n join revisions r using(seq)
+             where not n.deleted and not coalesce(json_extract(r.payload,'$.data.implicit'),0)"""
+    args = []
+    if kind:
+        sql += " and n.type=?"
+        args.append(kind)
+    if source_kind:
+        sql += """ and (r.path is not null and json_type(r.payload,'$.body')='null'
+                        and json_extract(r.payload,'$.data.provider') is 'python')=?"""
+        args.append(source_kind == "python")
+    for key, name, path, seq in store.db.execute(sql, args):
+        yield dict(id=key, name=name, path=path, seq=seq), {"score": 1}
+
+
+def text_rows(store, narrow, kind, needle, field, diagnostics):
+    vector = diagnostics["index"] == "vector"
     if narrow is not None:
-        yield narrow
-    elif (
-        not store.historical
-        and len(needle) >= 3
-        and "\x00" not in needle
-        and index_state(store) == "ready"
-    ):
-        diagnostics["index"] = "fts5"
-        rows = store.db.execute(
-            """select n.seq,r.payload from catalog_fts f join nodes n on n.seq=f.rowid
-               join revisions r on r.seq=n.seq where f.body match ? and not n.deleted""",
-            ('"' + needle.replace('"', '""') + '"',),
-        )
-        yield from map(revision, rows)
-    elif kind and not store.historical:
-        yield from store.rows.of_type(kind)
-    else:
+        if not vector:
+            yield narrow
+        return
+    if store.historical:
         yield from (row for row in store.rows.values() if not row["deleted"])
+        return
+    sql = "select n.seq,r.payload from nodes n join revisions r using(seq)"
+    args = []
+    if len(needle) >= 3 and "\x00" not in needle and index_state(store) == "ready":
+        sql += " join catalog_fts f on f.rowid=n.seq and f.body match ?"
+        args.append('"' + needle.replace('"', '""') + '"')
+        if not vector:
+            diagnostics["index"] = "fts5"
+    sql += " where not n.deleted"
+    if kind:
+        sql += " and n.type=?"
+        args.append(kind)
+    if vector:
+        sql += " and not exists (select 1 from catalog_chunks c where c.seq=n.seq and c.model=? and c.version=?"
+        args.extend(semantic.model(store.embedding_provider))
+        if field:
+            sql += " and c.field=?"
+            args.append(field)
+        sql += ")"
+    yield from map(revision, store.db.execute(sql, args))
 
 
 def resource_pages(store, row, diagnostics):
@@ -253,6 +287,31 @@ def resource_pages(store, row, diagnostics):
     if issue:
         diagnostics["unindexed"].append({"ref": f"factbase://{row['id']}#{row['rev']}", "reason": issue})
     return text
+
+
+def relevance(item):
+    row, hit = item
+    return -hit["score"], row["path"] or "", row["id"]
+
+
+def vector_window(store, candidates, budget, diagnostics):
+    """A missing resource consumes no slot. Stop checking files at the budget."""
+    diagnostics["budget"] = budget
+    candidates.sort(key=relevance)
+    ranked = []
+    for row, hit in candidates:
+        if len(ranked) == budget:
+            diagnostics["budget_reached"] = True
+            break
+        if "page" in hit and "match_start" in hit:
+            if "data" not in row:
+                row = store.rows[row["id"]]
+            page = resource_pages(store, row, diagnostics).get(str(hit["page"]))
+            if page is None:
+                continue
+            hit["snippet"] = page[hit["match_start"] : hit["match_end"]][:200]
+        ranked.append((row, hit))
+    return ranked
 
 
 def query(
@@ -297,43 +356,28 @@ def query(
         return scope(row, where, source_kind, pattern, path, type)
 
     ranked = []
-    vector_search = (
-        phrase
+    needle = phrase.casefold()
+    if needle:
+        diagnostics["index"] = "scan"
+    if (
+        needle
         and not store.historical
         and store.embedding_provider is not None
         and field not in ("id", "path")
         and not (field is None and narrow and narrow["id"] == phrase)
-    )
-    if vector_search:
+    ):
         index_state(store)
         if store.has_chunks:
             predicate = eligible if where or source_kind or pattern != "**" or path is not None else None
-            for row, hit in semantic.search(
-                store, phrase, field, narrow and narrow["seq"], type, predicate, diagnostics
-            ):
-                if "page" in hit:
-                    if "data" not in row:
-                        row = store.rows[row["id"]]
-                    page = resource_pages(store, row, diagnostics).get(str(hit["page"]))
-                    if page is None:
-                        continue
-                    hit["snippet"] = page[hit["match_start"] : hit["match_end"]][:200]
-                ranked.append((row, hit))
+            hits = semantic.search(store, phrase, field, narrow and narrow["seq"], type, predicate, diagnostics)
+            # Only external pages can lose a slot during resource verification.
+            ranked = list(hits) if field in (None, "body") else nsmallest(budget + 1, hits, key=relevance)
 
-    def relevance(item):
-        row, hit = item
-        return -hit["score"], row["path"] or "", row["id"]
-
-    if diagnostics["index"] == "vector":
-        diagnostics["budget"] = budget
-        if len(ranked) > budget:
-            ranked = nsmallest(budget, ranked, key=relevance)
-            diagnostics["budget_reached"] = True
+    vector = diagnostics["index"] == "vector"
+    if not needle and not store.historical and not where and path is None and pattern == "**":
+        ranked.extend(browse_rows(store, type, source_kind))
     else:
-        needle = phrase.casefold()
-        if needle:
-            diagnostics["index"] = "scan"
-        for row in text_rows(store, narrow, type, needle, diagnostics):
+        for row in text_rows(store, narrow, type, needle, field, diagnostics):
             if not eligible(row):
                 continue
             if not needle:
@@ -344,24 +388,36 @@ def query(
                 text = resource_pages(store, row, diagnostics)
             hit = locate(row, text, needle, field)
             if hit:
+                if vector:
+                    diagnostics["warnings"] = ["Incomplete vector coverage. Included text matches for unindexed nodes."]
                 ranked.append((row, hit))
+
+    if vector:
+        ranked = vector_window(store, ranked, budget, diagnostics)
 
     order = {
         "name": lambda item: (item[0]["name"].casefold(), item[0]["id"]),
         "ref": lambda item: item[0]["id"],
         "relevance": relevance,
     }
-    if sort != "relevance" or not diagnostics.get("budget_reached"):
+    if sort != "relevance" or not vector:
         ranked.sort(key=order[sort])
     result = paginate(ranked, offset, limit, **diagnostics)
 
+    selected = result["items"]
+    edges = backgrounds(store, [row["id"] for row, _ in selected], edge_offset, edge_limit)
+    pending = [row["seq"] for row, _ in selected if "data" not in row]
+    rows = {}
+    if pending:
+        records = store.db.execute("select seq,payload from revisions where seq in (select value from json_each(?))", (dump(pending),))
+        rows = {row["seq"]: row for row in map(revision, records)}
+
     def project(row, hit):
-        if "data" not in row:
-            row = store.rows[row["id"]]
+        row = rows.get(row["seq"], row)
         if "match_start" in hit and "page" not in hit:
             value = next(value for key, value in fields(row) if key == hit["field"])
             hit["snippet"] = value[hit["match_start"] : hit["match_end"]][:200]
-        return node(store, row, edge_offset, edge_limit) | hit
+        return node(row, edges[row["id"]]) | hit
 
     result["items"] = [project(row, hit) for row, hit in result["items"]]
     return result

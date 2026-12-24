@@ -18,7 +18,7 @@ def test_project_constructs_before_init(tmp_path):
 
     assert project.root == tmp_path / "kb"
     assert (project.root / ".factbase" / "facts.sqlite").exists()
-    for relative in ("templates/input", "templates/output", "templates/context"):
+    for relative in ("templates/output", "templates/context"):
         assert (project.root / ".factbase" / relative).is_dir()
 
 

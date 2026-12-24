@@ -1,5 +1,7 @@
 """One RDFLib graph on the SQLite connection owned by the current Store session."""
 
+import json
+
 from rdflib import URIRef
 from rdflib.store import Store
 
@@ -57,6 +59,26 @@ class SQLite(Store):
         order = "object,subject" if triple_pattern[1] is not None else "subject,predicate,object"
         for row in self.db.execute("select subject,predicate,object from triples" + clause + " order by " + order, values):
             yield tuple(map(URIRef, row)), iter(())
+
+    def neighborhoods(self, ids, offset, limit):
+        """Seek both index ranges per anchor and read one lookahead edge per page."""
+        if self.historical:
+            for id in ids:
+                yield id, []
+            return
+        rows = self.db.execute(
+            """select a.value, (
+                 select json_group_array(json_array(subject,predicate,object)) from (
+                   select * from (select * from triples where subject=a.value order by predicate,object)
+                   union all
+                   select * from (select * from triples where object=a.value and subject<>a.value order by subject,predicate)
+                   limit ? offset ?
+                 )
+               ) from json_each(?) a""",
+            (limit + 1, offset, json.dumps([uri(id) for id in ids])),
+        )
+        for anchor, edges in rows:
+            yield key(anchor), json.loads(edges)
 
     def counts(self, subject, predicate, object):
         """Count the distinct endpoints of one predicate within its index range."""

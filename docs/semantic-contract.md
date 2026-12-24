@@ -27,6 +27,6 @@ An assertion records a statement. An observation records a measurement. Keep its
 | Component | Responsibility |
 | --- | --- |
 | Application Service | CLI and SDK share operation specifications and dispatch. HTTP API and MCP hosting belong to external adapters. |
-| Ontology/RDF/OWL | Local definitions constrain nodes and predicates. The internal Turtle projection is separate from the live graph. [External systems](ontology-comparisons.md) handle OWL reasoning, SHACL, SPARQL and federation. |
+| Ontology/RDF/OWL | Local definitions constrain nodes and predicates. [External systems](ontology-comparisons.md) handle OWL reasoning, SHACL, SPARQL and federation. |
 | Vector candidate index | Supplies optional recall. Candidates need source review before inclusion as facts. |
 | OKF providers and project extensions | Local code runs with current permissions. `--safe` skips project extensions. Only a live `read` executes a registered Python entity. |

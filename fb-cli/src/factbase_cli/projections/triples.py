@@ -3,7 +3,8 @@
 from itertools import islice
 from sys import maxsize
 
-from ..reasoning.graph import Traversal, incident
+from ..persistence.triples import key as term_id
+from ..reasoning.graph import Edge, Traversal, incident
 from ..records import integer_in, require
 
 
@@ -13,6 +14,10 @@ def bounds(offset, limit):
 
 def page(items, offset, limit):
     window = list(islice(items, offset, offset + limit + 1))
+    return window_page(window, offset, limit)
+
+
+def window_page(window, offset, limit):
     more = len(window) > limit
     return {
         "items": window[:limit],
@@ -29,6 +34,17 @@ def background(store, key, offset, limit):
     return result
 
 
+def backgrounds(store, ids, offset, limit):
+    if not ids:
+        return {}
+    result = {}
+    for key, edges in store.graph.store.neighborhoods(ids, offset, limit):
+        page = window_page(edges, offset, limit)
+        page["items"] = [Edge(term_id(s), term_id(o), term_id(p)).triple(key) for s, p, o in page["items"]]
+        result[key] = page
+    return result
+
+
 def direct(store, key, direction, relation, kind, offset, limit, budget, expand, *, dependencies=False):
     """Page before expanding neighbors. Only an explicit read needs their values."""
     bounds(offset, limit)
@@ -39,7 +55,7 @@ def direct(store, key, direction, relation, kind, offset, limit, budget, expand,
     rows = {}
     links = []
     for edge, row, revisions in traversal.neighbors(store, key, result.pop("items")):
-        links.append(edge.triple(key, revisions))
+        links.append(edge.triple(key, revisions) | {"neighbor_name": row["name"]})
         if expand and row["id"] != key:
             rows[row["id"], row["rev"]] = row
     if not budget:

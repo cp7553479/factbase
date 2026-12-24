@@ -102,6 +102,7 @@ def test_investment_research_details_remain_visible_in_generic_views(kb):
     result = kb.read("anthropic-conclusion")
     row = result.to_dict()["entity"]
     assert row["content"]["value"]["valuation_clues"]["status"] == "unavailable"
+    assert kb.read("/views/timeline/anthropic-conclusion").rows[0]["value"] == row["content"]["value"]
     table = kb.present("anthropic-conclusion", view="table")["text"]
     assert "unavailable" in table and "not_applicable" in table
 

@@ -23,7 +23,7 @@
 {% if card.error %}<p class="muted">{{ card.error }}</p>
 {% elif card.latest %}
 <b>{{ card.latest.get('amount')|number }}</b>
-<small>{{ card.latest.period }}　{{ card.latest.unit }} {{ card.latest.assurance }}</small>
+<small>{{ card.latest.period }}　{{ card.latest.unit }}{% if card.latest.assurance|default(none) is not none %} {{ card.latest.assurance }}{% endif %}</small>
 {% if card.previous %}<small>{{ card.previous.period }}　{{ card.previous.get('amount')|number }} {{ card.previous.unit }}</small>{% endif %}
 {% else %}<p>最近一期暂无披露</p>{% endif %}
 </a>

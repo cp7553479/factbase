@@ -2,20 +2,6 @@
 
 from ..records import number, require
 
-# Stable semantic names at the application boundary.  The RDF terms are used
-# only when exporting/entailing; callers should use the natural Factbase name.
-SEMANTIC_PROPERTIES = {
-    "supported_by": "http://www.w3.org/ns/prov#wasDerivedFrom",
-    "sourced_from": "http://www.w3.org/ns/prov#hadPrimarySource",
-}
-
-
-def semantic_property(name):
-    """Return the bounded standard mapping for a Factbase predicate."""
-    require(isinstance(name, str) and name, "property name required")
-    return SEMANTIC_PROPERTIES.get(name, name)
-
-
 PRODUCED = "extracted"
 
 

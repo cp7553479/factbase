@@ -132,6 +132,9 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
     assert calls == [["rain"], ["rain"]]
     assert not kb.find(**options)["items"]
     kb.snapshot("before")
+    kb.put("Late", "note", {"value": {"region": True, "description": "rain"}}, id="late")
+    mixed = configured.find(**options)
+    assert mixed["items"][0]["id"] == "late" and mixed["warnings"]
     assert not configured.find(**options, as_of="before")["items"]
     configured.embedding_provider.embed = lambda texts: (_ for _ in ()).throw(TimeoutError("offline"))
     assert "offline" in configured.find(**options)["warnings"][0]
@@ -284,3 +287,32 @@ def test_vector_excerpt_uses_the_winning_block_and_survives_rebuild(kb):
     assert configured.find("rain", field="description")["items"][0]["rev"] == 2
     configured.delete("report", expected=2)
     assert configured.find("rain")["total"] == 0
+
+
+def test_vector_reuse_keeps_positions_and_replaces_unavailable_hits(kb):
+    class Provider:
+        model = "local"
+        version = "1"
+
+        def __init__(self):
+            self.calls = []
+
+        def embed(self, texts):
+            self.calls.extend(texts)
+            return [[1, 0] if text in ("rain", "阵雨") else [0, 1] for text in texts]
+
+    provider = Provider()
+    configured = Factbase(kb.root, embedding_provider=provider)
+    for key in "abc":
+        path = kb.root / f"{key}.json"
+        path.write_text("阵雨")
+        configured.put(key, "note", {"path": path.name}, id=key)
+    provider.calls.clear()
+    (kb.root / "b.json").write_text("新段落\n\n阵雨")
+    configured.put("b", "note", {"path": "b.json"}, id="b", expected=1)
+    (kb.root / "a.json").unlink()
+    page = configured.find("rain", field="body", budget=1)
+    hit, = page["items"]
+    assert (hit["id"], hit["line"], hit["snippet"]) == ("b", 3, "阵雨")
+    assert page["unindexed"][0]["ref"] == "factbase://a#1"
+    assert provider.calls == ["新段落", "rain"]

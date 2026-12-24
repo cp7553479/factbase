@@ -7,14 +7,12 @@ from collections import deque
 from ..records import dump, require, uid
 
 DEFAULTS = {
-    "input": "{}",
     "output": "{{name}} · {{type}} [{{ref}}]\n{{value}}",
     "context": "{{ref}} {{name}} · {{type}}\n{{rows}}\n{{provenance}}",
 }
 
 
 def select(store, channel, kind, pin, template, *, view="overview"):
-    require(channel in DEFAULTS, "invalid template channel")
     if template:
         candidates = [template]
     else:
@@ -28,12 +26,11 @@ def select(store, channel, kind, pin, template, *, view="overview"):
             if key in store.rows:
                 queue.extend(store.get(key, rev or None)["parents"].items())
         candidates.append("default")
-    suffix = ".json" if channel == "input" else ".md"
     for key in candidates:
         require(re.fullmatch(r"[\w:-]+", key), "invalid template name")
         if store.safe:
             continue
-        path = store.folder / "templates" / channel / (key + suffix)
+        path = store.folder / "templates" / channel / (key + ".md")
         require(path.resolve() == path, "unsafe template path")
         if path.is_file():
             require(path.stat().st_size <= 65536, "template too large")
@@ -65,7 +62,7 @@ def render(source, data):
 
 
 def present(store, result, projection, channel, template):
-    require(channel in ("output", "context"), "invalid presentation channel")
+    require(channel in DEFAULTS, "invalid presentation channel")
     obj = result.to_dict()["entity"]
     row = store.get(obj["id"], obj["rev"])
     key, source = select(

@@ -23,12 +23,8 @@ def attach(data, evidence):
 def validate(store, data, *, bind=False):
     require(isinstance(data, dict), "expected object")
     require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
-    for field in ("args", "evidence"):
-        items = data.get(field, [])
-        require(
-            isinstance(items, list) and all(is_id(i) for i in items),
-            "invalid " + field,
-        )
+    evidence = data.get("evidence", [])
+    require(isinstance(evidence, list) and all(is_id(i) for i in evidence), "invalid evidence")
     for field in ("source", "target", "s"):
         if field in data:
             require(isinstance(data[field], str), "invalid " + field)

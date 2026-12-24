@@ -41,27 +41,49 @@ def chunks(value):
         yield first, start, value[start:].rstrip()
 
 
-def blocks(records):
-    for row, pages in records:
-        for field, page, text in sections(row, pages):
-            for line, start, part in chunks(text):
-                yield row["seq"], field, page, line, start, part
+def previous_vectors(store, row, cached_pages):
+    """Capture indexed blocks before the obsolete sequence is removed."""
+    identity = model(store.embedding_provider)
+    records = store.db.execute(
+        "select field,page,start,end,vector from catalog_chunks where model=? and version=? and seq=?",
+        (*identity, row["seq"]),
+    ).fetchall()
+    return identity, row, cached_pages, records
 
 
 def index(store):
-    """Embed after commit. A concurrent replacement cannot publish an obsolete block."""
+    """Embed changed text after commit, then publish new positions for current revisions."""
     provider = store.embedding_provider
     identity = model(provider)
-    pending = blocks(store.to_embed.values())
-    vectors = []
-    while batch := list(islice(pending, 64)):
-        texts = list(dict.fromkeys(item[-1] for item in batch))
-        encoded = {text: unit(vector) for text, vector in zip(texts, provider.embed(texts), strict=True)}
-        for seq, field, page, line, start, text in batch:
-            if encoded[text]:
-                vectors.append((*identity, field, seq, page, line, start, start + len(text), dump(encoded[text]), seq))
+    encoded = {}
+    pending = []
+    for row, pages, previous in store.to_embed.values():
+        if previous and previous[0] == identity:
+            _, old, cached, records = previous
+            old_pages = json.loads(cached) if cached else {}
+            if not cached and old["sha256"] == row["sha256"]:
+                old_pages = pages
+            values = {(field, page): text for field, page, text in sections(old, old_pages)}
+            for field, page, start, end, vector in records:
+                if (field, page) in values:
+                    encoded[values[field, page][start:end]] = vector
+        for field, page, value in sections(row, pages):
+            for line, start, text in chunks(value):
+                pending.append((row["seq"], field, page, line, start, text))
+
+    missing = iter(dict.fromkeys(item[-1] for item in pending if item[-1] not in encoded))
+    while texts := list(islice(missing, 64)):
+        for text, vector in zip(texts, provider.embed(texts), strict=True):
+            if normalized := unit(vector):
+                encoded[text] = dump(normalized)
+
+    vectors = {}
+    for seq, field, page, line, start, text in pending:
+        if text in encoded:
+            vectors.setdefault(seq, []).append((field, page, line, start, start + len(text), encoded[text]))
     if not vectors:
         return
+    batches = [(*identity, dump(blocks), seq) for seq, blocks in vectors.items()]
     with store.session(True):
         store.db.execute("""create table if not exists catalog_chunks (
             model text, version text, field text, seq integer, page integer, line integer,
@@ -71,8 +93,9 @@ def index(store):
         store.db.execute("create index if not exists chunks_model on catalog_chunks(model,version,seq)")
         store.db.executemany(
             """insert or replace into catalog_chunks
-               select ?,?,?,?,?,?,?,?,? where exists (select 1 from nodes where seq=? and not deleted)""",
-            vectors,
+               select ?,?,value->>0,n.seq,value->>1,value->>2,value->>3,value->>4,value->>5
+               from nodes n, json_each(?) where n.seq=? and not n.deleted""",
+            batches,
         )
 
 

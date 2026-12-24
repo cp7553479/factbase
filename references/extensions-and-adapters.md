@@ -21,4 +21,4 @@ Use the [operation schema](api-reference.md) for names, parameters and modes. Ke
 
 ## Documents and graph projections
 
-[Markdown registration](markdown-entities.md) reads the header and body in place. Document links can participate in traversal. Use `read` to display embedded `factbase` views or codec output and `read --raw` for stored content. Only `add` and `remove` change the authored graph. The internal Turtle projection reports export losses. General SPARQL, OWL inference and SHACL validation belong to external tools.
+[Markdown registration](markdown-entities.md) reads the header and body in place. Document links can participate in traversal. Use `read` to display embedded `factbase` views or codec output and `read --raw` for stored content. Only `add` and `remove` change the authored graph. General SPARQL, OWL inference and SHACL validation belong to external tools.

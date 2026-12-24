@@ -52,9 +52,11 @@ def references(store, row, errors):
     results.add(Edge(key, row["type"], "type", row["type_rev"], "schema"))
     for parent, pin in row["parents"].items():
         results.add(Edge(key, parent, "extends", pin, "schema"))
-    for field in ("evidence", "args"):
-        for target in data.get(field, []):
-            results.add(Edge(key, target, field, data.get("evidence_revs", {}).get(target, 0), "reference"))
+    for target in data.get("evidence", []):
+        results.add(Edge(key, target, "evidence", data.get("evidence_revs", {}).get(target, 0), "reference"))
+    args = data.get("args")
+    if isinstance(args, list) and all(is_id(target) for target in args):
+        results.update(Edge(key, target, "args", data.get("evidence_revs", {}).get(target, 0), "reference") for target in args)
     for field in ("source", "s"):
         if field in data:
             results.add(

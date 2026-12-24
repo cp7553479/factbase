@@ -48,11 +48,11 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 3. `Store.commit` 追加有变化的节点修订，读回插入的载荷并更新定位和全文索引。受管 Markdown 修改使用暂存、原子替换和恢复日志。RDFLib 在同一会话连接中增删关系。
 4. 写入按变更范围检查约束，首错即停。`check` 全量检查并收集多项独立诊断。即使调用者捕获了嵌套写入的异常，外层事务仍会回滚。只有会话拥有提交权。提交后钩子失败时抛出携带已提交结果的 `CommittedError`。
 
-源码位于 `fb-cli/src/factbase_cli/`。`runtime/` 负责分发，`operations/` 实现业务操作，`store.py` 与 `persistence/` 负责存储，`reasoning/` 负责约束和遍历，`projections/` 负责检索与展示，`integrations/` 处理文档、Python 实体、模板与 RDF 导出。
+源码位于 `fb-cli/src/factbase_cli/`。`runtime/` 负责分发，`operations/` 实现业务操作，`store.py` 与 `persistence/` 负责存储，`reasoning/` 负责约束和遍历，`projections/` 负责检索与展示，`integrations/` 处理文档、Python 实体与模板。
 
 ## 读取与扩展
 
-`ls` 浏览目录。`find` 在有效修订的目标字段内按向量分块召回，没有可用向量时检索文本。写入提交并释放写锁后才生成向量。每个节点取最佳匹配，再排序分页。带检索词的命中项包含最佳片段和位置。`read --view types` 按所选修订展示参与校验的类型定义。
+`ls` 浏览目录。`find` 在有效修订的目标字段内按向量分块召回，对缺少对应向量的节点检索文本。写入提交并释放写锁后才生成向量。每个节点取最佳匹配，再排序分页。带检索词的命中项包含最佳片段和位置。`read --view types` 按所选修订展示参与校验的类型定义。
 
 命中节点带元数据、自定义属性和独立的背景边分页。投影先按主语索引读取出边，再按宾语索引读取入边，自环只列一次。`triples` 把命中边放在 `items`，把端点放在 `nodes`。`predicates` 按过滤条件统计不同主语和宾语的数量。`trace` 广度优先遍历，`path` 只返回最短路径。
 

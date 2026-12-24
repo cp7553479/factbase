@@ -241,13 +241,9 @@ def read_python(store, row, *, params, timeout, max_rows, max_bytes):
     return value["data"]
 
 
-def ref(id, rev=None, *, namespace=None, path=None):
+def ref(id, rev=None):
     """Format the stable Agent-facing resource reference."""
     require(rev is None or integer_in(rev, 1), "invalid factbase revision")
-    if namespace is not None or path is not None:
-        require(isinstance(namespace, str) and namespace, "namespace required")
-        require(isinstance(path, str) and path and not path.startswith("/"), "path required")
-        id = namespace.rstrip("/") + "/" + path
     require(isinstance(id, str) and id, "resource ID required")
     return "factbase://" + id + (f"#{rev}" if rev is not None else "")
 

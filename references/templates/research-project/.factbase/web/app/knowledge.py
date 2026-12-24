@@ -21,7 +21,6 @@ def history(kb, entity, rev):
 def neighborhood(kb, current, selected):
     """Resolve names for just the displayed neighbors and evidence for the selected edge."""
     center = current.entity.id
-    names = {center: current.entity.name}
     links = []
     endpoints = []
     for edge in current.relations:
@@ -30,12 +29,8 @@ def neighborhood(kb, current, selected):
         triple = f"{s} {p} {o}"
         if triple == selected:
             neighbor = current if other == center else kb.read(other, raw=True, trace=True, budget=0)
-            names[other] = neighbor.entity.name
             endpoints = [current, neighbor] if s == center else [neighbor, current]
-        if other not in names:
-            hit = kb.find(where={"id": other}, edge_limit=1)["items"]
-            names[other] = hit[0]["name"] if hit else other
-        links.append(dict(edge, other=other, name=names[other], triple=triple))
+        links.append(dict(edge, other=other, name=edge["neighbor_name"], triple=triple))
     return links, endpoints
 
 
@@ -60,15 +55,24 @@ def query_metric(kb, key, codes):
 
 def highlights(kb, site):
     bridge = site.get("bridge", {})
-    keys = set(site.get("kpis", []))
-    if bridge.get("total") and bridge.get("steps"):
-        keys.add(bridge["total"])
-        keys.update(step["metric"] for step in bridge["steps"])
+    cards = set(site.get("kpis", []))
+    total = bridge.get("total")
+    steps = {step["metric"] for step in bridge.get("steps") or []}
     metrics = {}
-    for key in keys:
-        hits = kb.find(where={"id": key}, source_kind="python", edge_limit=1)["items"]
-        if hits and (codes := periods(hits[0])):
-            metrics[key] = hits[0], codes[-2:]
+
+    def collect(keys):
+        for key in keys:
+            hits = kb.find(where={"id": key}, source_kind="python", edge_limit=1)["items"]
+            if hits and (codes := periods(hits[0])):
+                metrics[key] = hits[0], codes[-2:]
+
+    keys = cards | {total} if total and steps else cards
+    collect(keys)
+    required = cards & metrics.keys()
+    if steps and total in metrics and len(metrics[total][1]) == 2:
+        collect(steps - keys)
+        if all(key in metrics and metrics[key][1] == metrics[total][1] for key in steps):
+            required |= steps | {total}
 
     def read(key):
         node, codes = metrics[key]
@@ -81,4 +85,4 @@ def highlights(kb, site):
         }
 
     with ThreadPoolExecutor() as pool:
-        return dict(zip(metrics, pool.map(read, metrics)))
+        return dict(zip(required, pool.map(read, required)))

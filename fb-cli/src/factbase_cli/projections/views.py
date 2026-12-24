@@ -72,49 +72,14 @@ class Projection:
 
 def summary(entity):
     value = entity.content.value
-    row = {
+    return {
         "name": entity.name,
         "type": entity.type,
         "id": entity.id,
         "rev": entity.rev,
         "content_hash": entity.content_hash,
+        "value": value if value is not None else entity.content.path,
     }
-    if isinstance(value, dict) and "value" in value:
-        row.update(
-            {
-                k: value[k]
-                for k in ("value", "unit", "period", "dimensions", "q")
-                if k in value
-            }
-        )
-        extra = {
-            k: value[k]
-            for k in value
-            if k not in ("value", "unit", "period", "dimensions", "q")
-        }
-        if extra:
-            row["details"] = extra
-    elif isinstance(value, dict) and any(
-        key in value
-        for key in (
-            "conclusion",
-            "business_model",
-            "competitive_advantage",
-            "market",
-            "capital_compute",
-            "governance_safety_regulation",
-            "risks",
-            "valuation_clues",
-        )
-    ):
-        # Keep structured research conclusions visible in generic views,
-        # including explicit unavailable/not_applicable states.
-        row["details"] = value
-    elif isinstance(value, dict) and "text" in value:
-        row["value"] = value["text"]
-    else:
-        row["value"] = value if value is not None else entity.content.path
-    return row
 
 
 def revision_summary(row):
@@ -125,11 +90,12 @@ def revision_summary(row):
 
 def describe(row):
     value = row.get("value")
-    text = value if isinstance(value, str) else dump(value)
-    context = " · ".join(
-        str(row[k]) for k in ("unit", "period", "dimensions", "q") if row.get(k)
-    )
-    return f"{row['name']} · {row['type']} [{row['id']}#{row['rev']}]\n{text} {context}".rstrip()
+    if isinstance(value, dict) and "value" in value and "unit" in value:
+        rest = {k: v for k, v in value.items() if k not in ("value", "unit")}
+        text = f"{value['value']} {value['unit']}" + (" " + dump(rest) if rest else "")
+    else:
+        text = value if isinstance(value, str) else dump(value)
+    return f"{row['name']} · {row['type']} [{row['id']}#{row['rev']}]\n{text}"
 
 
 class Renderer:

@@ -2,11 +2,10 @@
 
 from decimal import Decimal, InvalidOperation
 
+from factbase_cli.integrations.okf import crite
 from jinja2 import pass_context
 from markdown_it import MarkdownIt
 from markupsafe import Markup
-
-from factbase_cli.integrations.okf import crite
 
 _md = MarkdownIt().use(crite)
 _md.renderer.rules.update(html_block=_md.renderer.text, html_inline=_md.renderer.text)

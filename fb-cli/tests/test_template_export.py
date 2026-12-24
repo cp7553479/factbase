@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from factbase_cli import Factbase
 
 ROOT = Path(__file__).resolve().parents[2]

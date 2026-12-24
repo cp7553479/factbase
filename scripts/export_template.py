@@ -19,10 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fb-cli" / "src"))
 
-from ruamel.yaml import YAML, YAMLError  # noqa: E402
-
 from factbase_cli.integrations.okf import ENTITY, HEADER, assignment, declaration  # noqa: E402
 from factbase_cli.skill import local_only  # noqa: E402
+from ruamel.yaml import YAML, YAMLError  # noqa: E402
 
 TEXT = {".py", ".md"}
 ENV = {".env", ".env.example"}

@@ -6,13 +6,12 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlencode
 
+from factbase_cli import Factbase
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
-
-from factbase_cli import Factbase
 
 from . import knowledge, present
 

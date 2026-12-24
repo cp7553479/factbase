@@ -4,7 +4,6 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-
 from factbase_cli import (
     CommittedError,
     Content,

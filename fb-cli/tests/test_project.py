@@ -2,7 +2,6 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from factbase_cli import Factbase, store
 
 

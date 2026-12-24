@@ -9,6 +9,9 @@ from sys import maxsize
 from typing import Annotated, Literal
 from urllib.parse import quote
 
+from factbase_cli import Application, Factbase
+from factbase_cli.integrations.okf import crite
+from factbase_cli.records import ID
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
@@ -16,10 +19,6 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, Field
-
-from factbase_cli import Application, Factbase
-from factbase_cli.integrations.okf import crite
-from factbase_cli.records import ID
 
 from .knowledge import Reader
 

@@ -9,11 +9,10 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from rdflib import Graph
-
 from factbase_cli import CommittedError, Factbase
 from factbase_cli.persistence.triples import uri
 from factbase_cli.store import Store
+from rdflib import Graph
 
 
 def test_register_in_place_and_query_across_processes(tmp_path):

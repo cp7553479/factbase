@@ -5,11 +5,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ruamel.yaml import YAML
-
 from factbase_cli import store
 from factbase_cli.application import OperationSpec
 from factbase_cli.factbase import Factbase
+from ruamel.yaml import YAML
 
 ROOT = Path(__file__).parents[2]
 EXPECTED_COMMANDS = {

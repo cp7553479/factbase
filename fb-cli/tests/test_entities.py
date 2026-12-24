@@ -1,7 +1,6 @@
 from dataclasses import replace
 
 import pytest
-
 from factbase_cli import Entity, Fact, Factbase
 
 

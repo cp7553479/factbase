@@ -6,7 +6,6 @@ import sys
 import time
 
 import pytest
-
 from factbase_cli import Factbase
 from factbase_cli.cli import main
 from factbase_cli.contracts import PolicyHooks

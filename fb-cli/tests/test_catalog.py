@@ -2,7 +2,6 @@
 
 
 import pytest
-
 from factbase_cli import Factbase
 
 

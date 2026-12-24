@@ -3,9 +3,8 @@
 import json
 from pathlib import Path
 
-from test_web_server import get, ready, registry, serving
-
 from factbase_cli import Factbase
+from test_web_server import get, ready, registry, serving
 
 
 def test_research_references(tmp_path, monkeypatch):

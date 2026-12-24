@@ -3,6 +3,8 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
+ID = r"[\w:-]+"
+
 
 def dump(x):
     return json.dumps(

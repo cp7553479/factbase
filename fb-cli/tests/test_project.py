@@ -74,7 +74,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
-        p.update("a", 1, {"path": "b.md"})
+        p.update("a", 1, {"path": "b.md", "body": "[[crite:a]]"})
     assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
@@ -88,6 +88,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(attempt, ["two", "three"])) == [0, 2]
+    assert not p.references("a")["items"]
     assert p.check()["ok"]
 
 
@@ -229,3 +230,47 @@ def test_schema_and_read_only(p):
     before = [x.read_bytes() for x in (file, db)]
     assert p.read("a").entity.content.value == "`= 1 + 1`"
     assert before == [x.read_bytes() for x in (file, db)]
+
+
+def test_body_references_follow_visible_revisions(p):
+    p.put("营业收入", "entity", {}, id="revenue")
+    source = p.root / "a.md"
+    source.write_text("[[crite:revenue]] [[crite:revenue]] [[crite:cost]]")
+    p.register("a.md")
+    revenue = {"id": "revenue", "name": "营业收入", "rev": 1}
+    assert p.references("a", limit=1) == {"items": [revenue], "next_offset": 1}
+    missing = {"id": "cost", "name": None, "rev": None}
+    assert p.references("a", offset=1) == {"items": [missing], "next_offset": None}
+    p.put("成本", "entity", {}, id="cost")
+    p.update("revenue", 1, {"data": {"title": "收入"}})
+    assert p.references("a")["items"] == [
+        {"id": "revenue", "name": "收入", "rev": 2},
+        {"id": "cost", "name": "成本", "rev": 1},
+    ]
+    source.write_text("[[crite:cost]]")
+    p.register("a.md")
+    kb = Factbase(p.root)
+    assert not kb.references("revenue", direction="in")["items"]
+    assert kb.references("revenue", direction="in", rev=2)["items"] == [{"id": "a", "name": "a", "rev": 1}]
+    assert kb.references("a", rev=1)["items"] == [revenue, missing]
+    assert kb.references("cost", direction="in")["items"] == [{"id": "a", "name": "a", "rev": 2}]
+    kb.delete("cost", expected=1)
+    assert kb.references("a")["items"] == [missing]
+
+
+def test_body_references_are_separate_from_links_and_triples(p):
+    for key in "bc":
+        p.put(key, "entity", {"path": key + ".md", "value": key}, id=key)
+    (p.root / "a.md").write_text(
+        "---\nresource: fb:c\ndescription: '[[crite:c]]'\n---\n"
+        "[[crite:b]] [C](fb:c) [C](c.md) [see [[crite:c]]](c.md) ![[[crite:c]]](c.md) "
+        "\\[[crite:c]] `[[crite:c]]` [[cite:c]]\n```\n[[crite:c]]\n```"
+    )
+    p.register("a.md")
+    p.add("a", "link", "c")
+    assert p.references("a")["items"] == [{"id": "b", "name": "b", "rev": 1}]
+    assert not p.references("c", direction="in")["items"]
+    assert not p.path("a", "b")["path"]
+    assert [(edge["category"], edge["object"]) for edge in p.read("a", relation="link").relations] == [
+        ("semantic", "c"), ("reference", "c"),
+    ]

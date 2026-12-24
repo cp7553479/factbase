@@ -205,6 +205,17 @@ Parameters
 - `trace` (bool, default `False`)
 - `view` (str, default `None`)
 
+### `references`
+
+List [[crite:ID]] targets (out) or sources (in) by node ID. Return items and next_offset. Use rev for a fixed revision.
+
+Parameters
+- `direction` (str, default `'out'`)
+- `id` (str, required)
+- `limit` (int, default `20`)
+- `offset` (int, default `0`)
+- `rev` (int, default `None`)
+
 ### `register`
 
 Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected.

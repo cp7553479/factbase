@@ -19,6 +19,7 @@ EXPECTED_COMMANDS = {
     "init",
     "schema",
     "read",
+    "references",
     "resolve",
     "update",
     "delete",

@@ -26,6 +26,7 @@ print(kb.objects(subject="a", predicate="works_at")["items"])
 print(kb.remove(subject="a", predicate="works_at", object="b"))
 ```
 
+- 用 `kb.references("report")` 读取正文中 `[[crite:ID]]` 的目标，用 `direction="in"` 反查来源。传 `rev` 可固定到该节点修订时的视图。见[正文引用](markdown-entities.md#body-references)。
 - 用 `kb.find("季度", field="description")` 限定检索字段。命中项包含 `snippet`、`field`、`line` 和适用的 `page`。为实例传入 `embedding_provider` 后，用 `kb.rebuild_index()` 索引存量数据。提交后复用同模型、同版本下未变文本的向量，按新修订更新定位。缺少目标字段向量的节点按文本匹配，混合命中时查看 `warnings`。详见[检索策略](retrieval-projections.md)。
 - `find` 返回节点元数据和自定义 `properties`。顶层 `type` 是生效类型 ID，文件声明与它不同时，原声明保留在 `properties.type`。`triples`、`subjects`、`objects` 把命中项放在 `items`，节点按 ID 放在 `nodes`。每个节点的 `edges` 独立分页，可用 `edge_offset` 和 `edge_limit` 续取。`read` 返回直接 `relations`，按 `diagnostics.next_offset` 继续读取。多跳用 `trace`，最短路径用 `path`。参见[检索示例](retrieval.md)。
 - `add` 返回 `added` 数量，重复三元组为零。查询中未指定的位置可以匹配任意值，后三种投影返回去重 ID。查询默认 `limit=50`，最大 1000。分页和预算参数须用整数。`find` 在筛选候选或调用向量服务前拒绝无效分页。按 `truncated` 和 `next_offset` 翻页。`remove` 返回 `removed` 数量。**无过滤条件会删除全部关系。**

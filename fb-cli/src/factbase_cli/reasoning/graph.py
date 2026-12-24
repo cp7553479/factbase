@@ -91,17 +91,13 @@ def references(store, row, errors):
                     name = "/" + name
                 target = store.owner(name)
                 if not target:
-                    previous = {
-                        k
-                        for (k,) in store.db.execute(
-                            "select distinct id from revisions where path=? and seq<=?",
-                            (name, store.cutoff),
-                        )
-                    }
+                    previous = store.previous_owners(name)
                     if not previous and not name.endswith(".md"):
                         continue
-                    require(len(previous) == 1, "missing or ambiguous link: " + name)
-                    target = previous.pop()
+                    if len(previous) != 1:
+                        errors.append(f"{key}: missing or ambiguous link: {name}")
+                        continue
+                    target = previous[0]
             results.add(Edge(key, target, "link", category="reference"))
 
     except ValueError as exc:

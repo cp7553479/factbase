@@ -22,6 +22,7 @@ OPERATION_THEMES = {
     },
     "read_audit": {
         "read",
+        "references",
         "resolve",
         "log",
         "check",

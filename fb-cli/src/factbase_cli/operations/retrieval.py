@@ -1,6 +1,8 @@
 """Grouped retrieval operations."""
 
+from ..persistence import references
 from ..projections import catalog, navigation
+from ..projections.triples import bounds
 from ..records import integer_in, require
 from ..runtime.dispatch import operation
 from ..store import is_id
@@ -19,6 +21,18 @@ class RetrievalOperations:
     ):
         """List direct children and available directory descriptions. Use depth 1–32 for a paged tree, starting at / or a registered directory."""
         return navigation.browse(self, path, depth, offset, limit)
+
+    @operation()
+    def references(self, id: str, *, direction: str = "out", limit: int = 20, offset: int = 0, rev: int | None = None):
+        """List [[crite:ID]] targets (out) or sources (in) by node ID. Return items and next_offset. Use rev for a fixed revision."""
+        bounds(offset, limit)
+        require(direction in ("out", "in"), "expected out or in")
+        row = self.get(id, rev)
+        if rev is not None:
+            self.freeze(row)
+        rows = references.neighbors(self, row, direction, limit + 1, offset)
+        items = [dict(id=key, name=name, rev=pin) for key, name, pin in rows]
+        return {"items": items[:limit], "next_offset": offset + limit if len(items) > limit else None}
 
     @operation("write", public=False)
     def rebuild_index(self):

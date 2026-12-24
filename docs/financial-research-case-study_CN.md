@@ -184,4 +184,4 @@ cd "$DEMO"
 
 成稿分为**观察到的事实**、**外部报道**、**推断**、**未公开**、**投资假设**和**下一步验证**。读者应能从判断走到前提，从前提走到原子事实，再从事实走到准确来源段落。私有公司的边界应贯穿全文：缺失数字保持缺失，不确定性成为待验证问题，而不是被制造成数字。
 
-本地 CLI 支持实体修订、引用、文本检索、有界图遍历与完整性检查。用 Python SDK 创建快照或配置[向量召回](../references/retrieval-projections.md#vector-recall)。OWL 推理和 SHACL 校验交给外部工具。
+本地 CLI 支持实体修订、引用、文本检索、有界图遍历与完整性检查。用 Python SDK 创建快照或配置[向量召回](../references/retrieval/retrieval-projections.md#vector-recall)。OWL 推理和 SHACL 校验交给外部工具。

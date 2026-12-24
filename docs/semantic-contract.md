@@ -1,6 +1,6 @@
 # Semantic contract
 
-[中文](semantic-contract_CN.md) · [Architecture](architecture.md) · [Operation reference](../references/api-reference.md)
+[中文](semantic-contract_CN.md) · [Architecture](architecture.md) · [Operation reference](../references/sdk/api-reference.md)
 
 Use this contract to decide what a caller can store, what a result represents and which checks belong to the consuming project.
 
@@ -14,7 +14,7 @@ Use this contract to decide what a caller can store, what a result represents an
 
 An assertion records a statement. An observation records a measurement. Keep its subject, period, unit, currency where applicable and evidence with the value. Use exact decimal strings or `Decimal`. Pin input revisions when a calculation must be reproducible.
 
-`cite` records a location. It never fetches a URL. `check` can detect broken references, inconsistent internal quotations, file drift and invalid constraints. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its evidence](../references/research-workflow.md).
+`cite` records a location. It never fetches a URL. `check` can detect broken references, inconsistent internal quotations, file drift and invalid constraints. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its evidence](../references/modeling/research-workflow.md).
 
 ## Progressive disclosure (渐进式披露)
 

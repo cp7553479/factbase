@@ -1,8 +1,8 @@
 # 检索与读取
 
-[SDK 运行前提与任务导航](../sdk_CN.md) · [目录说明](../directory-readme.md) · [Python 实体](../python-entities.md#read)
+[SDK 运行前提与任务导航](README_CN.md) · [目录说明](../entities/directory-readme.md) · [Python 实体](../entities/python-entities.md#read)
 
-只有目录线索时用 [`ls`](../api-reference.md#ls)。知道名称或别名时用 [`resolve`](../api-reference.md#resolve) 获取全部精确匹配项，核对来源后选 ID。知道正文片段或属性时用 [`find`](../api-reference.md#find)。已知 ID 或路径时可直接 [`read`](../api-reference.md#read)。
+只有目录线索时用 [`ls`](api-reference.md#ls)。知道名称或别名时用 [`resolve`](api-reference.md#resolve) 获取全部精确匹配项，核对来源后选 ID。知道正文片段或属性时用 [`find`](api-reference.md#find)。已知 ID 或路径时可直接 [`read`](api-reference.md#read)。
 
 下面查找红色圆片，按命中位置回读原句，再把颜色传给一个只回显参数的 Python 实体。两份文件都由示例创建。
 
@@ -53,6 +53,6 @@ def get(context, params):
 - **查定义。** `view="types"` 返回投影。逐行看 `.rows` 中的 `id`、`rev`、`extends`、`fields` 和 `required`。此处 `tile` 固定继承 `sample` 的修订 1，必填的 `color` 定义在父类型。
 - **取实时值。** `ls`、`find`、原始读取和固定修订都不会执行 Python。实时读取用当前 ID，只有这时才能传 `params`。子进程执行 `get`，本例的 `data.rows` 为 `[{"color": "red"}]`。按需限制 `timeout`、`max_rows` 和 `max_bytes`。安全模式拒绝执行，仍可用 `raw=True` 查声明。
 
-`find` 与 `ls` 在 `truncated` 为真时按 `next_offset` 续页。查漏时看 `find` 的 `missing`、`unindexed` 和可用的 `warnings`。向量检索还要看 `budget_reached`，必要时调整[检索预算或索引](../retrieval-projections.md#vector-recall)。
+`find` 与 `ls` 在 `truncated` 为真时按 `next_offset` 续页。查漏时看 `find` 的 `missing`、`unindexed` 和可用的 `warnings`。向量检索还要看 `budget_reached`，必要时调整[检索预算或索引](../retrieval/retrieval-projections.md#vector-recall)。
 
 命中项的 [`edges` 独立分页](relations.md)。整条读取的直接关系看 `.relations`，有后续时将 `.diagnostics["next_offset"]` 传给 `offset`。固定修订不返回当前业务关系。

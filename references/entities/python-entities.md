@@ -4,7 +4,7 @@ A Python entity is a project file whose `get(context, params)` returns live data
 
 ## Declare the entity
 
-Follow [Install](../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Use the `sqlite3` command to prepare a temporary project with one synthetic row. The helper runs under the project root and opens the database read-only.
+Follow [Install](../../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Use the `sqlite3` command to prepare a temporary project with one synthetic row. The helper runs under the project root and opens the database read-only.
 
 ```sh
 DEMO=$(mktemp -d)

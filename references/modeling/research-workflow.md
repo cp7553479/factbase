@@ -1,6 +1,6 @@
 # Record a filing and inspect its evidence
 
-Follow [Install](../README.md#install) to set `FB`, then run these blocks in the same shell. This exercise uses an Apple filing as the source for a company profile and a net sales observation. The commands record a URL and its locators without fetching it. Review the source and its scope yourself before using the data in a real project.
+Follow [Install](../../README.md#install) to set `FB`, then run these blocks in the same shell. This exercise uses an Apple filing as the source for a company profile and a net sales observation. The commands record a URL and its locators without fetching it. Review the source and its scope yourself before using the data in a real project.
 
 ## Start
 
@@ -10,7 +10,7 @@ D=$(mktemp -d)
 "$FB" --project "$D" find apple --json
 ```
 
-`init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. Use `init --template research-project` to include the [database examples](database-examples.md) and [pages](web-server.md#templates). You can also start from an [exported template](template-export.md).
+`init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. Use `init --template research-project` to include the [database examples](../entities/database-examples.md) and [pages](../projects/web-server.md#templates). You can also start from an [exported template](../projects/template-export.md).
 
 ## Write from material
 
@@ -55,7 +55,7 @@ Apple Inc. designs, manufactures and markets smartphones, personal computers, ta
 "$FB" --project "$D" subjects --predicate supports --object apple
 ```
 
-For a live database query, use the separate [Python entity exercise](python-entities.md) or [one entity per metric](database-examples.md#one-entity-per-metric). Keep the filing observation pinned to its source.
+For a live database query, use the separate [Python entity exercise](../entities/python-entities.md) or [one entity per metric](../entities/database-examples.md#one-entity-per-metric). Keep the filing observation pinned to its source.
 
 ## Read back and continue
 

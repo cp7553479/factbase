@@ -71,7 +71,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 - 两种文件都用 `type` 声明类型，拒绝顶层 `kind`。`--type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
 - `name` 缺省时显示 ID，`url` 来自文件路径。用 `description`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
 - 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
-- `put` 和 `observe` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/knowledge-modeling.md)。
+- `put` 和 `observe` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
 
 ### 登记 Markdown 文件
 
@@ -97,7 +97,7 @@ source_table: "<TABLE>"
 
 ### 从模板创建 Python 实体
 
-在项目根目录复制[研究项目模板](templates/research-project/README.md)中的 SQLite 实体和共用取数模块，保留已有文件。默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 [`SQLITE_PATH`](references/database-examples.md#connection-settings) 指定。
+在项目根目录复制[研究项目模板](templates/research-project/README.md)中的 SQLite 实体和共用取数模块，保留已有文件。默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 [`SQLITE_PATH`](references/entities/database-examples.md#connection-settings) 指定。
 
 ```sh
 mkdir -p entities helpers
@@ -105,7 +105,7 @@ cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entiti
 cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 ```
 
-在新文件中保留 `from helpers import db`。将顶层 `FACTBASE_ENTITY` 的 `id` 设为 `sales_by_period`，`url` 改为新路径，按实际口径填写名称、说明和参数。将 `get(context, params)` 中列出数据表的代码改为[参数化查询](references/python-entities.md#declare-the-entity)，用 `params["period"]` 绑定期间值，返回 `{"rows": rows}`。
+在新文件中保留 `from helpers import db`。将顶层 `FACTBASE_ENTITY` 的 `id` 设为 `sales_by_period`，`url` 改为新路径，按实际口径填写名称、说明和参数。将 `get(context, params)` 中列出数据表的代码改为[参数化查询](references/entities/python-entities.md#declare-the-entity)，用 `params["period"]` 绑定期间值，返回 `{"rows": rows}`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register entities/sales_by_period.py --expected 0
@@ -130,7 +130,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 "<SKILL_DIR>/bin/factbase" put 查询指标 predicate '{"value":{"domain":"entity","range":"metric"}}' --id queries --expected 0
 ```
 
-已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/knowledge-modeling.md#define-and-inspect-constraints)。
+已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/modeling/knowledge-modeling.md#define-and-inspect-constraints)。
 
 确认 `sales_by_period` 确实查询该指标后，按 `sales_by_period → queries → sales` 的方向[建立并查看关系](#建立关系与追踪路径)。
 
@@ -157,7 +157,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 
 看 `items` 中的 `name` 和 `description` 选条目。`directory` 为 `true` 时将虚拟路径 `url` 传给 `ls`，为 `false` 时将 `id` 传给 `read`。文件的 `url` 是项目相对路径，摘要取自实体声明。`ls` 不执行 `source_kind` 为 `python` 的实体。
 
-项目目录的摘要只取自直属且已登记的 [`README.md`](references/directory-readme.md)。优先用文件头的 `description`，缺省时取正文首个可用文本行的前 200 个字符。没有可用摘要时省略 `description`。
+项目目录的摘要只取自直属且已登记的 [`README.md`](references/entities/directory-readme.md)。优先用文件头的 `description`，缺省时取正文首个可用文本行的前 200 个字符。没有可用摘要时省略 `description`。
 
 默认只列下一层。`--depth` 可选 1 至 32 层，按广度优先展开。`--limit` 默认每页 50 项，`total` 是总数。`truncated` 为 `true` 时将 `next_offset` 传给 `--offset` 续查。要看指定时刻的目录，传 `--as-of '<ISO_TIMESTAMP>'`。
 
@@ -171,7 +171,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 "<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --where '{"description":"<DESCRIPTION>"}' --json
 ```
 
-`--where` 按 JSON 值精确匹配。`--type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。命中项含元数据、自定义属性 `properties` 和直接关系 `edges`。[分别翻页](references/retrieval.md)时，将各自的 `next_offset` 传给 `--offset` 和 `--edge-offset`，留意 `truncated`、`missing` 和 `unindexed`。
+`--where` 按 JSON 值精确匹配。`--type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。命中项含元数据、自定义属性 `properties` 和直接关系 `edges`。[分别翻页](references/retrieval/retrieval.md)时，将各自的 `next_offset` 传给 `--offset` 和 `--edge-offset`，留意 `truncated`、`missing` 和 `unindexed`。
 
 `read` 接受 ID、登记路径或固定引用。用 `@<ID>#<REV>` 或 `--rev` 固定修订，支持 `--as-of` 的读取命令也可按时间查询。按命中的 `ref`、`field`、`line` 读取 `snippet` 上下文，有页码时再加 `--page`。行号和页码均从 1 开始。`--view types` 展示所选修订固定的类型与继承链。历史读取不带入当前关系图。
 
@@ -198,7 +198,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 
 ## 管理来源、事实与判断
 
-原始记录和数值由权威来源维护。知识库记录来源、稳定定位、输入字段和统计口径。分开保存观测事实、派生结果和研究判断，判断应能追溯到[支撑证据](references/provenance-and-integrity.md)。缺失值保持未知，不猜测、不复制整表，不把密钥写进文件、命令或返回值。
+原始记录和数值由权威来源维护。知识库记录来源、稳定定位、输入字段和统计口径。分开保存观测事实、派生结果和研究判断，判断应能追溯到[支撑证据](references/modeling/provenance-and-integrity.md)。缺失值保持未知，不猜测、不复制整表，不把密钥写进文件、命令或返回值。
 
 用 `cite` 登记来源和定位信息。第一个参数可传 HTTP(S) 网址或 `@<ID>#<REV>`，网址只登记、不抓取。将返回的 `entity.rev` 填入 `<SOURCE_REV>`。
 
@@ -206,7 +206,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 "<SKILL_DIR>/bin/factbase" cite '<SOURCE_URL>' --id '<SOURCE_ID>' --locator '{"key_field":"<KEY_FIELD>","fields":["<LEFT_FIELD>","<RIGHT_FIELD>"]}' --metadata '{"basis":"<BASIS>"}' --json
 ```
 
-将下面的 [Python 实体](references/python-entities.md)保存到项目相对路径 `<ENTITY_PATH>`，文件扩展名为 `.py`。将 `PROJECT_HELPER` 替换为[实例自有的只读取数模块](references/database-examples.md)。由该模块实现 `read_inputs`，按期间或记录键只读取所需字段。此例按期间取出两个同口径的十进制字符串以及记录键、单位和来源版本，缺少输入时由取数模块报错。
+将下面的 [Python 实体](references/entities/python-entities.md)保存到项目相对路径 `<ENTITY_PATH>`，文件扩展名为 `.py`。将 `PROJECT_HELPER` 替换为[实例自有的只读取数模块](references/entities/database-examples.md)。由该模块实现 `read_inputs`，按期间或记录键只读取所需字段。此例按期间取出两个同口径的十进制字符串以及记录键、单位和来源版本，缺少输入时由取数模块报错。
 
 ```python
 from decimal import Decimal
@@ -234,7 +234,7 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" read '@<SOURCE_ID>#<SOURCE_REV>' --trace --json
 ```
 
-用引文中的定位和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另用 `observe` 记录[原始观测](references/research-workflow.md)并固定证据修订。
+用引文中的定位和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另用 `observe` 记录[原始观测](references/modeling/research-workflow.md)并固定证据修订。
 
 ## 保存原始观测
 
@@ -274,7 +274,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 此时 `report` 引用 `cost`（营业成本），`revenue` 的入向列表为空，`cost` 的入向列表包含 `report`。最后一条查询固定报告的首个修订，仍返回 `revenue`。
 
-每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/markdown-entities.md#body-references)。
+每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/entities/markdown-entities.md#body-references)。
 
 ## 建立关系与追踪路径
 
@@ -327,16 +327,16 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## 启动页面服务
 
-1. 用 `"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --template research-project` [初始化知识库和研究页](references/web-server.md#templates)。已有库只补缺失文件，保留已有页面和配置。
-2. 在 `<SKILL_DIR>/repositories.json` [登记各库](references/web-server.md#register)，保留已有条目。每个名称映射到一个知识库根目录。相对路径从注册表所在目录解析。
-3. 检查各库应用代码后，用 `serve` [启动服务](references/web-server.md#start)。应用以当前用户权限运行。默认监听本机回环地址的 8000 端口，按需用 `--port` 改端口、`--registry` 指定其他注册表、`--reload` 在开发时重载 Python 代码。
+1. 用 `"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --template research-project` [初始化知识库和研究页](references/projects/web-server.md#templates)。已有库只补缺失文件，保留已有页面和配置。
+2. 在 `<SKILL_DIR>/repositories.json` [登记各库](references/projects/web-server.md#register)，保留已有条目。每个名称映射到一个知识库根目录。相对路径从注册表所在目录解析。
+3. 检查各库应用代码后，用 `serve` [启动服务](references/projects/web-server.md#start)。应用以当前用户权限运行。默认监听本机回环地址的 8000 端口，按需用 `--port` 改端口、`--registry` 指定其他注册表、`--reload` 在开发时重载 Python 代码。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" serve --help
 "<SKILL_DIR>/bin/factbase" serve --port '<PORT>'
 ```
 
-在各库的 `.factbase/web/` 中[定制或单独运行页面](references/web-server.md#write-pages)。默认页面保持只读，按变更内容[刷新数据或重载代码](references/web-server.md#refresh)。
+在各库的 `.factbase/web/` 中[定制或单独运行页面](references/projects/web-server.md#write-pages)。默认页面保持只读，按变更内容[刷新数据或重载代码](references/projects/web-server.md#refresh)。
 
 ## WORKFLOW
 
@@ -344,12 +344,12 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 1. 围绕要回答的问题，标出有依据的陈述及其出处。查找已有对象和来源，涉及同一条知识时[更新原条目](#用新材料更新已有知识)。
 2. [浏览目录](#按目录浏览)，按 README 的收录范围和同类条目选位置。没有合适的目录再新建。空库可用 `notes/` 放说明，`entities/` 放动态查询，`helpers/` 放共用取数代码。
-3. 定义和适用条件写入 [Markdown](#登记-markdown-文件)，来源披露的数值按期间[记录为观测](#保存原始观测)。登记文件后更新[目录 README](references/directory-readme.md)，标明何时读哪一条。交回条目 ID、文件路径和来源位置。
+3. 定义和适用条件写入 [Markdown](#登记-markdown-文件)，来源披露的数值按期间[记录为观测](#保存原始观测)。登记文件后更新[目录 README](references/entities/directory-readme.md)，标明何时读哪一条。交回条目 ID、文件路径和来源位置。
 
 ### 查清一条知识和它的出处
 
 1. 有 ID 或路径就直接读对应条目。只有名称、关键词或字段值时，先[找出候选](#定位与读取实体)，按对象、期间和口径选定条目。
-2. 要解释对象之间的联系，查[关系和路径](#建立关系与追踪路径)。要找谁提过它，查[正文引用](#正文引用)。要核实说法，沿[证据](references/provenance-and-integrity.md)回到对应版本的原文。
+2. 要解释对象之间的联系，查[关系和路径](#建立关系与追踪路径)。要找谁提过它，查[正文引用](#正文引用)。要核实说法，沿[证据](references/modeling/provenance-and-integrity.md)回到对应版本的原文。
 3. 给出答案、适用范围和可复核的原文位置。查不到时说明查过的范围和缺少的依据，不据此断言事实不存在。
 
 ### 列出一份材料值得提取的维度
@@ -391,7 +391,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 **已知节点查不到，目录也是空的？** 找到包含原库 `.factbase/facts.sqlite` 的项目根目录。按开头的示例把这个根目录传给 `--project`，别指向 `.factbase/` 本身。
 
-**改了文件，检索仍返回旧内容？** 用原来的项目相对路径重新登记，再用 `log` 核对修订。若报错中有 `"committed":true`，写入已经生效，别重复创建节点。若向量生成失败，恢复提供方后按[索引重建说明](references/retrieval-projections.md#vector-recall)处理。
+**改了文件，检索仍返回旧内容？** 用原来的项目相对路径重新登记，再用 `log` 核对修订。若报错中有 `"committed":true`，写入已经生效，别重复创建节点。若向量生成失败，恢复提供方后按[索引重建说明](references/retrieval/retrieval-projections.md#vector-recall)处理。
 
 **只想查正文，却匹配到了标题？** 在 `find` 后限定 `--field body`。漏掉预期文件时，检查路径、类型筛选和 `unindexed`。
 
@@ -403,44 +403,42 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## 参考资料
 
-### 建库与建模
-
 - [安装与入门](README_CN.md#安装)（[英文](README.md#install)）介绍如何安装 PDF 和页面依赖，并用临时库练习登记、连边和查询。
 - [存储与备份](docs/architecture.md#state-and-identity)说明哪些数据保存在文件和 SQLite 中、哪些索引可以重建，以及数据库结构不兼容时如何处理。
-- [设计节点与关系](references/knowledge-modeling.md)帮助判断何时把主张单独建成节点，并示范如何定义必填字段、类型继承和关系两端的约束。
 
-### 登记文件与动态取数
+### 筛选材料、建模与核验证据
 
-- [登记 Markdown](references/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
-- [编写 Python 实体](references/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
-- [按指标接入数据库](references/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](templates/research-project/entities/sqlite_example.py)和[取数模块](templates/research-project/helpers/db.py)。
+- [筛选可入库的事实](references/modeling/knowledge-methodology.md)说明如何评估来源、拆分可独立举证的陈述、辨别同名实体和保留冲突说法。
+- [设计节点与关系](references/modeling/knowledge-modeling.md)帮助判断何时把主张单独建成节点，并示范如何定义必填字段、类型继承和关系两端的约束。
+- [固定引文与核对修订](references/modeling/provenance-and-integrity.md)示范如何把主张追溯到指定修订的原句，并说明字符偏移、行页编号和 `check` 能发现的问题。
+- [从财报提取观测](references/modeling/research-workflow.md)示范如何登记公司、定位原表中的销售额、记录期间与单位，再从观测回查证据。
+
+### 编写目录说明与实体文件
+
+- [编写目录 README](references/entities/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
+- [登记 Markdown](references/entities/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
+- [编写 Python 实体](references/entities/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
+- [按指标接入数据库](references/entities/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](templates/research-project/entities/sqlite_example.py)和[取数模块](templates/research-project/helpers/db.py)。
 
 ### 定位实体与追踪关系
 
-- [编写目录 README](references/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
 - [按目录浏览](#按目录浏览)解释 `ls` 的虚拟目录、同名文件夹的访问方式，以及目录摘要取自哪份 README。
-- [从线索查到原文](references/retrieval.md)按已知名称、字段或关系选择命令，示范如何分开翻阅命中项和直接关系，再按行号或页码回读原文。
-- [理解检索排序](references/retrieval-projections.md)解释字段分块、向量排序和文本补充匹配。更换模型或排查漏召回时，可核对索引重建步骤和候选预算。
-
-### 筛选材料与核验证据
-
-- [筛选可入库的事实](references/knowledge-methodology.md)说明如何评估来源、拆分可独立举证的陈述、辨别同名实体和保留冲突说法。
-- [固定引文与核对修订](references/provenance-and-integrity.md)示范如何把主张追溯到指定修订的原句，并说明字符偏移、行页编号和 `check` 能发现的问题。
-- [从财报提取观测](references/research-workflow.md)示范如何登记公司、定位原表中的销售额、记录期间与单位，再从观测回查证据。
+- [从线索查到原文](references/retrieval/retrieval.md)按已知名称、字段或关系选择命令，示范如何分开翻阅命中项和直接关系，再按行号或页码回读原文。
+- [理解检索排序](references/retrieval/retrieval-projections.md)解释字段分块、向量排序和文本补充匹配。更换模型或排查漏召回时，可核对索引重建步骤和候选预算。
 
 ### 调用 SDK 与开发扩展
 
-- [Python SDK 入门](references/sdk_CN.md)（[英文](references/sdk.md)）说明运行前提、最小读写示例和共享服务的事务边界。
+- [Python SDK 入门](references/sdk/README_CN.md)（[英文](references/sdk/README.md)）说明运行前提、最小读写示例和共享服务的事务边界。
 - [项目初始化与能力发现](references/sdk/project.md)示范如何打开已有库、新建项目、查询操作参数和按需加载可信扩展。
 - [实体写入与修订](references/sdk/writing.md)示范如何原位登记文件、写入记录、按修订号替换正文或修改一处文字，以及删除指定节点。
 - [检索与读取](references/sdk/reading.md)示范如何按目录、别名或字段定位实体，翻页回读原句、查看类型链并按需执行 Python 查询。
 - [有向关系与正文引用](references/sdk/relations.md)区分正文提及和业务关系，示范如何查询两端、统计谓词、追踪路径和移除指定三元组。
 - [来源、观测与核查](references/sdk/evidence.md)示范如何给观测绑定引文、回读固定修订的原文、查询历史并检查项目完整性。
-- [逐项核对操作参数](references/api-reference.md#public-operations)列出库内操作的用途、参数类型、必填项和默认值。
-- [选择扩展方式](references/extensions-and-adapters.md)区分 Python 实体、项目命令、页面应用和远程适配器，说明执行权限与嵌套写入失败的处理方式。
+- [逐项核对操作参数](references/sdk/api-reference.md#public-operations)列出库内操作的用途、参数类型、必填项和默认值。
+- [选择扩展方式](references/sdk/extensions-and-adapters.md)区分 Python 实体、项目命令、页面应用和远程适配器，说明执行权限与嵌套写入失败的处理方式。
 
 ### 复用模板与启动服务
 
 - [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
-- [从已有项目导出模板](references/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
-- [在同一端口托管多个库](references/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。
+- [从已有项目导出模板](references/projects/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
+- [在同一端口托管多个库](references/projects/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

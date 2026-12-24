@@ -1,6 +1,6 @@
 # 语义契约
 
-[English](semantic-contract.md) · [架构](architecture_CN.md) · [操作参考](../references/api-reference.md)
+[English](semantic-contract.md) · [架构](architecture_CN.md) · [操作参考](../references/sdk/api-reference.md)
 
 本契约说明调用方能保存什么、如何理解返回值，以及哪些判断由使用 Factbase 的项目负责。
 
@@ -14,7 +14,7 @@
 
 断言记录陈述，观测记录测量值。观测应保留主体、期间、单位、适用的币种和证据。精确数值使用十进制字符串或 `Decimal`。需要复算时应固定输入修订。
 
-`cite` 登记来源位置，不抓取网址内容。`check` 能发现引用断裂、内部引文不符、文件漂移和约束错误。来源评估、冲突裁决和换算由使用方负责。可参考[从财报观测追溯证据](../references/research-workflow.md)。
+`cite` 登记来源位置，不抓取网址内容。`check` 能发现引用断裂、内部引文不符、文件漂移和约束错误。来源评估、冲突裁决和换算由使用方负责。可参考[从财报观测追溯证据](../references/modeling/research-workflow.md)。
 
 ## 渐进式披露
 

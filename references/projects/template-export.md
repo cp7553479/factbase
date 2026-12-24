@@ -2,7 +2,7 @@
 
 `scripts/export_template.py` reads a project directory and writes a reusable template without opening the Store. It clears instance values in entity declarations and preserves the project's helpers and page sources.
 
-After [installation](../README.md#install), export the research template and try it in a separate project. Only the `init` command uses the temporary directory as its Skill root.
+After [installation](../../README.md#install), export the research template and try it in a separate project. Only the `init` command uses the temporary directory as its Skill root.
 
 ```sh
 SOURCE="$FB_ROOT/templates/research-project"
@@ -41,7 +41,7 @@ Mark a file whose `name` and `description` describe the template's role with `te
 | `name`, `description`, `type`, `keywords`, `aliases` | kept | cleared |
 | every other field, at any depth | key kept, value cleared | key kept, value cleared |
 
-Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `type` is left out instead, because `register` can infer an ID and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The [research project template](../templates/research-project/) uses these fields.
+Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `type` is left out instead, because `register` can infer an ID and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The [research project template](../../templates/research-project/) uses these fields.
 
 Python code is not rewritten. A company name inside a query or a condition stays in the exported script, so remove such values before exporting or name them with `--redact`, which aborts the export when an exported file's text or name contains the term in any letter case. A matching directory or file name is reported as `PATH contains TERM`; the script never renames a path, because Python entities declare their `url`.
 

@@ -66,4 +66,4 @@ Expect one row named `revenue`. The helper opens SQLite read-only. Create the da
 | `entities/mysql_example.py` | Lists MySQL tables. Install `pymysql` in the same Python environment. |
 | `.env.example` | Names the connection settings. |
 
-To write a knowledge query, copy an example, replace its SQL and describe the result in `FACTBASE_ENTITY`. The Factbase reference `references/database-examples.md` shows the full workflow.
+To write a knowledge query, copy an example, replace its SQL and describe the result in `FACTBASE_ENTITY`. See `$FB_ROOT/references/entities/database-examples.md` for the full workflow.

@@ -1,6 +1,6 @@
 # What is worth writing
 
-Factbase stores source-backed statements. These rules decide whether a statement from the material belongs in the knowledge base; they add no Factbase semantics. The full methodology is in [docs/knowledge-methodology_CN.md](../docs/knowledge-methodology_CN.md).
+Factbase stores source-backed statements. These rules decide whether a statement from the material belongs in the knowledge base; they add no Factbase semantics. The full methodology is in [docs/knowledge-methodology_CN.md](../../docs/knowledge-methodology_CN.md).
 
 1. **Set the knowledge goal first.** Define the bounded question, subject area, temporal scope, and acceptance criteria before collecting material.
 2. **Layer sources.** Record source type, authority, publication/version date, access date, and applicability. Prefer primary or directly accountable sources for claims; use secondary sources for discovery or context and label their role. A source being registered is not proof that its claims are true.

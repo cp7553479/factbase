@@ -17,7 +17,6 @@ OPERATION_THEMES = {
         "update",
         "edit",
         "delete",
-        "observe",
         "register",
     },
     "read_audit": {
@@ -134,8 +133,7 @@ class Transaction:
 def dispatch(store, spec, params, *, checked=False, collect=None):
     write = spec.write
     name = spec.name
-    # An observation's as_of is a field of the stored value.
-    with store.session(write, None if name == "observe" else params.get("as_of")):
+    with store.session(write, params.get("as_of")):
         store.reason = params.get("reason")
         store.rollback_only = False
         tx = Transaction(store, write)

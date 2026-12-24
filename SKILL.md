@@ -5,9 +5,13 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 
 # Factbase 使用流程
 
-在知识库根目录调用当前 Skill 的 `"<SKILL_DIR>/bin/factbase"`。`<SKILL_DIR>` 是本 `SKILL.md` 所在目录的绝对路径。替换示例中的占位符，保留路径两侧的引号，无需 `export`。
+**FactBase CLI** `"<SKILL_DIR>/bin/factbase"`
 
-使用 Python 3.11 或更高版本。默认操作当前目录的知识库。库内命令前可加 `--project` 指定库根目录、`--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
+`<SKILL_DIR>` 代表本文件所在目录的绝对路径。
+
+默认操作当前目录的知识库。跨目录操作时，在命令名前加 `--project` 指定知识库根目录。
+
+使用 Python 3.11 或更高版本。库内命令前可加 `--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
 
 ## 初始化与查看命令
 

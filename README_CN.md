@@ -1,17 +1,17 @@
 # Factbase 中文指南
 
-Factbase 是本地优先、文件绑定的知识层。它在项目文件中保存带类型的节点和主语—谓词—宾语关系，在 `.factbase` 下维护可重建的 SQLite 索引，记录证据与文件位置，并提供有界搜索、读取、写入和变更记录。Git 是外部协作工具。
+Factbase 是项目本地的知识层。它原位登记 Markdown 和 Python 文件，以稳定 ID 连接实体，并在 `.factbase/facts.sqlite` 中保存节点修订和当前关系图。CLI 和 Python SDK 共用同一组操作。
 
 [English guide / 英文指南](README.md) · [SDK 中文参考](references/sdk_CN.md)
 
 ## 能力与边界
 
-- 节点、关系、证据和文件位置使用稳定 ID，并保留追加式修订历史。
+- 节点与证据具有稳定 ID 和修订历史。关系由主语、谓词和宾语三个 ID 组成。
 - 结构化内容和 Markdown 通过同一 Store 边界写入，文件读取会校验哈希。
 - Python 知识实体是已登记的项目文件，实时 `read` 时执行 `get(context, params)` 返回动态数据，例如项目数据库的查询结果。
 - `search` 只检索结构化实体和可选语义候选，`full-text-search` 独立检索 Markdown 与 PDF 正文。
 - `observe` 使用精确十进制，`eval` 与 `render` 使用受限 FEL。
-- SQLite 只是可重建索引和只读 Connector 投影，不是第二事实库。
+- 关系只保存在 SQLite 中。请同时备份项目文件和数据库，重新登记文件不会恢复关系。
 
 `init --git` 只会在项目中尝试本地 `git init`，把结果记录到 `.factbase/activity.jsonl`，不会执行暂存、提交、推送，也不会管理分支或远端。Factbase 不管理 Git 历史。
 
@@ -25,7 +25,11 @@ export FB="$FACTBASE/bin/factbase"
 mkdir -p /tmp/factbase-demo && cd /tmp/factbase-demo
 $FB init --git
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
+mkdir -p notes
+printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
+$FB register notes/rain.md --id note
+$FB add note describes rain
+$FB triples --subject note --json
 $FB read rain
 $FB log rain
 $FB check
@@ -45,19 +49,20 @@ python3.11 -m factbase_cli.cli --project /tmp/factbase-demo --safe schema --json
 ## 常用操作
 
 ```sh
-$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-$FB write note --path notes/rain.md --body '降水量：`= @rain.value`'
-$FB search 降水量 --scope entity --limit 20
-$FB full-text-search 降水量 --pattern '**/*.md' --limit 20
+$FB register notes --recursive
+$FB search rain --scope entity --limit 20
+$FB full-text-search Rain --pattern '**/*.md' --limit 20
 $FB list /files --json
-$FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
-$FB read rain --json
-$FB register entities/sqlite_example.py
-$FB read sqlite_example --params '{"limit": 5}' --json
-$FB log rain --json
+$FB subjects --predicate describes --object rain
+$FB predicates --subject note --object rain
+$FB objects --subject note --predicate describes
+$FB read note --json
+$FB remove --subject note --predicate describes --object rain
 ```
 
-`search` 返回结构化实体候选，`list` 按目录层级列出已登记知识。`register` 登记声明了 `FACTBASE_ENTITY` 的 Python 知识实体，实时 `read` 通过 `--params` 执行它；把[参考模板](references/templates/research-project/)复制进项目即可运行 `sqlite_example`。`full-text-search` 负责 Markdown 与 PDF 正文。判断结果是否完整前，先检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。
+重新登记会沿用已绑定的 ID，文件字节和生效的元数据均未改变时保留原修订。单文件可用 `--expected REV` 要求修订匹配。关系查询和删除用省略的参数表示任意值，**不带过滤条件的 `remove` 会清空全部关系**。查询结果有 `truncated` 时，按 `next_offset` 继续读取。
+
+`register` 同样支持声明了 `FACTBASE_ENTITY` 的 Python 文件。只有实时 `read` 会执行 Python。参见 [Python 实体](references/python-entities.md)和[数据库示例](references/database-examples.md)。
 
 ## CLI 契约
 

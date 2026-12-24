@@ -1,56 +1,56 @@
-# Markdown entities and structured records
+# Register Markdown and write records
 
-An authored entity is a Markdown file or a record without a file. Both are written through Factbase, so the Store owns the bytes, the hash, and the revisions.
+## Bind an existing document
 
-## Metadata
+Place the Markdown file inside the project. YAML front matter is optional. This example uses `entities/apple.md`.
 
-| Field | Markdown | Record | Role |
-| --- | --- | --- | --- |
-| `name` | `name` | `title` | Human-readable name; the ID is used when it is absent. |
-| `description` | `description` | `description` | What knowledge the entity provides. `search` and `list` return it when it is present. |
-| `url` | derived from the file path | absent | Project-relative path of the file. It is never typed in. |
-| `keywords`, `aliases` | `keywords`, `aliases` | `keywords`, `aliases` | Recommended. Keywords are searchable and `resolve` accepts aliases. |
-| `type` | `type` | `type` | Optional semantic type; an untyped entity has type `entity`. |
-| anything else | any header field | any data field | Entity-specific metadata such as `source` or `author`. |
-
-## Markdown file
-
-The first argument is the entity ID and `--path` is the project file to create. The YAML header holds the metadata and the body holds the knowledge; Factbase adds `id` to the header itself.
-
-```sh
-$FB write apple --path entities/apple.md --body '---
+```markdown
+---
 name: Apple Inc.
-description: Consumer electronics company headquartered in Cupertino
+description: Company profile
 keywords: [Apple, iPhone]
 aliases: [AAPL]
 type: company
 ---
 # Apple
 
-Fiscal 2024 revenue was 391.028 billion USD.
-'
-$FB read apple
-$FB search iphone
-$FB resolve AAPL
+Company profile and supporting material.
 ```
-
-- `read apple` returns the Markdown. `read apple --raw` also returns the header in `provenance.meta`, and `read apple --rev 1` is pinned to that revision.
-- `search` matches `name`, `description`, `keywords`, and the body through `full-text-search`. `list /files/entities` shows the entity with its name, description, and `url`.
-- Revise with `write apple --expected 1 --body '...'`, `update apple 1 '{"body": "..."}'`, or `edit`. `write` creates the file, so `--path` must be a file that does not exist yet.
-
-A directory shows a description in `list` when a `README.md` directly inside it is registered the same way: the header `description` is used, else the first text line of the body.
-
-## Structured record
-
-A record keeps its fields in the Store and has no file, so it has no `url`. Address it as `@apple#1` or `factbase://apple#1`.
 
 ```sh
-$FB write apple --data '{"title":"Apple Inc.","type":"company","description":"Consumer electronics company","keywords":["iPhone"],"aliases":["AAPL"],"ticker":"AAPL"}'
-$FB put revenue observation '{"value":"391028000000","value_type":"decimal"}' --id revenue
+$FB register entities/apple.md
+$FB read apple --raw --json
+$FB resolve AAPL
+$FB search iphone
+$FB full-text-search "supporting material"
 ```
 
-`put` stores one typed value with its unit of observation; `write --data` stores a record with any fields. Use decimal strings for quantities.
+`register` leaves the original bytes alone. It accepts a declared `id` or `--id`. Both must match if supplied. The path's existing binding takes precedence over the default file stem. Valid IDs contain letters, digits, underscores, hyphens or colons. Give files with duplicate or unsuitable stems explicit IDs.
 
-## Registration rule
+- `name` falls back to the ID. A header `title` does not set the display name. Use `description` for a short discovery summary and `keywords` or a list of nonblank `aliases` to help lookup.
+- `url` is the registered path. If provided, it must match that path. Declare the type ID with `type`, which defaults to `entity`. A top-level `kind` field prevents registration. Use `--type` to override the declaration for one registration. Omit it on the next call to use the current header.
+- `read apple --raw --json` exposes parsed metadata at `provenance.meta`, the original header at `provenance.header` and the body in `entity.content.value`. `read apple --rev 1` selects a fixed node revision.
 
-No metadata field is required for any kind of entity. A Markdown file is registered with only `id`, a record with only `title`, and a Python entity with an empty `FACTBASE_ENTITY` (see [python-entities](python-entities.md)). A file entity is then named by its ID and `description` is left out of `search` and `list` results, which does not affect reading, writing, or retrieval.
+After an external edit, run `$FB register entities/apple.md` again. Use `--expected 1` to require revision 1, or `--expected 0` for a new binding only. The revision stays the same when both bytes and effective metadata are unchanged. A directory registration such as `$FB register entities --recursive` binds Markdown and declared Python files together. It skips ordinary Python helpers and symlinks.
+
+## Add records and connect nodes
+
+```sh
+$FB put "Sales" metric '{"value":{"description":"Reported sales","unit":"USD"}}' --id sales
+$FB add apple reports sales
+$FB objects --subject apple --predicate reports
+```
+
+Keep amounts exact with decimal strings or `Decimal`. Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](sdk.md) for all six graph operations.
+
+## Write managed Markdown
+
+Use `put` when Factbase should create a file. The Store adds an ID to a new header, checks the expected revision and stages later edits for atomic replacement.
+
+```sh
+$FB put "Notes" note '{"path":"notes/summary.md","value":"Initial text"}' --id summary
+$FB update summary 1 '{"body":"Reviewed text"}'
+$FB edit summary 'Reviewed' 'Final' 2
+```
+
+A registered directory `README.md` supplies the description used by `list`. See [directory browsing](directory-browsing.md) and [Python entities](python-entities.md).

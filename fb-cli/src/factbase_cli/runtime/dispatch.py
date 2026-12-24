@@ -1,23 +1,19 @@
 """Operation specifications, transaction dispatch, and commit boundaries."""
 
 import inspect
-import json
 from copy import copy, deepcopy
 from functools import wraps
 
 from ..application import CommittedError, OperationSpec
 from ..contracts import OperationContext
-from ..projections import navigation
-from ..projections.views import KnowledgeResult, knowledge
-from ..reasoning import ontology
-from ..reasoning.graph import edges
+from ..projections.views import KnowledgeResult, RegistrationBatch, knowledge
+from ..reasoning import rules
 from ..records import dump, require
 from ..store import Store
 
 OPERATION_THEMES = {
     "knowledge_write_revision": {
         "put",
-        "write",
         "update",
         "edit",
         "delete",
@@ -40,6 +36,7 @@ OPERATION_THEMES = {
     },
     "search_structured_query": {
         "search",
+        "full-text-search",
         "query",
         "discover",
         "view-schema",
@@ -47,9 +44,12 @@ OPERATION_THEMES = {
         "list",
     },
     "relations_evidence": {
-        "link",
-        "unlink",
-        "relate",
+        "add",
+        "remove",
+        "triples",
+        "subjects",
+        "predicates",
+        "objects",
         "cite",
         "path",
         "trace",
@@ -86,7 +86,11 @@ def resolve(store, spec, params):
     """Validate a call and settle the input of an operation that commits later."""
     if "expected" in params:
         expected = params["expected"]
-        require(type(expected) is int and expected >= 0, "expected revision required")
+        require(
+            (expected is None and spec.parameters["expected"]["default"] is None)
+            or (type(expected) is int and expected >= 0),
+            "expected revision required",
+        )
     return spec.handler(store, **params) if spec.commit else None
 
 
@@ -102,15 +106,7 @@ def invoke(store, spec, params, resolved=None):
         result = spec.handler(store, **params)
     if not spec.entity_write:
         return result
-    key = result["id"]
-    payload = store.db.execute(
-        "select payload from revisions where id=? and rev=?", (key, result["rev"])
-    ).fetchone()[0]
-    require(
-        json.loads(payload) == {k: v for k, v in result.items() if k != "seq"},
-        "readback mismatch",
-    )
-    return knowledge(store, key, raw=True, deleted=result["deleted"])
+    return knowledge(store, result["id"], raw=True, deleted=result["deleted"])
 
 
 class Transaction:
@@ -123,17 +119,19 @@ class Transaction:
     def call(self, name, /, **params):
         store = self._store
         fn = store.operations[name]
-        require(
-            fn.mode != "local" and (self.write or fn.mode == "read"),
-            "read-only transaction",
-        )
-        require(params.get("as_of") is None, "transaction snapshot already selected")
-        require(
-            not (self.write and params.get("rev") and name in ("read", "render")),
-            "historical read in write transaction",
-        )
-        target = copy(store) if fn.mode == "read" else store
         try:
+            require(
+                fn.mode != "local" and (self.write or fn.mode == "read"),
+                "read-only transaction",
+            )
+            require(params.get("as_of") is None, "transaction snapshot already selected")
+            require(
+                not (self.write and params.get("rev") and name in ("read", "render")),
+                "historical read in write transaction",
+            )
+            # Core reads can freeze their view. Extension commands receive a
+            # transaction whose own calls select the appropriate view.
+            target = copy(store) if fn.mode == "read" and not fn.extension else store
             return deepcopy(invoke(target, fn, params))
         except Exception:
             if fn.mode == "write":
@@ -161,7 +159,8 @@ class Transaction:
 def dispatch(store, spec, params):
     write = spec.mode == "write"
     name = spec.name
-    with store.session(write, params.get("as_of")):
+    # An observation's as_of is a field of the stored value.
+    with store.session(write, None if name == "observe" else params.get("as_of")):
         store.reason = params.get("reason")
         store.rollback_only = False
         tx = Transaction(store, write)
@@ -186,28 +185,20 @@ def dispatch(store, spec, params):
         result = run(0)
         result = store.policy_hooks.after(context, result)
         if write:
-            from ..projections import catalog
-
-            baseline = store.baseline
-            for key, history in store.log.items():
-                for row in history[baseline.get(key, 0) :]:
-                    catalog.refresh(store, row)
             for item in store.app.entries["before_commit"].values():
                 item.fn(tx, name)
             require(not store.rollback_only, "transaction aborted by nested failure")
-            links = edges(store, [], ontology.audit(store))
-            from ..reasoning.rules import audit_graph
-
-            audit_graph(store, links)
-            navigation.taxonomy(store, links)
+            rules.changed(store)
             dump(result.to_dict() if hasattr(result, "to_dict") else result)
-            if spec.entity_write or name == "apply":
-                require(
-                    isinstance(result, KnowledgeResult)
-                    and store.get(result.entity.id, deleted=True)["rev"]
-                    == result.entity.rev,
-                    "writeback changed by callback",
-                )
+            if isinstance(result, KnowledgeResult):
+                written = ((result.entity.id, result.entity.rev),)
+            elif isinstance(result, RegistrationBatch):
+                written = result.revisions()
+            else:
+                require(not spec.entity_write and not spec.commit and name != "apply", "writeback changed by callback")
+                written = ()
+            for key, rev in written:
+                require(store.rows[key]["rev"] == rev, "writeback changed by callback")
     if write:
         errors = []
         for key, item in store.app.entries["after_commit"].items():

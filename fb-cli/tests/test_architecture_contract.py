@@ -21,15 +21,17 @@ EXPECTED_COMMANDS = {
     "vocabulary",
     "init",
     "schema",
-    "write",
     "read",
     "resolve",
     "update",
     "delete",
     "log",
-    "relate",
-    "link",
-    "unlink",
+    "add",
+    "remove",
+    "triples",
+    "subjects",
+    "predicates",
+    "objects",
     "path",
     "trace",
     "query",
@@ -94,7 +96,10 @@ def test_skill_frontmatter_meets_the_standard_skill_checks(skill):
 
 def test_private_revision_helpers_are_not_application_commands(tmp_path):
     project = Factbase(tmp_path / "private-helpers")
-    for command in ("diff", "present", "restore", "snapshot"):
+    for command in ("write", "link", "relate", "unlink"):
+        assert not hasattr(project, command)
+        assert command not in project._operations(project.application)
+    for command in ("diff", "present", "restore", "snapshot", "write", "link", "relate", "unlink"):
         with pytest.raises(ValueError, match="unknown command"):
             project.call(command)
 

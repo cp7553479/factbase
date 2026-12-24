@@ -28,7 +28,7 @@ def get(context, params):
 
 - `name`, `description`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `name` names the entity and a declared `title` does not; without a `name` the ID does. Data written with the entity may not give it another name: that fails with `entity name mismatch: NAME`. Results always report the registered path as `url`, and a declared `url` must equal that path.
 - `description` says what knowledge the entity provides; `search` and `list` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both and a formula that uses it fails with `ambiguous alias: NAME`. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
-- A declared `type` is the entity's semantic type, as in a Markdown header, and `register --type` overrides it. Without one the type is `entity`. Do not declare `kind`: the Store would read it as the type, so `register` rejects it with `declare type, not kind, in FACTBASE_ENTITY`.
+- Declare the type ID with `type`, which defaults to `entity`. The `register --type` option overrides it for that call only. A top-level `kind` field prevents registration, including during a directory scan.
 - The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
 ## Register and revise
@@ -45,17 +45,17 @@ $FB register entities/apple_china_revenue.py --id revenue --type dataset
 
 `PATH` is the file's canonical project-relative path. An absolute path, `..`, a non-canonical form such as `./entities/x.py`, or a path through a symlink fails with `unsafe path`, `invalid resource path`, or `unsafe symlink`, and nothing is written.
 
-The same holds for every other refused registration: Factbase settles the path, the declaration, the type, the ID, the expected revision, and the rules of the entity's own row before any project extension runs, so it reaches no policy hook, middleware, content handler, or validator. Among others, that refuses an entity whose `relations` is not a mapping or whose `type` is `type` with invalid definition fields, one that lacks a field its type requires (`ID: missing FIELD`), an explicit empty `--type ''` or `--id ''`, and the ID `type` until the first registration has created the root type (`reserved ID: type`).
+Factbase plans the path, declaration, type, ID, expected revision and local ontology constraints before any policy hook, middleware, content handler or validator runs. Examples of rejected inputs include inline relations, invalid definition fields, missing required fields, an explicit empty `--type` or `--id`, and an ID that would take the place of an implicit type. Use `add` to connect registered IDs.
 
 A project extension may extract a field such as `extracted` from the file. Factbase checks that field against the entity's type once the handler has returned, so a value the type does not accept refuses the registration and nothing is written.
 
-The ID defaults to the file name without `.py` and names the entity when the file declares no `name`. The declared metadata is stored with the registration, which records the SHA-256 of the bytes. After editing the file, register it again with the current revision:
+The ID comes from `--id` or the declared `id`, which must agree. Subsequent registrations reuse the path binding, including a custom ID. A new file with neither uses the file stem. Registration records the SHA-256 of the bytes. Register again after an edit, optionally pinning the current revision as shown below.
 
 ```sh
 $FB register entities/apple_china_revenue.py --expected 1
 ```
 
-`put NAME TYPE '{"path": "entities/apple_china_revenue.py"}'` registers the same file when the file declares no `name` or the same one, and `write ID --expected REV` re-registers a file that is already registered.
+Use `--expected 0` to require creation. An unchanged file with unchanged metadata keeps its revision. To register a directory of Markdown and declared Python files together, use `$FB register entities --recursive`. Plain Python helpers are skipped. A missing or invalid declaration on a previously registered Python entity aborts the batch.
 
 The SDK exposes the same two operations:
 

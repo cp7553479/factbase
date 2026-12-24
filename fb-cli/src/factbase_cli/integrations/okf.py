@@ -31,7 +31,7 @@ def resolve(path, href):
     return "/".join(parts)
 
 
-HEADER = re.compile(r"\A---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)", re.MULTILINE | re.DOTALL)
+HEADER = re.compile(r"\A(?:\ufeff)?---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)", re.MULTILINE | re.DOTALL)
 
 
 def split(text):
@@ -122,6 +122,11 @@ def declaration(path, raw):
     except (SyntaxError, TypeError, ValueError):
         return None
     require(isinstance(value, dict), ENTITY + " must be a dict literal")
+    return metadata(value)
+
+
+def metadata(value):
+    require("kind" not in value, "declare type, not kind")
     for key in ("name", "description", "url"):
         if isinstance(value.get(key), str) and value[key].strip():
             value[key] = value[key].strip()

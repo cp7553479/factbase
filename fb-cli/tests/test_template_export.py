@@ -370,9 +370,8 @@ def test_an_exported_template_registers_again(tmp_path):
     ]
     assert project.register("entities/bom.py").entity.name == "bom"
     assert project.read("bom")["data"] == {"value": "kept"}
-    project.write(
-        "apple", path="entities/apple.md", body=(template / "entities" / "apple.md").read_text()
-    )
+    shutil.copyfile(template / "entities" / "apple.md", root / "entities" / "apple.md")
+    project.register("entities/apple.md")
     assert (
         project.read("apple", raw=True).entity.name,
         project.read("apple", raw=True).entity.type,

@@ -18,13 +18,13 @@ A record is ready to write only when the claim has a supported subject (and obje
 Use `cite` when the source is an independent URL or a pinned object:
 
 ```sh
-$FB cite 'https://example.test/report' --locator 'page=3' \\
+$FB cite 'https://example.test/report' --id source --locator '{"page":3}' \
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
 
 ## Citation and locator
 
-A citation is a separate evidence record. Attach or reference it per fact or relation rather than using one citation for an unbounded paragraph. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
+A citation is a separate evidence record. Attach it to the claim node that needs the evidence. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
 
 
 ## Writing and read-back
@@ -32,12 +32,13 @@ A citation is a separate evidence record. Attach or reference it per fact or rel
 Use the application write operations and retain the returned revision:
 
 ```sh
-$FB write COMPANY --data '{"name":"Example Co"}' --expected 0
-$FB write COMPANY --body '...' --path notes/company.md --expected 2
-$FB update COMPANY 2 '{"data":{"name":"Example Co"}}'
+$FB put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
+$FB put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
+$FB add source supports COMPANY
+$FB subjects --predicate supports --object COMPANY
 ```
 
-`write` replaces supplied fields; `--expected 0` requires creation. `update` replaces only named `data`, `body`, or `path` fields and verifies the stored revision. Both use the transaction boundary and return read-back data. An `expected` mismatch is an optimistic conflict: reread the current object, inspect the competing revision, and submit an intentional update; do not overwrite blindly.
+Use `register PATH` to bind an existing file in place. With `put`, `--expected 0` requires creation. Supply the latest revision for an update and inspect the competing revision on a conflict. A triple records the current link. The evidence stays on the claim node.
 
 Read the exact object, field, or revision explicitly:
 
@@ -62,7 +63,7 @@ Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log
 `trace` traverses dependencies or consumers; it does not invent provenance and does not write facts:
 
 ```sh
-$FB trace COMPANY --direction upstream --depth 3 --limit 50 --budget 1000 --json
+$FB trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
 $FB trace COMPANY --relation supports --kind evidence --json
 ```
 

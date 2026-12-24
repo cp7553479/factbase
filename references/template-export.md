@@ -33,7 +33,7 @@ Mark a file whose `name` and `description` describe the template's role with `te
 | `name`, `description`, `type`, `keywords`, `aliases` | kept | cleared |
 | every other field, at any depth | key kept, value cleared | key kept, value cleared |
 
-Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `type` is left out instead, because `write` supplies the ID of a Markdown file and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The reference template under [`references/templates/research-project/`](templates/research-project/) is written in this form.
+Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `type` is left out instead, because `register` can infer an ID and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The reference template under [`references/templates/research-project/`](templates/research-project/) is written in this form.
 
 Python code is not rewritten. A company name inside a query or a condition stays in the exported script, so remove such values before exporting or name them with `--redact`, which aborts the export when an exported file's text or name contains the term in any letter case. A matching directory or file name is reported as `PATH contains TERM`; the script never renames a path, because Python entities declare their `url`.
 
@@ -43,4 +43,4 @@ Before writing, every line of the template is checked for a quoted value assigne
 
 ## Use an exported template
 
-Copy `helpers/`, the Python entities, and `.env.example` into the project and register the entities with `register PATH`. A Markdown file in the template is a form: fill in its values and register it with `write ID --path PATH --body`, which creates the file. `write` fails with `changed or occupied` when a file already sits at that path, so do not copy Markdown skeletons into the project before registering them.
+Copy the helper modules, entity files and `.env.example` into the project. Fill in the Markdown and Python declarations, then use `register PATH` for a single file or `register entities --recursive` for the directory. Registration leaves existing files in place. The template excludes the project graph, so add the supported relations for this project explicitly.

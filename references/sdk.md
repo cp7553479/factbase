@@ -6,37 +6,26 @@ This reference describes the implemented Python SDK and the shared application b
 
 ## Python SDK today
 
-`fb-cli` provides the `factbase_cli` package. Construct `Factbase(project)` for a local project and call `init()` before first use. The SDK works against the same local SQLite/project-file state as the CLI. Its core objects include `Entity`, `Relation`, and `ObjectRef`.
+Install `fb-cli` and run this example in a fresh project. The SDK and CLI share project files and `.factbase/facts.sqlite`. Use `register` for existing Markdown and declared Python files.
 
 ```python
-from decimal import Decimal
-from factbase_cli import Entity, ObjectRef, Factbase, Relation
+from factbase_cli import Entity, Factbase
 
 kb = Factbase(".")
-kb.init()
 kb.save(Entity("Alice", "person", "Alice", id="a"))
 kb.save(Entity("Acme", "company", "Acme", id="b"))
-relation = kb.save(
-    Relation(
-        "stake",
-        "holding",
-        ObjectRef("a", 1),
-        ObjectRef("b"),
-        {"share": Decimal("0.125")},
-    )
-).entity
-print(relation.id, relation.rev)
+print(kb.add("a", "works_at", "b"))
+print(kb.triples(subject="a")["items"])
+print(kb.subjects(predicate="works_at", object="b")["items"])
+print(kb.predicates(subject="a", object="b")["items"])
+print(kb.objects(subject="a", predicate="works_at")["items"])
+print(kb.remove(subject="a", predicate="works_at", object="b"))
 ```
 
-
-The important semantics are:
-
-- Writes preserve the object `id` and use `rev`/expected revision for optimistic concurrency. Read back the committed revision after a write.
-- Entity content hashes cover normalized knowledge content and file-backed Markdown is written through the Store. Exact values use `Decimal`; `float` is rejected.
-- Search is exact by default; `fuzzy=True` is opt-in. `discover`, `view_schema`, and `view_query` are bounded read-only views. Compact results contain existing short fields (`name`, optional `description`, `summary`, `keywords`, `aliases`, `url`, `id`, `type`, `ref`); absent fields stay absent and long bodies require `read`.
-- `register` registers a declared Python entity file and `read(id, params={...})` executes it live in a child process, bounded by `timeout`, `max_rows`, and `max_bytes`; `raw=True`, `rev`, or `as_of` return the stored record without running code. `list` lists one directory level. See [python-entities](python-entities.md).
-- Stable references use `factbase://ID#REV`. `cite` records URL or pinned object evidence with a locator and does not fetch URL content.
-- `observe` stores original observations; `derive_observation` stores FEL-derived observations separately. Connector results are bounded projections and are not persisted automatically.
+- `add` returns the count in `added`, zero for a duplicate. An omitted filter matches any value. The three projections return distinct IDs. Pages default to `limit=50` and allow up to 1000. Follow `next_offset` while `truncated` is true. `remove` returns the count in `removed`. **With no filters it clears the graph.**
+- `kb.register("notes/report.md")` and `kb.register("entities/sales.py")` return a single `KnowledgeResult`. Use `expected=0` for creation only. A `type` argument applies to that call only. Use an exact type ID in the argument or file declaration. Both file formats reject a top-level `kind`. Only the default `entity` permits [automatic disambiguation](../docs/architecture.md#in-place-registration). `kb.register("entities", recursive=True)["nodes"]` lists the IDs, revisions and paths registered in one transaction.
+- `ObjectRef(id, rev)` pins a node revision. Its external form is `factbase://ID#REV`. Historical reads omit the live graph. Put evidence and confidence on claim nodes. Use `Decimal` or decimal strings for exact values.
+- `search`, `list`, `get` and historical reads never execute Python. Only a live `read(id, params=...)` calls a declared `get(context, params)` in a child process. Safe mode refuses execution. See [Python entities](python-entities.md).
 
 ## The operation contract
 
@@ -53,8 +42,11 @@ $FB <operation> --help
 
 ## Shared application service and adapters
 
+Node revisions and RDFLib triples share the session connection. Use `tx.call` for nested operations in that transaction. Nested reads inherit the snapshot. A rejected nested write aborts the transaction even if the caller catches the error.
 
 An adapter may translate input and serialize output, but it must preserve operation identity, revision/concurrency checks, explicit budgets, progressive disclosure, absent-field behavior, bounded diagnostics, and committed-write/read-back semantics. It must not invent placeholders, silently fetch URLs, turn Connector rows/vector candidates/formula results into original facts, or add a parallel persistence/truth layer.
+
+Return `tx.call("register", path="entities", recursive=True)` directly from a write command to retain the post-callback revision checks for the entire batch.
 
 Extensions in `.factbase/app.py` run with current process permissions and are not sandboxed. Review code, run `fingerprint`, then `trust DIGEST`; source changes invalidate trust. `--safe` skips extensions.
 

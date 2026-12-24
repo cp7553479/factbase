@@ -67,7 +67,7 @@ def illegal(tx):
 
 @app.command('abort', write=True)
 def abort(tx):
-    tx.call('write', id='draft', body='draft', path='draft.md', expected=0)
+    tx.put('draft', 'note', {'path': 'draft.md', 'value': 'draft'}, id='draft', expected=0)
     return {}
 
 @app.command('notify', write=True)
@@ -181,7 +181,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
     p.call("sample", key="a", text="10")
     p.put("estimated", "formula", {"expression": "scale(@a.value)"}, id="f")
     body = "## Display\n```factbase\ncard a\n```\n"
-    p.write("note", path="note.md", body=body)
+    p.put("note", "entity", {"value": body, "path": "note.md"}, id="note")
     p.snapshot("before")
     p.call("sample", key="a", text="14", expected=1)
     assert "10" in p.render("note", as_of="before")["body"]
@@ -224,9 +224,8 @@ def test_identity_writeback_and_graph(project):
     for key in ("a", "b"):
         p.save(Entity("same", "reading", 1, id=key))
     assert {item["id"] for item in p.resolve("same")} == {"a", "b"}
-    p.link("a", "b", "peer")
-    p.link("b", "a", "peer")
-    p.link("a", "b", "peer", pin=1)
+    p.add("a", "peer", "b")
+    p.add("b", "peer", "a")
     assert len(p.read("a", expand=True, depth=10).entities) == 1
     assert p.read("a", expand=True, budget=0).diagnostics["truncated"]
     result = p.update(
@@ -243,36 +242,18 @@ def test_identity_writeback_and_graph(project):
         p.update("b", 1, {"data": {"value": 2}})
     assert p.get("a").entity.rev == 1 and p.get("b").entity.rev == 2
     assert {(e.id, e.rev) for e in p.read("a", expand=True).entities} == {
-        ("b", 1),
         ("b", 2),
     }
-    p.delete("b", expected=2)
-    assert p.read("a", expand=True).diagnostics["missing"]
+    with pytest.raises(ValueError, match="remove triples referencing b"):
+        p.delete("b", expected=2)
+    assert p.objects(subject="a")["items"] == ["b"]
 
 
 def test_evidence_and_readable_output(project, monkeypatch, capsys):
     p = project
-    p.write("doc", path="doc.md", body="Rain: 20 mm")
-    p.write(
-        "proof",
-        data={
-            "kind": "evidence",
-            "source": "doc",
-            "quote": "20",
-            "offset": 6,
-            "binding": {"value": 20, "unit": "mm"},
-        },
-    )
-    p.write(
-        "rain",
-        data={
-            "kind": "fact",
-            "title": "North",
-            "value": 20,
-            "unit": "mm",
-            "evidence": ["proof"],
-        },
-    )
+    p.put("doc", "entity", {"value": "Rain: 20 mm", "path": "doc.md"}, id="doc")
+    p.put("proof", "evidence", {"value": {"source": "doc", "quote": "20", "offset": 6, "binding": {"value": 20, "unit": "mm"}}}, id="proof")
+    p.put("North", "fact", {"value": {"value": 20, "unit": "mm", "evidence": ["proof"]}}, id="rain")
     p.update("doc", 1, {"body": "Rain: 30 mm"}, reason="new source")
     human = cli(p, monkeypatch, capsys, "read", "rain")
     assert "North" in human and "20 mm" in human and "sha256" not in human
@@ -282,7 +263,7 @@ def test_evidence_and_readable_output(project, monkeypatch, capsys):
         and citation["offset"] == 6
         and citation["quote"] == "20"
     )
-    p.write("cycle", path="cycle.md", body="```factbase\noverview cycle\n```")
+    p.put("cycle", "entity", {"value": "```factbase\noverview cycle\n```", "path": "cycle.md"}, id="cycle")
     with pytest.raises(ValueError, match="cycle"):
         p.render("cycle")
     assert not p.check()["ok"]
@@ -313,5 +294,5 @@ def swallow(tx):
         p.schema()
     safe = Factbase(p.root, safe=True)
     assert safe.read("first", raw=True).entity.content.value == 2
-    safe.write("plain", data={"value": 1})
+    safe.put("plain", "entity", {"value": {"value": 1}}, id="plain")
     assert safe.get("plain").entity.rev == 1

@@ -1,0 +1,64 @@
+"""One RDFLib graph on the SQLite connection owned by the current Store session."""
+
+from rdflib import URIRef
+from rdflib.store import Store
+
+NAMESPACE = "https://factbase.local/id/"
+COLUMNS = ("subject", "predicate", "object")
+SCHEMA = """
+create table triples(
+    subject text not null, predicate text not null, object text not null,
+    primary key(subject, predicate, object)
+) without rowid;
+create index triples_pos on triples(predicate, object, subject);
+create index triples_osp on triples(object, subject, predicate);
+"""
+
+
+def uri(value):
+    """An unbound position stays a wildcard, including in Graph.remove."""
+    return None if value is None else URIRef(NAMESPACE + value)
+
+
+def key(term):
+    return str(term).removeprefix(NAMESPACE)
+
+
+def _match(pattern):
+    bound = [(column, str(term)) for column, term in zip(COLUMNS, pattern) if term is not None]
+    clause = " and ".join(column + "=?" for column, _ in bound)
+    return " where " + clause if bound else "", [value for _, value in bound]
+
+
+class SQLite(Store):
+    """One default graph of Factbase IRIs. Only the session controls transactions."""
+
+    def __init__(self, db, *, historical=False):
+        super().__init__()
+        self.db = db
+        self.historical = historical
+
+    def add(self, triple, context, quoted=False):
+        self.db.execute("insert into triples values(?,?,?) on conflict do nothing", tuple(map(str, triple)))
+        super().add(triple, context, quoted)
+
+    def remove(self, triple, context=None):
+        clause, values = _match(triple)
+        self.db.execute("delete from triples" + clause, values)
+        super().remove(triple, context)
+
+    def triples(self, triple_pattern, context=None):
+        # Authored triples have no revision history. Every RDFLib projection
+        # reads this iterator, so a historical view never consults live edges.
+        if self.historical:
+            return
+        clause, values = _match(triple_pattern)
+        # Keep pages deterministic without sorting a predicate-only index range.
+        order = "object,subject" if triple_pattern[1] is not None else "subject,predicate,object"
+        for row in self.db.execute("select subject,predicate,object from triples" + clause + " order by " + order, values):
+            yield tuple(map(URIRef, row)), iter(())
+
+    def __len__(self, context=None):
+        if self.historical:
+            return 0
+        return self.db.execute("select count(*) from triples").fetchone()[0]

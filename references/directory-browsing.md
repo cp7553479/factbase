@@ -15,7 +15,6 @@ $FB list /types/company --offset 50 --limit 50 --json
 | --- | --- |
 | `/files` | Registered files in their project directories. |
 | `/entities` | Knowledge nodes by ID. Type definitions are listed under `/types`. |
-| `/relations` | Relations by ID. |
 | `/types` | Type definitions; `/types/TYPE` lists the nodes of that type. |
 | `/topics` | The topic hierarchy and its members. |
 | `/views` | Read-only projections of every node. |

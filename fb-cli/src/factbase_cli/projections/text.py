@@ -16,22 +16,19 @@ def fields(row):
     if row["body"] is not None:
         yield "body", row["body"]
     for key, value in properties(row).items():
-        if key == "_ends":
-            for side, ref in zip(("source", "target"), value):
-                yield side, ref["id"]
-        elif key not in ("id", "name", "title", "type", "path", "_fields", "body"):
+        if key not in ("id", "name", "title", "type", "path", "body"):
             yield key, value if isinstance(value, str) else dump(value)
 
 
 def pages(store, row):
     if not row["path"] or row["body"] is not None:
         return {}, None
+    if row["format"] != "pdf" and not row["path"].lower().endswith(".pdf"):
+        return {}, "unsupported format"
     try:
         raw = store.resource(row)
     except (OSError, ValueError) as exc:
         return {}, str(exc)
-    if row["format"] != "pdf" and not row["path"].lower().endswith(".pdf"):
-        return {}, "unsupported format"
     try:
         import pymupdf
 

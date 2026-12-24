@@ -95,19 +95,16 @@ evidence:
 
 当值随时间变化、来自测量或需要质量信息时，使用 observation 语义，不把它伪装成无时间条件的静态属性。
 
-### 4.3 关系模板
+### 4.3 连接两个节点
 
-```yaml
-subject: factbase://ENTITY_A#REV
-predicate: 类型化关系
-object: factbase://ENTITY_B#REV
-valid_time: 可选适用时间
-source: factbase://SOURCE#REV
-evidence:
-  locator: 关系在来源中的具体定位
+确认两端节点的 ID 和证据后，用三元组记录关系。
+
+```sh
+$FB add report issued_by issuer
+$FB triples --subject report --predicate issued_by
 ```
 
-关系两端必须是可解析的 `ObjectRef`。名称相似不足以支持合并或建立关系。
+三元组只保存在 SQLite 当前图中。需要固定证据、时间或来源修订时，用单独的主张节点保存这些信息，再连接相关实体。
 
 ### 4.4 派生结论模板
 

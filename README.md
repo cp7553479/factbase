@@ -1,17 +1,17 @@
 # Factbase
 
-Factbase is a local-first, file-bound knowledge layer. It stores typed nodes and subject-predicate-object relations in project files, keeps an append-only SQLite index under `.factbase`, records evidence and file locations, and exposes bounded search, reads, writes, and change history. Git is an optional external collaboration tool.
+Factbase binds local Markdown and Python files to stable entity IDs. The CLI and Python SDK share a project database at `.factbase/facts.sqlite` that holds node revisions and the current graph of directed triples.
 
 [中文完整指南 / Chinese guide](README_CN.md) · [SDK and application boundaries](references/sdk.md)
 
 ## What it provides
 
-- Structured node and relation modeling with stable IDs, evidence, file locations, and revisions.
+- Revisioned nodes with evidence and file locations. Directed triples connect current node IDs.
 - Markdown and structured file writes through one Store boundary with hash-verified reads.
 - Python knowledge entities: a registered project file whose `get(context, params)` returns live data, such as query results from a project database, when the entity is read.
 - Separate entity search and document full-text search. Entity search does not fall back to document bodies.
 - Exact decimal observations and bounded FEL evaluation.
-- A rebuildable SQLite index and read-only connector projection. The index is not a second fact store.
+- Indexed lookups and read-only connector projections. Back up the database with the files. Re-registering files cannot recover triples.
 
 Factbase does not manage Git history. `init --git` only attempts local `git init`, records the result in `.factbase/activity.jsonl`, and leaves all later Git work to the user or consuming project. It never stages, commits, pushes, or manages branches or remotes.
 
@@ -26,7 +26,11 @@ mkdir -p /tmp/factbase-demo
 cd /tmp/factbase-demo
 $FB init --git
 $FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-$FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
+mkdir -p notes
+printf '%s\n' 'Rain `= @rain.value`' > notes/rain.md
+$FB register notes/rain.md --id note
+$FB add note describes rain
+$FB triples --subject note --json
 $FB read rain
 $FB log rain
 $FB check
@@ -48,20 +52,20 @@ Use `--project DIR` to select a project. Confirm current commands with `$FB sche
 ## Common operations
 
 ```sh
-$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-$FB write note --path notes/rain.md --body 'Rain: `= @rain.value`'
+$FB register notes --recursive
 $FB search rain --scope entity --limit 20
-$FB full-text-search rain --pattern '**/*.md' --limit 20
+$FB full-text-search Rain --pattern '**/*.md' --limit 20
 $FB list /files --json
-$FB relate measurement observes rain station --evidence '[{"id":"proof","rev":1}]'
-$FB read rain --json
-$FB register entities/sqlite_example.py
-$FB read sqlite_example --params '{"limit": 5}' --json
-$FB log rain --json
-$FB apply '{"operation":"put","params":{"name":"wind","type":"observation","content":{"value":"3","value_type":"decimal"},"id":"wind","expected":0}}'
+$FB subjects --predicate describes --object rain
+$FB predicates --subject note --object rain
+$FB objects --subject note --predicate describes
+$FB read note --json
+$FB remove --subject note --predicate describes --object rain
 ```
 
-`search` returns structured entity candidates and `list` returns one directory level. `register` registers a declared Python entity and a live `read` runs it with `--params`; copy the [reference template](references/templates/research-project/) into the project to try `sqlite_example`. `full-text-search` handles Markdown and PDF bodies. Read `total`, `truncated`, `next_offset`, `missing`, and `unindexed` before claiming completeness.
+Registration reuses the bound ID. Unchanged bytes and effective metadata keep the revision. Use `--expected REV` on a single file to require a particular revision. Omitted graph filters match any value. **Calling `remove` without filters clears every triple.** Follow `next_offset` while a result is truncated.
+
+`register` also accepts Python files declaring `FACTBASE_ENTITY`. Only a live `read` executes the file. See [Python entities](references/python-entities.md) and [database examples](references/database-examples.md).
 
 ## CLI contract
 
@@ -75,9 +79,8 @@ python3.11 -m pip install -e '.[pdf]' pytest ruff
 cd ..
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates --output-format concise
 .venv/bin/python -m ruff format --check fb-cli/src fb-cli/tests
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
+git diff --check
 ```
 
 - [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md)

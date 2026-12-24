@@ -1,7 +1,5 @@
 """Optional project vocabulary shared by native documents and structured nodes."""
 
-from graphlib import TopologicalSorter
-
 from ..records import number, require
 
 # Stable semantic names at the application boundary.  The RDF terms are used
@@ -40,35 +38,13 @@ def aliases(row):
 
 def node_type(row):
     fields = properties(row)
-    return fields.get("type", fields.get("kind", row.get("type")))
-
-
-def relations(row):
-    fields = properties(row)
-    mapping = fields.get("relations", {})
-    require(isinstance(mapping, dict), "relations must map predicates to IDs")
-    for predicate, targets in mapping.items():
-        for target in targets if isinstance(targets, list) else [targets]:
-            require(
-                isinstance(predicate, str)
-                and predicate
-                and isinstance(target, str)
-                and target,
-                "invalid semantic relation",
-            )
-            yield row["id"], target, predicate
-    if all(k in fields for k in ("s", "p", "target")):
-        require(
-            all(isinstance(fields[k], str) for k in ("s", "p", "target")),
-            "invalid semantic triple",
-        )
-        yield fields["s"], fields["target"], fields["p"]
+    return fields.get("type", fields.get("kind", row.get("type", "entity")))
 
 
 def definitions(store, kind, rev, trail=()):
     require(kind not in trail, "inheritance cycle")
     rule = store.get(kind, rev)
-    require(rule["type"] in ("type", "predicate"), "expected type: " + kind)
+    require(rule["type"] == "type", "expected type: " + kind)
     yield rule
     for parent, pin in rule["parents"].items():
         yield from definitions(store, parent, pin, trail + (kind,))
@@ -133,11 +109,15 @@ def hold(store, row, defer=()):
 
 
 def check(store, row, defer=()):
-    """Apply the rules a row settles without another row: the shape of its
-    relations and the definitions it is held to."""
-    for _ in relations(row):
-        pass
+    """Validate one node and its declared type before any extension runs."""
+    fields = properties(row)
+    require(
+        not {"relations", "_ends", "_fields"}.intersection(fields) and not {"s", "p", "target"} <= fields.keys(),
+        "inline relations are not supported; use add",
+    )
     hold(store, row, defer)
+    if "s" in fields and "p" in fields:
+        require(isinstance(fields["p"], str) and isinstance(fields["s"], str), "invalid predicate or subject")
 
 
 def produced(store, row):
@@ -150,88 +130,44 @@ def produced(store, row):
         validate_fields(fields, declared, row["id"], defer=names - {PRODUCED})
 
 
-def audit(store, errors=None):
-    """Apply the rules rows settle only together: type inheritance, predicate
-    endpoints and triple values. Returns the semantic edges it read, as
-    `(owner, source, target, predicate)`, for `graph.edges` to reuse. A write
-    passes no `errors` and stops at the first violation; the `check` operation
-    passes the list it reports, and every violation is recorded in it."""
-    rows = [r for r in store.rows.values() if not r["deleted"]]
-    types = {r["id"]: properties(r) for r in rows if r["type"] == "type"}
-    predicates = {r["id"]: properties(r) for r in rows if node_type(r) == "predicate"}
+def predicate(rule):
+    return properties(rule) if rule and not rule["deleted"] and rule["type"] == "predicate" else {}
 
-    def record(exc):
+
+def endpoint(store, key, expected, predicate, side, *, errors=None):
+    """One pinned type chain must satisfy every distinct endpoint constraint."""
+    row = store.get(key)
+    missing = dict.fromkeys(kind for kind in expected if kind is not None)
+    if not missing:
+        return
+    for rule in held(store, row):
+        missing.pop(rule["id"], None)
+        if not missing:
+            return
+    for kind in missing:
+        message = f"{predicate}: {side} expects {kind}, got {key}"
         if errors is None:
-            raise exc
-        errors.append(str(exc))
+            raise ValueError(message)
+        errors.append(message)
 
-    try:
-        list(
-            TopologicalSorter(
-                {k: v.get("extends", []) for k, v in types.items()}
-            ).static_order()
-        )
-    except ValueError as exc:
-        record(exc)
 
-    def matches(row, expected):
-        return any(
-            expected in (r["id"], r["name"])
-            for r in definitions(store, row["type"], row["type_rev"])
-        )
-
-    def endpoint(key, expected, predicate, side, pin=None):
-        if expected is not None:
-            require(
-                matches(store.get(key, pin), expected),
-                f"{predicate}: {side} expects {expected}, got {key}",
-            )
-
-    def edge(source, target, predicate, pin=None):
-        rule = predicates.get(predicate, {})
-        endpoint(source, rule.get("domain"), predicate, "domain")
-        endpoint(target, rule.get("range"), predicate, "range", pin)
-
-    semantic = set()
-    for row in rows:
-        try:
-            fields = properties(row)
-            key = row["id"]
-            kind = node_type(row)
-            if "_ends" in fields:
-                a, b = fields["_ends"]
-                rule = predicates.get(kind, {})
-                endpoint(a["id"], rule.get("domain"), kind, "domain", a["rev"])
-                endpoint(b["id"], rule.get("range"), kind, "range", b["rev"])
-            require(kind is None or isinstance(kind, str), "invalid type")
-            for source, target, predicate in relations(row):
-                # The edge is read before it is held to its predicate, so a
-                # violation never hides the edges a check reports on.
-                semantic.add((key, source, target, predicate))
-                try:
-                    edge(source, target, predicate)
-                except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
-                    record(exc)
-            if "s" in fields and "p" in fields and "target" not in fields:
-                require(
-                    isinstance(fields["p"], str) and isinstance(fields["s"], str),
-                    "invalid predicate or subject",
-                )
-                predicate = fields["p"]
-                rule = predicates.get(predicate, {})
-                endpoint(fields["s"], rule.get("domain"), predicate, "domain")
-                if rule.get("range") == "decimal":
-                    value = number(fields.get("value"))
-                    if "min" in rule:
-                        require(value >= number(rule["min"]), f"{key}: below minimum")
-                    if "max" in rule:
-                        require(value <= number(rule["max"]), f"{key}: above maximum")
-                    if "unit" in rule:
-                        require(fields.get("unit") == rule["unit"], f"{key}: unit mismatch")
-                elif rule.get("range") == "text":
-                    require(isinstance(fields.get("value"), str), f"{key}: text required")
-                elif rule.get("range"):
-                    raise ValueError(f"{key}: target required")
-        except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
-            record(exc)
-    return semantic
+def scalar(store, key, fields):
+    """Apply the subject and predicate that are visible together at commit."""
+    if "s" not in fields or "p" not in fields:
+        return
+    subject, name = fields["s"], fields["p"]
+    rule = predicate(store.rows.get(name))
+    if rule.get("domain"):
+        endpoint(store, subject, (rule["domain"],), name, "domain")
+    if rule.get("range") == "decimal":
+        value = number(fields.get("value"))
+        if "min" in rule:
+            require(value >= number(rule["min"]), f"{key}: below minimum")
+        if "max" in rule:
+            require(value <= number(rule["max"]), f"{key}: above maximum")
+        if "unit" in rule:
+            require(fields.get("unit") == rule["unit"], f"{key}: unit mismatch")
+    elif rule.get("range") == "text":
+        require(isinstance(fields.get("value"), str), f"{key}: text required")
+    elif rule.get("range"):
+        raise ValueError(f"{key}: use add for a predicate with entity range")

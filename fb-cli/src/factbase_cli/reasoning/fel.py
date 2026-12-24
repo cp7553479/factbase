@@ -146,11 +146,10 @@ class Engine:
 
     def resolve(self, key, rev=None):
         if key not in self.store.rows:
-            matches = [
-                i
-                for i, r in self.store.rows.items()
-                if not r["deleted"] and key in aliases(r)
-            ]
+            if self.store.historical:
+                matches = [i for i, r in self.store.rows.items() if not r["deleted"] and key in aliases(r)]
+            else:
+                matches = [i for (i,) in self.store.db.execute("select id from aliases where name=? limit 2", (key,))]
             require(len(matches) <= 1, "ambiguous alias: " + key)
             if matches:
                 key = matches[0]
@@ -182,8 +181,6 @@ class Engine:
             return self.compute(named[name], row, stack + (key,))
         if name == "value" and "expression" in data:
             return self.compute(data["expression"], row, stack + (key,))
-        if "_ends" in data:
-            require(name in data.get("_fields", ("value",)), "missing field: " + name)
         value = data.get(name)
         require(value is not None, "missing field: " + name)
         require(not isinstance(value, list), "ambiguous field: " + name)

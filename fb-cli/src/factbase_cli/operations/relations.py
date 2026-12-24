@@ -1,121 +1,112 @@
-"""Grouped relations operations."""
+"""The six RDFLib graph operations, bounded traversal and evidence."""
 
-from dataclasses import asdict
+import re
+from itertools import islice
 from uuid import uuid4
 
-from ..entity import Content, ObjectRef, validate_confidence
+from ..persistence.triples import COLUMNS, key, uri
 from ..projections import navigation
+from ..reasoning import rules
 from ..reasoning.graph import walk
 from ..records import require
 from ..runtime.dispatch import operation
-from .helpers import attach, edge, save
+from ..store import ID
+from .helpers import save
+
+
+def _term(value):
+    require(value is None or isinstance(value, str) and re.fullmatch(ID, value), "expected a Factbase ID")
+    return uri(value)
+
+
+def _page(items, offset, limit):
+    require(offset >= 0 and 1 <= limit <= 1000, "invalid pagination")
+    page = list(islice(items, offset, offset + limit + 1))
+    more = len(page) > limit
+    return {
+        "items": page[:limit],
+        "offset": offset,
+        "limit": limit,
+        "truncated": more,
+        "next_offset": offset + limit if more else None,
+    }
 
 
 class RelationsOperations:
-    @operation("write", entity_write=True)
-    def relate(
-        self,
-        id: str,
-        type: str,
-        source: str,
-        target: str,
-        *,
-        name: str | None = None,
-        content: dict | None = None,
-        source_rev: int | None = None,
-        target_rev: int | None = None,
-        expected: int = 0,
-        evidence: list | None = None,
-        valid_from: str | None = None,
-        valid_to: str | None = None,
-        category: str = "semantic",
-        reason: str | None = None,
-        confidence: str | None = None,
-    ):
-        """Save a relation by ID. Omit endpoint revisions for live references."""
-        require(not self.rows.get(id, {}).get("deleted"), "restore first")
-        require(
-            type not in ("type", "evidence", "predicate", "formula", "okf"),
-            "reserved predicate",
-        )
-        refs = [ObjectRef(source, source_rev), ObjectRef(target, target_rev)]
-        for ref in refs:
-            self.get(ref.id, ref.rev)
-        c = Content(**(content or {}))
-        validate_confidence(confidence)
-        require(
-            not c.path and category in ("semantic", "dependency", "reference"),
-            "invalid relation content or category",
-        )
-        data = dict(c.value) if c.value_type == "record" else {"value": c.value}
-        require(
-            not data.keys()
-            & {
-                "_ends",
-                "_fields",
-                "content_format",
-                "type",
-                "kind",
-                "category",
-                "valid_from",
-                "valid_to",
-                "expression",
-                "value_type",
-                "evidence",
-                "evidence_revs",
-                "confidence",
-            },
-            "reserved relation field",
-        )
-        if c.value_type == "record":
-            data["_fields"] = sorted(data)
-        if c.expression:
-            data = {"expression": c.expression}
-        if c.format:
-            data["content_format"] = c.format
-        if confidence is not None:
-            data["confidence"] = str(confidence)
-        if name is not None:
-            require(isinstance(name, str) and name.strip(), "invalid relation name")
-            if name != id:
-                require("title" not in data, "reserved relation title")
-                data["title"] = name
-        data.update(
-            _ends=[asdict(ref) for ref in refs],
-            type=type,
-            value_type=c.value_type,
-            category=category,
-            valid_from=valid_from,
-            valid_to=valid_to,
-        )
-        attach(data, evidence)
-        return save(self, id, data, None, None, expected)
+    @operation("write")
+    def add(self, subject: str, predicate: str, object: str):
+        """Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate."""
+        triple = tuple(map(_term, (subject, predicate, object)))
+        require(None not in triple, "add requires subject, predicate and object")
+        before = self.db.total_changes
+        self.graph.add(triple)
+        added = self.db.total_changes - before
+        if added:
+            rules.added(self, subject, predicate, object)
+        return {"added": added}
 
     @operation("write")
-    def link(
+    def remove(
         self,
-        source: str,
-        target: str,
-        relation: str,
         *,
-        pin: int = 0,
-        expected: int = 0,
+        subject: str | None = None,
+        predicate: str | None = None,
+        object: str | None = None,
     ):
-        """Add a typed directed edge."""
-        return edge(self, source, target, relation, False, pin, expected)
+        """Remove matching triples and return the number removed. Omitted positions are wildcards. With no filters this clears the graph."""
+        before = self.db.total_changes
+        self.graph.remove(tuple(map(_term, (subject, predicate, object))))
+        return {"removed": self.db.total_changes - before}
 
-    @operation("write")
-    def unlink(
+    @operation()
+    def triples(
         self,
-        source: str,
-        target: str,
-        relation: str,
         *,
-        pin: int = 0,
-        expected: int = 0,
+        subject: str | None = None,
+        predicate: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
     ):
-        """Tombstone a manual edge."""
-        return edge(self, source, target, relation, True, pin, expected)
+        """List matching subject, predicate and object IDs. Omit any position to match all values there."""
+        matches = self.graph.triples(tuple(map(_term, (subject, predicate, object))))
+        return _page((dict(zip(COLUMNS, map(key, triple))) for triple in matches), offset, limit)
+
+    @operation()
+    def subjects(
+        self,
+        *,
+        predicate: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ):
+        """List distinct subject IDs for the given predicate and/or object."""
+        return _page(map(key, self.graph.subjects(_term(predicate), _term(object), unique=True)), offset, limit)
+
+    @operation()
+    def predicates(
+        self,
+        *,
+        subject: str | None = None,
+        object: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ):
+        """List distinct predicates connecting the given subject and/or object."""
+        return _page(map(key, self.graph.predicates(_term(subject), _term(object), unique=True)), offset, limit)
+
+    @operation()
+    def objects(
+        self,
+        *,
+        subject: str | None = None,
+        predicate: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ):
+        """List distinct object IDs for the given subject and/or predicate."""
+        return _page(map(key, self.graph.objects(_term(subject), _term(predicate), unique=True)), offset, limit)
 
     @operation()
     def path(
@@ -132,9 +123,7 @@ class RelationsOperations:
     ):
         """Find a shortest bounded path."""
         self.get(target)
-        return walk(
-            self, source, direction, relation, None, depth, limit, budget, target
-        )
+        return walk(self, source, direction, relation, None, depth, limit, budget, target)
 
     @operation()
     def trace(
@@ -163,8 +152,7 @@ class RelationsOperations:
     ):
         """Capture an independent URL or pinned object citation with locator and collection metadata."""
         require(
-            isinstance(locator if locator is not None else {}, dict)
-            and isinstance(metadata if metadata is not None else {}, dict),
+            isinstance(locator if locator is not None else {}, dict) and isinstance(metadata if metadata is not None else {}, dict),
             "invalid citation",
         )
         citation = {

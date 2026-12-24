@@ -95,14 +95,15 @@ class OntologyOperations:
         range: str | None = None,
         id: str | None = None,
     ):
+        """Define a predicate ID. Optional domain and range constraints match type IDs along each endpoint's pinned inheritance chain."""
         key = id or name
         return save(
             self,
             key,
             {
-                "kind": "RelationDefinition",
+                "kind": "predicate",
                 "title": name,
-                "type": "RelationDefinition",
+                "type": "predicate",
                 "domain": domain,
                 "range": range,
             },
@@ -113,12 +114,15 @@ class OntologyOperations:
 
     @operation()
     def relation_list(self):
+        """List the current predicate definitions and their node revisions."""
         return [
-            {"id": r["id"], "rev": r["rev"], "name": r["data"].get("title")}
+            {"id": r["id"], "rev": r["rev"], "name": r["name"]}
             for r in active(self)
-            if r["data"].get("kind") == "RelationDefinition"
+            if r["type"] == "predicate"
         ]
 
     @operation()
     def relation_describe(self, id: str):
-        return next((r for r in active(self) if r["id"] == id), None)
+        """Read the predicate definition for an exact ID."""
+        row = self.rows.get(id)
+        return row if row and not row["deleted"] and row["type"] == "predicate" else None

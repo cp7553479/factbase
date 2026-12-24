@@ -4,34 +4,70 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
+import unicodedata
+from collections.abc import Callable
 from contextlib import closing, contextmanager
+from copy import copy, deepcopy
 from datetime import UTC, datetime
+from graphlib import TopologicalSorter
+from itertools import chain
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict
 from uuid import uuid4
 
+from rdflib import Graph
+
 from .application import Application
+from .persistence import index, triples
 from .reasoning import ontology
 from .records import dump, instant, require
 
-SCHEMA = """
+SCHEMA_VERSION = 8
+SCHEMA = index.SCHEMA + triples.SCHEMA + """
 create table revisions(seq integer primary key, id text not null, rev integer not null, at text not null, payload text not null, path text, unique(id,rev));
 create view entities as
 select id, rev, seq, path, json_extract(payload,'$.name') as name,
        json_extract(payload,'$.type') as type, json_extract(payload,'$.type_rev') as type_rev,
        json_extract(payload,'$.value_type') as value_type, json_extract(payload,'$.format') as format,
        json_extract(payload,'$.sha256') as sha256, json_extract(payload,'$.deleted') as deleted
-from revisions as r where rev=(select max(rev) from revisions where id=r.id);
+from revisions as r where seq in (select seq from nodes);
 create index revision_time on revisions(at);
 create index document_paths on revisions(path,seq) where path is not null;
 create trigger immutable before update on revisions begin select raise(abort,'immutable'); end;
 create trigger permanent before delete on revisions begin select raise(abort,'immutable'); end;
 create table snapshots(name text primary key, cutoff integer not null);
 create table commits(token text primary key);
-pragma user_version=5;
 """
 ID = r"[\w:-]+"
+
+
+def _existing(path):
+    while not path.exists():
+        path = path.parent
+    return path
+
+
+def _disk_path(path):
+    """Use the filesystem's spelling, including existing parents of a new file."""
+    if sys.platform not in ("darwin", "linux"):
+        return path
+    existing = _existing(path)
+    fd = os.open(existing, os.O_EVTONLY if sys.platform == "darwin" else os.O_PATH)
+    try:
+        if sys.platform == "darwin":
+            import fcntl
+
+            name = os.fsdecode(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0])
+        else:
+            try:
+                name = os.readlink(f"/proc/self/fd/{fd}")
+            except FileNotFoundError:  # Linux without procfs
+                return path
+        return Path(name) / path.relative_to(existing)
+    finally:
+        os.close(fd)
 
 
 def content(path):
@@ -101,8 +137,9 @@ class Planned(NamedTuple):
     item: Node
     old: dict
     rev: int
-    external: str | None
+    external: bytes | None
     implicit: "Planned | None" = None
+    handler: Callable | None = None
 
 
 class Store:
@@ -121,17 +158,26 @@ class Store:
         self.actor = actor
         self.file = self.folder / "facts.sqlite"
 
+    def _check_schema(self):
+        # Even a regular read-only connection can create WAL side files.
+        with closing(sqlite3.connect(self.file.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            require(
+                db.execute("pragma user_version").fetchone() == (SCHEMA_VERSION,),
+                "unsupported project schema; preserve the database and use a separate project",
+            )
+
     def initialize(self):
-        self.folder.mkdir(parents=True, exist_ok=True)
+        require(self.file.resolve() == self.file, "unsafe project database")
+        if self.file.exists():
+            self._check_schema()
+        else:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with closing(sqlite3.connect(self.file)) as db:
+                db.executescript(f"begin immediate;{SCHEMA}pragma user_version={SCHEMA_VERSION};")
+                index.create(db)
+                db.commit()
         for relative in self.RUNTIME_DIRS:
             (self.folder / relative).mkdir(parents=True, exist_ok=True)
-        new = not self.file.exists()
-        with closing(sqlite3.connect(self.file)) as db:
-            if new:
-                db.executescript(SCHEMA)
-            from .persistence.index import create
-
-            create(db)
         return str(self.folder)
 
     def record_event(self, operation, **fields):
@@ -178,19 +224,42 @@ class Store:
         self.record_event("git-init", **result)
         return {"folder": folder, "git": result}
 
-    def local(self, name):
+    def local(self, name, *, directory=False, binding=False):
         p = Path(name)
         require(
             not p.is_absolute()
-            and p.parts
-            and ".factbase" not in p.parts
-            and ".git" not in p.parts
+            and (p.parts or directory and name)
             and ".." not in p.parts,
             "unsafe path",
         )
         path = self.root / p
-        require(path.resolve() == path, "unsafe symlink")
-        return path
+        resolved = path.resolve()
+        require(resolved == path, "unsafe symlink")
+        if binding:
+            require(str(p) == name, "invalid resource path")
+            p = Path(*_disk_path(resolved).parts[len(self.root.parts) :])
+        require(".factbase" not in p.parts and ".git" not in p.parts, "unsafe path")
+        return self.root / p
+
+    def registration_paths(self, name, recursive):
+        excluded = {".factbase", ".git", ".venv", "venv", "__pycache__", ".tox", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules"}
+        path = self.local(name, directory=True, binding=True)
+        require(not excluded.intersection(path.relative_to(self.root).parts), "unsafe path")
+        if path.is_file():
+            return [path], False
+        require(path.is_dir(), "missing file or directory: " + name)
+        require(recursive, "directory registration requires --recursive")
+
+        def scan(folder):
+            for child in sorted(folder.iterdir()):
+                if child.name in excluded or child.is_symlink():
+                    continue
+                if child.is_dir():
+                    yield from scan(child)
+                elif child.suffix in (".md", ".py") and child.is_file():
+                    yield child
+
+        return scan(path), True
 
     def source_path(self, file):
         path = Path(file).resolve()
@@ -210,13 +279,17 @@ class Store:
             return path
         return self.local(name)
 
-    def stage(self, name, before, after):
+    def stage(self, name, before, after, *, owner=None):
         require(name not in self.changes, "duplicate destination")
-        require(content(self.local(name)) == before, "changed or occupied: " + name)
+        path = self.local(name, binding=owner is not None)
+        if owner is not None:
+            require(self.owner(path.relative_to(self.root).as_posix()) == owner, "path collision: " + name)
+        require(content(path) == before, "changed or occupied: " + name)
         if before != after:
+            self.unchanged.pop(name, None)
             self.changes[name] = [before, after]
-        else:
-            self.unchanged[name] = before
+        elif before is not None:
+            self.unchanged[name] = before.encode()
 
     def reconcile(self):
         journal = self.folder / "pending.json"
@@ -234,24 +307,29 @@ class Store:
                 replace(path, expected, target)
         journal.unlink()
 
+    def _view(self, cutoff, historical):
+        """Select heads and graph together, including when freezing a shallow copy."""
+        self.cutoff = cutoff
+        self.historical = historical
+        self.rows = index.Heads(self.db, cutoff if historical else None)
+        self.graph = Graph(store=triples.SQLite(self.db, historical=historical), bind_namespaces="none")
+
     @contextmanager
     def session(self, write, as_of=None):
-        self.historical = as_of is not None
+        require(not write or as_of is None, "historical transaction is read-only")
         self.snapshot_versions = None
         require(
             self.file.is_file() and self.file.resolve() == self.file, "invalid project"
         )
+        self._check_schema()
         with closing(
-            sqlite3.connect(self.file.as_uri() + "?mode=rw", uri=True, timeout=30)
+            sqlite3.connect(self.file.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=30)
         ) as db:
             self.db = db
             self.catalog_state = None
             self.changes = {}
             self.unchanged = {}
             db.execute("pragma trusted_schema=off")
-            require(
-                db.execute("pragma user_version").fetchone() == (5,), "invalid schema"
-            )
             if not write:
                 db.execute("pragma query_only=on")
             db.execute("begin immediate" if write else "begin")
@@ -296,21 +374,11 @@ class Store:
                         (instant(as_of),),
                     ).fetchone()[0]
                 )
-            self.cutoff = cutoff
-            self.rows = {}
+            self._view(cutoff, as_of is not None)
             self.pending = {}
-            self.log = {}
+            self.case_sensitive = {}
+            self.written = {}
             self.timestamp = datetime.now(UTC).isoformat(timespec="microseconds")
-            for seq, key, payload in db.execute(
-                "select seq,id,payload from revisions where seq<=? order by seq",
-                (cutoff,),
-            ):
-                row = json.loads(payload)
-                row["seq"] = seq
-                self.rows[key] = row
-                self.log.setdefault(key, []).append(row)
-            if write:
-                self.baseline = {key: row["rev"] for key, row in self.rows.items()}
             yield self
             if not write:
                 return
@@ -323,7 +391,7 @@ class Store:
                         replace(self.local(name), before, after)
                 for name, expected in self.unchanged.items():
                     require(
-                        content(self.local(name)) == expected,
+                        self.local(name).read_bytes() == expected,
                         "concurrent edit: " + name,
                     )
                 db.commit()
@@ -334,36 +402,27 @@ class Store:
                     self.reconcile()
 
     def get(self, key, rev=None, deleted=False) -> Revision:
-        if key.startswith("auto:"):
-            from .reasoning.graph import automatic
-
-            return automatic(self, key, rev)
-        row = self.rows.get(key)
-        if row is None:
-            raise ValueError("missing: " + key)
-        if rev is not None:
-            require(
-                type(rev) is int and 1 <= rev <= row["rev"], "missing revision: " + key
-            )
-            row = self.log[key][rev - 1]
+        if rev is None:
+            row = self.rows.get(key)
+            require(row is not None, "missing: " + key)
+        else:
+            require(type(rev) is int and rev > 0, "missing revision: " + key)
+            row = self.rows.pins.get((key, rev)) or self.rows.cache.get(key)
+            if row is None or row["rev"] != rev:
+                record = self.db.execute(
+                    "select seq,payload from revisions where id=? and rev=?", (key, rev)
+                ).fetchone()
+                require(record and (not self.historical or record[0] <= self.cutoff), "missing revision: " + key)
+                self.rows.pins[key, rev] = row = index.revision(record)
         require(deleted or not row["deleted"], "deleted: " + key)
         return row
 
     def history(self, key):
-        if not key.startswith("auto:"):
-            return self.log[key][: self.rows[key]["rev"]]
-        owner = key[5:].rpartition(":")[0]
-        require(owner in self.rows, "missing: " + key)
-        result = []
-        for row in self.history(owner):
-            if not row["deleted"]:
-                try:
-                    result.append(self.get(key, row["rev"]))
-                except ValueError as exc:
-                    if str(exc) != "missing: " + key:
-                        raise
-        require(result, "missing: " + key)
-        return result
+        rows = self.db.execute(
+            "select seq,payload from revisions where id=? and rev<=? order by rev",
+            (key, self.get(key, deleted=True)["rev"]),
+        )
+        return list(map(index.revision, rows))
 
     def versions(self, row=None):
         if not self.historical:
@@ -376,46 +435,48 @@ class Store:
 
     def freeze(self, row):
         """Limit resolution, including aliases, to the revision boundary."""
-        self.historical = True
         self.snapshot_versions = row.get("components", {})
-        self.cutoff = row["seq"]
-        self.rows = {
-            key: next(r for r in reversed(history) if r["seq"] <= self.cutoff)
-            for key, history in self.log.items()
-            if history[0]["seq"] <= self.cutoff
-        }
+        self._view(row["seq"], historical=True)
 
-    def bind(self, key, fields, rev):
-        kind = fields.get("type", fields.get("kind", "entity"))
-        require(
-            isinstance(kind, str)
-            and re.fullmatch(ID, kind)
-            and not kind.startswith("auto:"),
-            "invalid type",
-        )
+    def bind(self, key, kind, rev):
+        require(isinstance(kind, str) and re.fullmatch(ID, kind), "invalid type")
         if key == kind == "type":
-            return kind, rev + 1
-        if "_ends" in fields and self.rows.get(kind, {}).get("type") == "predicate":
-            return kind, self.get(kind)["rev"]
-        if kind == key or kind in self.rows and self.rows[kind]["type"] != "type":
-            require("type" not in fields, "expected type: " + kind)
-            kind = "type:" + kind
-        if kind not in self.rows:
-            # An implicit type is planned with the write that goes on, together
-            # with the root type: neither may share this object's ID.
-            require(key not in (kind, "type"), f"reserved ID: {key}")
-            return kind, None
-        rule = self.get(kind)
+            return rev + 1
+        require(kind != key, "expected type: " + kind)
+        rule = self.rows.get(kind)
+        if rule is None:
+            require(key != "type", f"reserved ID: {key}")
+            return None
+        require(not rule["deleted"], "deleted: " + kind)
         require(rule["type"] == "type", "expected type: " + kind)
-        return kind, rule["rev"]
+        return rule["rev"]
+
+    def _path_key(self, path):
+        """Index equivalent spellings together, preserving the real path on the revision."""
+        if sys.platform != "darwin":
+            return os.path.normcase(path)
+        folder = (self.root / path).parent
+        if folder not in self.case_sensitive:
+            # Darwin's _PC_CASE_SENSITIVE is not named in Python's pathconf_names.
+            self.case_sensitive[folder] = os.pathconf(_existing(folder), 11)
+        return path if self.case_sensitive[folder] else unicodedata.normalize("NFC", path.casefold())
 
     def owner(self, path):
-        """The ID holding a path in this transaction: planned and not yet
-        committed first, then the rows this session holds."""
-        return next((k for k, p in self.pending.items() if p == path), None) or next(
-            (k for k, r in self.rows.items() if r["path"] == path and not r["deleted"]),
-            None,
-        )
+        """A path claim lasts through planning, including nested writes."""
+        if self.historical:
+            owners = self.db.execute(
+                """select id from revisions r where path=? and seq<=?
+                    and seq=(select max(seq) from revisions where id=r.id and seq<=?)
+                    and not json_extract(payload,'$.deleted')""",
+                (path, self.cutoff, self.cutoff),
+            )
+        else:
+            key = self._path_key(path)
+            if key in self.pending:
+                return self.pending[key]
+            owners = self.db.execute("select id from nodes where path=?", (key,))
+        row = owners.fetchone()
+        return row[0] if row else None
 
     def resource(self, row):
         if row["body"] is not None:
@@ -437,6 +498,41 @@ class Store:
                     return raw
         raise ValueError(f"resource revision unavailable: {row['id']}#{row['rev']}")
 
+    def plan_batch(self, files):
+        """Hold a batch to the definitions it supplies, independent of path order."""
+        inputs = {}
+        types = TopologicalSorter()
+        for item in files:
+            if item is None:
+                continue
+            key = item["key"]
+            require(key not in inputs, "duplicate resource ID: " + key)
+            inputs[key] = item
+            if ontology.node_type(item) == "type":
+                parents = ontology.properties(item).get("extends", [])
+                require(isinstance(parents, list), "invalid extends")
+                types.add(key, *parents)
+                if key != "type":
+                    types.add(key, "type")
+
+        # Plan definitions and the owner of the default type ID before dependants.
+        # Hooks and nested calls still see only committed plans.
+        preview = copy(self)
+        preview.rows = copy(self.rows)
+        preview.rows.cache = self.rows.cache.copy()
+        implicit = {}
+        plans = []
+        for key in chain(types.static_order(), ("entity",)):
+            if key in inputs:
+                plan = preview.plan(**inputs.pop(key), implicit_types=implicit)
+                plans.append(plan)
+                preview.rows.cache[key] = plan.item | {"rev": plan.rev + 1}
+        plans.extend(preview.plan(**item, implicit_types=implicit) for item in inputs.values())
+        collisions = inputs.keys() & implicit.keys()
+        if collisions:
+            raise ValueError("reserved ID: " + min(collisions))
+        return plans
+
     def plan(
         self,
         key,
@@ -451,44 +547,39 @@ class Store:
         resource=None,
         binding=None,
         *,
-        defer=(),
+        implicit_types=None,
+        registration=False,
     ):
-        """Check a write against the rows this session holds and build its revision.
-        `defer` names fields a caller supplies after planning and holds the row to."""
+        """Settle the node and defer only the field produced by its file handler."""
         require(isinstance(key, str) and re.fullmatch(ID, key), "invalid object ID")
         require(isinstance(data, dict), "expected object data")
-        require(not key.startswith("auto:"), "automatic relations are read-only")
         old = self.rows.get(key, {})
-        require(
-            not old or ("_ends" in old["data"]) == ("_ends" in data),
-            "object kind conflict",
-        )
         rev = old.get("rev", 0)
         if expected is None:
-            # Unpinned writes compare against the revisions locked by BEGIN IMMEDIATE.
-            expected = self.baseline.get(key, 0)
-        require(type(expected) is int and expected == rev, "revision conflict")
+            # An unpinned registration owns the version locked by BEGIN IMMEDIATE.
+            require(key not in self.written, "revision conflict")
+        else:
+            require(type(expected) is int and expected == rev, "revision conflict")
         fields = (meta or {}) | data
-        require(
-            not old
-            or (old["type"] == "type")
-            == (fields.get("type", fields.get("kind")) == "type"),
-            "type identity conflict",
-        )
-        if (
-            external is not None
-            and old
-            and all(
-                old[k] == v
-                for k, v in {
-                    "path": path,
-                    "data": data,
-                    "body": body,
-                    "header": header,
-                }.items()
-            )
-        ):
-            binding = old
+        if "type" in fields:
+            kind = fields["type"]
+        elif "kind" in data:
+            kind = data["kind"]
+        else:
+            entity = self.rows.get("entity")
+            kind = "type:entity" if key == "entity" or entity and entity["type"] != "type" else "entity"
+        require(not old or (old["type"] == "type") == (kind == "type"), "type identity conflict")
+        if external is not None and old and old["sha256"] == resource["sha256"] and old["type"] == kind:
+            # Passing back the resolved ID must not change the stored override.
+            if registration:
+                if "type" in old["data"]:
+                    data["type"] = kind
+                else:
+                    data.pop("type", None)
+            if old["data"] == data:
+                binding = old
+        elif registration and kind == meta.get("type", "entity"):
+            data.pop("type", None)
         if binding:
             kind, pin, parents = (
                 binding["type"],
@@ -496,7 +587,7 @@ class Store:
                 binding["parents"],
             )
         else:
-            kind, pin = self.bind(key, fields, rev)
+            pin = self.bind(key, kind, rev)
             parents = {}
             if kind == "type":
                 bases = fields.get("extends", [])
@@ -507,12 +598,11 @@ class Store:
                     parents[base] = parent["rev"]
         digest = None
         fmt = data.get("content_format")
-        if body is not None:
+        if resource:
+            digest, fmt = resource["sha256"], resource["format"]
+        elif body is not None:
             digest = hashlib.sha256((header + body).encode()).hexdigest()
             fmt = "markdown"
-        elif path:
-            require(resource, "expected resource metadata")
-            digest, fmt = resource["sha256"], resource["format"]
         value_type = data.get(
             "value_type",
             "text"
@@ -523,6 +613,8 @@ class Store:
             if "expression" in data
             else "record",
         )
+        if path and body is not None and external is None and not deleted:
+            path = self.local(path, binding=True).relative_to(self.root).as_posix()
         item = Node(
             name=next(
                 (
@@ -546,41 +638,58 @@ class Store:
             header=header,
             meta=meta or {},
         )
-        if path and not deleted:
-            require(self.owner(path) in (None, key), "path already registered")
+        if path and not deleted and external is None:
+            require(self.owner(path) in (None, key), "path collision: " + path)
         if path and body is not None:
-            require(
-                isinstance(body, str)
-                and path.endswith(".md")
-                and str(Path(path)) == path,
-                "invalid Markdown",
-            )
+            require(isinstance(body, str) and path.endswith(".md"), "invalid Markdown")
+        handler = self.handlers.get(fmt) if external is not None else None
         if not deleted:
-            ontology.check(self, item, defer)
+            ontology.check(self, item, (ontology.PRODUCED,) if handler else ())
         # The claim is recorded last, so a plan that fails holds no path.
-        implicit = (
-            self.plan(
-                kind,
-                {
-                    "kind": "type",
-                    "title": kind.removeprefix("type:"),
-                    "implicit": True,
-                },
-            )
-            if pin is None
-            else None
-        )
+        implicit = None
+        if pin is None:
+            if implicit_types is None:
+                implicit_types = {}
+            if kind not in implicit_types:
+                implicit_types[kind] = self.plan(
+                    kind,
+                    {"kind": "type", "title": kind.removeprefix("type:"), "implicit": True},
+                    implicit_types=implicit_types,
+                )
+            implicit = implicit_types[kind]
         if path and not deleted:
-            self.pending[key] = path
-        return Planned(item, old, rev, external, implicit)
+            self.pending[self._path_key(path)] = key
+        return Planned(item, old, rev, external, implicit, handler)
+
+    def commit_batch(self, plans):
+        """Bind dependent rows to the actual revisions of the preceding definitions."""
+        unchanged = {}
+        for registration in plans:
+            # A definition can keep its old revision after extraction. Replace
+            # only provisional pins, preserving older explicit bindings.
+            item = registration.item
+            kind = item["type"]
+            if kind in unchanged and item["type_rev"] == unchanged[kind] + 1:
+                item["type_rev"] = unchanged[kind]
+            for parent, pin in item["parents"].items():
+                if parent in unchanged and pin == unchanged[parent] + 1:
+                    item["parents"][parent] = unchanged[parent]
+            row = self.commit(registration)
+            if kind == "type" and row is registration.old:
+                unchanged[row["id"]] = row["rev"]
+            yield row
 
     def commit(self, planned):
         """Perform a planned write, creating its implicit type first when it is new."""
-        item, old, rev, external, implicit = planned
+        item, old, rev, external, implicit, handler = planned
+        if handler:
+            item["data"][ontology.PRODUCED] = handler(external)
+            ontology.produced(self, item)
         key, path, deleted, body = item["id"], item["path"], item["deleted"], item["body"]
-        self.pending.pop(key, None)
+        path_key = self._path_key(path) if path else None
+        self.pending.pop(path_key, None)
         # A nested write may have revised this object since it was planned.
-        require(self.rows.get(key, {}).get("rev", 0) == rev, "revision conflict")
+        require(key not in self.written or self.written[key][1]["rev"] == rev, "revision conflict")
         prev = None if old.get("deleted") else old.get("path")
         dest = None if deleted else path
         if (
@@ -590,36 +699,32 @@ class Store:
             and old["data"].get("kind") != "okf"
             and prev != dest
         ):
-            self.stage(prev, markdown(old), None)
-        if dest and (body is None or item["data"].get("kind") == "okf"):
+            self.stage(prev, markdown(old), None, owner=key)
+        if dest and external is not None:
+            self.unchanged[dest] = external
+        elif dest and (body is None or item["data"].get("kind") == "okf"):
             require(
                 self.asset(dest).is_file()
                 and hashlib.sha256(self.asset(dest).read_bytes()).hexdigest()
                 == item["sha256"],
                 "resource revision unavailable: " + key,
             )
-        elif dest and body is not None:
-            if external is None:
-                before = markdown(old) if prev == dest else None
-            else:
-                before = external
-            self.stage(dest, before, markdown(item))
+        elif dest:
+            self.stage(dest, markdown(old) if prev == dest else None, markdown(item))
         if old and all(dump(old[k]) == dump(v) for k, v in item.items()):
             return old
         if item["type_rev"] is None:
-            # A type a nested write created since planning is reused, and the row
-            # is held to that definition; its relations were settled by `plan`.
+            # A nested write can replace the planned implicit type with a
+            # definition containing actual requirements.
             created = self.rows.get(item["type"])
             require(
-                created is None or created["type"] == "type",
+                created is None or created["type"] == "type" and not created["deleted"],
                 "expected type: " + item["type"],
             )
             item["type_rev"] = self.commit(implicit)["rev"] if created is None else created["rev"]
-            if created is not None:
+            if created is not None and created["data"] is not implicit.item["data"]:
                 ontology.hold(self, item)
         if not deleted:
-            from copy import deepcopy
-
             data, kind, fields = item["data"], item["type"], item["meta"] | item["data"]
             codec = self.app.entries["codec"].get(item["value_type"])
             if codec and hasattr(codec.fn, "validate"):
@@ -633,13 +738,17 @@ class Store:
         item["components"] = self.app.versions()
         item["reason"] = self.reason
         item = {**item, "rev": rev + 1, "at": at, "actor": self.actor}
-        cursor = self.db.execute(
-            "insert into revisions(id,rev,at,payload,path) values(?,?,?,?,?)",
+        seq, payload = self.db.execute(
+            "insert into revisions(id,rev,at,payload,path) values(?,?,?,?,?) returning seq,payload",
             (key, rev + 1, at, dump(item), path),
-        )
-        item["seq"] = cursor.lastrowid
-        self.rows[key] = item
-        self.log.setdefault(key, []).append(item)
+        ).fetchone()
+        require(json.loads(payload) == item, "readback mismatch")
+        item["seq"] = seq
+        self.rows.project(item, path_key)
+        self.written[key] = (self.written[key][0] if key in self.written else old, item)
+        from .projections import catalog
+
+        catalog.refresh(self, item, previous=old.get("seq"))
         return item
 
     def append(

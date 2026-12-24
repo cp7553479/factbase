@@ -126,7 +126,7 @@ class Transaction:
         return self._store.app.entries["parser"][name].fn(text)
 
 
-def dispatch(store, spec, params):
+def dispatch(store, spec, params, collect=None):
     write = spec.write
     name = spec.name
     # An observation's as_of is a field of the stored value.
@@ -169,6 +169,8 @@ def dispatch(store, spec, params):
                 written = ()
             for key, rev in written:
                 require(store.rows[key]["rev"] == rev, "writeback changed by callback")
+            if collect is not None and store.written:
+                collect(store)
     if write:
         errors = []
         if store.to_embed:

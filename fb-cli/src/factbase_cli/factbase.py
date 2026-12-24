@@ -72,12 +72,15 @@ class Factbase(
         return store
 
     def call(self, command, **options):
+        return self._call(command, options)
+
+    def _call(self, command, options, collect=None):
         store = self._store()
         spec = store.operations.get(command)
         require(spec and spec.public, "unknown command: " + command)
         if spec.mode == "local":
             return spec.handler(store, **options)
-        return dispatch(store, spec, options)
+        return dispatch(store, spec, options, collect)
 
     def encode(self, name, value):
         """Convert a native project value to a portable content envelope."""

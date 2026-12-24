@@ -1,9 +1,13 @@
 import argparse
 import json
 import sys
+from contextlib import suppress
+from shlex import quote
 
 from .application import CommittedError
 from .factbase import OPERATION_THEMES, Factbase
+from .persistence import references
+from .projections.navigation import directory_summary
 from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
 from .records import dump
 
@@ -26,6 +30,38 @@ def _operation_help(spec):
         "  Invalid arguments or application validation failures are reported as JSON on stderr.",
     ]
     return "\n".join(lines)
+
+
+def _directory_reminder(store, path):
+    # Managed files are still staged when the final index is available.
+    if path in store.changes:
+        exists = store.changes[path][1] is not None
+    else:
+        exists = path in store.unchanged or (store.root / path).is_file()
+    if not exists:
+        yield f"缺少 {path}，请创建并登记，写明收录范围、各实体摘要和写入维度。"
+        return
+    readme = store.rows.live(store.owner(path))
+    if not readme or readme["path"] != path or readme["body"] is None:
+        yield f"目录说明未登记，请运行 register {quote(path)}。"
+    elif not directory_summary(readme):
+        yield f"{path} 没有目录摘要，请补充 description 或正文普通文本后重新登记。"
+
+
+def _reminders(store):
+    directories = set()
+    for old, row in store.written.values():
+        path = row["path"]
+        if row["deleted"] or not path:
+            continue
+        directory = path.rpartition("/")[0]
+        if directory and directory not in directories:
+            directories.add(directory)
+            yield from _directory_reminder(store, directory + "/README.md")
+        if row["body"] is not None and row["body"] != old.get("body"):
+            for target, _, rev in references.neighbors(store, row, "out", -1, 0):
+                if rev is None:
+                    yield f"{path} 引用的 [[crite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
 
 
 def main():
@@ -135,7 +171,14 @@ def run():
     compact = args.pop("json")
     if command == "read" and not compact:
         args.setdefault("format", "text")
-    result = project.call(command, **args)
+    reminders = []
+
+    def collect(store):
+        # Optional CLI advice must never abort a write.
+        with suppress(Exception):
+            reminders.extend(_reminders(store))
+
+    result = project._call(command, args, collect)
     if isinstance(result, Projection) and not compact and command != "read":
         print(Renderer().render(result))
     elif isinstance(result, (KnowledgeResult, Projection)):
@@ -153,6 +196,9 @@ def run():
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     if command == "check" and not result["ok"]:
         return 1
+    with suppress(OSError, ValueError):
+        for line in reminders:
+            print("[FACTBASE REMINDER]", line, file=sys.stderr)
     return 0
 
 

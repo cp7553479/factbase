@@ -1,22 +1,16 @@
 export const edgeKey = e => JSON.stringify([e.subject, e.predicate, e.object])
 export const otherEnd = (e, id) => e.subject === id ? e.object : e.subject
 
-// Each branch owns only the triples it revealed. A shared endpoint survives until
-// it is no longer reachable through an open branch from the root.
-export function visible({root, branches}) {
+function visible({root, edges}) {
   const ids = new Set(root ? [root] : [])
-  const edges = new Map()
-  for (const id of ids) {
-    for (const edge of branches.get(id) || []) {
-      const key = edgeKey(edge)
-      if (!edges.has(key)) edges.set(key, {edge, anchor: id})
-      ids.add(otherEnd(edge, id))
-    }
+  const shown = new Map()
+  for (const edge of edges) {
+    ids.add(otherEnd(edge, root))
+    shown.set(edgeKey(edge), {edge, anchor: root})
   }
-  return {ids, edges}
+  return {ids, edges: shown, positions: new Map()}
 }
 
-// Work in columns on wide screens, rows in portrait. Only new nodes take slots.
 function geometry(width, height) {
   const vertical = width < 790
   const breadth = vertical ? Math.min(184, Math.max(138, (width - 42) / 2)) : Math.min(212, Math.max(168, (width - 370) / 3))
@@ -35,42 +29,34 @@ function geometry(width, height) {
 }
 
 function place(view, graph, g) {
-  const {positions, root} = view
-  for (const id of positions.keys()) if (!graph.ids.has(id)) positions.delete(id)
-  if (!positions.has(root)) positions.set(root, {u: 0, v: 0})
-  for (const anchor of graph.ids) {
-    const origin = positions.get(anchor)
-    const fresh = new Map()
-    for (const edge of view.branches.get(anchor) || []) {
-      const id = otherEnd(edge, anchor)
-      if (!positions.has(id)) fresh.set(id, edge.subject === anchor ? 1 : -1)
-    }
-    if (!fresh.size) continue
-    const lanes = [[], []]
-    const limit = Math.ceil(fresh.size / 2)
-    for (const [id, direction] of fresh) {
-      let side = (Math.sign(origin.u) || direction) > 0 ? 1 : 0
-      if (anchor === root && lanes[side].length >= limit) side = 1 - side
-      lanes[side].push(id)
-    }
-    lanes.forEach((lane, side) => {
-      const fold = view.mode === 'types' && !g.vertical && Math.abs(origin.u) === g.step
-      const u = fold ? 0 : origin.u + g.step * (side ? 1 : -1)
-      const taken = Array.from(positions.values()).filter(p => p.u === u).map(p => p.v)
-      const sign = Math.sign(origin.v) || (side ? -1 : 1)
-      for (const [i, id] of lane.entries()) {
-        let v = origin.v + (i - (lane.length - 1) / 2) * g.pitch
-        if (taken.some(t => Math.abs(t - v) < g.pitch - 1)) {
-          v = sign < 0 ? Math.min(...taken) - g.pitch : Math.max(...taken) + g.pitch
-        }
-        positions.set(id, {u, v})
-        taken.push(v)
-      }
-    })
+  const {root, parent} = view
+  const {positions} = graph
+  positions.set(root, {u: 0, v: 0})
+  const lanes = [[], []]
+  const limit = Math.ceil((graph.ids.size - 1) / 2)
+  if (parent && graph.ids.has(parent.root)) {
+    lanes[0].push(parent.root)
   }
+  const placed = new Set([root, ...lanes[0]])
+  for (const edge of view.edges) {
+    const id = otherEnd(edge, root)
+    if (placed.has(id)) continue
+    placed.add(id)
+    let side = edge.subject === root ? 1 : 0
+    if (parent && graph.ids.size <= (g.vertical ? 4 : 6)) side = 1
+    else if (lanes[side].length >= limit) side = 1 - side
+    lanes[side].push(id)
+  }
+  if (parent && lanes[0].length > 2) lanes[0].splice(Math.floor(lanes[0].length / 2), 0, lanes[0].shift())
+  lanes.forEach((lane, side) => {
+    lane.forEach((id, i) => {
+      const row = i - (lane.length - 1) / 2
+      positions.set(id, {u: side ? g.step : -g.step, v: row * g.pitch})
+    })
+  })
 }
 
-function routes({positions}, {edges}, g, name) {
+function routes({positions, edges}, g, name) {
   const boxes = Array.from(positions.values(), p => ({...p, w: g.half, h: g.span}))
   const pairs = new Map()
   for (const item of edges.values()) {
@@ -136,7 +122,7 @@ const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag)
 const at = (el, {x, y}) => { el.style.left = `${x}px`; el.style.top = `${y}px` }
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
 
-export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
+export function canvas({nodeLabel, edgeLabel, name, select, describe, toggle}) {
   let view, graph, boxes, selected, motion
   let g = geometry(stage.clientWidth, stage.clientHeight)
   const entities = new Map()
@@ -144,7 +130,7 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
   const targets = new Map()
   const center = () => ({x: stage.clientWidth / 2, y: stage.clientHeight / 2})
   const position = id => {
-    const p = view.positions.get(id)
+    const p = graph.positions.get(id)
     return g.point(p.u, p.v)
   }
   function transform(camera, ease = false) {
@@ -170,22 +156,8 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
     const pad = g.vertical ? 24 : 54
     const scale = Math.min(1, (stage.clientWidth - pad) / (maxX - minX), (stage.clientHeight - pad) / (maxY - minY))
     const k = initial ? Math.max(.85, scale) : scale
+    if (initial && scale < k) return transform({x: 0, y: 0, k})
     transform({x: -(minX + maxX) / 2 * k, y: -(minY + maxY) / 2 * k, k}, !initial)
-  }
-  function reveal(anchor, fresh) {
-    const points = [anchor, ...fresh].map(position)
-    const {k} = view.camera
-    const mid = center()
-    const shift = (axis, size) => {
-      const limit = Math.max(0, mid[axis] - size * k / 2 - 10)
-      const values = points.map(p => p[axis] * k)
-      const low = Math.min(...values)
-      const high = Math.max(...values)
-      const camera = view.camera[axis]
-      if (high - low > limit * 2) return clamp(-(low + high) / 2, -limit - values[0], limit - values[0])
-      return clamp(camera, -limit - low, limit - high)
-    }
-    transform({x: shift('x', g.breadth), y: shift('y', g.depth), k}, true)
   }
   function zoom(factor, from = center(), to = from) {
     const cam = view.camera
@@ -244,18 +216,18 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
   function draw(next, animate = false) {
     view = next
     if (view.layout !== g) {
-      view.positions.clear()
       view.camera = null
       view.layout = g
     }
+    document.querySelector('#up').hidden = !view.parent
     graph = visible(view)
     if (view.root) place(view, graph, g)
-    boxes = routes(view, graph, g, edgeLabel)
+    boxes = routes(graph, g, edgeLabel)
     world.classList.toggle('compact', g.depth < 80)
     world.style.setProperty('--node-width', `${g.breadth}px`)
     world.style.setProperty('--node-height', `${g.depth}px`)
     for (const [id, el] of entities) {
-      if (!graph.ids.has(id)) { targets.delete(el); el.remove(); entities.delete(id) }
+      if (!graph.ids.has(id)) { targets.delete(el); el.parentElement.remove(); entities.delete(id) }
     }
     for (const [key, {line, label}] of relations) {
       if (!graph.edges.has(key)) {
@@ -272,11 +244,28 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
         el.className = 'node'
         el.dataset.id = id
         bind(el, id)
-        nodes.append(el)
+        const card = document.createElement('div')
+        card.className = 'card'
+        const control = document.createElement('button')
+        control.className = 'branch'
+        control.onclick = () => toggle(id, control)
+        control.onfocus = () => { if (control.matches(':focus-visible')) locate(id, false) }
+        card.append(el, control)
+        nodes.append(card)
         entities.set(id, el)
         if (animate && !reduce.matches) el.animate([{opacity: 0, scale: '.82'}, {opacity: 1, scale: '1'}], {duration: 260, easing: 'ease-out'})
       }
-      at(el, position(id))
+      const card = el.parentElement
+      const control = el.nextElementSibling
+      const previous = id === view.parent?.root
+      const open = id === view.root && !!view.expanded
+      at(card, position(id))
+      card.classList.toggle('previous', previous)
+      control.textContent = previous ? '↩' : open ? '−' : '+'
+      control.title = previous ? '返回上一级' : open ? '收起邻居' : '展开全部邻居'
+      control.setAttribute('aria-label', control.title + ' · ' + name(id))
+      if (previous) control.removeAttribute('aria-expanded')
+      else control.setAttribute('aria-expanded', open)
       nodeLabel(el, id, names)
     }
     for (const [key, item] of graph.edges) {
@@ -299,6 +288,9 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
         relations.set(key, pair)
       }
       const {line, stroke, hit, tip, label} = pair
+      const previous = otherEnd(item.edge, view.root) === view.parent?.root
+      line.classList.toggle('previous', previous)
+      label.classList.toggle('previous', previous)
       line.classList.toggle('inherit', item.edge.predicate === null)
       for (const path of [hit, stroke]) path.setAttribute('d', item.d)
       const length = stroke.getTotalLength()
@@ -406,6 +398,5 @@ export function canvas({nodeLabel, edgeLabel, name, select, describe}) {
       if (view?.root) draw(view)
     } else if (view?.camera) transform(view.camera)
   }).observe(stage)
-  return {draw, highlight, locate, reveal, get graph() { return graph }, get portrait() { return g.vertical },
-    batch(root) { return (g.vertical ? 2 : stage.clientHeight < 565 ? 3 : 4) * (root ? 2 : 1) }}
+  return {draw, highlight, locate, get graph() { return graph }, get preview() { return g.vertical ? 4 : stage.clientHeight < 565 ? 6 : 8 }}
 }

@@ -90,6 +90,7 @@ kbd { margin-left: auto; font: inherit; font-size: 13px; text-align: center; wid
 .history button { width: 38px }
 main { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); min-height: 0 }
 .map {
+  position: relative;
   display: grid; grid-template-rows: minmax(0, 1fr) 66px;
   background: radial-gradient(circle, var(--dot) .8px, transparent 1px) 50% 50% / 22px 22px, var(--canvas);
   min-width: 0; min-height: 0;
@@ -108,7 +109,22 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); min-hei
 #links g.picked, #links g:hover { color: var(--accent) }
 #links g.picked .stroke, #links g:hover .stroke { stroke-width: 3 }
 .far { opacity: .78 }
-.node, .relation { position: absolute; translate: -50% -50%; transition: opacity .16s, background-color .16s, color .16s, border-color .16s, box-shadow .18s }
+#up { position: absolute; z-index: 2; top: 8px; left: 10px; background: var(--paper); box-shadow: var(--shadow); color: var(--accent) }
+@media (max-width: 1199px) {
+  #up { top: calc((100% - 66px) / 2); translate: 0 -50%; writing-mode: vertical-rl; padding: 8px; left: 6px }
+}
+.card { position: absolute; width: var(--node-width); height: var(--node-height); translate: -50% -50% }
+.branch {
+  position: absolute; right: -9px; top: -9px; width: 36px; min-height: 36px; border-radius: 50%;
+  background: var(--accent); color: var(--paper); box-shadow: var(--shadow); font-size: 23px;
+}
+.branch:hover:enabled { background: var(--ink) }
+@media (hover: hover) and (pointer: fine) {
+  .card:not(:hover, :focus-within) .branch[aria-expanded="false"] { opacity: 0; pointer-events: none }
+}
+#world .previous:not(:hover, :focus-within, .picked, :has([aria-pressed="true"])) { opacity: .55 }
+[aria-busy="true"] { cursor: progress; pointer-events: none }
+.relation { position: absolute; translate: -50% -50%; transition: opacity .16s, background-color .16s, color .16s, border-color .16s, box-shadow .18s }
 .node {
   width: var(--node-width); height: var(--node-height); background: var(--paper);
   border: 1.5px solid var(--rule); border-radius: 16px;

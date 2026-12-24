@@ -56,7 +56,7 @@ description: "<对象和适用范围>"
 <原文支持的陈述> [[crite:<SOURCE_ID>]]（<原文章节或段落>）。
 ```
 
-正文引用只表示提及来源。只有原文明示公司提供该产品时才用 `offers` 连边。[开发](predicates/develops.md)关系另用 `develops`。
+正文引用可以把具体说法链接到来源。只有原文明示公司提供该产品时才用 `offers` 连边。[开发](predicates/develops.md)关系另用 `develops`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register 'entities/organizations/<COMPANY_ID>.md' --expected 0
@@ -64,7 +64,7 @@ description: "<对象和适用范围>"
 "<SKILL_DIR>/bin/factbase" add '<COMPANY_ID>' offers '<PRODUCT_ID>'
 ```
 
-单独写入[关系依据](types/relation_evidence.md)。前三个字段与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明陈述依据和确定程度。缺少依据时暂缓写入，不猜日期。将 `cite` 返回的整数 `entity.rev` 填入 `<CITE_REV>`。
+需要给连线附上批注时，可单独写入[关系依据](types/relation_evidence.md)。前三个字段与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明陈述依据和确定程度。缺少依据时暂缓写入，不猜日期。将 `cite` 返回的整数 `entity.rev` 填入 `<CITE_REV>`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" put '<关系依据摘要>' relation_evidence \
@@ -77,7 +77,7 @@ description: "<对象和适用范围>"
 
 确认页面代码可信后，在装有 Factbase 和 `web` 依赖的环境中运行 `(cd .factbase/web && python -m uvicorn app.main:app)`，打开本机 8000 端口的根路径。空库也可启动。多库共用端口时，在 `<SKILL_DIR>/repositories.json` 中保留已有条目，添加 `"<登记名>": "<库根目录绝对路径>"`，改用 `"<SKILL_DIR>/bin/factbase" serve` 并访问 `/<登记名>/`。
 
-在“实例”中打开公司，点“展开全部邻居”一次展开该节点的全部直接邻居和关系。点产品正文引用可读来源。点“提供”连线，展开“关系依据”，核对日期、定位和引文，点来源 ID 和修订号回看当时的原文。写入后刷新页面。
+在“实例”中打开公司，点节点上的“+”或详情中的“展开全部邻居”查看全部直接关系。继续展开产品可查看它的直接邻居，点“−”收起，点“返回上一级”恢复公司视图。点产品正文引用可读来源。点“提供”连线，在详情底部展开“批注”，核对日期、定位和引文，点来源 ID 和修订号回看当时的原文。写入后刷新页面。
 
 `.factbase/web/site.json` 默认只设 `root_type` 为 `knowledge_item`，图谱和搜索聚焦业务对象，仍可沿引用打开来源。可添加 `name` 作为展示名、`focus` 作为起始实体 ID，修改后重启。实时读取默认关闭。仅在确认脚本和依赖可信且只读后，才将允许执行的 Python 实体类型 ID 填入 `live_types` 数组，子类型需单列。点击“读取数据”会以服务进程权限执行。
 

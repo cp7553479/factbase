@@ -20,9 +20,10 @@ const edgeLabel = e => e.predicate === null ? '继承' : predicates.get(e.predic
 const describe = edge => `${name(edge.subject)} → ${edgeLabel(edge)} → ${name(edge.object)}`
 const node = id => nodes.get(id) || {id, name: id, type: '未找到'}
 const name = id => node(id).name
-const viewOf = (root, mode = 'instances') => ({mode, root, key: root, branches: new Map(), pages: new Map(), positions: new Map(), camera: null})
+const viewOf = (root, mode = 'instances') => ({mode, root, key: root, edges: [], pages: new Map(), camera: null})
 let view = viewOf(null)
 let request = new AbortController()
+let pending = new Map()
 let noticeTimer
 let offset = 0
 const historyViews = []
@@ -46,7 +47,7 @@ function nodeLabel(elm, id, ids) {
   elm.replaceChildren(el('span', 'node-meta', icon(mark), duplicate && !definition ? `${meta} · ${id}` : meta), el('b', '', n.name))
 }
 
-const map = canvas({nodeLabel, edgeLabel, name, describe, select: key => choose(key)})
+const map = canvas({nodeLabel, edgeLabel, name, describe, select: key => choose(key), toggle})
 function setSheet(full) {
   document.body.classList.toggle('reading', full)
   sheet.setAttribute('aria-expanded', full)
@@ -58,7 +59,7 @@ setSheet(false)
 
 function remember() {
   if (!historyViews.length) return
-  historyViews[offset] = {...view, positions: new Map(view.positions), branches: new Map(view.branches),
+  historyViews[offset] = {...view,
     scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true',
     opened: Array.from(inspector.querySelectorAll('details'), d => d.open)}
 }
@@ -68,8 +69,9 @@ function move(next, {replace = false, animate = false, reveal = false, restore =
     historyViews.splice(offset, Infinity, next)
   }
   request.abort()
+  pending = new Map()
   request = new AbortController()
-  const redraw = next.branches !== view.branches || next.root !== view.root || !map.graph
+  const redraw = next.edges !== view.edges || next.root !== view.root || !map.graph
   view = next
   byId('back').disabled = offset === 0
   byId('forward').disabled = offset === historyViews.length - 1
@@ -94,7 +96,7 @@ function travel(delta) {
   remember()
   offset += delta
   const entry = historyViews[offset]
-  move({...entry, positions: new Map(entry.positions)}, {restore: true})
+  move({...entry}, {restore: true})
 }
 byId('back').onclick = () => travel(-1)
 byId('forward').onclick = () => travel(1)
@@ -107,20 +109,64 @@ function choose(key, reveal = false) {
   }
   move({...view, key, document: null}, {reveal})
 }
-function changeBranch(id, edges, {key = id, focusAction} = {}) {
-  const branches = new Map(view.branches)
-  if (edges) branches.set(id, uniqueEdges(edges))
-  else branches.delete(id)
-  const before = map.graph.ids
-  move({...view, branches, positions: new Map(view.positions), key, document: null}, {animate: true, focusAction})
-  const fresh = [...map.graph.ids].filter(n => !before.has(n))
-  if (key !== id || !edges) map.locate(key, false)
-  else if (fresh.length) map.reveal(id, fresh)
+function up() {
+  move({...view.parent}, {animate: true})
+}
+byId('up').onclick = up
+
+function layer(id, edges, expanded, key = id, focusAction = false) {
+  const parent = id === view.root ? view.parent : view
+  const next = {...viewOf(id, view.mode), parent, pages: view.pages, edges, expanded, key}
+  move(next, {animate: true, focusAction})
+  if (key !== id) map.locate(key, false)
 }
 function pickEdge(id, edge) {
   const key = edgeKey(edge)
   if (map.graph.edges.has(key)) choose(key, true)
-  else changeBranch(id, [...(view.branches.get(id) || []), edge], {key})
+  else layer(id, [...(id === view.root ? view.edges : entryEdges(id)), edge], false, key)
+}
+function entryEdges(id) {
+  const other = id === view.root ? view.parent?.root : id
+  return view.edges.filter(e => otherEnd(e, view.root) === other)
+}
+function loading(key, fetchPage) {
+  const requests = pending
+  if (!requests.has(key)) requests.set(key, fetchPage().finally(() => requests.delete(key)))
+  return requests.get(key)
+}
+function firstPages(id, signal) {
+  if (view.mode === 'types') return [{items: typeEdges(id)}]
+  const pages = view.pages
+  return pages.get(id) || loading(id, async () => {
+    const groups = await Promise.all(directions.map(d => neighbors(id, d, 0, signal)))
+    pages.set(id, groups)
+    return groups
+  })
+}
+function loadPage(group, signal) {
+  return loading(group, async () => {
+    const page = await neighbors(group.id, group.direction, group.next_offset, signal)
+    group.items.push(...page.items)
+    group.next_offset = page.next_offset
+  })
+}
+async function toggle(id, trigger, focusAction = false) {
+  if (id === view.parent?.root) return up()
+  if (id === view.root && view.expanded) return layer(id, entryEdges(id), false, id, focusAction)
+  if (trigger.hasAttribute('aria-busy')) return
+  const {signal} = request
+  trigger.setAttribute('aria-busy', 'true')
+  try {
+    const groups = await firstPages(id, signal)
+    await Promise.all(groups.map(async group => {
+      while (group.next_offset != null) await loadPage(group, signal)
+    }))
+    if (!signal.aborted) layer(id, uniqueEdges(neighborhood(groups)), true, id, focusAction)
+  } catch {
+    if (!signal.aborted) tell('关系读取失败，可重试')
+  } finally {
+    trigger.removeAttribute('aria-busy')
+  }
 }
 function typeEdges(id) {
   return declarations.filter(e => e.subject === id || e.object === id)
@@ -129,19 +175,9 @@ function openType(id, replace = false) {
   if (!types.has(id)) { openNode(id, null, replace, true); return }
   if (view.mode === 'types' && map.graph.ids.has(id)) { choose(id, true); return }
   const next = viewOf(id, 'types')
-  const seen = new Set([id])
-  const shown = new Set()
-  for (const anchor of seen) {
-    if (map.portrait && anchor !== id) break
-    const group = []
-    for (const edge of typeEdges(anchor)) {
-      if (shown.has(edge) || shown.size === map.batch(true)) continue
-      seen.add(otherEnd(edge, anchor))
-      shown.add(edge)
-      group.push(edge)
-    }
-    if (group.length) next.branches.set(anchor, group)
-  }
+  const edges = typeEdges(id)
+  next.edges = edges.slice(0, map.preview)
+  next.expanded = !!edges.length && edges.length === next.edges.length
   move(next, {replace})
 }
 function predicate(id) {
@@ -149,7 +185,7 @@ function predicate(id) {
   if (!edge) { move({...view, key: null, document: {id, predicate: true}}); return }
   if (view.mode !== 'types' || !map.graph.edges.has(edgeKey(edge))) {
     const next = viewOf(edge.subject, 'types')
-    next.branches.set(edge.subject, [edge])
+    next.edges = [edge]
     next.key = edgeKey(edge)
     move(next)
   } else choose(edgeKey(edge), true)
@@ -164,7 +200,7 @@ byId('types').onclick = () => {
 byId('instances').onclick = () => {
   if (view.mode === 'instances' && !view.document) return
   const prev = historyViews.slice(0, offset).reverse().find(item => item.mode === 'instances' && !item.document)
-  if (prev) move({...prev, positions: new Map(prev.positions)})
+  if (prev) move({...prev})
   else if (center) openNode(center.id)
   else move(viewOf(null))
 }
@@ -223,9 +259,8 @@ function edgePanel(panel, edge) {
   const definition = view.mode === 'types'
   const kind = edge.predicate === null ? '类型继承' : definition ? '关系定义' : '实例关系'
   panel.append(title(kind, edgeLabel(edge), edge.predicate || 'extends', 'link'), endpoints(edge, definition))
-  const evidence = !definition && docs.evidence(panel, edge)
   if (edge.predicate !== null) constraints(panel, edge.predicate)
-  return evidence
+  return !definition && docs.evidence(panel, edge)
 }
 function typePanel(panel, n, signal) {
   const parents = new Set([n.id])
@@ -282,58 +317,27 @@ function related(panel, id, groups, actions, signal) {
   async function appendPage(group, trigger) {
     trigger.disabled = true
     try {
-      const page = await neighbors(id, group.direction, group.next_offset, signal)
-      group.items = uniqueEdges([...group.items, ...page.items])
-      group.next_offset = page.next_offset
+      await loadPage(group, signal)
       fill()
     } catch {
       trigger.disabled = false
       if (!signal.aborted) tell('关系读取失败，可重试')
     }
   }
-  async function loadAll() {
-    const loaded = []
-    for (const group of groups) {
-      if (group.next_offset == null) continue
-      let offset = group.next_offset
-      const items = []
-      while (offset != null) {
-        const page = await neighbors(id, group.direction, offset, signal)
-        items.push(...page.items)
-        offset = page.next_offset
-      }
-      loaded.push([group, items])
-    }
-    if (signal.aborted) return false
-    for (const [group, items] of loaded) {
-      group.items = uniqueEdges([...group.items, ...items])
-      group.next_offset = null
-    }
-    return true
-  }
   function fill() {
     actions.replaceChildren()
     list.replaceChildren()
-    const branch = view.branches.get(id)
     const edges = uniqueEdges(groups.flatMap(page => page.items))
     const more = groups.some(page => page.next_offset != null)
-    if (more || edges.some(edge => !map.graph.edges.has(edgeKey(edge)))) {
-      const expand = button('primary', async event => {
-        expand.disabled = true
-        try {
-          if (!await loadAll()) return
-        } catch {
-          if (signal.aborted) return
-          expand.disabled = false
-          tell('关系读取失败，可重试')
-          return
-        }
-        changeBranch(id, [...(view.branches.get(id) || []), ...neighborhood(groups)], {focusAction: event.detail === 0})
-      }, icon('open'), '展开全部邻居')
-      actions.append(expand)
+    if (id === view.parent?.root) {
+      actions.append(button('primary', up, icon('left'), '返回上一级'))
+    } else if (more || edges.length) {
+      const open = id === view.root && view.expanded
+      actions.append(button(open ? 'secondary' : 'primary', event => toggle(id, event.currentTarget, event.detail === 0),
+        icon(open ? 'minus' : 'open'), open ? '收起邻居' : '展开全部邻居'))
     }
-    if (branch && [...map.graph.edges.values()].some(item => item.anchor === id)) {
-      actions.append(button('secondary', event => changeBranch(id, null, {focusAction: event.detail === 0}), icon('minus'), '收起邻居'))
+    if (id === view.root && !view.expanded && view.edges.some(e => otherEnd(e, id) !== view.parent?.root)) {
+      actions.append(button('secondary', event => layer(id, entryEdges(id), false, id, event.detail === 0), icon('minus'), '收起邻居'))
     }
     const locate = button('secondary', () => map.locate(id), icon('target'), '定位')
     locate.title = '定位所选'
@@ -414,7 +418,7 @@ async function render(signal, {restore, detail, focusAction} = {}) {
       related(relations, id, [{items: typeEdges(id)}], actions, signal)
       loaded = typePanel(info, n, signal)
     } else {
-      const adjacent = doc ? null : view.pages.get(id) || Promise.all(directions.map(d => neighbors(id, d, 0, signal)))
+      const adjacent = doc ? null : firstPages(id, signal)
       detail ??= read(path(id), {rev: doc?.rev}, signal)
       const [result, links] = await Promise.allSettled([detail, adjacent])
       if (signal.aborted) return
@@ -423,23 +427,30 @@ async function render(signal, {restore, detail, focusAction} = {}) {
         head.querySelector('h1').textContent = data.entity.name
         head.querySelector('small').textContent = data.entity.name === id ? `#${data.entity.rev}` : data.entity.ref
         if (doc && !doc.rev) head.firstChild.replaceChildren(icon('book'), typeName(data.entity.type))
-        loaded = docs.content(info, data, doc?.rev)
+        loaded = docs.content(info, data, doc?.rev, panel)
       } else info.append(note('未找到资料或暂时无法读取。'))
       if (!doc && links.status === 'fulfilled') {
         const groups = links.value
-        if (root === id && !view.pages.has(id)) {
+        if (root === id && view.expanded == null) {
           const edges = uniqueEdges(neighborhood(groups))
-          if (edges.length) {
-            view.branches.set(id, edges.slice(0, map.batch(true)))
-            view.camera = null
-            map.draw(view, true)
+          if (id !== center?.id && !view.upstream) {
+            const entry = edges.find(e => otherEnd(e, id) === center?.id) ||
+              edges.find(e => e.object === id && e.subject !== id)
+            if (entry) {
+              view.parent = {...viewOf(otherEnd(entry, id)), pages: view.pages, upstream: true}
+              edges.splice(edges.indexOf(entry), 1)
+              edges.unshift(entry)
+            }
           }
+          view.edges = edges.slice(0, map.preview)
+          view.expanded = !!edges.length && !groups.some(g => g.next_offset != null) && edges.length === view.edges.length
+          view.camera = null
+          map.draw(view, true)
         }
-        view.pages.set(id, groups)
         related(relations, id, groups, actions, signal)
       } else if (links.status === 'rejected') relations.append(button('more', () => render(signal), '关系读取失败，重试'))
     }
-    if (focusAction && document.activeElement === document.body) actions.firstElementChild.focus()
+    if (focusAction && document.activeElement === document.body) actions.firstElementChild?.focus()
     await loaded
   }
   if (restore && !signal.aborted) {

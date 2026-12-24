@@ -1,29 +1,57 @@
 # Factbase 中文指南
 
-Factbase 是用于研究和项目工作的本地知识库。知识放在普通的 Markdown 文件里，文件留在原处。Factbase 给每个文件一个稳定 ID，索引正文，并把条目之间的关系、修订历史和引用保存在旁边的一个 SQLite 文件里。
+Factbase 是为经得起追问的研究准备的本地知识库。财务分析、尽职调查、工程复盘——任何数字或决策早晚会被质疑的地方，"你是怎么知道的"都需要一个笔记自己能给出的答案。
 
-它建立在一条朴素的判断上。笔记承载判断，判断要经得起回看。从申报文件里摘出的数字，会连同出处一起保存——引用指向原句，并固定在你读到的那一版。几个月后，任何人都能沿引用回到原文，核对来源是否仍是同样的说法。
+痛感很少来自找不到信息，它在事后悄悄出现。你从申报里引用的数字后来被更正，备忘引用的却已经不存在了。笔记里供应商关系指向了相反方向，直到模型出问题才有人发现。你把分项加出来的合计，口径其实和公司披露的总额不同。一个你深信的判断再也无法复现，因为笔记留下了结论，丢掉了结论背后的原文。
 
-命令行适合临时查证；需要反复执行的查询可以写进 Python 脚本；想沿关系浏览时，可以在本地图谱里点击展开。没有账号，也不依赖云服务，所有数据都留在你自己的机器上。
+四个想法塑造了这个工具。你定义的**本体**让条目、字段和关系拥有共同的含义。**溯源**把每条判断绑定到它出自的段落和版本。**两类知识**并存：按披露原样记录的报告值，和在提问那一刻才从数据库读取的动态值。一切都保持**本地**——归你所有的纯 Markdown 文件、旁边的一个 SQLite 文件，没有账号，也不依赖云服务。
+
+命令行适合临时查证；需要反复执行的查询可以写进 Python 脚本；也可以在本地图谱浏览器里，从一家公司走到它的产品、客户和背后的申报文件。如果你读申报、写备忘，可以先读[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)，一口气看完整条闭环。
 
 [English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
-## 为什么用 Factbase
+## 随领域生长的本体
 
-- **文件归你。** 笔记始终是纯 Markdown，用任何工具编辑、用 Git 管版本。文件改了重新登记即可，ID 和关系都会保留。
-- **判断带着证据。** 引用把一条判断绑定到来源文件某个修订里的原句和位置。`read --trace` 能显示原文，并核对是否仍然匹配。
-- **图谱能回答问题。** 关系有方向、有名称，谓词还可以约束两端的类型。可以从任意一端查询决策依赖哪些记录，也可以走通两个条目之间的路径。
-- **历史按条目保留。** 每次修改产生新修订。`@notes#1` 这样的固定读取返回当时的版本，过期的并发写入会被拒绝，什么都不会被覆盖。
-- **数值保持原样。** 记录按十进制字符串保存数值，连同期间、单位和状态。Factbase 不会替你换算单位或币种。
-- **一个项目，三个入口。** 命令行、SDK 和浏览器读同一批 ID、同一份数据。给人看的笔记和给脚本取的数值放在同一个库里。
+可以从纯笔记开始，第一周通常不需要词汇表。当同一个区分反复出现时，把它定义一次，别在每条笔记里重述。
 
-## 可以用来做什么
+**类型**是一份可编辑的 Markdown 文件，写明必填字段——主体、期间、单位，按你的领域需要来。**谓词**是有名称、有方向的关系，可以声明两端允许的类型，`add` 会拒绝破坏规则的连线。类型可以继承其他类型，比如 `money_observation` 继承 `numeric_observation` 的全部字段，再加一个币种。定义登记之后，按它写入的记录共享同一套字段名和约束。没有这份共同的形状，自由文本会悄悄分叉：`revenue`、`Revenue` 和"总营收"作为不同的字符串堆在一起，任何筛选都无法再把它们合起来。有了它，半年后写下的筛选、比较或图谱查询，含义和写下那天完全一致。
 
-**需要经得起核对的研究。** 从来源文件摘出一个数字，引用它出自的原句，再把数字连同期间和单位存成记录。来源更正后，你当初的引用仍指向当时读到的那句话，更正本身成为一条新修订。[回查财务数字](docs/financial-research-case-study_CN.md)完整演示了这条路径，[从笔记片段找到专利](docs/patent-lookup_CN.md)则把同样的习惯用在查现有技术上。
+`init --template` 会把起步本体复制进项目。模板只补缺失文件，不登记任何东西；读一遍定义，改掉不合适的，再登记需要的部分。
 
-**决策与来龙去脉。** 把促成决策的故障、决策本身和判断是否见效的指标连起来。接手的人从记得的一个词出发，沿着线索读完整个故事。[复盘一次发布决策](docs/release-decision_CN.md)演示了这种交接。
+| 模板 | 提供什么 |
+| --- | --- |
+| `basic-project` | 数值与金额观测类型，带期间、单位和币种 |
+| `tech-company` | 公司、人物、产品、模型等类型，以及接好图谱浏览器的来源与指标目录 |
+| `research-project` | 把投资判断和它依据的记录连起来的研究页面 |
+| `ontology-project` | 只读本体浏览器本身 |
 
-**会变的数值。** 只披露一次的数值适合存成记录；每个季度都在变的数值不必抄进来，[写一个小 Python 条目](references/entities/database-examples.md#one-entity-per-metric)，读取的那一刻直接从数据库取最新值。
+## 可以审计的溯源
+
+每条判断都能带上自己的证据。`cite` 把一句原文和它的位置固定在来源文件的某个修订上，`put --evidence` 把这条引用挂到记录，`read --trace` 显示原文和一个 `verified` 标记，告诉你引文是否仍在记录的位置。来源文件后来被改动时，`check` 会报告漂移，直到文件重新登记。
+
+历史按条目保留，`@alder_founding#1` 这样的固定读取返回的，正是几个月前备忘引用的那份内容——原句、字段、数值都在。申报后来被更正时，更正成为它旁边的修订 2。备忘和当前申报都核对得起，两者的差异摆在 `log` 里，而不是存在某个人的记忆里。
+
+有一点要说清楚。Factbase 核对的是文字和位置，从不判断一句话是否为真。判断仍然是你的，变化在于：任何人都能检查你读的是什么、什么时候读的、来源现在是否还是同样的说法。
+
+## 报告值与动态值
+
+研究项目里有两种数字，需要不同的处理方式。
+
+披露过一次的数值——季度收入、采购承诺、员工人数——适合存成**记录**：一个带期间、单位和币种的条目，数值按十进制字符串原样保留。单位照录原文，Factbase 从不替你换算币种或单位。类型可以把这些字段设为必填，缺了期间的记录根本写不进去。
+
+加总是另一个陷阱。公司披露的总额和你把分项加出来的合计，是口径不同的两个事实——申报总额可能包含分项里根本没列的项目。每个数字按披露原样记录；真正需要合计时，把它写成独立的记录，写明口径、附上引用。任何东西都不会被悄悄混在一起。
+
+一直在变化的数值不必抄进记录。复制粘贴必然过期——得有人记得刷新，读的人还得猜它有多旧。一小段 **Python 条目**在你提问的那一刻从数据库读取，没有要刷新的东西，也没有要怀疑的东西。条目文件不变，答案跟着数据走。
+
+经验法则很简单。披露过的记下来，当下真实的去查询。要复现一份旧备忘，读它引用的那条记录修订——实时读取只服务于现在。实时读取以你的权限执行代码，`--raw` 显示已登记的声明，`--safe` 跳过所有扩展。
+
+## 为被追问的研究而生
+
+上面每一种失效，都有一个对应的习惯去接住它。把申报、纪要或规格书登记为来源，引用数字出自的原句，再把数字连同期间和单位存成观测记录——申报更正后你的引用安然无恙，你读到的和公司现在说的差在哪里，`log` 里看得清清楚楚。用有向关系连接各方——公司到产品、投资方到公司、供应商到产能协议——写反的方向是一条看得见、改得掉的数据，而不是散文里一句半记得的话。tech-company 模板还提供一套约定，把每条关系绑到支撑它的原文，并把披露性质随记录保存，发行人的预期永远不会在你笔记里伪装成已签的合同。
+
+有人在备忘里质疑某个数字时，`read --trace` 从数字走到原句，用的是你当时读到的那一版。这一条命令，是"为结论辩护"和"从头重做"之间的差别。
+
+[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)用毛利问题完整演示这个循环。[公开申报文件练习](references/modeling/research-workflow.md)只登记申报网址和定位，不抓取内容，全程可离线复现。当问题变成"这个决策还成立吗"，[复盘一次发布决策](docs/release-decision_CN.md)把记录证据和实时测试结果放在同一条时间线上。
 
 ## 安装
 
@@ -55,7 +83,7 @@ printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
 "$FB" read notes --field body --json
 ```
 
-`find` 返回笔记和命中的片段，`read` 显示正文。文件名给这份笔记提供了 ID `notes`。接下来两个小节沿用同一个项目。
+`find` 返回笔记和命中的片段，`read` 显示正文。文件名给这份笔记提供了 ID `notes`。接下来四个小节沿用同一个项目。
 
 ### 保留当时的原文
 
@@ -86,7 +114,7 @@ printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' 
 "$FB" read alder_founding --trace
 ```
 
-`cite` 保存引文和位置，固定在 `founding` 的修订 1 上。`put` 把判断记录连同这条引用一起写入，`add` 登记一条有向关系，两端节点必须先存在。`read --trace` 列出引用并显示 `verified: true`，表示在那一版对应位置找到了这句原文。Factbase 核对的是文字，不判断这句话是否为真。
+`cite` 保存引文和位置，固定在 `founding` 的修订 1 上。`put` 把判断记录连同这条引用一起写入，`add` 登记一条有向关系，两端节点必须先存在。`read --trace` 列出引用并显示 `verified: true`，表示在那一版对应位置找到了这句原文。
 
 ### 更正一条陈述
 
@@ -103,12 +131,29 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 
 `--expected 1` 告诉 `put` 你认为当前修订是哪一版。如果另一个终端先写入了修订 2，这次写入会因修订冲突而失败，什么都不会改。`log` 列出两个修订，固定读取仍然返回 `2019-04-11`。
 
+### 记录一个披露值
+
+给披露数值一个共同的形状，筛选和比较才能在之后成立。把观测类型复制进项目，登记类型，然后连同引文写入一条数值。
+
+```sh
+"$FB" init --template basic-project
+"$FB" register types/Observation.md
+printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
+"$FB" register revenue.md
+"$FB" cite '@revenue#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics reported second-quarter revenue of 42.0 million USD"}'
+"$FB" put 'Alder Q2 revenue' numeric_observation '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --id alder_q2_revenue --evidence '[{"id":"revenue_line","rev":1}]'
+"$FB" read alder_q2_revenue --trace
+```
+
+这个类型要求主体、指标、期间、数值和单位，缺任何一项都写不进去。金额保持十进制字符串——读回来时 `"42.0"` 还是 `"42.0"`。金额记录用 `money_observation` 类型，它继承 `numeric_observation`，额外要求币种。
+
 ## 写之前需要知道的
 
 - 一个项目等于它的文件加上 `.factbase/facts.sqlite`。两者要一起备份；重新登记文件无法重建关系、结构化记录和修订历史。
 - 关系没有历史。只保存当前集合，不带筛选的 `remove` 会清空全部关系。
 - `delete` 在文件自登记后未被修改时会连文件一起删除，包括你原位登记的文件。
 - 数据库 schema 带版本号，没有自动迁移。遇到不支持的 schema，Factbase 会拒绝打开这个库。
+- `find --type` 只匹配声明的类型本身，不包含子类型。
 - 在没有 `.factbase/` 的目录里运行命令，会在那里创建一个空项目。请先进入项目目录，或用 `--project DIR` 指定。
 - 项目代码以你的权限运行。大多数操作会先加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`；实时读取会执行对应的 Python 条目。给命令加 `--safe` 可以两项都跳过。
 
@@ -126,14 +171,6 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 
 [检索指南](references/retrieval/retrieval.md)用可运行的示例解释筛选、翻页和片段。
 
-## 记录、指标与 Python 条目
-
-普通笔记够用时不必加结构。当某个数值需要独立的身份、历史或引用时，把它写成结构化记录。记录类型可以要求主体、指标、期间、单位等字段，`put` 写入时会做修订检查。
-
-类型是可编辑的文件。`"$FB" init --template basic-project` 会把[指标模板（中文指南）](templates/basic-project/types/README.md)复制进项目；普通 `init` 不复制模板。查看定义后，登记需要的类型。建模取舍见[指标指南（中文）](references/modeling/observation-types.md)。
-
-条目也可以是一小段 Python，读取的那一刻才查询你的数据库，经常变化的数值就留在它变化的地方。实时读取会以你的权限执行代码；给 `read` 加 `--raw` 可以查看已登记的声明。
-
 ## 页面服务
 
 要在浏览器里打开项目，先安装网页依赖，再把页面模板复制到项目中。
@@ -144,6 +181,8 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 ```
 
 [本体浏览器模板（中文指南）](templates/ontology-project/README.md)会把页面文件放入 `.factbase/web/`。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
+
+图谱视图按你的本体原样渲染。点开节点能看到字段和正文，引用与来源链接集中在批注区；点开连线能看到主体、谓词、客体，以及它背后的依据记录。节点上的加号一次展开全部直接邻居，类型视图显示字段、上位类型和直接实例，继承用虚线画出。搜索、键盘导航和 `?node=ID` 深链接都随模板提供。
 
 ## 保存项目
 
@@ -162,6 +201,10 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 - [Markdown 条目与 front matter](references/entities/markdown-entities.md)、[搜索、筛选与翻页](references/retrieval/retrieval.md)
 - [引用与完整性检查](references/modeling/provenance-and-integrity.md)，以及更短的[来源指南](docs/source-evidence-guide_CN.md)
 - [指标类型](references/modeling/observation-types.md)、[CLI 指南](docs/cli-guide_CN.md)
+
+模板：
+
+- [科技公司本体（中文指南）](templates/tech-company/README.md)，以及它依赖的[观测类型（中文）](templates/basic-project/types/README.md)
 
 对比与设计：
 

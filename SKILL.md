@@ -13,7 +13,34 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 
 使用 Python 3.11 或更高版本。库内命令前可加 `--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
 
-## 初始化与查看命令
+## 初始化知识库
+
+按需选择一种初始化方式。
+
+### 普通初始化
+
+新建知识库时，用 `init` 在目标目录创建 `.factbase/`。项目已有 Git 仓库时，直接沿用。
+
+```sh
+"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init
+```
+
+### 用 Git 追踪知识文件的变更（可选，推荐长期维护的知识库使用）
+
+需要单独追踪 Markdown 和 Python 文件时，使用 `init --git`。Factbase 会在知识库根目录尝试初始化本地 Git 仓库，结果见 `git.initialized`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --git
+```
+
+写入后，在知识库根目录核对差异，自行暂存并提交本次改动的文件。用 `git log -- "<FILE_PATH>"` 查看该文件的提交记录。
+
+### 查看实体历史与备份项目
+
+- 用 Factbase 的 `log` 查看实体历史。修订随实体变更写入知识库，独立于 Git 提交。
+- 备份知识库时，一起保存项目文件和 `.factbase/facts.sqlite`。数据库保存结构化记录、实体修订和当前关系图，重新登记文件无法恢复这些数据。遇到[数据库结构](docs/architecture.md#state-and-identity)不兼容时，保留原库，在其他目录新建项目。
+
+## 查看命令与扩展
 
 用 `--help` 查看总览，放在具体命令后查看该命令的参数。`schema` 列出操作和默认值，加 `--safe` 只看核心操作。`vocabulary` 查看当前项目的谓词策略、编解码器和扩展版本。项目扩展按当前权限运行。
 
@@ -22,12 +49,6 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 "<SKILL_DIR>/bin/factbase" find --help
 "<SKILL_DIR>/bin/factbase" --safe schema --json
 "<SKILL_DIR>/bin/factbase" vocabulary --json
-```
-
-用 `init` 初始化新库。只有显式加 `--git` 才尝试初始化本地 Git。自行管理文件历史，备份时一并保留 `.factbase/facts.sqlite`，其中的节点修订和当前关系图无法靠重新登记文件恢复。[数据库结构](docs/architecture.md#state-and-identity)不兼容时保留原库，在其他目录新建项目。
-
-```sh
-"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init
 ```
 
 ## 登记文件与写入节点
@@ -40,10 +61,11 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 "<SKILL_DIR>/bin/factbase" --actor '<ACTOR>' put '<NAME>' '<TYPE_ID>' '{"value":{"description":"<DESCRIPTION>"}}' --id '<RECORD_ID>' --json
 ```
 
-- 已绑定的路径沿用原 ID，新文件默认用文件名去掉扩展名。声明的 `id` 必须与 `--id` 一致。两种文件都用 `type`，拒绝顶层 `kind`。`--type` 只覆盖本次登记。只有缺省类型 `entity` 在 ID 被占用时可自动改用 `type:entity`。
+- 已绑定的路径沿用原 ID，新文件默认用文件名去掉扩展名。声明的 `id` 必须与 `--id` 一致。
+- 两种文件都用 `type` 声明类型，拒绝顶层 `kind`。`--type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
 - `name` 缺省时显示 ID，`url` 来自文件路径。用 `description`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
-- 单文件登记可用 `--expected` 指定当前修订号，传零仅允许新建。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
-- `put` 和 `observe` 默认仅新建。修订已有节点时，传原 `--id` 和当前修订号 `--expected`。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/knowledge-modeling.md)。
+- 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
+- `put` 和 `observe` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/knowledge-modeling.md)。
 
 ## 检索与读取
 

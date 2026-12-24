@@ -12,7 +12,7 @@ from ..store import Planned
 from .helpers import validate
 
 
-def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=None, batch=False):
+def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=None, batch=False, evidence=None):
     path = file.relative_to(store.root).as_posix()
     raw = file.read_bytes()
     owner = store.owner(path)
@@ -90,7 +90,7 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
         else:
             data["type"] = kind
         item["registration"] = True
-    validate(store, data, bind=True)
+    validate(store, data, bind=True, evidence=evidence)
     return item
 
 
@@ -109,9 +109,9 @@ def commit(store, resolved):
     return RegistrationBatch(store.commit_batch(resolved))
 
 
-def register_resource(store, path, key, data, expected, fmt):
+def register_resource(store, path, key, data, expected, fmt, *, evidence=None):
     """Ordinary put and update plan the resource inside their middleware."""
     file = store.local(path, binding=True)
     require(file.is_file(), "invalid resource path")
-    options = _input(store, file, key, None, expected, resource=True, data=data, fmt=fmt)
+    options = _input(store, file, key, None, expected, resource=True, data=data, fmt=fmt, evidence=evidence)
     return store.append(**options)

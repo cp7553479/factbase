@@ -33,6 +33,18 @@ Company profile and supporting material.
 
 After an external edit, run `$FB register entities/apple.md` again. Use `--expected 1` to require revision 1, or `--expected 0` for a new binding only. The revision stays the same when both bytes and effective metadata are unchanged. A directory registration such as `$FB register entities --recursive` binds Markdown and declared Python files together. It skips ordinary Python helpers and symlinks.
 
+## Follow body links
+
+In `entities/report.md`, write `[Apple](fb:apple)` or `[Apple](apple.md)`. Register the file after each edit. Use the ID form for a stable target across file moves. Relative links resolve from the source directory against registered paths in the selected revision or snapshot. If a path has no current owner, a single previous owner can still resolve it.
+
+```sh
+"$FB" register entities/report.md
+"$FB" read report --raw --relation link --direction out --json
+"$FB" read apple --raw --relation link --direction in --json
+```
+
+Follow `diagnostics.next_offset` with `--offset` while paging. In `relations`, select `category: "reference"` with a nonempty `body_hrefs`. Each source and target pair has one such edge. Its hrefs follow first appearance in the Markdown parser output, with duplicates removed. Both directions retain the original subject and object. Images and header resources can produce links but contribute no text hrefs. Authored triples remain separate. Check `diagnostics.missing` on the source for unresolved references.
+
 ## Add records and connect nodes
 
 ```sh

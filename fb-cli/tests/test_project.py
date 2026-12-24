@@ -74,7 +74,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
-        p.update("a", 1, {"path": "b.md"})
+        p.update("a", 1, {"path": "b.md", "body": "[self](fb:a)"})
     assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
@@ -88,6 +88,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(attempt, ["two", "three"])) == [0, 2]
+    assert not p.read("a", relation="link").relations
     assert p.check()["ok"]
 
 
@@ -229,3 +230,50 @@ def test_schema_and_read_only(p):
     before = [x.read_bytes() for x in (file, db)]
     assert p.read("a").entity.content.value == "`= 1 + 1`"
     assert before == [x.read_bytes() for x in (file, db)]
+
+
+def test_document_links_follow_visible_revisions(p):
+    source = p.root / "a.md"
+    source.write_text("[B](b.md)")
+    p.register("a.md")
+    assert p.read("a", raw=True, relation="link").diagnostics["missing"]
+    p.put("B", "entity", {"value": "B", "path": "b.md"}, id="b")
+    p.put("C", "entity", {"value": "C"}, id="c")
+    source.write_text("[B](b.md#part) [B](fb:b) [B](b.md#part)")
+    p.register("a.md")
+    p.snapshot("before")
+    p.update("b", 1, {"path": "moved.md"})
+    edge, = p.read("b", direction="in", relation="link", raw=True).relations
+    assert edge["body_hrefs"] == ["b.md#part", "fb:b"]
+    assert (edge["subject_rev"], edge["object_rev"], edge["neighbor_name"]) == (2, 2, "a")
+    source.write_text("[C](fb:c)")
+    p.register("a.md")
+    kb = Factbase(p.root)
+    assert not kb.read("b", direction="in", relation="link").relations
+    assert kb.read("c", direction="in", relation="link").relations[0]["subject"] == "a"
+    assert kb.read("a", rev=2, relation="link").relations[0]["body_hrefs"] == edge["body_hrefs"]
+    assert kb.read("b", as_of="before", relation="link").relations[0]["object_rev"] == 1
+    kb.delete("a", expected=3)
+    assert not kb.read("c", relation="link").relations
+
+
+def test_body_hrefs_are_specific_to_text_links(p):
+    for key in "bcd":
+        p.put(key, "entity", {}, id=key)
+    (p.root / "a.md").write_text(
+        "---\nresource: fb:b\nsources: [fb:c]\n---\n"
+        "![B](fb:b) [B](fb:b) ![C](fb:c) [![C](fb:c)](fb:c) "
+        "`[D](fb:d)` [D](https://example.org)\n```\n[D](fb:d)\n```"
+    )
+    p.register("a.md")
+    p.add("a", "link", "b")
+    first = p.read("a", direction="out", relation="link", limit=2, raw=True)
+    manual, body = first.relations
+    assert manual["category"] == "semantic" and "body_hrefs" not in manual
+    assert body["category"] == "reference" and body["body_hrefs"] == ["fb:b"]
+    last = p.read("a", relation="link", offset=first.diagnostics["next_offset"])
+    resource, = last.relations
+    assert resource["object"] == "c" and "body_hrefs" not in resource
+    with sqlite3.connect(p.root / ".factbase/facts.sqlite") as db:
+        db.execute("drop table document_links")
+    assert Factbase(p.root).read("a", relation="link").relations == [manual, body, resource]

@@ -92,7 +92,8 @@ def embedded_view(token):
 
 def resources(meta):
     links = []
-    for s in meta.get("sources") or []:
+    sources = meta.get("sources")
+    for s in sources if isinstance(sources, list) else ():
         if isinstance(s, str):
             links.append(s)
         elif isinstance(s, dict) and isinstance(s.get("resource"), str):

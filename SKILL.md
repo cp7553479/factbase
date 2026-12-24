@@ -80,6 +80,7 @@ def get(context, params):
 
 - 用 `ls` 浏览已登记目录，用 `find` 检索字段和正文。`--field` 限定字段，`--where` 精确匹配属性，`--type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。
 - 命中项包含元数据、自定义属性 `properties` 和直接关系 `edges`。带检索词时，按返回的 `ref`、`field`、`line` 和适用的 `page` 用 `read` 核对 `snippet` 上下文。命中项和边[分别翻页](references/retrieval.md)，下一页分别传 `--offset` 和 `--edge-offset`。判断是否完整时检查 `truncated`、`next_offset`、`missing` 和 `unindexed`。
+- 正文用 `[概念](fb:ID)` 或指向已登记文件的相对链接。改后重新 `register`，用 `read ID --raw --relation link --direction out` 查引用，换成 `in` 查被引用。只取带 [`body_hrefs`](references/markdown-entities.md#follow-body-links) 的正文引用。
 - 用 `resolve` 匹配名称和别名，`path` 找最短路径，`trace` 做有界遍历。读取节点时加 `--trace` 追溯证据。
 - 用 `put` 保存类型化内容或创建受管 Markdown。`update` 替换指定字段，`edit` 替换唯一匹配的文本。写入时使用读到的修订号。`delete` 留下删除记录，也可能移除受管文件。用 `log` 查看修订，用 `check` 检查引用、文件变化和约束。
 - 用 `put` 写入 `type` 节点定义字段和继承，写入 `predicate` 节点约束关系两端。用 `find` 按类型列出显式定义。`vocabulary` 列出扩展策略和编解码器。

@@ -1,11 +1,9 @@
 from collections import defaultdict, deque
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain
 
-from markdown_it import MarkdownIt
-
-from ..integrations.okf import embedded_view, markdown_body, resolve, resources
+from ..persistence import links
 from ..persistence.triples import key as term_id
 from ..persistence.triples import uri
 from ..records import integer_in, require
@@ -19,12 +17,15 @@ class Edge:
     relation: str
     pin: int = 0
     category: str = "semantic"
+    body_hrefs: tuple[str, ...] = field(default=(), compare=False)
 
     def triple(self, anchor, revisions=None):
         result = {"subject": self.source, "predicate": self.relation, "object": self.target}
         result["direction"] = "both" if self.source == self.target else "out" if self.source == anchor else "in"
         if revisions:
             result.update(category=self.category, subject_rev=revisions[0], object_rev=revisions[1])
+        if self.body_hrefs:
+            result["body_hrefs"] = list(self.body_hrefs)
         return result
 
 
@@ -57,56 +58,38 @@ def references(store, row, errors):
     args = data.get("args")
     if isinstance(args, list) and all(is_id(target) for target in args):
         results.update(Edge(key, target, "args", data.get("evidence_revs", {}).get(target, 0), "reference") for target in args)
-    for field in ("source", "s"):
-        if field in data:
+    for attr in ("source", "s"):
+        if attr in data:
             results.add(
                 Edge(
                     key,
-                    data[field],
-                    field,
-                    data.get("source_rev", 0) if field == "source" else 0,
+                    data[attr],
+                    attr,
+                    data.get("source_rev", 0) if attr == "source" else 0,
                     "reference",
                 )
             )
-    try:
-        links = []
-        body = markdown_body(row)
-        if body:
-            for token in MarkdownIt().parse(body):
-                if block := embedded_view(token):
-                    results.add(Edge(key, block[1], "embed", category="dependency"))
-                for child in token.children or ():
-                    if child.type in ("link_open", "image"):
-                        links.append(child.attrGet("href") or child.attrGet("src"))
-        if data.get("kind") == "okf":
-            links = [item["href"] for item in data["parsed"].get("links", [])]
-        for link in links + resources(row["meta"]):
-            if link.startswith("fb:"):
-                target = link[3:]
-            else:
-                name = resolve(row["path"] or "index.md", link)
-                if not name:
-                    continue
-                if (row["path"] or "").startswith("/"):
-                    name = "/" + name
-                target = store.owner(name)
-                if not target:
-                    previous = {
-                        k
-                        for (k,) in store.db.execute(
-                            "select distinct id from revisions where path=? and seq<=?",
-                            (name, store.cutoff),
-                        )
-                    }
-                    if not previous and not name.endswith(".md"):
-                        continue
-                    require(len(previous) == 1, "missing or ambiguous link: " + name)
-                    target = previous.pop()
-            results.add(Edge(key, target, "link", category="reference"))
-
-    except ValueError as exc:
-        errors.append(f"{key}: {exc}")
+    results.update(document_edges(store, row, errors))
     return results
+
+
+def document_edges(store, row, errors, direction="out"):
+    key = row["id"]
+    grouped = defaultdict(dict)
+    if direction != "in":
+        for kind, value, href in links.outgoing(store, row["seq"]):
+            if kind == "error":
+                errors.append(f"{key}: {value}")
+            elif kind == "embed":
+                yield Edge(key, value, "embed", category="dependency")
+            elif value is not None:
+                grouped[key, value][href] = None
+    if direction != "out":
+        for source, href in links.incoming(store, key):
+            if source != key or direction == "in":
+                grouped[source, key][href] = None
+    for (source, target), hrefs in grouped.items():
+        yield Edge(source, target, "link", category="reference", body_hrefs=tuple(filter(None, hrefs)))
 
 
 def edges(store, rows, errors):
@@ -140,7 +123,9 @@ class Traversal:
     def derived(self, store, key):
         if self.relation and self.relation not in {"depends", "embed", "link", "type", "extends", "evidence", "args", "s", "source"}:
             return
-        if self.direction == "out":
+        if self.relation == "link":
+            adjacent = document_edges(store, store.get(key), self.errors, self.direction)
+        elif self.direction == "out":
             adjacent = references(store, store.get(key), self.errors)
         else:
             if store.cutoff not in self.refs:

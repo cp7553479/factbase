@@ -21,7 +21,7 @@ from uuid import uuid4
 from rdflib import Graph
 
 from .application import Application
-from .persistence import index, triples
+from .persistence import index, links, triples
 from .reasoning import ontology
 from .records import dump, instant, integer_in, require
 from .skill import local_only
@@ -180,11 +180,14 @@ class Store:
         require(self.file.resolve() == self.file, "unsafe project database")
         if self.file.exists():
             self._check_schema()
+            with closing(sqlite3.connect(self.file, timeout=30)) as db:
+                links.backfill(self, db)
         else:
             self.folder.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(self.file)) as db:
                 db.executescript(f"begin immediate;{SCHEMA}pragma user_version={SCHEMA_VERSION};")
                 index.create(db)
+                links.create(db)
                 db.commit()
         for relative in self.RUNTIME_DIRS:
             (self.folder / relative).mkdir(parents=True, exist_ok=True)
@@ -792,6 +795,7 @@ class Store:
         require(json.loads(payload) == item, "readback mismatch")
         item["seq"] = seq
         self.rows.project(item, path_key)
+        links.project(self, item)
         self.written[key] = (self.written[key][0] if key in self.written else old, item)
         from .projections import catalog
 

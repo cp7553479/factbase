@@ -9,15 +9,23 @@ from .index import revision
 def create(db):
     db.execute("create table revision_paths(seq integer primary key, path_key text)")
     db.execute("create index paths_by_key on revision_paths(path_key) where path_key is not null")
+    create_mentions(db)
+
+
+def create_mentions(db):
     db.execute("""create table body_references(
         position integer primary key, seq integer not null, source text not null, target text not null
     )""")
-    db.execute("create index references_from on body_references(seq)")
+    db.execute("create index references_by_revision on body_references(seq)")
     db.execute("create index references_to on body_references(target,source,seq)")
 
 
 def project(db, row, path_key):
     db.execute("insert into revision_paths values(?,?)", (row["seq"], path_key))
+    mentions(db, row)
+
+
+def mentions(db, row):
     if row["deleted"]:
         return
     body = markdown_body(row)
@@ -37,13 +45,21 @@ def project(db, row, path_key):
 
 def backfill(store, db):
     """Catch up once after a writer without these indexes. Recheck under the lock."""
-    probe = "select 1 from sqlite_master where type='table' and name='body_references'"
+    probe = "select 1 from sqlite_master where type='index' and name='references_by_revision'"
     pending = "select 1 from revisions where seq>(select coalesce(max(seq),0) from revision_paths) limit 1"
     if db.execute(probe).fetchone() and not db.execute(pending).fetchone():
         return
     db.execute("begin immediate")
     if not db.execute(probe).fetchone():
-        create(db)
+        if db.execute("select 1 from sqlite_master where name='revision_paths'").fetchone():
+            # The previous projection parsed tables as paragraphs. Reuse path coverage.
+            db.execute("drop table if exists body_references")
+            create_mentions(db)
+            for record in db.execute("""select seq,payload from revisions
+                    where seq<=(select max(seq) from revision_paths) and instr(payload,'[[crite:')"""):
+                mentions(db, revision(record))
+        else:
+            create(db)
     store.case_sensitive = {}
     for record in db.execute("""select seq,payload from revisions
             where seq>(select coalesce(max(seq),0) from revision_paths) order by seq"""):

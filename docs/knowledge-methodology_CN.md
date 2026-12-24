@@ -69,7 +69,7 @@ Factbase 可以保存研究结论，但结论必须作为独立的派生内容�
 id: 稳定的 Factbase ID
 name: 可读名称
 type: 实体类型
-aliases: 可选别名
+aliases: [别名甲, 别名乙]
 summary: 可选短摘要
 attributes:
   key: value
@@ -97,11 +97,13 @@ evidence:
 
 ### 4.3 连接两个节点
 
-确认两端节点的 ID 和证据后，用三元组记录关系。
+确认两端节点的 ID 和证据后，用三元组记录关系。下面用空目录里的两个演示节点说明方向。先按[安装指南](../README_CN.md#安装)设置 `FB`。
 
 ```sh
-$FB add report issued_by issuer
-$FB triples --subject report --predicate issued_by
+"$FB" put '示例发行人' company '{}' --id issuer
+"$FB" put '示例报告' filing '{}' --id report
+"$FB" add report issued_by issuer
+"$FB" triples --subject report --predicate issued_by
 ```
 
 三元组只保存在 SQLite 当前图中。需要固定证据、时间或来源修订时，用单独的主张节点保存这些信息，再连接相关实体。

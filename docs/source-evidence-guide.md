@@ -6,11 +6,11 @@ This guide describes the current Factbase CLI surface for recording source-backe
 
 ## Before writing
 
-Discover the installed contract rather than relying on a remembered command list:
+Set `FB` using the [installation guide](../README.md#install), then run the following commands in an empty directory.
 
 ```sh
-$FB schema --json
-$FB <command> --help
+"$FB" schema --json
+"$FB" cite --help
 ```
 
 A record is ready to write only when the claim has a supported subject (and object, for a relation), applicable time/version where relevant, and evidence that can be inspected. Registering a source is not proof that its claims are true. Do not silently select a winner when source-backed claims conflict.
@@ -18,7 +18,7 @@ A record is ready to write only when the claim has a supported subject (and obje
 Use `cite` when the source is an independent URL or a pinned object:
 
 ```sh
-$FB cite 'https://example.test/report' --id source --locator '{"page":3}' \
+"$FB" cite 'https://example.test/report' --id source --locator '{"page":3}' \
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
 
@@ -32,10 +32,10 @@ A citation is a separate evidence record. Attach it to the claim node that needs
 Use the application write operations and retain the returned revision:
 
 ```sh
-$FB put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
-$FB put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
-$FB add source supports COMPANY
-$FB subjects --predicate supports --object COMPANY
+"$FB" put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
+"$FB" put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
+"$FB" add source supports COMPANY
+"$FB" subjects --predicate supports --object COMPANY
 ```
 
 Use `register PATH` to bind an existing file in place. With `put`, `--expected 0` requires creation. Supply the latest revision for an update and inspect the competing revision on a conflict. A triple records the current link. The evidence stays on the claim node.
@@ -43,9 +43,9 @@ Use `register PATH` to bind an existing file in place. With `put`, `--expected 0
 Read the exact object, field, or revision explicitly:
 
 ```sh
-$FB read COMPANY --rev 2 --json
-$FB read 'factbase://COMPANY#2' --json
-$FB describe COMPANY --rev 2 --json
+"$FB" read COMPANY --rev 2 --json
+"$FB" read 'factbase://COMPANY#2' --json
+"$FB" describe COMPANY --rev 2 --json
 ```
 
 `read` accepts an ID, path, or `@ID#REV` form; `--line`/`--page` are one-based excerpt selectors and `--count` bounds the excerpt. `--as-of` selects a fixed historical boundary. It does not refresh a resource or reinterpret dynamic metadata. Use `--expand` or `--trace` only when the deeper fields or dependency traversal are needed.
@@ -53,7 +53,7 @@ $FB describe COMPANY --rev 2 --json
 ## Revisions, history, and conflicts
 
 ```sh
-$FB log COMPANY --json
+"$FB" log COMPANY --json
 ```
 
 Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log` lists the immutable revisions for one object. These operations do not arbitrate semantic conflicts. If two sources disagree, preserve both source-backed assertions with their provenance, scope, and dates. A reconciliation may be stored only as a separate conclusion whose premises and rule are explicit.
@@ -63,8 +63,8 @@ Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log
 `trace` traverses dependencies or consumers; it does not invent provenance and does not write facts:
 
 ```sh
-$FB trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
-$FB trace COMPANY --relation supports --kind evidence --json
+"$FB" trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
+"$FB" trace COMPANY --relation supports --kind evidence --json
 ```
 
 ## Quality checks
@@ -72,8 +72,8 @@ $FB trace COMPANY --relation supports --kind evidence --json
 Run the integrity audit after writing and before treating a record as ready:
 
 ```sh
-$FB check --json
-$FB check --as-of 2026-12-22 --json
+"$FB" check --json
+"$FB" check --as-of 2026-12-22 --json
 ```
 
 `check` audits integrity, references, citations, formulas, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, invalid internal locators, formula errors, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.

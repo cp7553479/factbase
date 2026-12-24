@@ -4,7 +4,20 @@ A Python entity is a project file whose `get(context, params)` returns live data
 
 ## Declare the entity
 
-The file holds one top-level `FACTBASE_ENTITY` literal and one `get` function:
+Follow [Install](../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Use the `sqlite3` command to prepare a temporary project with one synthetic row. The helper runs under the project root and opens the database read-only.
+
+```sh
+DEMO=$(mktemp -d)
+cd "$DEMO"
+mkdir entities
+cp -R "$FB_ROOT/references/templates/research-project/helpers" .
+export SQLITE_PATH=knowledge.sqlite
+sqlite3 knowledge.sqlite "CREATE TABLE china_revenue(fiscal_year TEXT, revenue TEXT);
+INSERT INTO china_revenue VALUES ('FY2024','66.72');"
+"$FB" init
+```
+
+Save the following as `entities/apple_china_revenue.py`. It declares one top-level `FACTBASE_ENTITY` literal and one `get` function.
 
 ```python
 from helpers import db
@@ -34,14 +47,10 @@ def get(context, params):
 ## Register and revise
 
 ```sh
-$FB register entities/apple_china_revenue.py --json
+"$FB" register entities/apple_china_revenue.py --json
 ```
 
-Or, in one registration, choose the ID and the type yourself:
-
-```sh
-$FB register entities/apple_china_revenue.py --id revenue --type dataset
-```
+To choose a custom ID and type in a separate fresh project, use `"$FB" register entities/apple_china_revenue.py --id revenue --type dataset` as the first registration. Read `revenue` there and repeat `--type dataset` to retain the override. The remaining examples use the default ID and type.
 
 `PATH` is the file's canonical project-relative path. An absolute path, `..`, a non-canonical form such as `./entities/x.py`, or a path through a symlink fails with `unsafe path`, `invalid resource path`, or `unsafe symlink`, and nothing is written.
 
@@ -52,19 +61,20 @@ A project extension may extract a field such as `extracted` from the file. Factb
 The ID comes from `--id` or the declared `id`, which must agree. Subsequent registrations reuse the path binding, including a custom ID. A new file with neither uses the file stem. Registration records the SHA-256 of the bytes. Register again after an edit, optionally pinning the current revision as shown below.
 
 ```sh
-$FB register entities/apple_china_revenue.py --expected 1
+"$FB" register entities/apple_china_revenue.py --expected 1
 ```
 
 Use `--expected 0` to require creation. An unchanged file with unchanged metadata keeps its revision. To register a directory of Markdown and declared Python files together, use `$FB register entities --recursive`. Plain Python helpers are skipped. A missing or invalid declaration on a previously registered Python entity aborts the batch.
 
-The SDK exposes the same two operations:
+In the same project, run this with `"$PYTHON"` to register and read through the SDK.
 
 ```python
 from factbase_cli import Factbase
 
-kb = Factbase("PROJECT")
+kb = Factbase(".")
 kb.register("entities/apple_china_revenue.py")
 rows = kb.read("apple_china_revenue", params={"year": "FY2024"})["data"]["rows"]
+print(rows)
 ```
 
 ## Read
@@ -72,7 +82,7 @@ rows = kb.read("apple_china_revenue", params={"year": "FY2024"})["data"]["rows"]
 A live `read` runs `get` once in a fresh child process. The result includes a separate page of direct `relations` and its `diagnostics`. Live reads accept `--format json` or `--format text`. Use `--raw` for a stored view, trace or storage diagnostics. `--relation` takes a predicate ID.
 
 ```sh
-$FB read apple_china_revenue --params '{"year": "FY2024"}' --json
+"$FB" read apple_china_revenue --params '{"year": "FY2024"}' --json
 ```
 
 Selected output fields are shown below.
@@ -84,8 +94,7 @@ Selected output fields are shown below.
   "name": "Apple China Revenue",
   "type": "entity",
   "url": "entities/apple_china_revenue.py",
-  "refreshed_at": "2026-12-23T10:15:04.512000+00:00",
-  "data": {"sql": "SELECT ...", "rows": [{"fiscal_year": "FY2024", "revenue": "66.72"}]}
+  "data": {"sql": "SELECT fiscal_year, revenue FROM china_revenue WHERE fiscal_year = ?", "rows": [{"fiscal_year": "FY2024", "revenue": "66.72"}]}
 }
 ```
 
@@ -103,7 +112,7 @@ Return a dict, a list, or a scalar; a value that is not a dict is returned as `{
 | `--max-rows` | 1000 | Nonnegative row count. Excess rows set `data.truncated` to true. |
 | `--max-bytes` | 1000000 | Positive byte limit. A larger result fails with `result exceeds max_bytes=N`. |
 
-A result is a live representation, not a stored fact. `read ID --raw` returns the stored registration with the declaration in `provenance.meta`. `--rev` and `--as-of` never execute: they return the registration of the selected revision, and need `--raw` once the file has been registered again, because a plain read first verifies the bytes of that revision (`resource revision unavailable: ID#REV`). Only a live read accepts `--params`; anywhere else it fails with `params applies only to a live read of a Python entity`, so a stored registration is never mistaken for a result.
+A result is a live representation, not a stored fact. `read ID --raw` returns the stored registration with the declaration in `provenance.meta`. `--rev` and `--as-of` return the selected registration without executing it. If the file bytes for that revision are unavailable, use `--raw` to inspect its stored metadata. Only a live read accepts `--params`; anywhere else it fails with `params applies only to a live read of a Python entity`, so a stored registration is never mistaken for a result.
 
 ## What runs, and when
 
@@ -114,4 +123,4 @@ A result is a live representation, not a stored fact. `read ID --raw` returns th
 
 ## Trust
 
-Registering a Python entity trusts it. The code runs with the permissions of the Factbase process; the options above bound waiting time and result size, not what the code can do. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.
+Review the entity and its imported helpers before a live read. They run with the permissions of the Factbase process. The options above limit waiting time and result size. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.

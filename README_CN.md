@@ -1,20 +1,22 @@
 # Factbase 中文指南
 
-Factbase 按稳定 ID 登记项目文件。用 `ls` 浏览目录，`find` 定位实体，`read` 读取内容。CLI 和 Python SDK 共用一个 SQLite 数据库，保存节点修订和由 RDFLib 管理的有向关系图。
+Factbase 用稳定 ID 标识 Markdown 文件、Python 查询和结构化记录。用 `ls` 浏览已登记的目录，`find` 定位实体，`read` 读取选定内容。CLI 和 Python SDK 共用一个 SQLite 数据库，保存节点修订和当前有向关系图。
 
 [English guide](README.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk_CN.md) · [API 参考](references/api-reference.md)
 
 ## 安装
 
-从仓库根目录开始，使用 Python 3.11 或更高版本。需要检索 PDF 文本时，安装目标改用 `./fb-cli[pdf]`。
+从仓库根目录开始，使用 Python 3.11 或更高版本。需要检索 PDF 文本时，把 `'./fb-cli'` 换成 `'./fb-cli[pdf]'`。后续示例在同一个终端环境里运行。
 
 ```sh
 python3.11 -m venv .venv
 .venv/bin/python -m pip install './fb-cli'
+export FB_ROOT="$PWD"
+export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-装好依赖后也可直接运行仓库的 `bin/factbase`，用 `PYTHON` 指定解释器。在项目目录执行命令，或用 `"$FB" --project DIR` 指定项目。用 `"$FB" schema --json` 和 `"$FB" find --help` 查看当前安装的操作和参数。
+`FB` 指向已安装的命令。`"$FB_ROOT/bin/factbase"` 使用 `PYTHON` 指定的解释器运行仓库源码。在项目目录执行命令，或在操作名前传入 `--project DIR` 指定项目。进入项目后，用 `"$FB" schema --json` 查看操作清单，用 `"$FB" find --help` 查看筛选参数。
 
 ## 快速开始
 
@@ -41,7 +43,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 "$FB" check
 ```
 
-公司 `alder` 拥有集合 `patents`，集合包含专利 `lens`。集合的显示名是 Patents，关系的方向和含义分别由三元组中的位置和谓词决定。`triples` 的 `items` 列出命中的边，`nodes` 按 ID 提供端点信息。公司的 `properties` 中可以看到 `region`。每个节点的 `edges` 单独列出直接入边和出边，不展开邻居。
+`find` 命中 `alder`，其 `properties.region` 为 `West`。图中有 `alder → owns → patents` 和 `patents → contains → lens` 两条边。`objects` 返回 `lens`，`subjects` 返回 `alder`。`triples` 的 `items` 列出命中的边，`nodes` 按 ID 提供端点信息。每个节点的 `edges` 单独列出直接入边和出边，不展开邻居。
 
 ## 继续读取
 
@@ -57,19 +59,26 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 "$FB" remove --subject patents --predicate contains --object lens
 ```
 
+第一页给出 `edges.next_offset=1`，第二页读完。全文检索找到 `Lens assembly.`，最短路径经过 `patents`。删除返回 `removed=1`，保留 `alder → owns → patents`。
+
 - `find` 默认检索元数据，也可明确指定 `fulltext`、`semantic` 或 `hybrid`。独立的 `full-text-search` 返回正文片段与位置。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
 - `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
 - 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
 - [Python 实体](references/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/database-examples.md)。
 - `observe` 记录精确十进制观测。[FEL](docs/formulas-fel.md) 支持用 `eval` 计算受限公式，用 `render` 渲染 Markdown。
 
-项目文件与 `.factbase/facts.sqlite` 需要一起备份。只重新登记文件无法恢复关系图、结构化记录和修订历史。文件历史由用户或 Agent 直接使用 Git 管理。`init --git` 可尝试本地初始化并将结果写入 `.factbase/activity.jsonl`。Factbase 不暂存、提交、推送或管理分支和远端。
+## 保存项目
+
+项目文件与 `.factbase/facts.sqlite` 需要一起备份。只重新登记文件无法恢复关系图、结构化记录和修订历史。如果提示[数据库结构不受支持](docs/architecture_CN.md#数据归属与身份)，保留原库，在其他目录新建项目。文件历史由用户或 Agent 直接使用 Git 管理。`init --git` 可尝试本地初始化并将结果写入 `.factbase/activity.jsonl`。Factbase 不暂存、提交、推送或管理分支和远端。
+
+[Markdown 与记录](references/markdown-entities.md) · [按指标拆分实体](references/database-examples.md#one-entity-per-metric) · [财报操作示例](references/research-workflow.md) · [来源与证据](docs/source-evidence-guide_CN.md) · [财务研究案例](docs/financial-research-case-study_CN.md)
 
 ## 开发验证
 
 在仓库根目录执行以下命令。
 
 ```sh
+cd "$FB_ROOT"
 .venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates

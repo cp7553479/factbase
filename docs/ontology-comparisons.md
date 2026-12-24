@@ -1,26 +1,13 @@
-# Knowledge-system comparison notes
+# Choosing a knowledge model
 
-These notes describe boundary-level differences for architecture decisions. They are not compatibility claims or a feature checklist. Verify versions and deployments before relying on any external capability.
+Factbase stores revisioned nodes and current triples in one local project. Use these comparisons to decide where to keep qualifiers, how to query the graph and when to use external services.
 
-## Wikibase and Wikidata
+- [Wikibase and Wikidata](comparison-wikibase-wikidata.md) cover shared identifiers and statements with references.
+- [Neo4j](comparison-neo4j.md) illustrates when a relationship needs properties or a claim needs its own history.
+- [RDF systems](comparison-rdf-systems.md) cover SPARQL, formal reasoning and federation.
 
-Wikibase models entities with stable IDs, statements, qualifiers, references, and revisions, exposed through MediaWiki and Wikibase APIs. Wikidata adds a large hosted collaborative corpus and project-specific query services. Factbase keeps a local Store as the source of truth, uses Nodes, Relations, ObjectRefs, and evidence records, and does not provide a hosted collaborative identity registry.
+## Define and inspect local constraints
 
-## Neo4j
+Use `type-define`, `property-define` and `relation-define` for revisioned definitions. A predicate's domain and range match type IDs on the endpoints' pinned type chains. `add` records a particular triple. Changing the graph leaves node revisions alone.
 
-
-## Apache Jena and Fuseki
-
-Apache Jena provides RDF models, vocabulary handling, SPARQL, and rule-based reasoning libraries. Fuseki exposes Jena datasets through HTTP services and SPARQL endpoints. Factbase deliberately keeps RDF export and bounded reasoning as adapters and does not implement a general SPARQL service or full RDF/OWL runtime in the core.
-
-## GraphDB
-
-GraphDB is an RDF database product with SPARQL access, repository management, and configurable inference capabilities. Factbase has no repository server or federation layer; it stores local revisions and exposes bounded operations. RDF interoperability remains an explicit projection and does not replace the canonical Store.
-
-## Stardog
-
-Stardog is a knowledge-graph platform with RDF/SPARQL, reasoning, virtual graphs, and governance-oriented deployment features. Factbase remains a local-first knowledge layer: providers and connectors are bounded adapters, and reasoning results are explainable read projections rather than implicit writes.
-
-## Factbase's lightweight ontology boundary
-
-Factbase's type, property, and relation definitions are ordinary revisioned Nodes with explicit kinds. `type-define`, `property-define`, and `relation-define` create definitions; corresponding list/describe operations read them; `validate` returns bounded structured errors. Inline `Node.content` remains compatible. Explicit Property Nodes can use existing Relations and ObjectRefs when lifecycle, provenance, or history must be independent. This is intentionally smaller than OWL, SHACL, SPARQL, or a hosted knowledge-graph product.
+Use `describe` to inspect a node's pinned definitions. `validate` checks whether the ID is live and optionally matches a stored kind. `check` audits the project, including graph constraints. See [the semantic contract](semantic-contract.md) for the boundary between stored knowledge and projections.

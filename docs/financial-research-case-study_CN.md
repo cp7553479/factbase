@@ -1,6 +1,6 @@
 # 将 Anthropic 作为私有公司研究：证据优先的案例
 
-这是一份研究工作笔记，不是估值结论，也不是对 Anthropic 未公开账目的断言。公开记录包含产品发布、伙伴公告、安全材料和融资报道，但私有公司不会像上市公司一样提供统一的标准化财务报表。本案例因此把过程纪律放在结论之前：每条观察都有分类，每条关系都有证据路径，每个未知都保持未知。
+本案例演示如何把公开材料、外部报道和分析假设分开。先按[安装指南](../README_CN.md#安装)设置环境变量，再在同一个终端按顺序运行下列命令。示例只在新建的临时目录中工作，金额均为虚构练习数据。引用网址只登记出处，执行命令不会下载或核验网页。
 
 ## 研究问题与范围
 
@@ -19,21 +19,20 @@
 从 Anthropic 新闻稿和产品文档、模型与 system card、伙伴公告、相关伙伴申报、公开记录和谨慎归属的报道中，收集允许保存的副本或研究笔记。记录发布日期、访问日期、作者、来源类型、版本和使用的准确段落。URL 是指针，不是验证；`cite` 记录出处，但不会抓取或核验网页。
 
 ```sh
-FACTBASE=/path/to/factbase
-FB="$FACTBASE/bin/factbase"
-mkdir -p /tmp/anthropic-research && cd /tmp/anthropic-research
-$FB init
-$FB schema --json
-$FB put --help
-$FB observe --help
-$FB add --help
-$FB cite --help
+DEMO=$(mktemp -d)
+cd "$DEMO"
+"$FB" init
+"$FB" schema --json
+"$FB" put --help
+"$FB" observe --help
+"$FB" add --help
+"$FB" cite --help
 ```
 
-确认文件类型后再登记：
+先检索现有来源。新项目返回空列表。
 
 ```sh
-$FB find source --source-kind entity --limit 50
+"$FB" find source --source-kind entity --limit 50
 ```
 
 
@@ -49,19 +48,20 @@ $FB find source --source-kind entity --limit 50
 不要把一篇新闻稿变成一条过大的公司事实。拆成可以分别支持的断言：公告日期、点名的模型、可用性、对手方、使用场景、政策表述和商业条款。事件、金额和估算应是不同对象。
 
 ```sh
-$FB put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
-$FB put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
-$FB put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
-$FB put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
+"$FB" put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
+"$FB" put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
+"$FB" put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
+"$FB" put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
 只有当来源给出准确的十进制数、币种、期间、报告主体和范围时，才把“报道金额”写成 observation。`observe` 用来记录测量值，不用来表示“未知”：
 
 ```sh
-$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
+"$FB" put 'Example issuer' company '{"value":{"scope":"exercise"}}' --id demo_issuer
+"$FB" observe 'Sample commitment' demo_issuer commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
 ```
 
-上面的数字是刻意使用的示例，不能复制进 Anthropic 数据集。真实记录只能替换为来源支持的准确数值，并在证据中保留原文。命令不会隐式进行币种或单位换算。
+示例金额属于 `demo_issuer`。保存真实记录时，使用来源中的原始数值并固定证据。Factbase 不换算币种或单位。
 
 ## 3. 公司研究模板
 
@@ -84,11 +84,12 @@ $FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":
 用节点保存最小事实和证据，再用 `add 主语 谓词 宾语` 连接节点。三元组只表达当前关系，证据仍需回到来源核对。
 
 ```sh
-$FB cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3 --locator '{"quote":"exact source passage","line":1}'
-$FB put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
-$FB add anthropic develops claude-3
-$FB add claude-3 supported-by src-claude-3
-$FB add anthropic works-with partner-aws
+"$FB" cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3
+"$FB" put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
+"$FB" add anthropic develops claude-3
+"$FB" add claude-3 supported-by src-claude-3
+"$FB" add anthropic works-with partner-aws
+"$FB" triples --subject anthropic --json
 ```
 
 如果来源只说 Amazon 与 Anthropic 宣布了关系，就只保存这条有边界的边。没有额外资料，不得扩展为排他性、全部算力、客户数量、经济条件或所有权。
@@ -100,13 +101,13 @@ $FB add anthropic works-with partner-aws
 先找候选，再深入读取选定对象：
 
 ```sh
-$FB find Anthropic --limit 20
-$FB discover compute --view summary --limit 20 --budget 500 --json
-$FB query --kind observation --where '{"subject":"anthropic"}'
-$FB read anthropic --json
-$FB read '@claude-3#1' --field claim --line 1 --count 20
-$FB path anthropic partner-aws --depth 3 --budget 100
-$FB trace claude-3 --direction out --relation supported-by
+"$FB" find Anthropic --limit 20
+"$FB" discover compute --view summary --limit 20 --budget 500 --json
+"$FB" query --kind observation --where '{"subject":"demo_issuer"}'
+"$FB" read anthropic --json
+"$FB" read '@claude-3#1' --field claim --line 1 --count 20
+"$FB" path anthropic partner-aws --depth 3 --budget 100
+"$FB" trace claude-3 --direction out --relation supported-by
 ```
 
 在声称结果完整之前检查 `total`、`truncated`、`next_offset`、`missing` 和 `unindexed`。配置了 semantic search 时，它只能召回候选，不是证据。`connector-query` 只提供有界的只读查询。OWL 推理交给外部工具，冲突来源由研究者判断。
@@ -140,40 +141,42 @@ $FB trace claude-3 --direction out --relation supported-by
 
 除非范围一致且计算透明、可复现，否则不能把不同公告相加成“累计融资”。不能从使用量、价格页、伙伴规模或客户公告推导收入；不能从沉默推导利润、自由现金流、估值、持股比例、客户集中度或算力成本。
 
-FEL 可以从已有且兼容的 observation 计算，但不会验证输入，也不会换算单位：
+下面用同一虚构主体、期间和币种的两条观测演示 FEL。两者相减得到毛利额，单位为美元。
 
 ```sh
-$FB derive-observation 'Gross margin scenario' '@reported_revenue.value - @reported_cost.value' --unit USD --currency USD --id gross-margin-scenario
-$FB eval '@reported_revenue.value - @reported_cost.value'
-$FB read gross-margin-scenario --trace
+"$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
+"$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
+"$FB" derive-observation 'Sample gross profit' '@demo_revenue.value - @demo_cost.value' --unit USD --currency USD --id demo_profit
+"$FB" eval '@demo_revenue.value - @demo_cost.value' --json
+"$FB" read demo_profit --trace --json
 ```
 
-只有在两个输入都存在且有来源支持时，这些命令才适用。输出是情景，不是 Anthropic 披露的财务结果。
+预期结果为 `17.50` 美元。用 `--trace` 查看两个输入的固定引用。示例与 Anthropic 的财务数据无关。
 
 ## 9. 治理、风险与投资假设
 
 把政策、评测、system card、事件、组织变化和批评作为带日期的对象。可建立的风险对象包括误用、基础设施集中、供应链依赖、监管、安全治理执行、信息不对称和伙伴依赖。政策承诺不是已经实现安全的证明；单一事件也不能泛化为所有产品。
 
-```sh
-$FB put compute-dependence risk '{"value":{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}}' --id risk-compute-dependence
-$FB add partner-aws contributes-to risk-compute-dependence
-$FB put infrastructure-hypothesis claim '{"value":{"statement":"Infrastructure access is strategically material","status":"research inference"}}' --id hypothesis-infrastructure
-$FB add risk-compute-dependence tests hypothesis-infrastructure
-```
+用已登记的关系查找可核对的资料，把待验证的假设和反证条件留在研究笔记中。
 
-边只展示推理路径，不认证结论。可检验的假设例如：分发伙伴可能降低获客摩擦；基础设施承诺可能增加容量，也可能提高依赖；安全可信度可能影响企业采用；单凭模型能力不能证明持久回报。对每个假设都写明什么会加强、削弱或推翻它。
+```sh
+"$FB" objects --subject anthropic --predicate works-with --json
+"$FB" subjects --predicate develops --object claude-3 --json
+"$FB" triples --subject claude-3 --predicate supported-by --json
+"$FB" read src-claude-3 --json
+```
 
 ## 10. 修订与证据读回
 
 来源被更正、模型被替代或报道澄清早期表述时，研究会改变。编辑前先读当前修订：
 
 ```sh
-$FB log claude-3
-$FB read claude-3 --json
-$FB edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
-$FB read claude-3 --rev 2 --json
-$FB log claude-3 --json
-$FB check
+"$FB" log claude-3
+"$FB" read claude-3 --json
+"$FB" edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
+"$FB" read claude-3 --rev 2 --json
+"$FB" log claude-3 --json
+"$FB" check
 ```
 
 每个重要结论都做证据读回：来源、定位符、事实或边、修订号、有效时间和分类。证据冲突时保留两个断言，并说明调和规则，不要抹掉历史。

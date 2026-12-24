@@ -35,7 +35,7 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 
 `Store.session` 提供 `store.graph`，由 `persistence.triples.SQLite` 为 RDFLib `Graph` 提供存储。每个词项都是由 Factbase ID 生成的 `URIRef`。用 `uri(id)` 绑定词项，`None` 表示该位置不限，`key(term)` 取回 ID。遍历投影可用 `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` 获取匹配的边。历史视图的 SQLite 适配器返回空图，四个图查询及其嵌套调用都遵循这一规则。
 
-`triples` 以主语、谓词、宾语为联合主键去重，另有以谓词和宾语开头的两个覆盖索引。过滤查询和删除直接将已知位置绑定到 SQL。读取操作直接调用 `Graph.triples`、`subjects`、`predicates` 和 `objects`。后三者返回去重 ID。分页多读一项即可确定 `truncated` 和 `next_offset`。
+`triples` 以主语、谓词、宾语为联合主键去重，另有以谓词和宾语开头的两个覆盖索引。过滤查询和删除直接将已知位置绑定到 SQL。读取操作直接调用 `Graph.triples`、`subjects`、`predicates` 和 `objects`。后三者返回去重 ID。分页多读一项即可确定 `truncated` 和 `next_offset`。深分页仍需逐条跳过排在前面的匹配项。
 
 扩展策略和谓词节点的端点约束同时生效。域和值域要求的每个类型 ID 都必须出现在对应端点固定的类型及其父类型 ID 中。仅显示名称相同不能满足约束。写入与 `check` 共用同一套规则。
 
@@ -43,8 +43,8 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 
 ## 事务边界
 
-1. `OperationSpec` 提供分发、schema 和 CLI 共用的处理器、签名、模式与说明。`write` 属性由模式决定。
-2. 分发层开启一个 SQLite 会话。按当前 ID 和路径查找时使用索引。历史读取按指定边界选择节点修订，不刷新 Provider。
+1. 核心方法与受信任的扩展命令通过 `OperationSpec` 提供分发、schema 和 CLI 共用的处理器、参数、模式与说明。`write` 属性由模式决定。
+2. 分发层打开一个 SQLite 会话。当前 ID 和路径通过索引查找，`Heads.live` 按 ID 取可选节点，无需遍历其他记录。别名走别名索引，精确显示名查询会扫描节点表。历史读取按指定边界选择节点修订，不刷新 Provider。
 3. `Store.commit` 追加有变化的节点修订，读回插入的载荷并更新定位和全文索引。受管 Markdown 修改使用暂存、原子替换和恢复日志。RDFLib 在同一会话连接中增删关系。
 4. 写入按变更范围检查约束，首错即停。`check` 全量检查并收集多项独立诊断。即使调用者捕获了嵌套写入的异常，外层事务仍会回滚。只有会话拥有提交权。提交后钩子失败时抛出携带已提交结果的 `CommittedError`。
 

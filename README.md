@@ -1,20 +1,22 @@
 # Factbase
 
-Factbase registers project files under stable IDs. Use `ls` to browse directories, `find` to locate entities and `read` to inspect content. The CLI and Python SDK share one SQLite database for node revisions and a directed RDFLib graph.
+Factbase gives Markdown files, Python queries and structured records stable IDs. Browse registered directories with `ls`, locate entities with `find` and inspect selected content with `read`. The CLI and Python SDK share one SQLite database for node revisions and the current directed graph.
 
 [中文指南](README_CN.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk.md) · [API reference](references/api-reference.md)
 
 ## Install
 
-From the repository root, use Python 3.11 or later. Install the `./fb-cli[pdf]` extra if you need PDF text.
+Run these commands from the repository root with Python 3.11 or later. To read PDF text, replace `'./fb-cli'` with `'./fb-cli[pdf]'`. Keep the same shell for the examples.
 
 ```sh
 python3.11 -m venv .venv
 .venv/bin/python -m pip install './fb-cli'
+export FB_ROOT="$PWD"
+export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-You can also run `bin/factbase` from the checkout with the dependencies installed. Set `PYTHON` to the interpreter you want it to use. Select a project with `"$FB" --project DIR` or work from its directory. Check the installed contract with `"$FB" schema --json` and `"$FB" find --help`.
+`FB` selects the installed command. `"$FB_ROOT/bin/factbase"` runs the checkout using `PYTHON`. Run commands in the project directory or pass `--project DIR` before the operation. In a project, use `"$FB" schema --json` for the operation inventory and `"$FB" find --help` for filters.
 
 ## Quick start
 
@@ -41,7 +43,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 "$FB" check
 ```
 
-`alder` owns the collection `patents`. The collection contains `lens`. The display name “Patents” identifies neither the direction nor the predicate. In `triples`, `items` holds matching edges and `nodes` holds the endpoints by ID. The `properties` on `alder` include `region`. Each node's `edges` page includes direct incoming and outgoing triples, without expanding its neighbors.
+Expect `find` to return `alder` with `properties.region` set to `West`. The two links are `alder → owns → patents` and `patents → contains → lens`. `objects` returns `lens` and `subjects` returns `alder`. In `triples`, `items` holds matching edges and `nodes` holds the endpoints by ID. Each node's `edges` page includes direct incoming and outgoing triples, without expanding its neighbors.
 
 ## Follow a result
 
@@ -57,19 +59,26 @@ Continue in the same project. The first two calls page through the collection's 
 "$FB" remove --subject patents --predicate contains --object lens
 ```
 
+The first page gives `edges.next_offset=1`. The next page ends the list. Full-text search finds `Lens assembly.` and the path runs through `patents`. The removal returns `removed=1` and leaves `alder → owns → patents` intact.
+
 - `find` defaults to metadata. Its explicit modes are `fulltext`, `semantic` and `hybrid`. `full-text-search` returns document snippets and locators. See [retrieval](references/retrieval.md) for filters, scores and paging.
 - `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
 - Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
 - A [Python entity](references/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/database-examples.md).
 - Use `observe` for exact decimal observations. [FEL](docs/formulas-fel.md) evaluates bounded formulas with `eval` and renders Markdown with `render`.
 
-Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
+## Keep a project
+
+Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, keep the original intact and start any new project in a different directory. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
+
+[Markdown and records](references/markdown-entities.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Filing example](references/research-workflow.md) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
 
 ## Development
 
 Run these commands from the repository root.
 
 ```sh
+cd "$FB_ROOT"
 .venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates

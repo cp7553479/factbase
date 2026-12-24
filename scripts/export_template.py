@@ -27,7 +27,7 @@ TEXT = {".py", ".md"}
 ENV = {".env", ".env.example"}
 KEPT = ("url", "parameters", "template")
 ROLE = ("name", "description", "type", "keywords", "aliases")
-# `write` supplies the ID of a Markdown file, and the Store rejects an empty type.
+# Omit cleared ID and type so registration can infer them.
 OMIT = ("id", "type")
 SECRET = (
     re.compile(

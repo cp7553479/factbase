@@ -1,6 +1,6 @@
 # Anthropic as a private company: an evidence-first research case study
 
-This is a worked research notebook, not a valuation and not a claim about Anthropic's undisclosed accounts. The public record is rich in product releases, partner announcements, safety material, and financing reports, while a private company does not provide the same standardized financial statements as a listed issuer. The discipline of the case is therefore as important as its subject: every observation is classified, every relationship has a source path, and every unknown remains an unknown.
+This exercise separates public disclosures, external reporting and research hypotheses. Follow [Install](../README.md#install), then run the blocks in order in the same shell. The exercise uses a new temporary directory and fictional financial amounts. A URL citation records a pointer without downloading or checking the page.
 
 ## Research question and scope
 
@@ -19,21 +19,20 @@ The first research note records scope, collection date, and exclusions. It is no
 Collect permitted copies or notes from Anthropic's newsroom and product documentation, model and system cards, partner announcements, relevant partner filings, public records, and carefully attributed reporting. Record publication date, access date, author, source type, version, and the exact passage used. A URL is a pointer, not verification; `cite` records provenance but does not fetch or validate the page.
 
 ```sh
-FACTBASE=/path/to/factbase
-FB="$FACTBASE/bin/factbase"
-mkdir -p /tmp/anthropic-research && cd /tmp/anthropic-research
-$FB init
-$FB schema --json
-$FB put --help
-$FB observe --help
-$FB add --help
-$FB cite --help
+DEMO=$(mktemp -d)
+cd "$DEMO"
+"$FB" init
+"$FB" schema --json
+"$FB" put --help
+"$FB" observe --help
+"$FB" add --help
+"$FB" cite --help
 ```
 
-Register local material only after checking what it is:
+Look for existing sources. In a new project the result is empty.
 
 ```sh
-$FB find source --source-kind entity --limit 50
+"$FB" find source --source-kind entity --limit 50
 ```
 
 
@@ -49,19 +48,20 @@ $FB find source --source-kind entity --limit 50
 A press release should not become one oversized company fact. Split it into independently supportable assertions: announcement date, named model, availability, named counterparty, stated use case, policy statement, and any commercial term. Keep an event, an amount, and an estimate as separate objects.
 
 ```sh
-$FB put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
-$FB put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
-$FB put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
-$FB put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
+"$FB" put anthropic company '{"value":{"legal_name":"Anthropic PBC","status":"private"}}' --id anthropic
+"$FB" put claude product '{"value":{"owner":"anthropic","description":"Anthropic Claude product family"}}' --id claude
+"$FB" put aws partner '{"value":{"relationship":"cloud and distribution relationship"}}' --id partner-aws
+"$FB" put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
 Do not put “reported amount” into an observation until the source supplies a precise decimal, currency, period, reporting entity, and scope. `observe` is for a measured value, not for “unknown”:
 
 ```sh
-$FB observe 'Reported commitment' anthropic reported_commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
+"$FB" put 'Example issuer' company '{"value":{"scope":"exercise"}}' --id demo_issuer
+"$FB" observe 'Sample commitment' demo_issuer commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
 ```
 
-The number above is deliberately illustrative and must not be copied into an Anthropic dataset. A real record would replace it only with the exact source-supported value and preserve the source wording in evidence. No currency or unit conversion is implicit.
+The sample amount belongs to `demo_issuer`. For a real record, use the exact source value and pin its evidence. Factbase does no implicit currency or unit conversion.
 
 ## 3. The company template
 
@@ -84,11 +84,12 @@ The template is not permission to fill revenue, margin, valuation, customer conc
 Keep the smallest supported fact and its evidence on a node. Connect node IDs with `add SUBJECT PREDICATE OBJECT`. Check the underlying source before relying on a connection.
 
 ```sh
-$FB cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3 --locator '{"quote":"exact source passage","line":1}'
-$FB put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
-$FB add anthropic develops claude-3
-$FB add claude-3 supported-by src-claude-3
-$FB add anthropic works-with partner-aws
+"$FB" cite 'https://www.anthropic.com/news/claude-3-family' --id src-claude-3
+"$FB" put claude-3 model_release '{"value":{"company":"anthropic","announced_date":"2024-03-04","claim":"model family announced"}}' --id claude-3 --evidence '["src-claude-3"]'
+"$FB" add anthropic develops claude-3
+"$FB" add claude-3 supported-by src-claude-3
+"$FB" add anthropic works-with partner-aws
+"$FB" triples --subject anthropic --json
 ```
 
 A source saying that Amazon and Anthropic announced a relationship supports that bounded edge. It does not, without another source, support exclusivity, all compute supply, customer volume, economics, or ownership.
@@ -107,13 +108,13 @@ The last item belongs in the inference layer, not the direct-observation layer.
 Start with candidates, then inspect selected objects:
 
 ```sh
-$FB find Anthropic --limit 20
-$FB discover compute --view summary --limit 20 --budget 500 --json
-$FB query --kind observation --where '{"subject":"anthropic"}'
-$FB read anthropic --json
-$FB read '@claude-3#1' --field claim --line 1 --count 20
-$FB path anthropic partner-aws --depth 3 --budget 100
-$FB trace claude-3 --direction out --relation supported-by
+"$FB" find Anthropic --limit 20
+"$FB" discover compute --view summary --limit 20 --budget 500 --json
+"$FB" query --kind observation --where '{"subject":"demo_issuer"}'
+"$FB" read anthropic --json
+"$FB" read '@claude-3#1' --field claim --line 1 --count 20
+"$FB" path anthropic partner-aws --depth 3 --budget 100
+"$FB" trace claude-3 --direction out --relation supported-by
 ```
 
 Before calling a result complete, inspect `total`, `truncated`, `next_offset`, `missing`, and `unindexed`. Semantic search, when configured, is candidate recall rather than evidence. `connector-query` is bounded and read-only. OWL reasoning belongs to external tools; Factbase does not resolve conflicting sources.
@@ -147,40 +148,42 @@ Maintain three ledgers:
 
 Never add separate announcements into “total raised” unless scope is consistent and the calculation is transparent and reproducible. Never infer revenue from usage, pricing pages, partner scale, or customer announcements. Never infer profit, free cash flow, valuation, ownership percentage, customer concentration, or compute cost from silence.
 
-FEL can calculate from existing compatible observations, but calculation does not validate inputs and does not convert units:
+Use two observations for the same fictional issuer, period and currency. Subtracting cost of sales from revenue gives a gross profit amount in USD.
 
 ```sh
-$FB derive-observation 'Gross margin scenario' '@reported_revenue.value - @reported_cost.value' --unit USD --currency USD --id gross-margin-scenario
-$FB eval '@reported_revenue.value - @reported_cost.value'
-$FB read gross-margin-scenario --trace
+"$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
+"$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
+"$FB" derive-observation 'Sample gross profit' '@demo_revenue.value - @demo_cost.value' --unit USD --currency USD --id demo_profit
+"$FB" eval '@demo_revenue.value - @demo_cost.value' --json
+"$FB" read demo_profit --trace --json
 ```
 
-These commands are valid only after both observations exist and are source-supported. The output is a scenario, never Anthropic's reported financial result.
+Expect a value of `17.50` USD. Inspect the two input references with `--trace`. These values have no connection to Anthropic’s accounts.
 
 ## 9. Governance, risk, and investment hypotheses
 
 Record policies, evaluations, system cards, incidents, organizational changes, and criticism as dated objects. Possible risk objects include misuse, infrastructure concentration, supply-chain dependence, regulation, safety-governance execution, information asymmetry, and partner dependence. A policy promise is not proof of realized safety; one incident is not a universal product claim.
 
-```sh
-$FB put compute-dependence risk '{"value":{"statement":"External infrastructure dependence may constrain scale or economics","status":"hypothesis"}}' --id risk-compute-dependence
-$FB add partner-aws contributes-to risk-compute-dependence
-$FB put infrastructure-hypothesis claim '{"value":{"statement":"Infrastructure access is strategically material","status":"research inference"}}' --id hypothesis-infrastructure
-$FB add risk-compute-dependence tests hypothesis-infrastructure
-```
+Use the recorded links to find material to inspect. Keep hypotheses and the evidence that could disprove them in the research notes.
 
-The edges expose reasoning; they do not certify the conclusion. A useful hypothesis is conditional: distribution partnerships may reduce acquisition friction; infrastructure commitments may improve capacity while increasing dependence; safety credibility may affect enterprise adoption; model capability alone may not establish durable returns. For each, write what would strengthen it, weaken it, or falsify it.
+```sh
+"$FB" objects --subject anthropic --predicate works-with --json
+"$FB" subjects --predicate develops --object claude-3 --json
+"$FB" triples --subject claude-3 --predicate supported-by --json
+"$FB" read src-claude-3 --json
+```
 
 ## 10. Revision and evidence read-back
 
 Research changes when a source is corrected, a model is superseded, or a report clarifies an earlier statement. Read the current revision before editing:
 
 ```sh
-$FB log claude-3
-$FB read claude-3 --json
-$FB edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
-$FB read claude-3 --rev 2 --json
-$FB log claude-3 --json
-$FB check
+"$FB" log claude-3
+"$FB" read claude-3 --json
+"$FB" edit claude-3 'model family announced' 'model family release announced' 1 --field claim --reason correction
+"$FB" read claude-3 --rev 2 --json
+"$FB" log claude-3 --json
+"$FB" check
 ```
 
 For every important conclusion, read back source, locator, fact or edge, revision, valid time, and classification. If evidence conflicts, preserve both claims and explain the reconciliation rather than overwriting history.

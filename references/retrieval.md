@@ -62,6 +62,8 @@ Each matching node includes its stored metadata and custom `properties`. Its `ed
 
 Follow the node's own `edges.next_offset` with `--edge-offset`. The default `--edge-limit` is 20. Each background page has its own `truncated` flag. To continue a single endpoint from a graph query, use `find --where` with that ID. Page a live graph while it is unchanged.
 
+For large graphs, bind the known IDs with `--subject`, `--predicate` or `--object`. A positional name also checks display names and can scan the node table. Graph pages skip earlier matches, so deep offsets take longer even when the page is small. Narrow the filters before paging.
+
 ## Read the content
 
 ```sh

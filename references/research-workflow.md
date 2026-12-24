@@ -1,14 +1,13 @@
-# Research workflow
+# Record a filing and inspect its evidence
 
-A request such as `research Apple` names a subject. Start from the material at hand, write what it supports, and let the knowledge base grow one supported statement at a time. The example below builds a small project for Apple from a filing excerpt and an internal database; substitute the subject's own sources.
+Follow [Install](../README.md#install) to set `FB`, then run these blocks in the same shell. This exercise uses an Apple filing as the source for a company profile and a net sales observation. The commands record a URL and its locators without fetching it. Review the source and its scope yourself before using the data in a real project.
 
 ## Start
 
 ```sh
-FB=/path/to/factbase/bin/factbase
-D=/path/to/research/apple
-$FB --project "$D" init
-$FB --project "$D" find apple --json
+D=$(mktemp -d)
+"$FB" --project "$D" init
+"$FB" --project "$D" find apple --json
 ```
 
 `init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
@@ -17,7 +16,7 @@ $FB --project "$D" find apple --json
 
 Files, pasted text, images, and pages the Agent opens are all material. Take one statement at a time, settle its identity, and write it with the place it came from.
 
-1. Write an entity as Markdown when the source supports a description. Metadata goes in the YAML header:
+1. Register the company from a local Markdown file. The YAML header supplies the name and aliases.
 
 ```sh
 mkdir -p "$D/entities"
@@ -30,48 +29,47 @@ aliases: [AAPL]
 # Apple Inc.
 
 Apple Inc. designs, manufactures and markets smartphones, personal computers, tablets, wearables and accessories, and sells a variety of related services.' > "$D/entities/apple.md"
-$FB --project "$D" register entities/apple.md
+"$FB" --project "$D" register entities/apple.md
 ```
 
-2. Record the evidence with a locator a reader can open:
+2. Record separate locators for the company description and the net sales line.
 
 ```sh
-$FB --project "$D" cite "https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm" --locator '{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}' --id apple_10k_fy2024
+"$FB" --project "$D" cite "https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm" --locator '{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}' --id apple_10k_fy2024
+"$FB" --project "$D" cite "https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm" --locator '{"section":"Consolidated Statements of Operations","row":"Total net sales","period":"FY2024"}' --id sales_source
 ```
 
-3. Write an exact number as an observation, with its period and unit:
+3. Record the period and unit. Attach the sales citation so the observation pins its revision.
 
 ```sh
-$FB --project "$D" observe "Apple net sales FY2024" apple net_sales 391035 '{"type": "interval", "start": "2023-10-01", "end": "2024-09-28"}' USD million --id apple_net_sales_fy2024
+"$FB" --project "$D" observe "Apple net sales FY2024" apple net_sales 391035 '{"type": "interval", "start": "2023-10-01", "end": "2024-09-28"}' USD million --id apple_net_sales_fy2024 --evidence '["sales_source"]'
 ```
 
-4. Connect what was written:
+4. Connect the profile and the observation to their respective evidence records.
 
 ```sh
-$FB --project "$D" add apple_10k_fy2024 supports apple
-$FB --project "$D" triples --subject apple_10k_fy2024 --predicate supports --object apple --json
-$FB --project "$D" subjects --predicate supports --object apple
+"$FB" --project "$D" add apple_10k_fy2024 supports apple
+"$FB" --project "$D" add sales_source supports apple_net_sales_fy2024
+"$FB" --project "$D" add apple reports apple_net_sales_fy2024
+"$FB" --project "$D" triples --subject apple_10k_fy2024 --predicate supports --object apple --json
+"$FB" --project "$D" subjects --predicate supports --object apple
 ```
 
-5. For live results, first create `entities/apple_china_revenue.py`, its helper and the database described in [database examples](database-examples.md). Skip this step for the filing-only example.
-
-```sh
-$FB --project "$D" register entities/apple_china_revenue.py
-$FB --project "$D" read apple_china_revenue --params '{"year": "FY2024"}' --json
-```
+For a live database query, use the separate [Python entity exercise](python-entities.md) or [one entity per metric](database-examples.md#one-entity-per-metric). Keep the filing observation pinned to its source.
 
 ## Read back and continue
 
 ```sh
-$FB --project "$D" check
-$FB --project "$D" find apple --json
-$FB --project "$D" ls /files/entities --json
-$FB --project "$D" read apple --expand --json
-$FB --project "$D" log apple
+"$FB" --project "$D" check
+"$FB" --project "$D" find apple --json
+"$FB" --project "$D" ls /files/entities --json
+"$FB" --project "$D" read apple --expand --json
+"$FB" --project "$D" read apple_net_sales_fy2024 --trace --json
+"$FB" --project "$D" log apple
 ```
 
 `check` audits integrity, references, citations, formulas and file drift. Use `ls` to browse files and `find` to locate nodes. `read --expand` includes direct neighbors. `read --trace` adds pinned evidence. Use `update` for a new revision when new material justifies a change.
 
 ## What stays out
 
-Gaps, to-do lists, coverage tables, open questions, and unsourced conclusions belong in the report or the project's own notes, not in Factbase. [knowledge-methodology](knowledge-methodology.md) says what makes a statement worth writing.
+Gaps, to-do lists, coverage tables, open questions, and unsourced conclusions belong in the report or the project's own notes, not in Factbase. See [what is worth writing](knowledge-methodology.md) for source and modeling decisions.

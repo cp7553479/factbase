@@ -2,12 +2,17 @@
 
 `scripts/export_template.py` turns a finished project into a template that keeps its directories, Python entities, and helper modules while removing instance values and secrets. It is a Skill script, not a Factbase operation: it reads the project directory and never opens the Store.
 
+After [installation](../README.md#install), try the export on the database template. Use a new destination for each run.
+
 ```sh
-.venv/bin/python scripts/export_template.py PROJECT NEW_TEMPLATE
-.venv/bin/python scripts/export_template.py PROJECT NEW_TEMPLATE --include .yaml .toml --redact Apple AAPL
+SOURCE="$FB_ROOT/references/templates/research-project"
+DEST=$(mktemp -d)
+"$PYTHON" "$FB_ROOT/scripts/export_template.py" "$SOURCE" "$DEST" --redact Apple AAPL
+"$FB" --project "$DEST" register entities --recursive
+"$FB" --project "$DEST" find tables --source-kind python --json
 ```
 
-Run it with an interpreter that has Factbase installed. `NEW_TEMPLATE` must be absent or empty. The report lists `files` written and `skipped` paths; an error names every `file:line` or path that blocked the export and nothing is written.
+The export lists `files` and `skipped`. Expect three Python entities in the new project. To export a working project, set `SOURCE` to its root and choose a fresh `DEST` outside it. Use `--include .yaml .toml` only for text you intend to copy verbatim. Redaction checks run before writing and report the files or paths that blocked the export.
 
 ## What is kept
 

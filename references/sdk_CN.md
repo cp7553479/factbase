@@ -6,7 +6,7 @@
 
 ## 当前 Python SDK
 
-安装 `fb-cli` 后，在空项目中运行以下示例。SDK 与 CLI 共用项目文件和 `.factbase/facts.sqlite`。已有 Markdown 或 Python 文件用 `register` 原位登记。
+按[安装指南](../README_CN.md#安装)设置环境后，在空目录中用 `"$PYTHON"` 运行示例。SDK 与 CLI 共用项目文件和 `.factbase/facts.sqlite`。已有 Markdown 或 Python 文件用 `register` 原位登记。
 
 ```python
 from factbase_cli import Entity, Factbase
@@ -39,11 +39,11 @@ print(kb.remove(subject="a", predicate="works_at", object="b"))
 精确的操作名、参数、默认值、模式和 JSON 形状，以当前安装/检出的程序为准：
 
 ```sh
-$FB schema --json
-$FB <operation> --help
+"$FB" schema --json
+"$FB" find --help
 ```
 
-`schema --json` 是机器可读的操作清单，相关 `--help` 是参数级契约。需要解释边界时，以 `fb-cli/src/factbase_cli/factbase.py` 的源码行为为准。调用方应保留 `limit`、`offset`、`next_offset`、`budget`、`truncated`、`missing`、`unindexed` 等有界诊断；检查这些字段前不要声称结果完整。
+`schema --json` 是机器可读的操作清单，相关 `--help` 是参数级契约。实现分别见[运行时入口](../fb-cli/src/factbase_cli/factbase.py)、[操作实现](../fb-cli/src/factbase_cli/operations/)和[分发器](../fb-cli/src/factbase_cli/runtime/dispatch.py)。调用方应保留 `limit`、`offset`、`next_offset`、`budget`、`truncated`、`missing`、`unindexed` 等有界诊断；检查这些字段前不要声称结果完整。
 
 ## 共享应用服务与适配器
 
@@ -57,8 +57,6 @@ $FB <operation> --help
 
 ## HTTP 与 MCP 边界
 
-当前仓库没有托管 HTTP 服务、MCP Server、网络 API、认证层、进程启动器、健康检查、联邦或 Postgres 后端。可信扩展位于 `.factbase/app.py`，使用当前进程权限运行；`--safe` 会跳过扩展。
-
-因此 HTTP/MCP 目前只是未来的宿主适配器或插件方向。若未来宿主增加它们，应暴露现有操作规格并调用同一应用服务，保持上述 SDK/CLI 语义。传输、认证、生命周期、权限、序列化策略和部署由宿主负责。在实现与测试出现前，不要记录 endpoint、MCP tool、schema 或可用性承诺。
+Factbase 提供本地 CLI 和 SDK。通过 HTTP 或 MCP 提供操作的宿主调用同一应用服务，并负责传输、认证、生命周期、权限和部署。
 
 语义模型与非目标见[语义契约](../docs/semantic-contract_CN.md)和[架构说明](../docs/architecture_CN.md)。

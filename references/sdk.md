@@ -4,9 +4,9 @@
 
 This reference describes the implemented Python SDK and the shared application boundary. It does not promise an HTTP or MCP server; those remain host responsibilities.
 
-## Python SDK today
+## Use the SDK
 
-Install `fb-cli` and run this example in a fresh project. The SDK and CLI share project files and `.factbase/facts.sqlite`. Use `register` for existing Markdown and declared Python files.
+Follow the [installation guide](../README.md#install), then run this example with `"$PYTHON"` in an empty directory. The SDK and CLI share project files and `.factbase/facts.sqlite`. Use `register` for existing Markdown and declared Python files.
 
 ```python
 from factbase_cli import Entity, Factbase
@@ -39,11 +39,11 @@ The public operation surface is defined by methods marked `@operation` with the 
 Use the installed checkout as the authority for exact names, parameters, defaults, modes, and JSON shapes:
 
 ```sh
-$FB schema --json
-$FB <operation> --help
+"$FB" schema --json
+"$FB" find --help
 ```
 
-`schema --json` is the machine-readable inventory. The relevant `--help` output is the argument-level contract. The source implementation in `fb-cli/src/factbase_cli/factbase.py` is the behavior authority when documentation needs to explain a boundary. Keep returned bounded diagnostics such as `limit`, `offset`, `next_offset`, `budget`, `truncated`, `missing`, and `unindexed` visible to callers; do not claim completeness without checking them.
+`schema --json` is the machine-readable inventory. The relevant `--help` output is the argument-level contract. See the [facade](../fb-cli/src/factbase_cli/factbase.py), [operation handlers](../fb-cli/src/factbase_cli/operations/) and [dispatcher](../fb-cli/src/factbase_cli/runtime/dispatch.py) for implementation details. Keep returned bounded diagnostics such as `limit`, `offset`, `next_offset`, `budget`, `truncated`, `missing`, and `unindexed` visible to callers; do not claim completeness without checking them.
 
 ## Shared application service and adapters
 
@@ -57,8 +57,6 @@ Extensions in `.factbase/app.py` run with current process permissions and are no
 
 ## HTTP and MCP boundary
 
-There is no hosted HTTP service, MCP server, network API, authentication layer, process launcher, health checker, federation, or Postgres backend in the current repository.
-
-HTTP/MCP are future host adapters. If a host adds one, it should expose the existing operation specifications and call the same application service, preserving the SDK/CLI semantics above. The host remains responsible for transport, authentication, lifecycle, permissions, serialization policy, and deployment. Do not document endpoints, MCP tools, schemas, or availability until an implementation and tests exist.
+A host that exposes operations over HTTP or MCP calls the same application service. The host owns transport, authentication, lifecycle, permissions and deployment. Factbase ships the local CLI and SDK.
 
 For the semantic model and non-goals, see [Semantic contract](../docs/semantic-contract.md) and [architecture](../docs/architecture.md).

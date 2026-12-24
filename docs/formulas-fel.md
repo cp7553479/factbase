@@ -82,10 +82,14 @@ Each resolved field adds a trace entry with object ID, revision, field, type, ty
 
 ## `eval`, `render`, and `read`
 
+Use `FB` from [Install](../README.md#install) and an empty working directory. Run the following commands in order.
+
 ### `eval`
 
 ```sh
-$FB eval '@rain.value * 2' --json
+"$FB" init
+"$FB" put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+"$FB" eval '@rain.value * 2' --json
 ```
 
 `eval` evaluates one expression without creating a revision. Its JSON result contains `value`, `unit`, `period`, `dimensions`, `trace`, and `components`. The expression may use explicit object references and cannot rely on a Markdown document's local named formulas unless it is evaluated in that row's context.
@@ -93,13 +97,20 @@ $FB eval '@rain.value * 2' --json
 ### `render`
 
 ```sh
-$FB render note --json
-$FB render note --rev 2
+"$FB" put Note memo '{"path":"note.md","value":"Rain `= @rain.value`"}' --id note
+"$FB" edit note Rain Rainfall 1
+"$FB" render note --json
+"$FB" render note --rev 2
 ```
-
 
 ### `read`
 
+```sh
+"$FB" read note --raw --json
+"$FB" read note --trace --json
+```
+
+The raw read preserves the formula text. The evaluated read returns the calculated body with the input trace.
 
 ## What creates a revision
 
@@ -131,18 +142,17 @@ FEL also does not perform network access, provider refresh, database queries, gr
 1. Confirm the operation and parameter shape with `$FB schema --json`, `$FB eval --help`, `$FB render --help`, and `$FB derive-observation --help`.
 2. Run a small expression with `--json` and inspect `value`, `unit`, `period`, `dimensions`, and every `trace` entry.
 3. Pin references with `#REV` when a reproducible historical calculation is required.
-5. Run `$FB check` after changing formula-bearing entities. It validates formulas, references, evidence, and document integrity.
-6. Check revision history separately with `$FB log ID`; a successful `eval` or `render` does not appear as a new revision.
+4. Run `$FB check` after changing formula-bearing entities. It validates formulas, references, evidence, and document integrity.
+5. Check revision history separately with `$FB log ID`; a successful `eval` or `render` does not appear as a new revision.
 
-A compact end-to-end example:
+Continue with the same `rain` node to store a derived observation.
 
 ```sh
-$FB put rain observation '{"value":"15","value_type":"decimal"}' --id rain
-$FB put factor observation '{"value":"2","value_type":"decimal"}' --id factor
-$FB eval '@rain.value * @factor.value' --json
-$FB derive-observation 'Double rain' '@rain.value * @factor.value' --unit mm --id double-rain --json
-$FB read double-rain --json
-$FB log double-rain
+"$FB" put factor observation '{"value":"2","value_type":"decimal"}' --id factor
+"$FB" eval '@rain.value * @factor.value' --json
+"$FB" derive-observation 'Double rain' '@rain.value * @factor.value' --unit mm --id double-rain --json
+"$FB" read double-rain --json
+"$FB" log double-rain
 ```
 
-The final `log` command verifies that the explicit derived-observation write created a revision; the preceding `eval` did not.
+The final `log` shows one stored revision for the derived observation. Evaluating the expression alone leaves its history unchanged.

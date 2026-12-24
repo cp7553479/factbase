@@ -1,24 +1,24 @@
-# Extensions and adapter boundaries
+# Extensions and adapters
 
-Factbase extensions add bounded capabilities around the existing application service. They do not create a second identity, persistence, or truth layer.
+Choose an extension by the work it must do.
 
-## Provider and Connector
+| Need | Interface | Execution boundary |
+| --- | --- | --- |
+| Query a project database on demand | [Python entity](python-entities.md) | A live `read` calls `get(context, params)` in a child process. The project owns its helpers and credentials. |
+| Inspect a bounded SQLite projection | `connector-describe` and `connector-query` | The built-in connector accepts read-only SQL. Rows remain projections. |
+| Add a command, policy or renderer | `Application` in `.factbase/app.py` | Reviewed extensions run with the current user's permissions. |
+| Serve a remote client | Host adapter | The host owns transport, authentication, authorization and deployment. |
 
-A **Provider** supplies a live representation without persisting a fact. The public Provider path is the Python entity: a registered file whose `FACTBASE_ENTITY` declaration is read at registration and whose `get(context, params)` runs only on a live `read`. It imports project-local helper modules for database or network access under the current permissions; Factbase adds no connector registry, credential store, or plugin loader for it. See [python-entities](python-entities.md).
+## Review local code
 
-A **Connector** exposes a bounded, read-only projection of an external or auxiliary source. It may describe or query an allowlisted schema and return budgeted rows. It does not write Factbase revisions, silently import rows, provide federation, or establish source truth.
+Inspect `.factbase/app.py` and its imports before authorizing an extension. In that project, run `"$FB" fingerprint`, then `"$FB" trust DIGEST` with the reviewed digest. Source changes invalidate trust. Use `"$FB" untrust` to revoke it. Global `--safe` skips project extensions and refuses live Python entity reads. It still allows a raw inspection of a stored declaration.
 
-## Trusted extensions and adapters
+## Reuse the service
 
-Trusted Python extensions load from `.factbase/app.py` with current process permissions. Review and fingerprint extensions before trusting them; `--safe` skips them. Service hosting and lifecycle management remain outside Factbase.
+A registered command receives a transaction. Use `tx.call` to invoke operations on its connection and snapshot. Preserve the returned registration result so dispatch can compare it with the session heads after callbacks. A failed nested write aborts the transaction. A `CommittedError` reports a failure after persistence. Inspect the committed result before deciding whether to retry.
 
-CLI, SDK, and any future HTTP/MCP host are adapters. They translate inputs and outputs but must reuse the registered `OperationSpec`, dispatch, transaction, validation, concurrency, budgets, progressive disclosure, and read-back semantics. Hosting concerns such as transport, authentication, lifecycle, permissions, and deployment remain outside the core.
+Use the [operation schema](api-reference.md) for names, parameters and modes. Keep revision checks, budgets, paging and diagnostics intact when translating requests. The [SDK](sdk.md) describes application and hosting boundaries.
 
-## OKF and RDF
+## Documents and graph projections
 
-
-## External reasoning and safe/trust
-
-External reasoning tools may consume RDF/OWL exports. Factbase core provides structured relation retrieval and bounded traversal, not entailment or logical inference.
-
-Extensions in `.factbase/app.py` run with current permissions and are not sandboxed. Review code, run `fingerprint`, then `trust DIGEST`; source changes invalidate trust. Global `--safe` skips extensions. Trust permits execution; it does not validate external truth.
+[Markdown registration](markdown-entities.md) reads the header and body in place. Document links and formula references can participate in traversal. Only `add` and `remove` change the authored graph. The internal Turtle projection reports export losses. General SPARQL, OWL inference and SHACL validation belong to external tools.

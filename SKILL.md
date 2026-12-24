@@ -5,12 +5,15 @@ description: "Use for project knowledge in Factbase. Register Markdown or Python
 
 # Factbase agent workflow
 
-Use the consuming project as the working directory. The CLI requires Python 3.11+ and the dependencies in `fb-cli`. Follow the [setup guide](README.md) or [中文指南](README_CN.md).
+Follow [Install](README.md#install) or [安装](README_CN.md#安装) to set `FB`, `FB_ROOT` and `PYTHON`. Run commands in the consuming project, or put `--project DIR` before the operation. Use `"$FB" --safe schema --json` to inspect the core operations without loading project extensions.
+
+For a self-contained exercise, run the blocks below in order. They use an empty temporary directory and synthetic values.
 
 ```sh
-FB=/path/to/factbase/bin/factbase
-$FB --project DIR --safe schema --json
-$FB --project DIR init
+DEMO=$(mktemp -d)
+cd "$DEMO"
+"$FB" init
+"$FB" --safe schema --json
 ```
 
 `init` prepares local storage. `init --git` optionally attempts local Git initialization. Use Git directly for history. Back up `.factbase/facts.sqlite` along with project files. SQLite holds the authored graph and node revisions, so re-registering files alone cannot restore a project. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, preserve the original project and use a separate directory for a new one.
@@ -20,9 +23,13 @@ $FB --project DIR init
 Write one source-backed entity per Markdown file or declare `FACTBASE_ENTITY` as a top-level Python dict literal. Use `register` on an existing project-relative path. It keeps the file in place, including its original header, comments and line endings.
 
 ```sh
-$FB register notes/report.md --id report
-$FB register entities/sales.py --id sales
-$FB register notes --recursive
+mkdir notes entities
+printf '%s\n' '---' 'name: Sales report' '---' 'Quarterly sales summary.' > notes/report.md
+printf '%s\n' 'FACTBASE_ENTITY = {"name": "Sales", "keywords": ["quarterly"]}' \
+  'def get(context, params):' '    return {"period": params["period"], "amount": "12.50"}' > entities/sales.py
+"$FB" register notes/report.md --id report
+"$FB" register entities/sales.py --id sales
+"$FB" register notes --recursive
 ```
 
 - A declared `id` and `--id` must agree. Reuse the path's existing ID on subsequent registrations. A new file without an ID uses its stem. Supply an explicit ID when a stem is invalid or shared.
@@ -36,16 +43,27 @@ $FB register notes --recursive
 Use `add` on live IDs. Predicate domain and range constraints match type IDs along the pinned inheritance chain. The same triple can be added repeatedly without duplication. Use `triples` for matching rows and `subjects`, `predicates` or `objects` for distinct IDs. Every omitted filter is a wildcard. Page with `--offset` and `--limit` until `truncated` is false.
 
 ```sh
-$FB add report cites sales
-$FB triples --subject report --json
-$FB subjects --predicate cites --object sales
-$FB predicates --subject report --object sales
-$FB objects --subject report --predicate cites
+"$FB" add report cites sales
+"$FB" triples --subject report --json
+"$FB" subjects --predicate cites --object sales
+"$FB" predicates --subject report --object sales
+"$FB" objects --subject report --predicate cites
 ```
 
-Use `remove` with the intended filters. **With no filters it clears every triple.** For example, `$FB remove --subject report --predicate cites --object sales` removes just that statement. Edges live only in the current SQLite graph. Keep evidence, qualifications, dates and confidence on the claim node. Re-registering a file preserves its edges. Before deleting a node, remove its incoming and outgoing triples.
+Expect one triple, `report → cites → sales`. Edges live only in the current SQLite graph. Keep evidence, qualifications, dates and confidence on the claim node. Re-registering a file preserves its edges. Before deleting a node, remove its incoming and outgoing triples.
 
 ## Discover, read and revise
+
+Browse first, then read the selected entity. Here the raw read returns the stored declaration. The live read returns `data.amount` as `"12.50"`. The final `remove` targets one triple. **With no filters it clears every triple.**
+
+```sh
+"$FB" ls /files/notes --json
+"$FB" find quarterly --source-kind python --json
+"$FB" --safe read sales --raw --json
+"$FB" read sales --params '{"period":"Q1"}' --json
+"$FB" remove --subject report --predicate cites --object sales
+"$FB" check --json
+```
 
 - Browse registered directories with `ls`. Use `find` for nodes and `full-text-search` for document snippets. `find --type company` selects an effective type ID. `find --source-kind python` inspects declarations without running them. Use `query` for exact record values and `discover`, `view-schema` or `view-query` for allowlisted projections.
 - Inspect each hit's metadata and custom `properties`. `triples` returns matches in `items` and endpoints in `nodes`. A node's `edges` lists its direct incoming and outgoing triples. To continue that page, pass `edges.next_offset` as `--edge-offset` with the same `--edge-limit`. See [retrieval](references/retrieval.md) for independent paging and live read limits.
@@ -57,7 +75,7 @@ Use `remove` with the intended filters. **With no filters it clears every triple
 
 ## References
 
-- [Markdown and records](references/markdown-entities.md) · [Python entities](references/python-entities.md) · [Database helpers](references/database-examples.md) · [Template export](references/template-export.md)
+- [Markdown and records](references/markdown-entities.md) · [Python entities](references/python-entities.md) · [Database helpers](references/database-examples.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Template export](references/template-export.md)
 - [Directory browsing](references/directory-browsing.md) · [Retrieval](references/retrieval.md) · [FEL](docs/formulas-fel.md)
-- [Research workflow](references/research-workflow.md) · [Methodology](references/knowledge-methodology.md) · [Modeling](references/knowledge-modeling.md)
+- [Filing example](references/research-workflow.md) · [Methodology](references/knowledge-methodology.md) · [Modeling](references/knowledge-modeling.md) · [Evidence and integrity](references/provenance-and-integrity.md)
 - [SDK](references/sdk.md) · [Operation reference](references/api-reference.md) · [Projections](references/retrieval-projections.md) · [Extensions](references/extensions-and-adapters.md)

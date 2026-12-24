@@ -6,11 +6,11 @@
 
 ## 写入前
 
-不要依赖记忆中的命令清单，先发现已安装的契约：
+先按[安装指南](../README_CN.md#安装)设置 `FB`，再在空目录按顺序执行下列命令。
 
 ```sh
-$FB schema --json
-$FB <command> --help
+"$FB" schema --json
+"$FB" cite --help
 ```
 
 只有在主张具有受支持的主体（关系还需要受支持的客体）、适用的时间/版本（如相关）以及可检查的证据时，才应写入。登记来源不等于证明来源中的主张为真。多个来源冲突时，不要静默选择一个作为胜者。
@@ -20,7 +20,7 @@ $FB <command> --help
 独立 URL 或固定对象使用 `cite`：
 
 ```sh
-$FB cite 'https://example.test/report' --id source --locator '{"page":3}' \
+"$FB" cite 'https://example.test/report' --id source --locator '{"page":3}' \
     --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
 ```
 
@@ -37,10 +37,10 @@ Citation 是独立的证据记录。把证据附在每一条主张节点上。Lo
 使用应用层写入操作，并保留返回的 revision：
 
 ```sh
-$FB put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
-$FB put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
-$FB add source supports COMPANY
-$FB subjects --predicate supports --object COMPANY
+"$FB" put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
+"$FB" put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
+"$FB" add source supports COMPANY
+"$FB" subjects --predicate supports --object COMPANY
 ```
 
 对已有文件用 `register PATH` 原位登记。`put` 的 `--expected 0` 表示仅创建，更新时使用最近读取的修订。遇到修订冲突先阅读当前内容，再决定如何处理竞争改动。三元组只记录当前联系，证据保存在主张节点上。
@@ -48,9 +48,9 @@ $FB subjects --predicate supports --object COMPANY
 显式读取对象、字段或 revision：
 
 ```sh
-$FB read COMPANY --rev 2 --json
-$FB read 'factbase://COMPANY#2' --json
-$FB describe COMPANY --rev 2 --json
+"$FB" read COMPANY --rev 2 --json
+"$FB" read 'factbase://COMPANY#2' --json
+"$FB" describe COMPANY --rev 2 --json
 ```
 
 `read` 接受 ID、路径或 `@ID#REV`；`--line`/`--page` 是从 1 开始的摘录选择器，`--count` 限制摘录长度。`--as-of` 选择固定的历史边界，不会刷新资源，也不会重新解释动态元数据。只有确实需要深层字段或依赖遍历时，才使用 `--expand` 或 `--trace`。
@@ -58,14 +58,14 @@ $FB describe COMPANY --rev 2 --json
 ## Revision、history 与冲突
 
 ```sh
-$FB log COMPANY --json
+"$FB" log COMPANY --json
 ```
 
-比较同一对象的两个 revision：
+要查看同一对象的两个修订，分别指定修订号。
 
 ```sh
-$FB read COMPANY --rev 2 --json
-$FB log COMPANY --json
+"$FB" read COMPANY --rev 1 --json
+"$FB" read COMPANY --rev 2 --json
 ```
 
 使用带 `--rev` 的 `read` 检查固定历史修订，使用 `log` 查看对象的追加式变更记录。这些操作都不是语义冲突裁决器。来源之间不一致时，应保留带有各自来源、范围和日期的两条有来源主张。只有当前提和规则明确时，才能把协调结果作为独立结论保存。
@@ -75,8 +75,8 @@ $FB log COMPANY --json
 `trace` 遍历依赖或消费者，不会臆造 provenance，也不会写入事实：
 
 ```sh
-$FB trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
-$FB trace COMPANY --relation supports --kind evidence --json
+"$FB" trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
+"$FB" trace COMPANY --relation supports --kind evidence --json
 ```
 
 可用边界参数包括 `--direction`、`--relation`、`--kind`、`--depth`、`--limit`、`--budget` 和 `--as-of`。读操作和 trace 都是有界的；若输出包含 `truncated`、`missing` 或 `next_offset`，必须保留这些诊断。公式、来源和 revision 依赖也可通过 `read --trace` 暴露；派生结果仍不同于人工写入的 observation。
@@ -86,8 +86,8 @@ $FB trace COMPANY --relation supports --kind evidence --json
 写入后、把记录视为可用前，运行完整性审计：
 
 ```sh
-$FB check --json
-$FB check --as-of 2026-12-22 --json
+"$FB" check --json
+"$FB" check --as-of 2026-12-22 --json
 ```
 
 `check` 审计完整性、引用、citation、公式和文档漂移。它的审计结果不是应该写回 Factbase 的事实，也不能替代对外部来源权威性的判断。检查报告中的断裂引用、无效内部 locator、公式错误、hash/文档漂移和有界诊断；然后通过新的明确 revision 或关系变更修复，并读回确认。

@@ -1,12 +1,12 @@
 # Directory browsing
 
-`ls` shows registered children of a directory. Use `find` to select nodes by metadata.
+`ls` shows registered children of a directory. Use `find` to select nodes by metadata. Run these commands in the [quick start](../README.md#quick-start) project.
 
 ```sh
-$FB ls --json
-$FB ls /files --json
-$FB ls /files/entities --depth 2 --json
-$FB ls /types/company --offset 50 --limit 50 --json
+"$FB" ls --json
+"$FB" ls /files --json
+"$FB" ls /files/notes --depth 2 --json
+"$FB" ls /types/company --offset 50 --limit 50 --json
 ```
 
 ## Roots
@@ -42,4 +42,4 @@ Each child carries the fields that let the Agent decide the next step without a 
 
 ## Bounds
 
-`path` defaults to `/`. `depth` selects 1 through 32 levels in breadth-first order and defaults to one. `ls notes` is shorthand for `ls /files/notes`. Use `limit` (default 50) and `offset` to page results, or `as_of` to select the tree at an ISO timestamp. Read `total`, `truncated`, and `next_offset` and follow `next_offset` until `truncated` is `false`. A directory is listed only when it holds registered knowledge, and an unknown path answers `unknown virtual path: PATH`.
+`path` defaults to `/`. `depth` selects 1 through 32 levels in breadth-first order and defaults to one. `ls notes` is shorthand for `ls /files/notes`. When a real directory shares a virtual root name, use `ls /files/entities` to browse the registered files under `entities/`. Use `limit` (default 50) and `offset` to page results, or `as_of` to select the tree at an ISO timestamp. Read `total`, `truncated`, and `next_offset` and follow `next_offset` until `truncated` is `false`. A directory is listed only when it holds registered knowledge, and an unknown path answers `unknown virtual path: PATH`.

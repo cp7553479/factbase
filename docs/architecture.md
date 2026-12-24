@@ -35,7 +35,7 @@ Registration plans the complete input before policy hooks and middleware. Ordina
 
 `Store.session` supplies `store.graph`, an RDFLib `Graph` backed by `persistence.triples.SQLite`. Each term is a `URIRef` derived from its Factbase ID. Use `uri(id)` to bind a term, `None` to match any term, and `key(term)` to return an ID. For traversal, `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` yields matching edges. The SQLite adapter returns no authored triples in a historical view. This applies to all four graph queries, including nested calls.
 
-The `triples` primary key enforces set membership in subject, predicate, object order. Two covering indexes start with predicate and object respectively. A filtered read or removal binds its positions in SQL. Query operations call `Graph.triples`, `subjects`, `predicates` and `objects` directly. Projections return distinct IDs. Pages consume one extra result to determine `truncated` and `next_offset`.
+The `triples` primary key enforces set membership in subject, predicate, object order. Two covering indexes start with predicate and object respectively. A filtered read or removal binds its positions in SQL. Query operations call `Graph.triples`, `subjects`, `predicates` and `objects` directly. Projections return distinct IDs. Pages consume one extra result to determine `truncated` and `next_offset`. Deep offsets still require iterating earlier matches.
 
 Extension policies and predicate nodes both constrain the endpoints. Each required domain or range ID must appear in the endpoint's pinned type and ancestor IDs. A matching display name cannot satisfy the constraint. Writes and `check` use the same rules.
 
@@ -43,8 +43,8 @@ Graph membership is independent of file registration. Remove incoming and outgoi
 
 ## Transaction boundary
 
-1. `OperationSpec` provides the handler, signature, mode and description used by dispatch, schema and CLI. `write` is derived from the mode.
-2. Dispatch opens one SQLite session. Current IDs and paths use indexed lookups. Historical reads select revisions at the requested cutoff without refreshing providers.
+1. Core methods and trusted extension commands provide an `OperationSpec` with the handler, parameters, mode and description used by dispatch, schema and CLI. `write` is derived from the mode.
+2. Dispatch opens one SQLite session. Current IDs and paths use indexed lookups. `Heads.live` resolves an optional ID without iterating other rows. Alias lookup uses the alias index. Exact display-name lookup scans the node table. Historical reads select revisions at the requested cutoff without refreshing providers.
 3. `Store.commit` appends changed node revisions, reads back the inserted payload and updates the lookup and text indexes. Managed Markdown edits use staging, atomic replacement and a recovery journal. RDFLib uses the session connection for every graph mutation.
 4. Writes check affected constraints and stop at the first violation. `check` performs a full integrity audit and collects independent diagnostics. A nested write failure aborts the outer transaction even when caught. Only the session commits. A failed post-commit callback raises `CommittedError` with the committed result.
 

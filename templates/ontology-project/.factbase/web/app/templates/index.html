@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ site.name }} · 知识图谱</title>
+  <link rel="stylesheet" href="static/atlas.css">
+  <script type="application/json" id="library">{"site":{{ site | tojson }},"center":{{ center | tojson }}}</script>
+  <script type="module" src="static/atlas.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="./" title="{{ site.name }}">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M6 12 23 5l7 20-17 6Z" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M6 12 30 25M13 31 23 5" stroke="currentColor" stroke-width="2"/>
+        <circle cx="6" cy="12" r="4"/><circle cx="23" cy="5" r="4"/><circle cx="13" cy="31" r="4"/>
+        <circle cx="30" cy="25" r="5" fill="var(--paper)" stroke="currentColor" stroke-width="2.5"/>
+      </svg>
+      <span>{{ site.name }}</span>
+    </a>
+    <nav class="modes" aria-label="图谱视图">
+      <button id="instances" data-icon="network" aria-pressed="true">实例</button>
+      <button id="types" data-icon="layers" aria-pressed="false">类型</button>
+    </nav>
+    <button id="find" data-icon="search" aria-label="搜索" aria-keyshortcuts="/" aria-haspopup="dialog"><span>搜索节点或关系</span><kbd>/</kbd></button>
+    <nav class="history" aria-label="浏览历史">
+      <button id="back" data-icon="left" aria-label="后退" title="后退" disabled></button>
+      <button id="forward" data-icon="right" aria-label="前进" title="前进" disabled></button>
+    </nav>
+  </header>
+  <main>
+    <section class="map" aria-label="知识图谱">
+      <div id="stage" tabindex="0" aria-label="关系图，可平移和缩放">
+        <div id="world">
+          <svg id="links" width="1" height="1" aria-hidden="true"></svg>
+          <div id="nodes"></div>
+          <div id="labels"></div>
+        </div>
+        <div id="empty" role="status">载入图谱…</div>
+      </div>
+      <div class="tools">
+        <output id="count"></output>
+        <div class="zoom" role="group" aria-label="视图操作">
+          <button id="out" data-icon="minus" aria-label="缩小" title="缩小 (−)"></button>
+          <button id="scale" aria-label="实际大小" title="实际大小">100%</button>
+          <button id="in" data-icon="plus" aria-label="放大" title="放大 (+)"></button>
+          <button id="fit" data-icon="fit" aria-label="适应画布" title="适应画布 (0)"></button>
+          <button id="locate" data-icon="target" aria-label="定位所选" title="定位所选 (F)"></button>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="详情">
+      <button id="sheet" aria-expanded="false" aria-label="展开详情"></button>
+      <div id="inspector"></div>
+    </aside>
+  </main>
+  <dialog id="finder" aria-label="搜索知识库">
+    <form id="query" role="search">
+      <input id="phrase" type="search" placeholder="搜索名称、标识或正文" aria-label="搜索词" autocomplete="off" autofocus>
+      <button type="button" id="dismiss" data-icon="close" aria-label="关闭搜索"></button>
+      <select id="filter" aria-label="按类型筛选"><option value="">全部类型</option></select>
+      <output id="summary"></output>
+    </form>
+    <div id="hits"></div>
+  </dialog>
+  <div id="notice" role="status"></div>
+</body>
+</html>

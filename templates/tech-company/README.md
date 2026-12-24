@@ -2,49 +2,72 @@
 
 用本体浏览器查看公司提供哪些产品、开发哪些模型，并从连线回到原文。模板包含页面、定义和目录索引，不带业务数据。
 
-## 建库
+## 建库与登记
 
-使用装有 Factbase `web` 依赖的 Python 环境。在仓库外的知识库根目录运行以下命令，将 `<SKILL_DIR>` 换成当前 Factbase Skill 的绝对路径。
+在仓库外的新目录或已有知识库根目录运行命令。将 `<SKILL_DIR>` 换成当前 Factbase Skill 的绝对路径。启动页面需安装 Factbase 的 `web` 依赖。
 
-**已有库先暂停写入，完整复制知识库（含 `.factbase/`），在副本中操作。** 初始化只补缺失文件，保留已有的根 README、页面和配置。若要切换页面，先将副本的 `.factbase/web/` 整体移到库外，安装后按需合回定制。
-
-```sh
-FB="<SKILL_DIR>/bin/factbase"
-"$FB" init --template tech-company
-```
-
-初始化不会登记定义、写入业务节点或执行模板代码。先核对[类型](types/README.md)和[谓词](predicates/README.md)的 ID 与路径。同义时复用原定义，移出重复声明。ID 冲突时为新定义另取 ID，同步修改继承、谓词约束和引用。按以下顺序登记，根 README 仅作指南，不要递归登记整个库。
+初始化只补缺失文件，保留已有的根 README、页面和配置，不登记定义、写入业务节点或执行模板代码。**仅在切换自定义页面时**，先完整备份知识库（含 `.factbase/`），在副本上把原 `.factbase/web/` 整体移到库外，再安装并按需合回定制。
 
 ```sh
-"$FB" register types --recursive
-"$FB" register predicates --recursive
+"<SKILL_DIR>/bin/factbase" init --template tech-company
 ```
 
-[业务实体](entities/README.md)包括 `knowledge_item` 下的公司（`company`）、组织（`organization`）、人物（`person`）、产品（`product`）和模型（`model`）。[来源](sources/README.md)和关系依据独立保存。记录数值前先看[指标目录](metrics/README.md)。
+核对[类型](types/README.md)和[谓词](predicates/README.md)的 ID 与路径。已有相同定义时复用原定义，移出重复声明。ID 同名异义时为新定义另取 ID，同步修改继承、谓词约束和引用。先登记类型，再登记谓词。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register types --recursive
+"<SKILL_DIR>/bin/factbase" register predicates --recursive
+```
+
+按[实体目录](entities/README.md)选用 `knowledge_item` 下的公司（`company`）、组织（`organization`）、人物（`person`）、产品（`product`）和模型（`model`）等类型。财务数据见[指标目录](metrics/README.md)。
+
+**新库**在录入资料前可一次登记其余目录索引，让 `ls` 显示摘要，让 `check` 能解析索引之间的链接。此时以下目录中只有 README。
+
+```sh
+"<SKILL_DIR>/bin/factbase" register sources/README.md
+"<SKILL_DIR>/bin/factbase" register metrics/README.md
+"<SKILL_DIR>/bin/factbase" register entities --recursive
+"<SKILL_DIR>/bin/factbase" ls /files/entities
+```
+
+**已有库**按需更新并单独登记目录直属的 README，例如 `"<SKILL_DIR>/bin/factbase" register entities/products/README.md`。若 `check` 提示找不到索引链接，顺着路径补登记目标文件。根 README 仅作指南，不要递归登记整个库。
 
 ## 从原文建立一条关系
 
-请按真实材料替换下例中的尖括号占位符。将原句放在 `sources/<SOURCE_ID>.md` 正文开头，保留材料标题、版本和出处。登记来源，将返回的 `entity.rev` 填入 `<SOURCE_REV>`，再固定引文。
+下例在新库中记录“公司 → [提供](predicates/offers.md) → 产品”。用真实材料替换尖括号占位符。已有对象核实身份后沿用原 ID，跳过新建步骤。
+
+按[来源目录](sources/README.md)将材料保存为 `sources/<SOURCE_ID>.md`，文件头声明 `type: source`。把支持关系的原句放在正文开头，保留原始出处、日期和版本。用登记返回的 `entity.rev` 替换 `<SOURCE_REV>`，再固定引文。
 
 ```sh
-"$FB" register 'sources/<SOURCE_ID>.md' --id '<SOURCE_ID>' --expected 0 --json
-"$FB" cite '@<SOURCE_ID>#<SOURCE_REV>' --id '<CITE_ID>' \
+"<SKILL_DIR>/bin/factbase" register 'sources/<SOURCE_ID>.md' --id '<SOURCE_ID>' --expected 0 --json
+"<SKILL_DIR>/bin/factbase" cite '@<SOURCE_ID>#<SOURCE_REV>' --id '<CITE_ID>' \
   --locator '{"field":"body","offset":0,"quote":"<原句>","position":"<原文章节或段落>"}' --json
 ```
 
-只有原文明示公司提供该产品时，才按“公司 → 提供（`offers`）→ 产品”连边。开发关系另用 `develops`。正文引用只表示提及来源。
+按下列格式分别创建[公司](entities/organizations/README.md)文件 `entities/organizations/<COMPANY_ID>.md` 和[产品](entities/products/README.md)文件 `entities/products/<PRODUCT_ID>.md`。`<ID>` 与文件名一致，`<TYPE_ID>` 分别填 `company` 和 `product`。
 
-```sh
-"$FB" put '<公司名称>' company '{"value":{"description":"<公司说明>"}}' --id '<COMPANY_ID>'
-"$FB" put '<产品名称>' product \
-  '{"path":"entities/<PRODUCT_ID>.md","value":"<产品说明> [[crite:<SOURCE_ID>]]（<原文章节或段落>）。"}' --id '<PRODUCT_ID>'
-"$FB" add '<COMPANY_ID>' offers '<PRODUCT_ID>'
+```markdown
+---
+id: "<ID>"
+name: "<名称>"
+type: <TYPE_ID>
+description: "<对象和适用范围>"
+---
+<原文支持的陈述> [[crite:<SOURCE_ID>]]（<原文章节或段落>）。
 ```
 
-单独写入 `relation_evidence`，前三个字段必须与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明这条关系的证据状态。缺少依据时暂缓写入，不猜日期。将 `cite` 返回的整数 `entity.rev` 填入 `<CITE_REV>`。
+正文引用只表示提及来源。只有原文明示公司提供该产品时才用 `offers` 连边。[开发](predicates/develops.md)关系另用 `develops`。
 
 ```sh
-"$FB" put '<关系依据摘要>' relation_evidence \
+"<SKILL_DIR>/bin/factbase" register 'entities/organizations/<COMPANY_ID>.md' --expected 0
+"<SKILL_DIR>/bin/factbase" register 'entities/products/<PRODUCT_ID>.md' --expected 0
+"<SKILL_DIR>/bin/factbase" add '<COMPANY_ID>' offers '<PRODUCT_ID>'
+```
+
+单独写入[关系依据](types/relation_evidence.md)。前三个字段与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明陈述依据和确定程度。缺少依据时暂缓写入，不猜日期。将 `cite` 返回的整数 `entity.rev` 填入 `<CITE_REV>`。
+
+```sh
+"<SKILL_DIR>/bin/factbase" put '<关系依据摘要>' relation_evidence \
   '{"value":{"subject":"<COMPANY_ID>","predicate":"offers","object":"<PRODUCT_ID>",
              "as_of":"<日期>","date_role":"<日期含义>","epistemic_status":"<证据状态>"}}' \
   --id '<PROOF_ID>' --evidence '[{"id":"<CITE_ID>","rev":<CITE_REV>}]'
@@ -52,7 +75,7 @@ FB="<SKILL_DIR>/bin/factbase"
 
 ## 打开图谱查证
 
-确认页面代码可信后，在装有 Factbase 和 `web` 依赖的环境中运行 `(cd .factbase/web && python -m uvicorn app.main:app)`，打开本机 8000 端口的根路径。空库也可启动。多库共用端口时，在 `<SKILL_DIR>/repositories.json` 中保留已有条目，添加 `"<登记名>": "<库根目录绝对路径>"`，改用 `"$FB" serve` 并访问 `/<登记名>/`。
+确认页面代码可信后，在装有 Factbase 和 `web` 依赖的环境中运行 `(cd .factbase/web && python -m uvicorn app.main:app)`，打开本机 8000 端口的根路径。空库也可启动。多库共用端口时，在 `<SKILL_DIR>/repositories.json` 中保留已有条目，添加 `"<登记名>": "<库根目录绝对路径>"`，改用 `"<SKILL_DIR>/bin/factbase" serve` 并访问 `/<登记名>/`。
 
 在“实例”中打开公司，点“展开邻居”查看产品。点产品正文引用可读来源。点“提供”连线，展开“关系依据”，核对日期、定位和引文，点来源 ID 和修订号回看当时的原文。写入后刷新页面。
 

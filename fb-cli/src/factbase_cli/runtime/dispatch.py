@@ -82,13 +82,24 @@ def operation_theme(name):
     return "extension"
 
 
-def invoke(store, spec, params):
-    if spec.extension:
-        return spec.handler(Transaction(store, spec.mode == "write"), **params)
+def resolve(store, spec, params):
+    """Validate a call and settle the input of an operation that commits later."""
     if "expected" in params:
         expected = params["expected"]
         require(type(expected) is int and expected >= 0, "expected revision required")
-    result = spec.handler(store, **params)
+    return spec.handler(store, **params) if spec.commit else None
+
+
+def invoke(store, spec, params, resolved=None):
+    if spec.extension:
+        return spec.handler(Transaction(store, spec.mode == "write"), **params)
+    if spec.commit:
+        result = spec.commit(
+            store, resolve(store, spec, params) if resolved is None else resolved
+        )
+    else:
+        resolve(store, spec, params)
+        result = spec.handler(store, **params)
     if not spec.entity_write:
         return result
     key = result["id"]
@@ -154,12 +165,15 @@ def dispatch(store, spec, params):
         store.reason = params.get("reason")
         store.rollback_only = False
         tx = Transaction(store, write)
+        # An operation with a `commit` hook settles its input first, so a refused
+        # write reaches no policy hook, middleware, or callback.
+        resolved = resolve(store, spec, params) if spec.commit else None
         chain = list(store.app.entries["middleware"].values())
 
         def run(index):
             try:
                 if index == len(chain):
-                    return invoke(store, spec, params)
+                    return invoke(store, spec, params, resolved)
                 return chain[index].fn(tx, name, lambda: run(index + 1))
             except Exception:
                 store.rollback_only = True
@@ -181,8 +195,7 @@ def dispatch(store, spec, params):
             for item in store.app.entries["before_commit"].values():
                 item.fn(tx, name)
             require(not store.rollback_only, "transaction aborted by nested failure")
-            ontology.audit(store)
-            links = edges(store, [])
+            links = edges(store, [], ontology.audit(store))
             from ..reasoning.rules import audit_graph
 
             audit_graph(store, links)
@@ -207,7 +220,8 @@ def dispatch(store, spec, params):
     return result
 
 
-def operation(mode="read", *, command=None, entity_write=False, public=True):
+def operation(mode="read", *, command=None, entity_write=False, public=True, commit=None):
+    """Register an operation; `commit` performs what the handler settled before extensions ran."""
     def register(fn):
         sig = inspect.signature(fn, eval_str=True)
 
@@ -237,19 +251,17 @@ def operation(mode="read", *, command=None, entity_write=False, public=True):
         call.mode = mode
         call.entity_write = entity_write
         call.extension = command is not None
+        call.commit = commit
         call.public = public
         call.command = command or fn.__name__.replace("_", "-")
         call.operation = OperationSpec.from_handler(
-            call.command,
-            fn,
-            mode=mode,
-            write=mode == "write",
-            extension=command is not None,
+            call.command, fn, mode=mode, extension=command is not None
         )
         call.operation = call.operation.__class__(
             **{
                 **call.operation.__dict__,
                 "handler": fn,
+                "commit": commit,
                 "entity_write": entity_write,
                 "public": public,
             }

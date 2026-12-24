@@ -1,6 +1,6 @@
 ---
 name: factbase
-description: Use when reading or updating a Factbase project: entities, relations, Markdown, Python knowledge entities, evidence, formulas, history, views, or bounded external data. Use the bundled CLI with Python 3.11+.
+description: "Use when reading or updating a Factbase project: entities, relations, Markdown, Python knowledge entities, evidence, formulas, history, views, or bounded external data. Use the bundled CLI with Python 3.11+."
 ---
 
 # Factbase agent workflow

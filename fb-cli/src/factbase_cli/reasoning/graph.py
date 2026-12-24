@@ -28,10 +28,14 @@ def active(store):
     return [r for r in store.rows.values() if not r["deleted"]]
 
 
-def edges(store, errors):
+def edges(store, errors, semantic=None):
+    """Every edge of the current view. `semantic` are the edges `ontology.audit`
+    read from rows, so they are not parsed again."""
     nodes = active(store)
     paths = {r["path"]: r["id"] for r in nodes if r["path"]}
-    results = set()
+    results = (
+        {Edge(s, t, r, owner=o) for o, s, t, r in semantic} if semantic else set()
+    )
     for row in store.rows.values():
         if row["deleted"]:
             continue
@@ -67,8 +71,9 @@ def edges(store, errors):
         results.add(Edge(key, row["type"], "type", row["type_rev"]))
         for parent, pin in row["parents"].items():
             results.add(Edge(key, parent, "extends", pin))
-        for src, dst, rel in relations(row):
-            results.add(Edge(src, dst, rel, owner=key))
+        if semantic is None:
+            for src, dst, rel in relations(row):
+                results.add(Edge(src, dst, rel, owner=key))
         for field in ("evidence", "args"):
             for target in data.get(field, []):
                 results.add(

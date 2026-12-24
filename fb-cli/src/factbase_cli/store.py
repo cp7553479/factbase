@@ -8,10 +8,11 @@ import tempfile
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import NamedTuple, NotRequired, TypedDict
 from uuid import uuid4
 
 from .application import Application
+from .reasoning import ontology
 from .records import dump, instant, require
 
 SCHEMA = """
@@ -92,6 +93,16 @@ class Revision(Node):
     seq: int
     at: str
     actor: str
+
+
+class Planned(NamedTuple):
+    """A write the Store has accepted; `Store.commit` performs it."""
+
+    item: Node
+    old: dict
+    rev: int
+    external: str | None
+    implicit: "Planned | None" = None
 
 
 class Store:
@@ -287,6 +298,7 @@ class Store:
                 )
             self.cutoff = cutoff
             self.rows = {}
+            self.pending = {}
             self.log = {}
             self.timestamp = datetime.now(UTC).isoformat(timespec="microseconds")
             for seq, key, payload in db.execute(
@@ -389,13 +401,21 @@ class Store:
             require("type" not in fields, "expected type: " + kind)
             kind = "type:" + kind
         if kind not in self.rows:
-            self.append(
-                kind,
-                {"kind": "type", "title": kind.removeprefix("type:"), "implicit": True},
-            )
+            # An implicit type is planned with the write that goes on, together
+            # with the root type: neither may share this object's ID.
+            require(key not in (kind, "type"), f"reserved ID: {key}")
+            return kind, None
         rule = self.get(kind)
         require(rule["type"] == "type", "expected type: " + kind)
         return kind, rule["rev"]
+
+    def owner(self, path):
+        """The ID holding a path in this transaction: planned and not yet
+        committed first, then the rows this session holds."""
+        return next((k for k, p in self.pending.items() if p == path), None) or next(
+            (k for k, r in self.rows.items() if r["path"] == path and not r["deleted"]),
+            None,
+        )
 
     def resource(self, row):
         if row["body"] is not None:
@@ -417,7 +437,7 @@ class Store:
                     return raw
         raise ValueError(f"resource revision unavailable: {row['id']}#{row['rev']}")
 
-    def append(
+    def plan(
         self,
         key,
         data,
@@ -430,7 +450,11 @@ class Store:
         meta=None,
         resource=None,
         binding=None,
+        *,
+        defer=(),
     ):
+        """Check a write against the rows this session holds and build its revision.
+        `defer` names fields a caller supplies after planning and holds the row to."""
         require(isinstance(key, str) and re.fullmatch(ID, key), "invalid object ID")
         require(isinstance(data, dict), "expected object data")
         require(not key.startswith("auto:"), "automatic relations are read-only")
@@ -500,7 +524,14 @@ class Store:
             else "record",
         )
         item = Node(
-            name=fields.get("title") or fields.get("name") or key,
+            name=next(
+                (
+                    value
+                    for value in (data.get("title"), fields.get("name"))
+                    if isinstance(value, str) and value.strip()
+                ),
+                key,
+            ),
             type=kind,
             type_rev=pin,
             parents=parents,
@@ -515,6 +546,41 @@ class Store:
             header=header,
             meta=meta or {},
         )
+        if path and not deleted:
+            require(self.owner(path) in (None, key), "path already registered")
+        if path and body is not None:
+            require(
+                isinstance(body, str)
+                and path.endswith(".md")
+                and str(Path(path)) == path,
+                "invalid Markdown",
+            )
+        if not deleted:
+            ontology.check(self, item, defer)
+        # The claim is recorded last, so a plan that fails holds no path.
+        implicit = (
+            self.plan(
+                kind,
+                {
+                    "kind": "type",
+                    "title": kind.removeprefix("type:"),
+                    "implicit": True,
+                },
+            )
+            if pin is None
+            else None
+        )
+        if path and not deleted:
+            self.pending[key] = path
+        return Planned(item, old, rev, external, implicit)
+
+    def commit(self, planned):
+        """Perform a planned write, creating its implicit type first when it is new."""
+        item, old, rev, external, implicit = planned
+        key, path, deleted, body = item["id"], item["path"], item["deleted"], item["body"]
+        self.pending.pop(key, None)
+        # A nested write may have revised this object since it was planned.
+        require(self.rows.get(key, {}).get("rev", 0) == rev, "revision conflict")
         prev = None if old.get("deleted") else old.get("path")
         dest = None if deleted else path
         if (
@@ -525,27 +591,14 @@ class Store:
             and prev != dest
         ):
             self.stage(prev, markdown(old), None)
-        if dest:
-            require(
-                not any(
-                    r["path"] == dest and not r["deleted"] and k != key
-                    for k, r in self.rows.items()
-                ),
-                "path already registered",
-            )
-        if dest and (body is None or data.get("kind") == "okf"):
+        if dest and (body is None or item["data"].get("kind") == "okf"):
             require(
                 self.asset(dest).is_file()
-                and hashlib.sha256(self.asset(dest).read_bytes()).hexdigest() == digest,
+                and hashlib.sha256(self.asset(dest).read_bytes()).hexdigest()
+                == item["sha256"],
                 "resource revision unavailable: " + key,
             )
         elif dest and body is not None:
-            require(
-                isinstance(body, str)
-                and dest.endswith(".md")
-                and str(Path(dest)) == dest,
-                "invalid Markdown",
-            )
             if external is None:
                 before = markdown(old) if prev == dest else None
             else:
@@ -553,10 +606,22 @@ class Store:
             self.stage(dest, before, markdown(item))
         if old and all(dump(old[k]) == dump(v) for k, v in item.items()):
             return old
+        if item["type_rev"] is None:
+            # A type a nested write created since planning is reused, and the row
+            # is held to that definition; its relations were settled by `plan`.
+            created = self.rows.get(item["type"])
+            require(
+                created is None or created["type"] == "type",
+                "expected type: " + item["type"],
+            )
+            item["type_rev"] = self.commit(implicit)["rev"] if created is None else created["rev"]
+            if created is not None:
+                ontology.hold(self, item)
         if not deleted:
             from copy import deepcopy
 
-            codec = self.app.entries["codec"].get(value_type)
+            data, kind, fields = item["data"], item["type"], item["meta"] | item["data"]
+            codec = self.app.entries["codec"].get(item["value_type"])
             if codec and hasattr(codec.fn, "validate"):
                 codec.fn.validate(deepcopy(data.get("value")))
             rule = self.app.entries["type"].get(kind)
@@ -576,3 +641,34 @@ class Store:
         self.rows[key] = item
         self.log.setdefault(key, []).append(item)
         return item
+
+    def append(
+        self,
+        key,
+        data,
+        body=None,
+        path=None,
+        deleted=False,
+        expected=None,
+        external=None,
+        header="",
+        meta=None,
+        resource=None,
+        binding=None,
+    ):
+        """Plan a write and perform it."""
+        return self.commit(
+            self.plan(
+                key,
+                data,
+                body,
+                path,
+                deleted,
+                expected,
+                external,
+                header,
+                meta,
+                resource,
+                binding,
+            )
+        )

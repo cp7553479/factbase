@@ -12,7 +12,7 @@ from ..contracts import SearchHit
 from ..integrations.okf import is_python
 from ..persistence.index import create, unavailable
 from ..reasoning.graph import active, edges
-from ..reasoning.ontology import properties
+from ..reasoning.ontology import aliases, properties
 from ..records import dump, require
 from .text import fields, pages
 
@@ -43,9 +43,12 @@ def identity(row):
         "virtual": "/files/" + row["path"] if row["path"] else f"/{root}/{row['id']}",
     }
     declared = properties(row)
-    for key in ("summary", "description", "keywords", "aliases"):
+    for key in ("summary", "description", "keywords"):
         if declared.get(key):
             result[key] = declared[key]
+    names = aliases(row)
+    if names:
+        result["aliases"] = names
     if row["path"]:
         result["url"] = row["path"]
     if is_python(row):

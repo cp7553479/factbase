@@ -103,7 +103,7 @@ RDF/Turtle export, RDFS/OWL-style rules, and mappings of domain/range or provena
 The normal path is:
 
 1. An adapter selects an operation from the registered `OperationSpec`.
-2. `dispatch` validates parameters, opens a read or write Store session, and runs middleware/policy hooks.
+2. `dispatch` opens a read or write Store session, validates parameters and, for an operation with a `commit` hook, settles its input, then runs middleware/policy hooks.
 3. The handler reads or changes Nodes and Relations through the existing transaction boundary.
 4. Write operations run graph/integrity checks, commit append-only revisions and file changes atomically, and perform read-back verification.
 5. The adapter serializes the result, preserving bounded diagnostics such as `limit`, `depth`, `budget`, `offset`, `next_offset`, `truncated`, `missing`, and `unindexed` where applicable.

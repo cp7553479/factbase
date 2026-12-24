@@ -10,7 +10,7 @@ from markdown_it import MarkdownIt
 from ..provenance import locate
 from ..records import number, require, verify_binding
 from ..store import ID
-from .ontology import properties
+from .ontology import aliases, properties
 
 REF = re.compile(r"@(" + ID + r")(?:#(\d+))?\.(\w+)")
 TOKEN = re.compile(REF.pattern + r"|\d+(?:\.\d+)?|[a-zA-Z_]\w*|[-+*/(),]")
@@ -149,7 +149,7 @@ class Engine:
             matches = [
                 i
                 for i, r in self.store.rows.items()
-                if not r["deleted"] and key in properties(r).get("aliases", [])
+                if not r["deleted"] and key in aliases(r)
             ]
             require(len(matches) <= 1, "ambiguous alias: " + key)
             if matches:

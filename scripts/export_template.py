@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fb-cli" / "src"))
 
-from ruamel.yaml import YAML  # noqa: E402
+from ruamel.yaml import YAML, YAMLError  # noqa: E402
 
 from factbase_cli.integrations.okf import ENTITY, HEADER, assignment, declaration  # noqa: E402
 
@@ -27,6 +27,8 @@ TEXT = {".py", ".md"}
 ENV = {".env", ".env.example"}
 KEPT = ("url", "parameters", "template")
 ROLE = ("name", "description", "type", "keywords", "aliases")
+# `write` supplies the ID of a Markdown file, and the Store rejects an empty type.
+OMIT = ("id", "type")
 SECRET = (
     re.compile(
         r"""\b\w*(?:password|passwd|pwd|secret(?:_?key)?|token"""
@@ -51,41 +53,50 @@ def cleared(value):
 def metadata(meta):
     """Role fields survive only in a file that declares `template: true`."""
     role = meta.get("template") is True
-    return {
-        key: value if key in KEPT or role and key in ROLE else cleared(value)
-        for key, value in meta.items()
-    }
+    result = {}
+    for key, value in meta.items():
+        kept = key in KEPT or role and key in ROLE
+        if kept or key not in OMIT:
+            result[key] = value if kept else cleared(value)
+    return result
 
 
-def markdown(text):
+def markdown(name, text):
     match = HEADER.match(text)
     if not match:
         return ""
+    try:
+        meta = YAML(typ="safe").load(match[1])
+    except YAMLError as exc:
+        raise ValueError(f"{name}: invalid YAML header: {exc}") from exc
+    if meta is None:
+        # A header of comments only has no field to keep.
+        return ""
+    if not isinstance(meta, dict):
+        raise ValueError(f"{name}: expected YAML mapping")
+    out = io.StringIO()
     yaml = YAML(typ="rt")
     yaml.indent(mapping=2, sequence=4, offset=2)
-    meta = yaml.load(match[1])
-    if not isinstance(meta, dict):
-        raise ValueError("expected YAML mapping")
-    for key, value in metadata(meta).items():
-        meta[key] = value
-    out = io.StringIO()
-    yaml.dump(meta, out)
+    yaml.dump(metadata(meta), out)
     return f"---\n{out.getvalue()}---\n"
 
 
 def code(name, text):
     """Keep the module; replace only the entity declaration's instance values."""
-    raw = text.encode("utf8")
+    # Column offsets do not count a leading byte order mark, so it is set aside.
+    bom = text.startswith("\ufeff")
+    raw = text.removeprefix("\ufeff").encode("utf8")
     declared = declaration(name, raw)
     if declared is None:
         return text
-    node = assignment(ast.parse(text))
+    node = assignment(ast.parse(raw, filename=name))
     starts = [0] + [i + 1 for i, b in enumerate(raw) if b == 10]
     first = starts[node.lineno - 1] + node.col_offset
     last = starts[node.end_lineno - 1] + node.end_col_offset
     literal = pprint.pformat(metadata(declared), width=88, sort_dicts=False)
     literal = literal.replace("\n", "\n    ")
-    return (raw[:first] + f"{ENTITY} = {literal}".encode("utf8") + raw[last:]).decode("utf8")
+    spliced = raw[:first] + f"{ENTITY} = {literal}".encode("utf8") + raw[last:]
+    return "\ufeff" * bom + spliced.decode("utf8")
 
 
 def env_keys(text):
@@ -122,7 +133,7 @@ def export(source, destination, include=(), redact=()):
         ]
         skipped += [(Path(base) / d).relative_to(source).as_posix() + "/" for d in drop]
         dirs[:] = [d for d in dirs if d not in drop]
-        skeleton.update((Path(base) / d).relative_to(source) for d in dirs)
+        skeleton.update((Path(base) / d).relative_to(source).as_posix() for d in dirs)
         for name in sorted(files):
             path = Path(base) / name
             relative = path.relative_to(source).as_posix()
@@ -143,7 +154,7 @@ def export(source, destination, include=(), redact=()):
             if kind == "env":
                 env.update(dict.fromkeys(env_keys(text)))
             elif path.suffix == ".md":
-                plan[relative] = markdown(text)
+                plan[relative] = markdown(relative, text)
             elif path.suffix == ".py":
                 plan[relative] = code(name, text)
             else:
@@ -154,6 +165,12 @@ def export(source, destination, include=(), redact=()):
         f"{name}:{line} {reason}"
         for name, text in sorted(plan.items())
         for line, reason in flagged(text, redact)
+    ]
+    problems += [
+        f"{name} contains {term}"
+        for name in sorted(plan.keys() | skeleton)
+        for term in redact
+        if term.lower() in name.lower()
     ]
     if problems:
         raise ValueError("export aborted: " + "; ".join(problems))
@@ -186,7 +203,7 @@ def main(argv=None):
         nargs="*",
         default=[],
         metavar="TERM",
-        help="abort when an exported file contains TERM",
+        help="abort when an exported file's text or name contains TERM",
     )
     args = parser.parse_args(argv)
     try:

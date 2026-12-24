@@ -5,14 +5,17 @@ import json
 import mimetypes
 import re
 from pathlib import Path
+from typing import NamedTuple
 from uuid import uuid4
 
 from ..entity import ObjectRef
 from ..integrations import okf
 from ..provenance import locate
+from ..reasoning import ontology
 from ..reasoning.graph import active
+from ..reasoning.ontology import names
 from ..records import require, verify_binding
-from ..store import ID
+from ..store import ID, Planned
 
 
 def attach(data, evidence):
@@ -29,12 +32,7 @@ def attach(data, evidence):
 
 def validate(store, data, *, bind=False):
     require(isinstance(data, dict), "expected object")
-    aliases = data.get("aliases", [])
-    require(
-        isinstance(aliases, list)
-        and all(isinstance(a, str) and a.strip() for a in aliases),
-        "expected aliases as a list of nonblank names",
-    )
+    require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
     for field in ("args", "evidence"):
         items = data.get(field, [])
         require(
@@ -168,7 +166,15 @@ def edge(store, source, target, relation, deleted, pin, expected):
     return {**data, "id": row["id"], "rev": row["rev"], "deleted": row["deleted"]}
 
 
-def register(
+class Registration(NamedTuple):
+    """A file that is read and planned; `commit` registers it."""
+
+    planned: Planned
+    raw: bytes
+    fmt: str
+
+
+def resolve(
     store,
     path,
     key=None,
@@ -179,15 +185,20 @@ def register(
     representation_kind=None,
     derived_from=None,
     locator=None,
+    *,
+    entity=False,
 ):
-    file = store.asset(path)
+    """Read a file once and plan its registration; no extension takes part."""
+    file = store.local(path) if entity else store.asset(path)
     require(file.is_file() and path == str(Path(path)), "invalid resource path")
     raw = file.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    by_path = next((r for r in active(store) if r["path"] == path), None)
-    if by_path:
-        require(key in (None, by_path["id"]), "path collision: " + path)
-        key = by_path["id"]
+    declared = okf.declaration(path, raw) if path.endswith(".py") else None
+    require(not entity or declared is not None, "not a declared Python entity: " + path)
+    owner = store.owner(path)
+    if owner:
+        require(key in (None, owner), "path collision: " + path)
+        key = owner
     if key is None:
         matches = [
             r
@@ -209,11 +220,13 @@ def register(
             old["path"] == path or not store.asset(old["path"]).exists(),
             "duplicate resource ID",
         )
-    declared = okf.declaration(path, raw) if path.endswith(".py") else None
     inherited = data is None
     data = dict(
         data if data is not None else old["data"] if old else {"kind": "resource"}
     )
+    if not old or digest != old["sha256"]:
+        # Changed bytes invalidate what a content handler extracted from the old ones.
+        data.pop(ontology.PRODUCED, None)
     meta = None
     if declared is not None:
         # The file owns a declared entity's name and metadata: the Store names
@@ -224,10 +237,15 @@ def register(
             f"entity url mismatch: {declared.get('url')}",
         )
         name = declared.get("name")
+        given = data.get("title") or data.get("name")
         require(
-            inherited or name is None or data.get("title") in (None, name),
+            inherited or name is None or given in (None, name),
             f"entity name mismatch: {name}",
         )
+        if name:
+            # A name given while the file had none no longer applies.
+            data.pop("title", None)
+            data.pop("name", None)
         data["provider"] = "python"
         meta = declared
     else:
@@ -238,10 +256,6 @@ def register(
         or file.suffix.lower().lstrip(".")
         or "binary"
     )
-    if fmt in store.handlers:
-        data["extracted"] = store.handlers[fmt](raw)
-    elif old and digest != old["sha256"]:
-        data.pop("extracted", None)
     media_type = media_type or data.get("media_type") or mimetypes.guess_type(path)[0]
     if media_type is not None:
         require(
@@ -268,15 +282,58 @@ def register(
         require(isinstance(locator, dict), "locator must be an object")
         data["locator"] = locator
     validate(store, data, bind=True)
-    return store.append(
-        key,
-        data,
-        path=path,
-        expected=expected,
-        meta=meta,
-        resource={"format": fmt, "sha256": digest},
+    return Registration(
+        store.plan(
+            key,
+            data,
+            path=path,
+            expected=expected,
+            meta=meta,
+            resource={"format": fmt, "sha256": digest},
+            defer=(ontology.PRODUCED,) if fmt in store.handlers else (),
+        ),
+        raw,
+        fmt,
     )
 
+
+def commit(store, resolved):
+    """Register a resolved file: the content handler runs, then the planned write."""
+    planned = resolved.planned
+    if resolved.fmt in store.handlers:
+        data = planned.item["data"]
+        data[ontology.PRODUCED] = store.handlers[resolved.fmt](resolved.raw)
+        ontology.produced(store, planned.item)
+    return store.commit(planned)
+
+
+def register(
+    store,
+    path,
+    key=None,
+    data=None,
+    expected=None,
+    fmt=None,
+    media_type=None,
+    representation_kind=None,
+    derived_from=None,
+    locator=None,
+):
+    return commit(
+        store,
+        resolve(
+            store,
+            path,
+            key,
+            data,
+            expected,
+            fmt,
+            media_type,
+            representation_kind,
+            derived_from,
+            locator,
+        ),
+    )
 
 def bundle_file(store, file, bundle, name):
     path = store.source_path(file)

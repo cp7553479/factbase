@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from graphlib import CycleError, TopologicalSorter
 
 from ..reasoning.graph import active, edges
-from ..reasoning.ontology import properties
+from ..reasoning.ontology import aliases, properties
 from ..records import require
 from .catalog import group, identity, paginate
 from .text import fields, select_text
@@ -223,7 +223,7 @@ def resolve(store, key, rev=None):
                 candidates = [
                     r
                     for r in active(store)
-                    if r["id"] == path or path in properties(r).get("aliases", [])
+                    if r["id"] == path or path in aliases(r)
                 ]
                 require(len(candidates) == 1, "missing: factbase://" + key)
                 key = candidates[0]["id"]

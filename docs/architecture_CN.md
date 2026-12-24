@@ -108,7 +108,7 @@ Factbase 可以导出带显式 loss report 的有界 Turtle 视图。RDF/Turtle 
 常规路径是：
 
 1. 适配器从已注册的 `OperationSpec` 选择操作。
-2. `dispatch` 校验参数，打开读或写 Store 会话，并运行中间件/策略钩子。
+2. `dispatch` 打开读或写 Store 会话，校验参数，并为带 `commit` 钩子的操作先行确定输入，然后运行中间件/策略钩子。
 3. 处理器通过现有事务边界读取或改变 Node 和 Relation。
 4. 写操作运行图/完整性检查，以追加方式原子提交 revision 和文件变化，并执行写后读回核验。
 5. 适配器序列化结果，保留适用的 `limit`、`depth`、`budget`、`offset`、`next_offset`、`truncated`、`missing`、`unindexed` 等有界诊断。

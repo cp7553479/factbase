@@ -5,11 +5,10 @@ from uuid import uuid4
 
 from ..entity import Content, validate_confidence
 from ..finance import observation
-from ..integrations import okf
 from ..projections import navigation
 from ..records import require
 from ..runtime.dispatch import Transaction, operation
-from .helpers import attach, register, save
+from .helpers import attach, commit, register, resolve, save
 from .helpers import restore as restore_revision
 
 
@@ -90,7 +89,7 @@ class KnowledgeOperations:
             data["value"] = c.value
         return save(self, key, data, None, None, expected)
 
-    @operation("write", entity_write=True)
+    @operation("write", entity_write=True, commit=commit)
     def register(
         self,
         path: str,
@@ -100,15 +99,14 @@ class KnowledgeOperations:
         expected: int = 0,
     ):
         """Register a declared Python entity file; its declared name and metadata come from the file."""
-        row = register(
+        return resolve(
             self,
             path,
-            id or PurePosixPath(path).stem,
-            {"type": type} if type else {},
+            id if id is not None else PurePosixPath(path).stem,
+            {"type": type} if type is not None else {},
             expected,
+            entity=True,
         )
-        require(okf.is_python(row), "not a declared Python entity: " + path)
-        return row
 
     @operation("write", entity_write=True)
     def observe(

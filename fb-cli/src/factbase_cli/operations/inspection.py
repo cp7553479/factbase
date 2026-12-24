@@ -142,7 +142,7 @@ class InspectionOperations:
             and (
                 r["id"] in aliases
                 or r["name"] == name
-                or name in ontology.properties(r).get("aliases", [])
+                or name in ontology.aliases(r)
             )
         ]
 
@@ -240,18 +240,23 @@ class InspectionOperations:
         errors = []
         if self.db.execute("pragma integrity_check").fetchone() != ("ok",):
             errors.append("database integrity")
+        links = []
         try:
-            ontology.audit(self)
-            audit_graph(self)
+            links = edges(self, errors, ontology.audit(self, errors))
+            audit_graph(self, links)
         except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
             errors.append(str(exc))
-        for e in edges(self, errors):
+        for e in links:
             try:
                 self.get(e.source, e.source_pin or None)
                 self.get(e.target, e.pin or None)
             except ValueError as exc:
                 errors.append(str(exc))
         for row in active(self):
+            try:
+                ontology.hold(self, row)
+            except (ValueError, TypeError, KeyError) as exc:
+                errors.append(str(exc))
             try:
                 validate(self, row["data"])
                 engine = Engine(self)
@@ -279,7 +284,7 @@ class InspectionOperations:
                 errors.append(f"{row['id']}: {exc}")
         warnings = []
         try:
-            warnings = navigation.taxonomy(self)[-1]
+            warnings = navigation.taxonomy(self, links)[-1]
         except ValueError as exc:
             errors.append(str(exc))
         return {"ok": not errors, "errors": sorted(set(errors)), "warnings": warnings}

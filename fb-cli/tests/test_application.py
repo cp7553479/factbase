@@ -167,6 +167,7 @@ def test_operation_spec_is_schema_and_dispatch_contract(project):
     schema = project.schema()["sample"]
     assert spec.name == "sample"
     assert spec.mode == "write"
+    assert spec.write is True
     assert spec.parameters["key"]["required"] is True
     assert spec.handler is project.application.entries["command"]["sample"].fn
     assert schema["mode"] == spec.mode

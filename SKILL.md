@@ -64,6 +64,37 @@ def get(context, params):
 - 外部编辑后重新登记。`--expected <REV>` 指定预期修订，`--expected 0` 仅允许新建。`--recursive` 跳过普通辅助脚本、符号链接和运行时目录。已登记的 Python 实体声明损坏会导致整批失败。
 - 实时读取前检查代码。`--params` 接受 JSON 对象，`--max-rows` 为非负整数。字段摘录、`--raw`、`--rev`、`--as-of` 和类型视图均不执行实体。`--safe` 跳过项目扩展并拒绝实时执行。
 
+## 正文引用
+
+在 Markdown 正文用 `[[crite:节点ID]]` 提及节点。页面显示目标名称，原文保留 ID。普通链接、图片、代码和文件头不计入正文引用。引用不会建立图谱连线或充当证据。
+
+下面用虚构报告演示。在空白临时目录中创建两个概念，再登记提及营业收入的报告。
+
+```sh
+"<SKILL_DIR>/bin/factbase" init
+"<SKILL_DIR>/bin/factbase" put "营业收入" entity '{}' --id revenue
+"<SKILL_DIR>/bin/factbase" put "营业成本" entity '{}' --id cost
+printf '%s\n' '这份示例报告介绍 [[crite:revenue]] 的统计口径。' > report.md
+"<SKILL_DIR>/bin/factbase" register report.md
+"<SKILL_DIR>/bin/factbase" references report --json
+"<SKILL_DIR>/bin/factbase" references revenue --direction in --json
+```
+
+`references` 默认按正文首次出现顺序列出引用目标，这里是 `revenue`（营业收入）。`--direction in` 按 ID 列出引用该目标的来源，这里是 `report`。修改正文后，重新登记同一文件。
+
+```sh
+printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > report.md
+"<SKILL_DIR>/bin/factbase" register report.md
+"<SKILL_DIR>/bin/factbase" references report --json
+"<SKILL_DIR>/bin/factbase" references revenue --direction in --json
+"<SKILL_DIR>/bin/factbase" references cost --direction in --json
+"<SKILL_DIR>/bin/factbase" references report --rev 1 --json
+```
+
+此时 `report` 引用 `cost`（营业成本），`revenue` 的入向列表为空，`cost` 的入向列表包含 `report`。最后一条查询固定报告的首个修订，仍返回 `revenue`。
+
+每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见 [Python SDK](references/markdown-entities.md#body-references)。
+
 ## 连接实体
 
 用 `add` 在有效节点之间建立有向三元组。重复添加同一三元组不会产生副本。谓词的主语和宾语约束按两端固定的类型及祖先 ID 校验。
@@ -80,7 +111,6 @@ def get(context, params):
 
 - 用 `ls` 浏览已登记目录，用 `find` 检索字段和正文。`--field` 限定字段，`--where` 精确匹配属性，`--type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。
 - 命中项包含元数据、自定义属性 `properties` 和直接关系 `edges`。带检索词时，按返回的 `ref`、`field`、`line` 和适用的 `page` 用 `read` 核对 `snippet` 上下文。命中项和边[分别翻页](references/retrieval.md)，下一页分别传 `--offset` 和 `--edge-offset`。判断是否完整时检查 `truncated`、`next_offset`、`missing` 和 `unindexed`。
-- 正文用 `[概念](fb:ID)` 或指向已登记文件的相对链接。改后重新 `register`，用 `read ID --raw --relation link --direction out` 查引用，换成 `in` 查被引用。只取带 [`body_hrefs`](references/markdown-entities.md#follow-body-links) 的正文引用。
 - 用 `resolve` 匹配名称和别名，`path` 找最短路径，`trace` 做有界遍历。读取节点时加 `--trace` 追溯证据。
 - 用 `put` 保存类型化内容或创建受管 Markdown。`update` 替换指定字段，`edit` 替换唯一匹配的文本。写入时使用读到的修订号。`delete` 留下删除记录，也可能移除受管文件。用 `log` 查看修订，用 `check` 检查引用、文件变化和约束。
 - 用 `put` 写入 `type` 节点定义字段和继承，写入 `predicate` 节点约束关系两端。用 `find` 按类型列出显式定义。`vocabulary` 列出扩展策略和编解码器。

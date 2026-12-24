@@ -8,7 +8,24 @@ from urllib.parse import unquote, urlsplit
 
 from ruamel.yaml import YAML, YAMLError
 
-from ..records import integer_in, require
+from ..records import ID, integer_in, require
+
+CRITE = re.compile(r"\[\[crite:(" + ID + r")\]\]")
+
+
+def crite(md):
+    """Recognize explicit node mentions in inline prose outside link labels."""
+    def mention(state, silent):
+        if silent or state.linkLevel:
+            return False
+        match = CRITE.match(state.src, state.pos, state.posMax)
+        if not match:
+            return False
+        state.push("crite", "", 0).content = match[1]
+        state.pos = match.end()
+        return True
+
+    md.inline.ruler.after("link", "crite", mention)
 
 
 def resolve(path, href):
@@ -92,8 +109,7 @@ def embedded_view(token):
 
 def resources(meta):
     links = []
-    sources = meta.get("sources")
-    for s in sources if isinstance(sources, list) else ():
+    for s in meta.get("sources") or []:
         if isinstance(s, str):
             links.append(s)
         elif isinstance(s, dict) and isinstance(s.get("resource"), str):

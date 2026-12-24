@@ -33,17 +33,22 @@ Company profile and supporting material.
 
 After an external edit, run `$FB register entities/apple.md` again. Use `--expected 1` to require revision 1, or `--expected 0` for a new binding only. The revision stays the same when both bytes and effective metadata are unchanged. A directory registration such as `$FB register entities --recursive` binds Markdown and declared Python files together. It skips ordinary Python helpers and symlinks.
 
-## Follow body links
+## Body references
 
-In `entities/report.md`, write `[Apple](fb:apple)` or `[Apple](apple.md)`. Register the file after each edit. Use the ID form for a stable target across file moves. Relative links resolve from the source directory against registered paths in the selected revision or snapshot. If a path has no current owner, a single previous owner can still resolve it.
+Write `[[crite:revenue]]` in the body of `entities/report.md` to mention the exact node ID `revenue`. Register the file again after edits. A page can display the target's current name without changing the Markdown. Ordinary links, images, escaped markers, code, headers, graph edges and evidence do not count as mentions. Mentions create no graph edges.
 
-```sh
-"$FB" register entities/report.md
-"$FB" read report --raw --relation link --direction out --json
-"$FB" read apple --raw --relation link --direction in --json
+```python
+from factbase_cli import Factbase
+
+kb = Factbase(".")
+kb.register("entities/report.md")
+print(kb.references("report"))
+print(kb.references("revenue", direction="in"))
 ```
 
-Follow `diagnostics.next_offset` with `--offset` while paging. In `relations`, select `category: "reference"` with a nonempty `body_hrefs`. Each source and target pair has one such edge. Its hrefs follow first appearance in the Markdown parser output, with duplicates removed. Both directions retain the original subject and object. Images and header resources can produce links but contribute no text hrefs. Authored triples remain separate. Check `diagnostics.missing` on the source for unresolved references.
+The same queries are available as `"$FB" references report --json` and `"$FB" references revenue --direction in --json` when the target is registered.
+
+The Python SDK method `kb.references(id, *, direction="out", limit=20, offset=0, rev=None)` returns `items` with `id`, `name` and `rev`. Outgoing targets follow first appearance. Incoming sources sort by ID. Each ID appears once. Pass `next_offset` as `offset` until it is `None`. An unresolved target retains its ID with `name` and `rev` set to `None`. Display it without a link. Set `rev` to resolve both endpoints as of that node revision.
 
 ## Add records and connect nodes
 

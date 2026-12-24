@@ -26,6 +26,7 @@ print(kb.objects(subject="a", predicate="works_at")["items"])
 print(kb.remove(subject="a", predicate="works_at", object="b"))
 ```
 
+- Use `kb.references("report")` for [body references](markdown-entities.md#body-references) and `direction="in"` for their sources.
 - Use `kb.find("quarterly", field="description")` to restrict a search to one field. For `embedding_provider` and `kb.rebuild_index()`, see [vector recall](retrieval-projections.md#vector-recall).
 - `find` returns metadata and custom `properties`. Phrase hits also carry `snippet`, `field`, `line` and an optional `page`. The top-level `type` is the effective ID. A different file declaration remains in `properties.type`. `triples`, `subjects` and `objects` return matching `items` and a `nodes` mapping keyed by ID. Each node's `edges` page is independent. Continue with `edge_offset` and `edge_limit`. `read` returns direct `relations` and uses `diagnostics.next_offset`. Use `trace` for multiple hops and `path` for a shortest route. See [retrieval examples](retrieval.md).
 - `add` returns the count in `added`, zero for a duplicate. An omitted filter matches any value. The three projections return distinct IDs. Pages default to `limit=50` and allow up to 1000. Use integers for pagination and budgets. Invalid `find` pages fail before candidate selection or embedding. Follow `next_offset` while `truncated` is true. `remove` returns the count in `removed`. **With no filters it clears the graph.**

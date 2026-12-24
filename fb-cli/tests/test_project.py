@@ -74,7 +74,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
-        p.update("a", 1, {"path": "b.md", "body": "[self](fb:a)"})
+        p.update("a", 1, {"path": "b.md", "body": "[[crite:a]]"})
     assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
@@ -88,7 +88,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(attempt, ["two", "three"])) == [0, 2]
-    assert not p.read("a", relation="link").relations
+    assert not p.references("a")["items"]
     assert p.check()["ok"]
 
 
@@ -232,48 +232,45 @@ def test_schema_and_read_only(p):
     assert before == [x.read_bytes() for x in (file, db)]
 
 
-def test_document_links_follow_visible_revisions(p):
+def test_body_references_follow_visible_revisions(p):
+    p.put("营业收入", "entity", {}, id="revenue")
     source = p.root / "a.md"
-    source.write_text("[B](b.md)")
+    source.write_text("[[crite:revenue]] [[crite:revenue]] [[crite:cost]]")
     p.register("a.md")
-    assert p.read("a", raw=True, relation="link").diagnostics["missing"]
-    p.put("B", "entity", {"value": "B", "path": "b.md"}, id="b")
-    p.put("C", "entity", {"value": "C"}, id="c")
-    source.write_text("[B](b.md#part) [B](fb:b) [B](b.md#part)")
-    p.register("a.md")
-    p.snapshot("before")
-    p.update("b", 1, {"path": "moved.md"})
-    edge, = p.read("b", direction="in", relation="link", raw=True).relations
-    assert edge["body_hrefs"] == ["b.md#part", "fb:b"]
-    assert (edge["subject_rev"], edge["object_rev"], edge["neighbor_name"]) == (2, 2, "a")
-    source.write_text("[C](fb:c)")
+    revenue = {"id": "revenue", "name": "营业收入", "rev": 1}
+    assert p.references("a", limit=1) == {"items": [revenue], "next_offset": 1}
+    missing = {"id": "cost", "name": None, "rev": None}
+    assert p.references("a", offset=1) == {"items": [missing], "next_offset": None}
+    p.put("成本", "entity", {}, id="cost")
+    p.update("revenue", 1, {"data": {"title": "收入"}})
+    assert p.references("a")["items"] == [
+        {"id": "revenue", "name": "收入", "rev": 2},
+        {"id": "cost", "name": "成本", "rev": 1},
+    ]
+    source.write_text("[[crite:cost]]")
     p.register("a.md")
     kb = Factbase(p.root)
-    assert not kb.read("b", direction="in", relation="link").relations
-    assert kb.read("c", direction="in", relation="link").relations[0]["subject"] == "a"
-    assert kb.read("a", rev=2, relation="link").relations[0]["body_hrefs"] == edge["body_hrefs"]
-    assert kb.read("b", as_of="before", relation="link").relations[0]["object_rev"] == 1
-    kb.delete("a", expected=3)
-    assert not kb.read("c", relation="link").relations
+    assert not kb.references("revenue", direction="in")["items"]
+    assert kb.references("revenue", direction="in", rev=2)["items"] == [{"id": "a", "name": "a", "rev": 1}]
+    assert kb.references("a", rev=1)["items"] == [revenue, missing]
+    assert kb.references("cost", direction="in")["items"] == [{"id": "a", "name": "a", "rev": 2}]
+    kb.delete("cost", expected=1)
+    assert kb.references("a")["items"] == [missing]
 
 
-def test_body_hrefs_are_specific_to_text_links(p):
-    for key in "bcd":
-        p.put(key, "entity", {}, id=key)
+def test_body_references_are_separate_from_links_and_triples(p):
+    for key in "bc":
+        p.put(key, "entity", {"path": key + ".md", "value": key}, id=key)
     (p.root / "a.md").write_text(
-        "---\nresource: fb:b\nsources: [fb:c]\n---\n"
-        "![B](fb:b) [B](fb:b) ![C](fb:c) [![C](fb:c)](fb:c) "
-        "`[D](fb:d)` [D](https://example.org)\n```\n[D](fb:d)\n```"
+        "---\nresource: fb:c\ndescription: '[[crite:c]]'\n---\n"
+        "[[crite:b]] [C](fb:c) [C](c.md) [see [[crite:c]]](c.md) ![[[crite:c]]](c.md) "
+        "\\[[crite:c]] `[[crite:c]]` [[cite:c]]\n```\n[[crite:c]]\n```"
     )
     p.register("a.md")
-    p.add("a", "link", "b")
-    first = p.read("a", direction="out", relation="link", limit=2, raw=True)
-    manual, body = first.relations
-    assert manual["category"] == "semantic" and "body_hrefs" not in manual
-    assert body["category"] == "reference" and body["body_hrefs"] == ["fb:b"]
-    last = p.read("a", relation="link", offset=first.diagnostics["next_offset"])
-    resource, = last.relations
-    assert resource["object"] == "c" and "body_hrefs" not in resource
-    with sqlite3.connect(p.root / ".factbase/facts.sqlite") as db:
-        db.execute("drop table document_links")
-    assert Factbase(p.root).read("a", relation="link").relations == [manual, body, resource]
+    p.add("a", "link", "c")
+    assert p.references("a")["items"] == [{"id": "b", "name": "b", "rev": 1}]
+    assert not p.references("c", direction="in")["items"]
+    assert not p.path("a", "b")["path"]
+    assert [(edge["category"], edge["object"]) for edge in p.read("a", relation="link").relations] == [
+        ("semantic", "c"), ("reference", "c"),
+    ]

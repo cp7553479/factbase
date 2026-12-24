@@ -14,7 +14,7 @@ from factbase_cli import Factbase
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPORT = ROOT / "scripts" / "export_template.py"
-TEMPLATE = ROOT / "references" / "templates" / "research-project"
+TEMPLATE = ROOT / "templates" / "research-project"
 README = """\
 ---
 name: Company research
@@ -270,7 +270,7 @@ def test_export_aborts_before_writing_on_a_credential_or_a_redacted_term(project
 
 
 def test_init_fills_a_project_from_a_template_without_touching_what_exists(tmp_path, monkeypatch):
-    demo = tmp_path / "skill" / "references" / "templates" / "demo"
+    demo = tmp_path / "skill" / "templates" / "demo"
     build(
         demo,
         {

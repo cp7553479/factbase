@@ -18,7 +18,7 @@ class ExtensionsOperations:
             return folder
         result = {"folder": folder}
         if template is not None:
-            source = skill_root() / "references" / "templates" / template
+            source = skill_root() / "templates" / template
             require(
                 template and not template.startswith(".") and Path(template).name == template and source.is_dir() and not source.is_symlink(),
                 "unknown template: " + template,

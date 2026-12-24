@@ -2,7 +2,7 @@
 
 `factbase serve` mounts each registered knowledge base’s FastAPI application at `http://127.0.0.1:8000/NAME/`. The project owns its pages, static files and write permissions. The host supplies no home page, management API or knowledge routes.
 
-Follow [Install](../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Install the optional dependencies in that same environment.
+Follow [Install](../../README.md#install) to set `FB_ROOT`, `PYTHON` and `FB`. Install the optional dependencies in that same environment.
 
 ```sh
 "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
@@ -12,20 +12,20 @@ The `web` extra adds FastAPI, Uvicorn and Jinja2. You can initialize and export 
 
 ## Templates
 
-For example, create two projects next to the Skill checkout using the [research project template](templates/research-project/).
+For example, create two projects next to the Skill checkout using the [research project template](../../templates/research-project/).
 
 ```sh
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template research-project
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/metrics" init --template research-project
 ```
 
-`init --template NAME` uses `$FB_ROOT/references/templates/NAME/`. It prepares storage and copies missing files, including `.factbase/web/`. The result lists new files under `added`. Each project has its own data and editable copy of the read-only pages. Register knowledge files separately with `register PATH`.
+`init --template NAME` uses `$FB_ROOT/templates/NAME/`. It prepares storage and copies missing files, including `.factbase/web/`. The result lists new files under `added`. Each project has its own data and editable copy of the read-only pages. Register knowledge files separately with `register PATH`.
 
 Run the same command on an existing project to fill gaps. It preserves existing files, custom pages and the database. Review changes to existing page code manually. See [template export](template-export.md) to turn an existing project into a reusable template.
 
 ## Register
 
-Edit `$FB_ROOT/repositories.json` by hand. If you already have a registry, merge the entries you need. To create a file only when it is missing, use the [example](../repositories.example.json).
+Edit `$FB_ROOT/repositories.json` by hand. If you already have a registry, merge the entries you need. To create a file only when it is missing, use the [example](../../repositories.example.json).
 
 ```sh
 cp -n "$FB_ROOT/repositories.example.json" "$FB_ROOT/repositories.json"
@@ -101,7 +101,7 @@ def home(request: Request):
 
 - Use `request.url_for("home")` in Python and `url_for(...)` in Jinja. A redirect such as `RedirectResponse(request.url_for("home"))` keeps the mount prefix. Hard-coded paths starting with `/` point to the host root.
 - The host enters each app’s lifespan and exits it at shutdown. A mapping yielded by the lifespan is available through that app’s `request.state`.
-- Query the [SDK](sdk.md) inside the route so a refresh sees current data. `safe=True` skips extensions and live Python execution. The project chooses which routes may write and which directories to expose. Keep credentials and local data outside published directories.
+- Query the [SDK](../sdk/README.md) inside the route so a refresh sees current data. `safe=True` skips extensions and live Python execution. The project chooses which routes may write and which directories to expose. Keep credentials and local data outside published directories.
 
 To run just this application, start Uvicorn in its project’s `.factbase/web/` directory. With the environment activated, the equivalent command is `uvicorn app.main:app`.
 

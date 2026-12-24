@@ -1,10 +1,10 @@
 # Locate and read knowledge
 
-Use the [quick start](../README.md#quick-start) project before its final removal. `FB` points to the installed command or checkout launcher. Use `--json` for structured results.
+Use the [quick start](../../README.md#quick-start) project before its final removal. `FB` points to the installed command or checkout launcher. Use `--json` for structured results.
 
 | Starting point | Operation | Result |
 | --- | --- | --- |
-| A directory | [`ls`](directory-browsing.md) | Registered children in breadth-first order |
+| A directory | [`ls`](../../SKILL.md#按目录浏览) | Registered children in breadth-first order |
 | A topic or field value | `find` | Ranked nodes, properties and direct edges |
 | Exact name or alias | `resolve` | Every matching ID and revision |
 | A passage | `find TERM --field body` | Nodes with snippets and locators |
@@ -74,4 +74,4 @@ For large graphs, bind the known IDs with `--subject`, `--predicate` or `--objec
 
 `read` accepts an ID, registered path, `@ID#REV` or `factbase://ID#REV`. A normal read returns content and up to 20 direct relations. Use `diagnostics.next_offset` with `--offset` to continue. `--expand` includes stored values of direct neighbors. `--trace` adds citation provenance. A field or line request returns only the requested window. A fixed revision or `--as-of` timestamp omits the current graph. File paths, aliases, type membership and fields resolve at the selected revision. Historical reads cannot follow `/topics/TOPIC/MEMBER` because topic membership comes from the live graph. Use the member’s pinned ID. A reference may omit the revision or end in `#` followed by a positive integer. Empty fragments and URL queries are invalid.
 
-Only a live [Python entity](python-entities.md) read runs its `get` function. Local [extensions](extensions-and-adapters.md) can load during any operation unless you use `--safe`. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view`, `--trace` or `--diagnostics` on a Python registration.
+Only a live [Python entity](../entities/python-entities.md) read runs its `get` function. Local [extensions](../sdk/extensions-and-adapters.md) can load during any operation unless you use `--safe`. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view`, `--trace` or `--diagnostics` on a Python registration.

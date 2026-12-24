@@ -2,7 +2,7 @@
 
 Factbase 用稳定 ID 标识 Markdown 文件、Python 查询和结构化记录。用 `ls` 浏览已登记的目录，`find` 定位实体，`read` 读取选定内容。CLI 和 Python SDK 共用一个 SQLite 数据库，保存节点修订和当前有向关系图。
 
-[English guide](README.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk_CN.md) · [API 参考](references/api-reference.md)
+[English guide](README.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
 ## 安装
 
@@ -66,18 +66,18 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 - `find` 检索已存字段和正文，用 `--field` 限定 `name`、`aliases`、`description`、`body` 或属性路径。带检索词的命中项包含片段、字段、行号和适用的页码。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
 - `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
 - 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
-- [Python 实体](references/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/database-examples.md)。
+- [Python 实体](references/entities/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/entities/database-examples.md)。
 - `observe` 记录精确十进制观测。
 
 ## 保存项目
 
 项目文件与 `.factbase/facts.sqlite` 需要一起备份。只重新登记文件无法恢复关系图、结构化记录和修订历史。如果提示[数据库结构不受支持](docs/architecture_CN.md#数据归属与身份)，保留原库，在其他目录新建项目。文件历史由用户或 Agent 直接使用 Git 管理。`init --git` 可尝试本地初始化并将结果写入 `.factbase/activity.jsonl`。Factbase 不暂存、提交、推送或管理分支和远端。
 
-[Markdown 与记录](references/markdown-entities.md) · [按指标拆分实体](references/database-examples.md#one-entity-per-metric) · [财报操作示例](references/research-workflow.md) · [来源与证据](docs/source-evidence-guide_CN.md) · [财务研究案例](docs/financial-research-case-study_CN.md)
+[Markdown 与记录](references/entities/markdown-entities.md) · [按指标拆分实体](references/entities/database-examples.md#one-entity-per-metric) · [财报操作示例](references/modeling/research-workflow.md) · [来源与证据](docs/source-evidence-guide_CN.md) · [财务研究案例](docs/financial-research-case-study_CN.md)
 
 ## 页面服务
 
-用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template research-project` 可一次初始化知识库和 FastAPI 页面。在 `$FB_ROOT/repositories.json` 中登记可信的知识库，从任意目录运行 `"$FB_ROOT/bin/factbase" serve`，即可分别访问 `http://127.0.0.1:8000/仓库名/`。登记格式、页面定制和刷新方式见 [Web 服务器](references/web-server.md)。
+用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template research-project` 可一次初始化知识库和 FastAPI 页面。在 `$FB_ROOT/repositories.json` 中登记可信的知识库，从任意目录运行 `"$FB_ROOT/bin/factbase" serve`，即可分别访问 `http://127.0.0.1:8000/仓库名/`。登记格式、页面定制和刷新方式见 [Web 服务器](references/projects/web-server.md)。
 
 ## 开发验证
 
@@ -87,8 +87,8 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 cd "$FB_ROOT"
 .venv/bin/python -m pip install -e './fb-cli[pdf,web]' pytest ruff
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
+.venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts templates
 git diff --check
 ```
 
-[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [模板导出](references/template-export.md) · [Web 服务器](references/web-server.md)
+[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [研究项目模板](templates/research-project/README.md) · [模板导出](references/projects/template-export.md) · [Web 服务器](references/projects/web-server.md)

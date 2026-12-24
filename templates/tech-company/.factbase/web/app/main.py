@@ -2,6 +2,7 @@
 
 import json
 from functools import cache
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 from sys import maxsize
@@ -125,7 +126,17 @@ async def read_error(request, exc):
 
 @app.get("/")
 def home(request: Request):
-    return templates.TemplateResponse(request, "index.html", {"site": site, "center": reader.center()})
+    assets = {
+        name: f"./static/{name}?v={sha256((HERE / 'static' / name).read_bytes()).hexdigest()[:16]}"
+        for name in ("atlas.css", "atlas.js", "graph.js", "reader.js")
+    }
+    imports = {f"./static/{name}": assets[name] for name in ("graph.js", "reader.js")}
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {"site": site, "center": reader.center(), "assets": assets, "imports": imports},
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/types")

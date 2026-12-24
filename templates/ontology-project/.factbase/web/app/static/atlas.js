@@ -109,7 +109,7 @@ function choose(key, reveal = false) {
 }
 function changeBranch(id, edges, {key = id, focusAction} = {}) {
   const branches = new Map(view.branches)
-  if (edges) branches.set(id, edges)
+  if (edges) branches.set(id, uniqueEdges(edges))
   else branches.delete(id)
   const before = map.graph.ids
   move({...view, branches, positions: new Map(view.positions), key, document: null}, {animate: true, focusAction})
@@ -279,46 +279,57 @@ function related(panel, id, groups, actions, signal) {
   const list = el('div')
   block.append(list)
   panel.append(block)
-  const branch = view.branches.get(id)
   async function appendPage(group, trigger) {
     trigger.disabled = true
     try {
       const page = await neighbors(id, group.direction, group.next_offset, signal)
-      group.items.push(...page.items)
+      group.items = uniqueEdges([...group.items, ...page.items])
       group.next_offset = page.next_offset
       fill()
-      return page.items.length
     } catch {
       trigger.disabled = false
       if (!signal.aborted) tell('关系读取失败，可重试')
     }
   }
+  async function loadAll() {
+    const loaded = []
+    for (const group of groups) {
+      if (group.next_offset == null) continue
+      let offset = group.next_offset
+      const items = []
+      while (offset != null) {
+        const page = await neighbors(id, group.direction, offset, signal)
+        items.push(...page.items)
+        offset = page.next_offset
+      }
+      loaded.push([group, items])
+    }
+    if (signal.aborted) return false
+    for (const [group, items] of loaded) {
+      group.items = uniqueEdges([...group.items, ...items])
+      group.next_offset = null
+    }
+    return true
+  }
   function fill() {
     actions.replaceChildren()
     list.replaceChildren()
-    const edges = groups.flatMap(page => page.items)
-    const batch = map.batch(id === view.root)
-    const pinned = (branch || []).filter(e => {
-      const other = otherEnd(e, id)
-      return other !== id && view.branches.has(other)
-    })
-    const remaining = () => neighborhood(groups).filter(e => {
-      const shown = map.graph.edges.get(edgeKey(e))
-      return !shown || (shown.anchor === id && !pinned.includes(e))
-    })
-    const available = remaining()
-    const first = available.findIndex(e => branch?.includes(e))
-    let start = Math.max(0, first)
-    while (start < available.length && branch?.includes(available[start])) start++
-    const more = groups.find(g => g.next_offset != null)
-    const next = start < available.length || more
-    if ((first < 0 && available.length) || start < available.length || first > 0 || more) {
-      const label = first < 0 ? '展开邻居' : next ? '展开下一组' : '回到首组'
+    const branch = view.branches.get(id)
+    const edges = uniqueEdges(groups.flatMap(page => page.items))
+    const more = groups.some(page => page.next_offset != null)
+    if (more || edges.some(edge => !map.graph.edges.has(edgeKey(edge)))) {
       const expand = button('primary', async event => {
-        if (more && start >= available.length && !await appendPage(more, expand)) return
-        const index = next ? start : 0
-        changeBranch(id, [...pinned, ...remaining().slice(index, index + batch)], {focusAction: event.detail === 0})
-      }, icon('open'), label)
+        expand.disabled = true
+        try {
+          if (!await loadAll()) return
+        } catch {
+          if (signal.aborted) return
+          expand.disabled = false
+          tell('关系读取失败，可重试')
+          return
+        }
+        changeBranch(id, [...(view.branches.get(id) || []), ...neighborhood(groups)], {focusAction: event.detail === 0})
+      }, icon('open'), '展开全部邻居')
       actions.append(expand)
     }
     if (branch && [...map.graph.edges.values()].some(item => item.anchor === id)) {
@@ -341,14 +352,23 @@ function related(panel, id, groups, actions, signal) {
         sub.append(b)
       }
       if (group?.next_offset != null) {
-        const more = button('more', () => appendPage(group, more), outgoing ? '继续加载出向关系' : '继续加载入向关系', icon('down'))
-        sub.append(more)
+        const load = button('more', () => appendPage(group, load), outgoing ? '继续加载出向关系' : '继续加载入向关系', icon('down'))
+        sub.append(load)
       }
       list.append(sub)
     }
     if (!list.childElementCount) list.append(note('没有直接关系'))
   }
   fill()
+}
+function uniqueEdges(edges) {
+  const seen = new Set()
+  return edges.filter(edge => {
+    const key = edgeKey(edge)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 function neighborhood(groups) {
   const [out, incoming] = groups
@@ -408,7 +428,7 @@ async function render(signal, {restore, detail, focusAction} = {}) {
       if (!doc && links.status === 'fulfilled') {
         const groups = links.value
         if (root === id && !view.pages.has(id)) {
-          const edges = neighborhood(groups)
+          const edges = uniqueEdges(neighborhood(groups))
           if (edges.length) {
             view.branches.set(id, edges.slice(0, map.batch(true)))
             view.camera = null

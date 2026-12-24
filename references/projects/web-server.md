@@ -12,16 +12,16 @@ The `web` extra adds FastAPI, Uvicorn and Jinja2. You can initialize and export 
 
 ## Templates
 
-For example, create two projects next to the Skill checkout using the [research project template](../../templates/research-project/).
+Choose one web application per project. Use the [ontology browser](../../templates/ontology-project/README.md) to explore directed relations and follow citations, or the [research project](../../templates/research-project/) for research pages and database examples. For example, create one of each next to the Skill checkout.
 
 ```sh
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template research-project
-"$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/metrics" init --template research-project
+"$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/metrics" init --template ontology-project
 ```
 
 `init --template NAME` uses `$FB_ROOT/templates/NAME/`. It prepares storage and copies missing files, including `.factbase/web/`. The result lists new files under `added`. Each project has its own data and editable copy of the read-only pages. Register knowledge files separately with `register PATH`.
 
-Run the same command on an existing project to fill gaps. It preserves existing files, custom pages and the database. Review changes to existing page code manually. See [template export](template-export.md) to turn an existing project into a reusable template.
+Running the command again preserves existing files and the database. To try a different application, pause writes and copy the entire project, including `.factbase/`. Move the copy’s `.factbase/web/` outside the project, then initialize the copy with the chosen template. Point a separate registry at the copy. To roll back, stop the server, move the new web directory aside and restore the saved directory. See [template export](template-export.md) to turn an existing project into a reusable template.
 
 ## Register
 

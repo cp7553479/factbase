@@ -77,7 +77,9 @@ Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot res
 
 ## Serve pages
 
-Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/projects/web-server.md) for the registry format, custom pages and reload behavior.
+Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"`. Run `"$FB" --project DIR init --template ontology-project` to browse entities, directed relations and sources in the [ontology browser](templates/ontology-project/README.md). For research pages, choose `research-project` instead. Templates only fill missing files.
+
+Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/projects/web-server.md) for the registry format, custom pages and reload behavior.
 
 ## Development
 
@@ -91,4 +93,4 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Research project template](templates/research-project/README.md) · [Template export](references/projects/template-export.md) · [Web server](references/projects/web-server.md)
+[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Ontology browser](templates/ontology-project/README.md) · [Research project template](templates/research-project/README.md) · [Template export](references/projects/template-export.md) · [Web server](references/projects/web-server.md)

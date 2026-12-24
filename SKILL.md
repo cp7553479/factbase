@@ -33,13 +33,16 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 ### 选择项目模板
 
-普通 `init` 不复制模板。需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套文件，在项目根目录执行下列命令。
+普通 `init` 不复制模板。`init --template NAME` 只补缺失文件，保留已有定制，`added` 列出新增文件。复制不会登记类型、执行模板代码或写入样例。
+
+- 从实体和连线查到来源，选[本体浏览器](templates/ontology-project/README.md) `ontology-project`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
+- 需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套观测文件，在项目根目录执行下列命令。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" init --template basic-project --json
 ```
 
-`added` 列出本次补齐的文件。已有定制保留，复制不会登记类型或写入样例。查看[目录说明](templates/basic-project/types/README.md)，按需修改文件，再按[选用指南](references/modeling/observation-types.md)先登记父类型，后登记子类型。
+查看[目录说明](templates/basic-project/types/README.md)，按需修改文件，再按[选用指南](references/modeling/observation-types.md)先登记父类型，后登记子类型。
 
 ### 用 Git 追踪知识文件的变更（可选，推荐长期维护的知识库使用）
 
@@ -372,7 +375,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## 启动页面服务
 
-1. 用 `"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --template research-project` [初始化知识库和研究页](references/projects/web-server.md#templates)。已有库只补缺失文件，保留已有页面和配置。
+1. 用 `"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --template ontology-project` 安装[本体浏览器](templates/ontology-project/README.md)。需要研究页时将模板名换成 `research-project`。已有自定义页面时，先在[完整副本上切换](references/projects/web-server.md#templates)。
 2. 在 `<SKILL_DIR>/repositories.json` [登记各库](references/projects/web-server.md#register)，保留已有条目。每个名称映射到一个知识库根目录。相对路径从注册表所在目录解析。
 3. 检查各库应用代码后，用 `serve` [启动服务](references/projects/web-server.md#start)。应用以当前用户权限运行。默认监听本机回环地址的 8000 端口，按需用 `--port` 改端口、`--registry` 指定其他注册表、`--reload` 在开发时重载 Python 代码。
 
@@ -487,5 +490,6 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 - [选用观测类型](references/modeling/observation-types.md)示范如何单独复制、按依赖登记、写入并更正记录。按[目录](templates/basic-project/types/README.md)选择[数值观测](templates/basic-project/types/Observation.md)或[金额观测](templates/basic-project/types/MoneyObservation.md)。
 - [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
+- [用本体浏览器追溯来源](templates/ontology-project/README.md#从图查到来源)说明如何展开邻居、查看实体与连线的依据、沿正文引用跳转和读取固定修订。
 - [从已有项目导出模板](references/projects/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
 - [在同一端口托管多个库](references/projects/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

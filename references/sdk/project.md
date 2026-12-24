@@ -31,6 +31,8 @@ def hello(tx):
 
 第一行输出 `.factbase read 50`。无参数的 `init()` 返回存储目录的路径字符串。要从[研究项目模板](../../templates/research-project/README.md)补齐文件，按[安装指南](../../README_CN.md#安装)设置 `FB_ROOT` 指向 Skill 根目录，再调 `kb.init(template="research-project")`。结果字典的 `folder` 和 `added` 给出目录与新增文件。只有显式传入 `git=True` 才尝试初始化本地 Git，结果在 `git` 中。
 
+需要从图谱追溯证据时，改用 `kb.init(template="ontology-project")` 补齐[本体浏览器](../../templates/ontology-project/README.md)，然后用 CLI [启动页面服务](../projects/web-server.md)。已有页面不会被覆盖。
+
 要用[观测类型模板](../modeling/observation-types.md)，同样设置 `FB_ROOT` 后调用 `kb.init(template="basic-project")`。复制不会登记类型。见[按依赖登记并写入金额](evidence.md)。
 
 ## 判断能调用什么

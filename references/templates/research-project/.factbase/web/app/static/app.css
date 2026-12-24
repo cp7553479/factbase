@@ -1,0 +1,105 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4ee;color:#202e2c;font:15px/1.65 system-ui,sans-serif}
+main{max-width:1340px;padding:22px 4vw;margin:auto}
+a,summary{color:#126256;cursor:pointer;text-underline-offset:3px}
+a:hover,summary:hover{color:#903c20}
+:focus-visible{outline:3px solid #a24420;outline-offset:3px}
+h1,h2,h3,p,.card,details{overflow-wrap:anywhere}
+.verdict{border-inline-start:4px solid #207566;padding-inline-start:18px;max-width:78em}
+.verdict p{font:17px/1.9 Georgia,"Songti SC",serif;max-width:58em}
+.grid,.candidates{margin:16px 0}
+.candidates{display:flex;flex-wrap:wrap;gap:6px 15px;max-height:190px;overflow:auto}
+.candidates a{padding:3px 6px;overflow-wrap:anywhere}
+.candidates [aria-current]{background:#cde4da}
+.toolbar input[list]{width:11em}
+.source{display:grid;grid-template-columns:minmax(150px,1fr) 3fr;padding:14px 0;gap:12px;border-bottom:1px solid #deded4}
+.source .links{align-content:start}
+.coverage{display:grid;grid-template-columns:1fr 2fr;gap:6px}
+.coverage dd{margin:0}
+.amount{background:linear-gradient(to left,#cfe8de var(--width),transparent 0);font-weight:600}
+.amount.loss{background:linear-gradient(to left,#f5daca var(--width),transparent 0)}
+.kpis a{text-decoration:none;color:inherit}
+.kpis a:hover{border-color:#126256}
+.pager{margin-block:10px}
+caption{text-align:left;color:#606b65}
+.chart .edge[aria-current] rect{fill:#fed9b1}
+header,.toolbar,.pager,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #cfcfc5;padding-bottom:15px}
+h1{font:normal clamp(25px,4vw,48px) Georgia;margin:0}
+h2,h3,h4,p{margin:8px 0}
+h2{font-weight:550}
+small,.muted{color:#606b65;font-size:13px}
+button,input,select{color:inherit;background:#fffcf5;border:1px solid #d5d8cf;border-radius:7px;padding:9px 12px;font:inherit;max-width:100%}
+button{cursor:pointer}
+button:hover{background:#204e46;color:white}
+input[type=search]{flex:1;min-width:220px}
+.views{margin:18px 0}
+.views a{padding:7px 16px;border-radius:7px;text-decoration:none}
+.views a:hover,.views a[aria-current]{background:#204e46;color:white}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.card,details{background:#fffefa;padding:18px;border:1px solid #deded4;border-radius:12px;min-width:0}
+details{margin:12px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.kpis b{display:block;font:36px Georgia;margin:6px 0}
+.kpis small{display:block}
+.compact{display:none}
+.grid>*{min-width:0}
+.grid>section:not(.chart)>details{margin:7px 0;padding:13px}
+.verdict details,.chart details{border:0;padding:0;background:transparent}
+.verdict .tag{font-size:14px;margin-left:10px}
+.verdict .toolbar{margin:8px 0}
+svg{width:100%;display:block}
+svg text{font:14px system-ui;fill:#233733;text-anchor:middle}
+svg a{cursor:pointer}
+svg a:hover rect{stroke:#c57045;stroke-width:2px}
+svg a:hover text{fill:#b03923}
+svg .axis{stroke:#aaa}svg .joint{stroke:#999;stroke-dasharray:3 2}
+svg .up{fill:#008673}svg .down{fill:#c65d32}
+.edge path{stroke:#467a70;fill:none;stroke-width:2}
+.edge .hit{stroke:transparent;stroke-width:13}
+.edge rect{fill:#f5f3ec}.edge text{font-size:12px}
+.pager{justify-content:space-between}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 10px;border-bottom:1px solid #e5e3da}
+th:first-child,td:first-child{text-align:left}
+tr:hover{background:#f2f2e9}
+.body{overflow-wrap:anywhere;max-height:560px;overflow:auto}
+.record{overflow-wrap:anywhere}
+.record p,.body p{margin:12px 0}
+.record dt{font-weight:600;margin-top:8px}
+.record dd{margin:0 0 0 18px}
+.record ol{padding-left:22px}
+.tag{color:#9f4525;font:600 12px system-ui;letter-spacing:1px}
+code{overflow-wrap:anywhere}
+.links{overflow-wrap:anywhere;gap:8px 16px}
+.chart{overflow:auto}.chart svg{min-width:530px}
+.self{align-self:start}
+footer{margin:20px 0}
+@media(max-width:850px){
+  .grid,.source,.coverage{grid-template-columns:minmax(0,1fr)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:12px}.kpis b{font-size:28px}.views{gap:4px}.views a{padding:7px}
+  .verdict{padding-left:10px}.verdict p{font-size:16px}
+  .toolbar input[list]{width:46%}.coverage dd{margin-bottom:12px}
+}
+@media(max-width:600px){
+  .chart .diagram{display:none}.compact{display:block}
+  .compact p{display:grid;grid-template-columns:2fr 3fr;gap:12px;border-top:1px solid #deded4;padding-top:8px}
+  .body{max-height:none}
+  .chart svg{min-width:0}.chart svg text{font-size:21px}
+  .kpis b{font-size:25px}
+}
+@media(prefers-color-scheme:dark){
+  body{background:#12201e;color:#f0f2ed;color-scheme:dark}
+  .card,details,button,input,select{background:#1d302d;border-color:#495956}
+  a,summary{color:#94e5cf}a:hover,summary:hover,.tag{color:#ffc2a5}
+  small,.muted,caption{color:#bbc6c1}
+  .chart svg>text,.chart svg a>text:not(.edge text){fill:#f0f2ed}
+  svg .up{fill:#31b59f}svg .down{fill:#e37845}
+  .source,th,td,header{border-color:#435754}
+  tr:hover,.candidates [aria-current]{background:#2a4741}
+  .amount{background:linear-gradient(to left,#246354 var(--width),transparent 0)}
+  .amount.loss{background:linear-gradient(to left,#773618 var(--width),transparent 0)}
+}
+@media(forced-colors:active){svg rect{stroke:CanvasText}svg .down{stroke-dasharray:4 2}}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as m with context %}
+{% block view %}
+{% if metrics %}
+<form action="{{ link('period') }}" class="toolbar">
+{% if catalog.offset %}<input type="hidden" name="offset" value="{{ catalog.offset }}">{% endif %}
+<select name="id" aria-label="指标" data-submit>
+{% if not metric %}<option value="">请选择指标</option>{% endif %}
+{% for id, node in metrics.items() %}<option value="{{ id }}"{% if id == key %} selected{% endif %}>{{ node.name }} · {{ id }}</option>{% endfor %}
+</select>
+<select name="scope" aria-label="期间" data-submit>
+<option value="">全部期间</option>
+{% for code, label in scopes.items() %}<option value="{{ code }}"{% if scope == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<optgroup label="单期">
+{% if scope and scope not in codes and scope not in scopes %}<option selected disabled>{{ scope }}（无披露）</option>{% endif %}
+{% for p in codes %}<option{% if scope == p %} selected{% endif %}>{{ p }}</option>{% endfor %}
+</optgroup>
+</select>
+<noscript><button>查询</button></noscript>
+</form>
+{% if metric %}
+<h2>{{ metric.name }} <small><a href="{{ link('graph', center=key) }}">查看指标依据</a></small></h2>
+<p>{{ metric.description or '' }}</p>
+{% if site.period_note %}<p class="muted">{{ site.period_note }}</p>{% endif %}
+{% if table %}
+<article class="card scroll"><table>
+<caption>{{ table.rows|length }} 期</caption>
+<thead><tr>{% for label in table.columns.values() %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row, width in table.rows %}
+{% set file = site.get('documents', {}).get(row.url) %}
+<tr>{% for field in table.columns %}
+{% set value = row.get(field) %}
+{% if field == 'amount' %}
+<td class="amount {{ 'loss' if width < 0 else '' }}" style="--width:{{ width|abs }}%" title="{{ row.period }}　{{ value|number }} {{ row.unit }}">{{ value|number }}</td>
+{% elif field == 'pdf_page' and file and value and file in site.get('files', {}) %}
+<td><a href="{{ link('files', file) }}#page={{ value|urlencode }}" target="_blank" rel="noreferrer">{{ value }}</a></td>
+{% elif field in ('url', 'table_or_formula') and row.url|external %}
+<td><a href="{{ row.url }}" target="_blank" rel="noreferrer">{{ value if field != 'url' and value else '原表' }} ↗</a></td>
+{% else %}<td>{{ value if value is not none else '—' }}</td>{% endif %}
+{% endfor %}</tr>
+{% endfor %}
+</tbody></table></article>
+{% elif data.error %}<p>本次查询未完成。{{ data.error }}</p>
+{% else %}<p>所选期间暂无披露。</p>{% endif %}
+{% else %}<p>找不到该指标，请重新选择。</p>{% endif %}
+{% else %}<p>暂无分期指标。登记声明了 <code>parameters.periods</code> 的 Python 指标后即可查询。</p>{% endif %}
+{{ m.pager(catalog) }}
+{% endblock %}

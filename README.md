@@ -1,14 +1,22 @@
 # Factbase
 
-Factbase gives Markdown files, Python queries and structured records stable IDs. Browse registered directories with `ls`, locate entities with `find` and inspect selected content with `read`. The CLI and Python SDK share one SQLite database for node revisions and the current directed graph.
+Factbase helps you turn scattered notes, reports and data into a local knowledge base. Search across the files you register, connect related records and follow a figure or a claim back to the passage you cited.
 
-[中文指南](README_CN.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
+[中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
+
+- **Research.** Keep reading notes in Markdown. Pin a quotation to the copy you read so you can check it after the report changes.
+- **Project handoffs.** Link a design decision to the incident that prompted it. A teammate who finds the decision can read the original incident report.
+- **Metrics.** Save a reported value with its period and unit, or [query a database from Python](references/entities/database-examples.md#one-entity-per-metric) when you need the latest figure.
+
+Use the CLI to explore a project and the SDK to reuse the same queries in scripts. You can keep editing files with your usual tools.
 
 ## Install
 
-Run these commands from the repository root with Python 3.11 or later. Extras add `pdf` to read PDF text and `web` to serve pages, as in `'./fb-cli[web]'`. Keep the same shell for the examples.
+Use Git, a POSIX shell and Python 3.11 or later. Substitute your Python executable if needed. If you already have a checkout, start in its root and skip the first two lines.
 
 ```sh
+git clone https://github.com/cp7553479/factbase.git
+cd factbase
 python3.11 -m venv .venv
 .venv/bin/python -m pip install './fb-cli'
 export FB_ROOT="$PWD"
@@ -16,74 +24,81 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-The first operation, including `schema`, can load `.factbase/app.py` with your process permissions. Use `"$FB" --safe schema --json` to skip extensions. Safe mode also blocks live Python reads. Use `read ID --raw` for stored content.
-
-`FB` selects the installed command. `"$FB_ROOT/bin/factbase"` runs the checkout using `PYTHON`. Run commands in the project directory or pass `--project DIR` before the operation. In a project, use `"$FB" schema --json` for the operation inventory and `"$FB" find --help` for filters.
+Keep this shell open. `FB` points to the installed CLI. The examples use `FB_ROOT` to find templates and `PYTHON` to run scripts. For PDF text search, install `'./fb-cli[pdf]'` in place of `'./fb-cli'`.
 
 ## Quick start
 
-This example creates a temporary project with a company, its patent collection and one patent. Each file supplies a node. The file stem supplies its ID when no ID is declared.
+A colleague remembers a lens assembly but has lost the patent number. Can you find the patent and show which portfolio it belongs to?
+
+### Register the notes
+
+Create a temporary project outside the checkout. These three fictional notes describe the company, its portfolio and the patent.
 
 ```sh
 DEMO=$(mktemp -d)
 cd "$DEMO"
 "$FB" init
 mkdir notes
-printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Company profile.' > notes/alder.md
-printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Patent portfolio.' > notes/patents.md
+printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Alder Optics owns the portfolio.' > notes/alder.md
+printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Portfolio includes P001.' > notes/patents.md
 printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
 "$FB" register notes --recursive
-"$FB" add alder owns patents
-"$FB" add patents contains lens
-"$FB" ls /files/notes --json
-"$FB" find --type company --where '{"region":"West"}' --json
-"$FB" triples --subject alder --json
-"$FB" predicates --subject patents --json
-"$FB" objects --subject patents --predicate contains --json
-"$FB" subjects --predicate owns --object patents --json
-"$FB" read lens --json
-"$FB" check
 ```
 
-Expect `find` to return `alder` with `properties.region` set to `West`. The two links are `alder → owns → patents` and `patents → contains → lens`. `objects` returns `lens` and `subjects` returns `alder`. In `triples`, `items` holds matching edges and `nodes` holds the endpoints by ID. Each node's `edges` page includes direct incoming and outgoing triples, without expanding its neighbors.
+Registration gives each note an ID. Here the filenames supply `alder`, `patents` and `lens`. The reminder about a missing `notes/README.md` is a suggestion to add a directory summary. You can continue without one.
+
+### Find the number
+
+```sh
+"$FB" find assembly --field body --json
+"$FB" read lens --json
+```
+
+`find` returns `lens` with the snippet `Lens assembly.` and `properties.serial` set to `P001`. `read` shows the full note.
 
 ## Follow a result
 
-Continue in the same project. The first two calls page through the collection's two edges independently of the entity results. The last call removes only its link to the patent.
+Record the two relationships described in the notes. Then ask how the company connects to the patent.
 
 ```sh
-"$FB" find Patents --edge-limit 1 --json
-"$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
-"$FB" find assembly --field body --pattern 'notes/*.md' --json
-"$FB" trace alder --direction out --depth 2 --json
+"$FB" add alder owns patents
+"$FB" add patents contains lens
 "$FB" path alder lens --direction out --json
-"$FB" read '@lens#1' --field body --line 1 --count 1 --json
-"$FB" remove --subject patents --predicate contains --object lens
+"$FB" read patents --json
 ```
 
-The first page gives `edges.next_offset=1`. The next page ends the list. The body search finds `Lens assembly.` and the path runs through `patents`. The removal returns `removed=1` and leaves `alder → owns → patents` intact.
+The path runs from `alder` through `patents` to `lens`. The portfolio note says `Portfolio includes P001.` That line lets your colleague check the link you added.
 
-- `find` searches stored fields and bodies. Use `--field name`, `--field aliases`, `--field description`, `--field body` or a property path to narrow the search. Phrase hits include a snippet, field, line and optional page. See [retrieval](references/retrieval/retrieval.md) for filters, scores and paging.
-- `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
-- Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
-- A [Python entity](references/entities/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/entities/database-examples.md).
-- For measurements, copy the [type files](templates/basic-project/types/README.md) you need or run `"$FB" init --template basic-project` to fill missing files. Plain `init` skips templates. Review and edit the files, then `register` the numeric type before the optional money type. Use `put` for records. See the [step-by-step guide](references/modeling/observation-types.md) and [filing example](references/modeling/research-workflow.md).
+After editing a file, register it again to update the text and keep its links. Try [more queries](references/retrieval/retrieval.md) on this project. **Running `remove` without filters deletes every relationship.**
+
+## Where to go next
+
+- [Trace a financial figure](docs/financial-research-case-study.md) or [revisit a release decision](docs/release-decision.md). You can save notes without evidence and [cite a specific passage](docs/source-evidence-guide.md) when you need a record of the source.
+- [Define measurements](references/modeling/observation-types.md) with editable [type files](templates/basic-project/types/README.md). Plain `init` skips templates. `init --template basic-project` copies missing files only. Review the definitions and register the ones you want.
+- Inspect filters with `"$FB" find --help` or list core operations with `"$FB" --safe schema --json`. The CLI can show help and list operations without creating a database. By default, top-level help, `schema` and extension command help can run `.factbase/app.py` with your permissions. Use `--safe` before the command to skip extensions and block live [Python reads](references/entities/python-entities.md). Add `--raw` to `read` for the stored registration.
 
 ## Keep a project
 
-Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, keep the original intact and start any new project in a different directory. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
-
-[Markdown and records](references/entities/markdown-entities.md) · [One entity per metric](references/entities/database-examples.md#one-entity-per-metric) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
+Back up the project files **together with `.factbase/facts.sqlite`**. The files alone cannot restore relationships, structured records or history. [Recovery notes](docs/architecture.md#state-and-identity) explain what to keep. Manage file history with Git yourself. Only `init --git` attempts to initialize a local Git repository.
 
 ## Serve pages
 
-Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"`. Run `"$FB" --project DIR init --template ontology-project` to browse entities, directed relations and sources in the [ontology browser](templates/ontology-project/README.md). Choose [`tech-company`](templates/tech-company/README.md) for the same browser with company and product definitions, or `research-project` for research pages. Templates only fill missing files. Register definitions separately.
+To explore the patent portfolio in a browser, install the web dependencies and copy the page files into the temporary project.
 
-Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/projects/web-server.md) for the registry format, custom pages and reload behavior.
+```sh
+"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
+"$FB" init --template ontology-project
+```
+
+The [browser template](templates/ontology-project/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
 ## Development
 
-Run these commands from the repository root.
+GitHub Issues are disabled for this repository. To report a bug with a fix or a reproducer, include the steps, expected result and actual result in your [pull request](https://github.com/cp7553479/factbase/pulls).
+
+Create a branch in your fork or checkout. Follow the [engineering rules](AGENTS.md), keep the change focused and update affected examples and docs. If a public operation changes, update the [API reference](references/sdk/api-reference.md) to match the schema.
+
+Use the environment from [Install](#install) to run the test suite and check code style.
 
 ```sh
 cd "$FB_ROOT"
@@ -93,4 +108,6 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Ontology browser](templates/ontology-project/README.md) · [Tech company template](templates/tech-company/README.md) · [Research project template](templates/research-project/README.md) · [Template export](references/projects/template-export.md) · [Web server](references/projects/web-server.md)
+A passing run shows the pytest count and `All checks passed!` from Ruff. `git diff --check` is silent on success.
+
+Push your branch and open the PR against `cp7553479/factbase:main`. Explain what changed and include the checks you ran and their results.

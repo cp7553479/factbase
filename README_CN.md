@@ -1,14 +1,22 @@
 # Factbase 中文指南
 
-Factbase 用稳定 ID 标识 Markdown 文件、Python 查询和结构化记录。用 `ls` 浏览已登记的目录，`find` 定位实体，`read` 读取选定内容。CLI 和 Python SDK 共用一个 SQLite 数据库，保存节点修订和当前有向关系图。
+用 Factbase，你可以把分散的笔记、报告和数据逐步整理成一个本地知识库。登记过的文件可以一起搜索，相关记录可以连起来。想核对某个数字或说法时，还能沿着引用找到当时读到的原文。
 
-[English guide](README.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
+[English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
+
+- **研究资料**。用 Markdown 写读书笔记，把引文固定到读过的那一版报告。即使报告有更新，仍能核对原句。
+- **项目交接**。把设计决策和促成这项决策的故障报告关联起来。同事找到决策记录，就能接着读当时的报告。
+- **指标跟踪**。把披露值、期间和单位一起保存。需要最新数据时，也可以[用 Python 查询数据库](references/entities/database-examples.md#one-entity-per-metric)。
+
+平时用 CLI 查资料，需要重复执行的查询可以用 SDK 写进脚本。文件照常用你熟悉的编辑器修改。
 
 ## 安装
 
-从仓库根目录开始，使用 Python 3.11 或更高版本。附加组件 `pdf` 用于检索 PDF 文本，`web` 用于启动页面服务，例如 `'./fb-cli[web]'`。后续示例在同一个终端环境里运行。
+准备好 Git、兼容 POSIX 的 shell 和 Python 3.11 或更高版本。按需替换下面的 Python 命令名。如果已有源码，进入仓库根目录，跳过前两行。
 
 ```sh
+git clone https://github.com/cp7553479/factbase.git
+cd factbase
 python3.11 -m venv .venv
 .venv/bin/python -m pip install './fb-cli'
 export FB_ROOT="$PWD"
@@ -16,74 +24,81 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-包括 `schema` 在内的首次操作可能按当前进程权限加载 `.factbase/app.py`。用 `"$FB" --safe schema --json` 跳过本地扩展。安全模式也会阻止 Python 实时读取，可用 `read ID --raw` 查看已存内容。
-
-`FB` 指向已安装的命令。`"$FB_ROOT/bin/factbase"` 使用 `PYTHON` 指定的解释器运行仓库源码。在项目目录执行命令，或在操作名前传入 `--project DIR` 指定项目。进入项目后，用 `"$FB" schema --json` 查看操作清单，用 `"$FB" find --help` 查看筛选参数。
+后续示例都在这个终端运行。`FB` 指向安装好的命令，`FB_ROOT` 用来找模板，`PYTHON` 用来运行脚本。要检索 PDF 文本，安装时把 `'./fb-cli'` 换成 `'./fb-cli[pdf]'`。
 
 ## 快速开始
 
-下面在临时目录创建一家公司、它的专利集合和一件专利。每个文件对应一个节点。未声明 ID 时，新文件使用去掉扩展名的文件名作为 ID。
+同事只记得有一件关于镜头组件的专利，找不到编号了。怎么查到这件专利，再确认它属于哪个专利组合？
+
+### 登记笔记
+
+在源码目录外新建一个临时项目。下面三份虚构的笔记分别介绍公司、专利组合和一件专利。
 
 ```sh
 DEMO=$(mktemp -d)
 cd "$DEMO"
 "$FB" init
 mkdir notes
-printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Company profile.' > notes/alder.md
-printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Patent portfolio.' > notes/patents.md
+printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Alder Optics owns the portfolio.' > notes/alder.md
+printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Portfolio includes P001.' > notes/patents.md
 printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
 "$FB" register notes --recursive
-"$FB" add alder owns patents
-"$FB" add patents contains lens
-"$FB" ls /files/notes --json
-"$FB" find --type company --where '{"region":"West"}' --json
-"$FB" triples --subject alder --json
-"$FB" predicates --subject patents --json
-"$FB" objects --subject patents --predicate contains --json
-"$FB" subjects --predicate owns --object patents --json
-"$FB" read lens --json
-"$FB" check
 ```
 
-`find` 命中 `alder`，其 `properties.region` 为 `West`。图中有 `alder → owns → patents` 和 `patents → contains → lens` 两条边。`objects` 返回 `lens`，`subjects` 返回 `alder`。`triples` 的 `items` 列出命中的边，`nodes` 按 ID 提供端点信息。每个节点的 `edges` 单独列出直接入边和出边，不展开邻居。
+每份笔记登记后都有一个 ID。这里的 `alder`、`patents` 和 `lens` 来自文件名。命令会提示缺少 `notes/README.md`，建议你补一份目录简介。这个示例可以直接继续。
+
+### 查找编号
+
+```sh
+"$FB" find assembly --field body --json
+"$FB" read lens --json
+```
+
+`find` 找到 `lens`，命中片段是 `Lens assembly.`，编号在 `properties.serial` 里，值为 `P001`。`read` 读出这份笔记的全文。
 
 ## 继续读取
 
-在同一项目运行以下命令。前两次调用分别读取集合的两条背景边，实体结果独立分页。最后一条命令只删除集合与这件专利之间的指定关系。
+按笔记内容记下两条关系，再查公司和这件专利之间的路径。
 
 ```sh
-"$FB" find Patents --edge-limit 1 --json
-"$FB" find --where '{"id":"patents"}' --edge-offset 1 --edge-limit 1 --json
-"$FB" find assembly --field body --pattern 'notes/*.md' --json
-"$FB" trace alder --direction out --depth 2 --json
+"$FB" add alder owns patents
+"$FB" add patents contains lens
 "$FB" path alder lens --direction out --json
-"$FB" read '@lens#1' --field body --line 1 --count 1 --json
-"$FB" remove --subject patents --predicate contains --object lens
+"$FB" read patents --json
 ```
 
-第一页给出 `edges.next_offset=1`，第二页读完。全文检索找到 `Lens assembly.`，最短路径经过 `patents`。删除返回 `removed=1`，保留 `alder → owns → patents`。
+路径从 `alder` 经过 `patents` 到达 `lens`。专利组合的笔记里写着 `Portfolio includes P001.`，同事可以据此核对你添加的关系。
 
-- `find` 检索已存字段和正文，用 `--field` 限定 `name`、`aliases`、`description`、`body` 或属性路径。带检索词的命中项包含片段、字段、行号和适用的页码。筛选与翻页示例见 [CLI 指南](docs/cli-guide_CN.md)。
-- `add` 对同一三元组去重。省略的过滤项可匹配任意值。**不带过滤条件的 `remove` 会清空全部关系。** 用 `trace` 做多跳遍历，用 `path` 查找最短路径。
-- 文件改动后重新登记，已有关系保留。单文件可用 `--expected REV` 指定预期修订。文件字节和有效元数据不变时沿用原修订。`log` 查看节点历史。固定修订和历史快照不返回当前图。
-- [Python 实体](references/entities/python-entities.md)用 `FACTBASE_ENTITY` 声明元数据。只有实时 `read` 才执行 `get(context, params)`。参见 [SQLite 等数据库示例](references/entities/database-examples.md)。
-- 记录数值时，按需复制[类型文件](templates/basic-project/types/README.md)，或用 `"$FB" init --template basic-project` 补齐缺失文件。普通 `init` 不复制模板。查看并编辑后，先 `register` 数值类型，需要金额时再登记子类型，然后用 `put` 写记录。参见[观测类型选用指南](references/modeling/observation-types.md)。
+修改文件后重新登记，就能更新正文并保留关系。可以用这个项目试试[更多查询](references/retrieval/retrieval.md)。**不带筛选条件执行 `remove` 会删除全部关系。**
+
+## 接下来可以做什么
+
+- [回查财务数字](docs/financial-research-case-study_CN.md)，或[复盘一次发布决策](docs/release-decision_CN.md)。保存笔记时可以不附证据，需要记录出处时再[引用具体段落](docs/source-evidence-guide_CN.md)。
+- 需要[定义指标](references/modeling/observation-types.md)时，可以编辑模板中的[类型文件](templates/basic-project/types/README.md)。普通 `init` 不复制模板。`init --template basic-project` 只补齐缺失的文件。查看定义后，再登记需要的类型。
+- 用 `"$FB" find --help` 查看筛选条件，用 `"$FB" --safe schema --json` 列出核心操作。CLI 显示帮助和列出操作时都不会建库。默认情况下，顶层帮助、`schema` 和扩展命令的帮助可能以当前用户权限执行 `.factbase/app.py`。在命令前加 `--safe` 可跳过扩展，同时禁用 [Python 实时读取](references/entities/python-entities.md)。要查看已登记的内容，给 `read` 加上 `--raw`。
 
 ## 保存项目
 
-项目文件与 `.factbase/facts.sqlite` 需要一起备份。只重新登记文件无法恢复关系图、结构化记录和修订历史。如果提示[数据库结构不受支持](docs/architecture_CN.md#数据归属与身份)，保留原库，在其他目录新建项目。文件历史由用户或 Agent 直接使用 Git 管理。`init --git` 可尝试本地初始化并将结果写入 `.factbase/activity.jsonl`。Factbase 不暂存、提交、推送或管理分支和远端。
-
-[Markdown 与记录](references/entities/markdown-entities.md) · [按指标拆分实体](references/entities/database-examples.md#one-entity-per-metric) · [财报操作示例](references/modeling/research-workflow.md) · [来源与证据](docs/source-evidence-guide_CN.md) · [财务研究案例](docs/financial-research-case-study_CN.md)
+**项目文件和 `.factbase/facts.sqlite` 要一起备份。** 只靠文件无法恢复关系、结构化记录和修订历史。[数据归属与恢复说明](docs/architecture_CN.md#数据归属与身份)列出了需要保留的内容。请自行用 Git 管理文件历史。只有 `init --git` 会尝试初始化本地 Git 仓库。
 
 ## 页面服务
 
-用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template ontology-project` 安装[本体浏览器](templates/ontology-project/README.md)，从实体和有向关系追溯来源。需要同一浏览器和公司、产品等定义时选[科技公司模板](templates/tech-company/README.md) `tech-company`，需要研究页时选 `research-project`。模板只补缺失文件，定义需另行登记。
+要在浏览器里查看专利组合，在临时项目中安装网页依赖并复制页面文件。
 
-在 `$FB_ROOT/repositories.json` 中登记可信的知识库，从任意目录运行 `"$FB_ROOT/bin/factbase" serve`，即可分别访问 `http://127.0.0.1:8000/仓库名/`。登记格式、页面定制和刷新方式见 [Web 服务器](references/projects/web-server.md)。
+```sh
+"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
+"$FB" init --template ontology-project
+```
+
+[本体浏览器模板](templates/ontology-project/README.md)会把页面文件放入 `.factbase/web/`。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
 
 ## 开发验证
 
-在仓库根目录执行以下命令。
+本仓库未启用 GitHub Issues。提交修复或复现示例时，在 [Pull Request](https://github.com/cp7553479/factbase/pulls) 中写明复现步骤、预期结果和实际结果。
+
+在自己的 fork 或本地仓库中创建分支。遵循[工程规则](AGENTS.md)，一次聚焦一项改动，同步更新受影响的示例和文档。调整公开操作时，按 schema 更新 [API 参考](references/sdk/api-reference.md)。
+
+用[安装](#安装)时建好的环境运行测试和代码风格检查。
 
 ```sh
 cd "$FB_ROOT"
@@ -93,4 +108,6 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [本体浏览器](templates/ontology-project/README.md) · [科技公司模板](templates/tech-company/README.md) · [研究项目模板](templates/research-project/README.md) · [模板导出](references/projects/template-export.md) · [Web 服务器](references/projects/web-server.md)
+通过时，pytest 会列出通过的测试数，Ruff 会显示 `All checks passed!`，`git diff --check` 没有输出。
+
+推送分支，向 `cp7553479/factbase:main` 提交 PR，说明改动内容、运行过的检查及结果。

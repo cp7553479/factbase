@@ -1,6 +1,6 @@
 # Factbase engineering rules
 
-Factbase is a cross-domain knowledge management foundation built on local files and ontologies. Before extending the core, identify the capability missing across domains. If existing nodes, types, predicates, field constraints, evidence, revisions and generic reads and writes suffice, use them directly. Never add built-in CLI commands, SDK methods, database special cases, core models or execution branches solely for application convenience.
+Factbase is a local knowledge base built on plain Markdown files, a user-defined ontology and one SQLite store. Before extending the core, identify the capability missing across domains. If existing nodes, types, predicates, field constraints, evidence, revisions and generic reads and writes suffice, use them directly. Never add built-in CLI commands, SDK methods, database special cases, core models or execution branches solely for application convenience.
 
 Keep implementation constraints here. Put setup and usage in the [README](README.md), agent workflows in [SKILL.md](SKILL.md), and design explanations in the [architecture guide](docs/architecture.md) and its [Chinese edition](docs/architecture_CN.md).
 

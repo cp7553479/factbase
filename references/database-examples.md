@@ -8,10 +8,9 @@ Follow [Install](../README.md#install) to set `FB_ROOT`, `FB` and `PYTHON`. The 
 
 ```sh
 DEMO=$(mktemp -d)
-cp -R "$FB_ROOT/references/templates/research-project/." "$DEMO/"
 cd "$DEMO"
 export SQLITE_PATH=knowledge.sqlite
-"$FB" init
+"$FB" init --template research-project
 sqlite3 knowledge.sqlite 'CREATE TABLE revenue(fiscal_year TEXT, amount TEXT)'
 "$FB" register entities --recursive
 "$FB" find tables --source-kind python --limit 1 --json

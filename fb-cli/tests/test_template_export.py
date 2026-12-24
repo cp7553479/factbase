@@ -104,6 +104,17 @@ def get(context, params):
     return {"rows": metrics.by_period(context["project"], "sqlite", "net_sales", params["periods"])}
 """
 ENV = "# local settings\nexport PGHOST=db.internal\nPGPASSWORD=local-only\nSQLITE_PATH=data/knowledge.sqlite\n"
+MAIN = """\
+from pathlib import Path
+
+from fastapi import FastAPI
+
+from .routes import router
+
+app = FastAPI()
+app.include_router(router)
+"""
+INDEX = "<a href=\"{{ url_for('index') }}\">home</a>\n"
 FAKE_DRIVER = """\
 
 def connect(engine):
@@ -172,11 +183,20 @@ def project(tmp_path):
             "data/knowledge.sqlite": "database",
             "data/activity.jsonl": "log",
             ".factbase/activity.jsonl": "log",
+            ".factbase/facts.sqlite": "database",
+            ".factbase/web/app/main.py": MAIN,
+            ".factbase/web/app/templates/index.html": INDEX,
+            ".factbase/web/app/static/app.css": "body {\r\n  color: red;\r\n}\r\n",
+            ".factbase/web/app/__pycache__/main.cpython-311.pyc": "bytecode",
+            ".factbase/web/app/.DS_Store": "finder",
             ".venv/lib/x.py": "x = 1\n",
         },
     )
     (source / "entities" / "linked.py").symlink_to(source / "entities" / "revenue.py")
     (source / "notes" / "drafts").mkdir(parents=True)
+    web = source / ".factbase" / "web" / "app"
+    (web / "static" / "logo.bin").write_bytes(b"\x89PNG\r\n\x1a\n\xff")
+    (web / "templates" / "linked.html").symlink_to(web / "templates" / "index.html")
     return source
 
 
@@ -184,6 +204,10 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
     report = export(project, tmp_path / "template", "--include", ".jsonl")
     assert report["files"] == [
         ".env.example",
+        ".factbase/web/app/main.py",
+        ".factbase/web/app/static/app.css",
+        ".factbase/web/app/static/logo.bin",
+        ".factbase/web/app/templates/index.html",
         "README.md",
         "data/activity.jsonl",
         "entities/apple.md",
@@ -192,13 +216,19 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
     ]
     assert report["skipped"] == [
         ".env.local",
-        ".factbase/",
+        ".factbase/activity.jsonl",
+        ".factbase/facts.sqlite",
+        ".factbase/web/app/.DS_Store",
+        ".factbase/web/app/__pycache__/",
+        ".factbase/web/app/templates/linked.html",
         ".venv/",
         "data/knowledge.sqlite",
         "entities/linked.py",
     ]
     out = tmp_path / "template"
     assert (out / "notes" / "drafts").is_dir()
+    for name in ("main.py", "static/app.css", "static/logo.bin", "templates/index.html"):
+        assert (out / ".factbase" / "web" / "app" / name).read_bytes() == (project / ".factbase" / "web" / "app" / name).read_bytes()
     assert (out / "README.md").read_text() == ("---\nname: Company research\ndescription: Research plan for one listed company\ntype: note\nkeywords:\n  - company\n  - annual report\ntemplate: true\n---\n")
     assert (out / "entities" / "apple.md").read_text() == ("---\nname: ''\ndescription: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n")
     assert (out / ".env.example").read_text() == "PGHOST=\nPGPASSWORD=\nSQLITE_PATH=\nPGUSER=\n"
@@ -225,11 +255,59 @@ def test_export_aborts_before_writing_on_a_credential_or_a_redacted_term(project
     assert report == {"error": "export aborted: README.md:2 contains Research; README.md:3 contains Research"}
     assert not out.exists()
 
+    page = project / ".factbase" / "web" / "app" / "main.py"
+    page.write_text('token = "abcdefgh"\n')
+    report = export(project, out, code=2)
+    assert report["error"] == "export aborted: .factbase/web/app/main.py:1 possible credential"
+    assert not out.exists()
+    page.write_text(MAIN)
+
     helper = project / "helpers" / "db.py"
     helper.write_text('DSN = "postgresql://analyst:toorpass@db:5432/research"\n')
     report = export(project, out, code=2)
     assert report["error"] == "export aborted: helpers/db.py:1 possible credential"
     assert not out.exists()
+
+
+def test_init_fills_a_project_from_a_template_without_touching_what_exists(tmp_path, monkeypatch):
+    demo = tmp_path / "skill" / "references" / "templates" / "demo"
+    build(
+        demo,
+        {
+            "README.md": "# Demo\n",
+            ".env.example": "TOKEN=\n",
+            ".env": "TOKEN=local\n",
+            ".venv/lib/x.py": "x = 1\n",
+            ".factbase/facts.sqlite": "database",
+            ".factbase/web/app/main.py": MAIN,
+            ".factbase/web/app/__pycache__/main.cpython-311.pyc": "bytecode",
+        },
+    )
+    (demo / ".factbase" / "web" / "app" / "static").mkdir(parents=True)
+    (demo / ".factbase" / "web" / "app" / "static" / "logo.bin").write_bytes(b"\x89PNG\r\n\x1a\n\xff")
+    project = Factbase(tmp_path / "project")
+    monkeypatch.setenv("FB_ROOT", str(tmp_path / "skill"))
+    kept = [".env.example", ".factbase/web/app/main.py", ".factbase/web/app/static/logo.bin", "README.md"]
+
+    assert project.init(template="demo") == {"folder": str(project.root / ".factbase"), "added": kept}
+    for name in kept:
+        assert (project.root / name).read_bytes() == (demo / name).read_bytes()
+    assert not (project.root / ".env").exists()
+    assert not (project.root / ".venv").exists()
+    assert not (project.root / ".factbase" / "web" / "app" / "__pycache__").exists()
+
+    project.put("item", "note", {"value": "kept"}, id="item")
+    page = project.root / ".factbase" / "web" / "app" / "main.py"
+    page.write_text("app = None\n")
+    (page.parent / "routes.py").write_text("router = None\n")
+    assert project.init(template="demo") == {"folder": str(project.root / ".factbase"), "added": []}
+    assert page.read_text() == "app = None\n"
+    assert (page.parent / "routes.py").exists()
+    assert project.read("item").entity.content.value == "kept"
+
+    for name in ("absent", ".", "..", "demo/app"):
+        with pytest.raises(ValueError, match="unknown template: " + name):
+            project.init(template=name)
 
 
 def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypatch):

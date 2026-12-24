@@ -46,13 +46,36 @@ def run():
     bootstrap.add_argument("--safe", action="store_true")
     bootstrap.add_argument("rest", nargs=argparse.REMAINDER)
     options, _ = bootstrap.parse_known_args()
+    if options.rest and options.rest[0] == "serve":
+        control = argparse.ArgumentParser(
+            prog="factbase serve",
+            allow_abbrev=False,
+            description="Serve the knowledge bases of a registry, each under /<repository name>/.",
+            epilog="Registry, templates and page conventions: references/web-server.md",
+        )
+        control.add_argument("--port", type=int, default=8000, help="listen on 127.0.0.1 (default port 8000)")
+        control.add_argument("--reload", action="store_true", help="restart when a Python file under .factbase/web changes")
+        control.add_argument("--registry", help="JSON file mapping repository names to knowledge base roots (default: repositories.json in the Skill root)")
+        if sys.argv[1] != "serve":
+            control.error("serve uses the registry and takes no project options")
+        args = control.parse_args(options.rest[1:])
+        try:
+            from .serve import serve
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(f'{exc}. Install the web extra with "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"') from exc
+        serve(**vars(args))
+        return 0
     project = Factbase(options.project, options.actor, safe=options.safe)
     public_schema = project.schema()
     parser = argparse.ArgumentParser(
         prog="factbase",
         allow_abbrev=False,
         epilog="\n".join(
-            ["Operation themes:"]
+            [
+                "Web server: serve [--port PORT] [--reload] [--registry FILE]",
+                "",
+                "Operation themes:",
+            ]
             + [
                 f"  {theme}: {', '.join(sorted(names & public_schema.keys()))}"
                 for theme, names in OPERATION_THEMES.items()

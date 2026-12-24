@@ -2,8 +2,9 @@
 """Export a sanitized project template from an instantiated Factbase project.
 
 Markdown keeps its YAML field names, Python entities keep their code and shared
-helpers stay as they are: instance values, bodies and secrets do not. The rules
-are documented in references/template-export.md.
+helpers stay as they are: instance values, bodies and secrets do not. The page
+sources under .factbase/web are copied byte for byte. The rules are documented
+in references/template-export.md.
 """
 
 import argparse
@@ -21,8 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fb-cli" / "src"))
 from ruamel.yaml import YAML, YAMLError  # noqa: E402
 
 from factbase_cli.integrations.okf import ENTITY, HEADER, assignment, declaration  # noqa: E402
+from factbase_cli.skill import local_only  # noqa: E402
 
-PRUNED = {"venv", "node_modules", "__pycache__"}
 TEXT = {".py", ".md"}
 ENV = {".env", ".env.example"}
 KEPT = ("url", "parameters", "template")
@@ -120,24 +121,28 @@ def export(source, destination, include=(), redact=()):
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("destination is not empty: " + str(destination))
     plan, skeleton, skipped, env = {}, set(), [], {}
+    web = source / ".factbase" / "web"
     for base, dirs, files in os.walk(source):
-        # Tool state lives in dot-directories; links are never followed.
-        drop = [d for d in sorted(dirs) if d.startswith(".") or d in PRUNED or (Path(base) / d).is_symlink()]
-        skipped += [(Path(base) / d).relative_to(source).as_posix() + "/" for d in drop]
+        base = Path(base)
+        drop = {d for d in dirs if local_only(base / d)}
+        skipped += [(base / d).relative_to(source).as_posix() + "/" for d in drop]
         dirs[:] = [d for d in dirs if d not in drop]
-        skeleton.update((Path(base) / d).relative_to(source).as_posix() for d in dirs)
+        skeleton.update((base / d).relative_to(source).as_posix() for d in dirs)
         for name in sorted(files):
-            path = Path(base) / name
+            path = base / name
             relative = path.relative_to(source).as_posix()
-            kind = "env" if name in ENV else "text" if path.suffix in TEXT or path.suffix in include else None
-            if path.is_symlink() or kind is None:
+            page = path.is_relative_to(web)
+            if local_only(path, export=True) or not (page or name in ENV or path.suffix in TEXT or path.suffix in include):
                 skipped.append(relative)
+                continue
+            if page and name not in ENV:
+                plan[relative] = path.read_bytes()
                 continue
             try:
                 text = path.read_text(encoding="utf8")
             except UnicodeDecodeError as exc:
                 raise ValueError(f"{relative} is not UTF-8 text") from exc
-            if kind == "env":
+            if name in ENV:
                 env.update(dict.fromkeys(env_keys(text)))
             elif path.suffix == ".md":
                 plan[relative] = markdown(relative, text)
@@ -147,7 +152,10 @@ def export(source, destination, include=(), redact=()):
                 plan[relative] = text
     if env:
         plan[".env.example"] = "".join(f"{key}=\n" for key in env)
-    problems = [f"{name}:{line} {reason}" for name, text in sorted(plan.items()) for line, reason in flagged(text, redact)]
+    problems = []
+    for name, content in sorted(plan.items()):
+        text = content.decode("utf8", "ignore") if isinstance(content, bytes) else content
+        problems.extend(f"{name}:{line} {reason}" for line, reason in flagged(text, redact))
     problems += [f"{name} contains {term}" for name in sorted(plan.keys() | skeleton) for term in redact if term.lower() in name.lower()]
     if problems:
         raise ValueError("export aborted: " + "; ".join(problems))
@@ -156,7 +164,7 @@ def export(source, destination, include=(), redact=()):
     for name, text in sorted(plan.items()):
         path = destination / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf8")
+        path.write_bytes(text if isinstance(text, bytes) else text.encode("utf8"))
     return {
         "output": str(destination),
         "files": sorted(plan),

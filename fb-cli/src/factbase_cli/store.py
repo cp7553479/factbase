@@ -2,13 +2,14 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unicodedata
 from collections.abc import Callable
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from copy import copy, deepcopy
 from datetime import UTC, datetime
 from graphlib import TopologicalSorter
@@ -23,6 +24,7 @@ from .application import Application
 from .persistence import index, triples
 from .reasoning import ontology
 from .records import dump, instant, integer_in, require
+from .skill import local_only
 
 SCHEMA_VERSION = 8
 SCHEMA = (
@@ -203,7 +205,7 @@ class Store:
             return False
         return True
 
-    def initialize_git(self, folder):
+    def initialize_git(self):
         result = {
             "requested": True,
             "initialized": False,
@@ -230,7 +232,35 @@ class Store:
             if completed.returncode:
                 result["error"] = "git init failed"
         self.record_event("git-init", **result)
-        return {"folder": folder, "git": result}
+        return result
+
+    def fill(self, source):
+        """Populate missing template paths without replacing project files or following links."""
+        added = []
+        for base, dirs, files in os.walk(source):
+            base = Path(base)
+            target = self.root / base.relative_to(source)
+            if target.is_symlink() or target.exists() and not target.is_dir():
+                dirs.clear()
+                continue
+            target.mkdir(exist_ok=True)
+            dirs[:] = [name for name in dirs if not local_only(base / name)]
+            for name in files:
+                path = base / name
+                dest = target / name
+                if local_only(path) or os.path.lexists(dest):
+                    continue
+                temp = target / f".{uuid4().hex}.tmp"
+                out = temp.open("xb")
+                try:
+                    with out, path.open("rb") as src:
+                        shutil.copyfileobj(src, out)
+                    with suppress(FileExistsError):
+                        os.link(temp, dest)
+                        added.append(path.relative_to(source).as_posix())
+                finally:
+                    temp.unlink(missing_ok=True)
+        return sorted(added)
 
     def local(self, name, *, directory=False, binding=False):
         p = Path(name)

@@ -10,7 +10,7 @@ D=$(mktemp -d)
 "$FB" --project "$D" find apple --json
 ```
 
-`init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. When a template fits the task, start from it instead: copy the [reference template](database-examples.md) or an [exported one](template-export.md) and fill it in.
+`init` creates the project directory and its `.factbase/` storage. The first `find` shows what the project already holds. Use `init --template research-project` to include the [database examples](database-examples.md) and [pages](web-server.md#templates). You can also start from an [exported template](template-export.md).
 
 ## Write from material
 

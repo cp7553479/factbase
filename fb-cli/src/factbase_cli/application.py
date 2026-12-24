@@ -131,6 +131,9 @@ class Registry:
                     "reserved codec",
                 )
             if kind == "command":
+                require(
+                    name != "serve", "reserved command"
+                )
                 params = list(inspect.signature(fn, eval_str=True).parameters.values())
                 require(params, "command needs transaction")
                 for p in params[1:]:

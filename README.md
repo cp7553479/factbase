@@ -6,7 +6,7 @@ Factbase gives Markdown files, Python queries and structured records stable IDs.
 
 ## Install
 
-Run these commands from the repository root with Python 3.11 or later. To read PDF text, replace `'./fb-cli'` with `'./fb-cli[pdf]'`. Keep the same shell for the examples.
+Run these commands from the repository root with Python 3.11 or later. Extras add `pdf` to read PDF text and `web` to serve pages, as in `'./fb-cli[web]'`. Keep the same shell for the examples.
 
 ```sh
 python3.11 -m venv .venv
@@ -75,16 +75,20 @@ Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot res
 
 [Markdown and records](references/markdown-entities.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Filing example](references/research-workflow.md) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
 
+## Serve pages
+
+Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each trusted project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/web-server.md) for the registry format, custom pages and reload behavior.
+
 ## Development
 
 Run these commands from the repository root.
 
 ```sh
 cd "$FB_ROOT"
-.venv/bin/python -m pip install -e './fb-cli[pdf]' pytest ruff
+.venv/bin/python -m pip install -e './fb-cli[pdf,web]' pytest ruff
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check fb-cli/src fb-cli/tests scripts references/templates
 git diff --check
 ```
 
-[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Template export](references/template-export.md)
+[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Template export](references/template-export.md) · [Web server](references/web-server.md)

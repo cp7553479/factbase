@@ -1,33 +1,35 @@
 """Render stored Markdown, exact financial amounts and a two-period bridge."""
 
-import re
 from decimal import Decimal, InvalidOperation
 
+from jinja2 import pass_context
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-_md = MarkdownIt("commonmark", {"html": False}).enable("table")
+from factbase_cli.integrations.okf import crite
+
+_md = MarkdownIt("commonmark", {"html": False}).enable("table").use(crite)
 
 
-def link_open(renderer, tokens, index, options, env):
-    token = tokens[index]
-    href = token.attrGet("href")
-    targets = env["targets"]
-    if targets and href in targets:
-        token.attrSet("href", targets[href])
-    elif href.startswith("fb:") or re.match(r"^(?!//|[a-zA-Z][\w+.-]*:)[^?#]*\.md(?:[?#]|$)", href):
-        del token.attrs["href"]
-        token.attrSet("class", "unresolved")
-        token.attrSet("title", href)
-        token.attrSet("data-status", "固定修订" if targets is None else "未解析")
-    return renderer.renderToken(tokens, index, options, env)
+def target(node):
+    if node["rev"] is None:
+        return Markup('<span class="unresolved">{}（未解析）</span>').format(node["id"])
+    return Markup('<a href="{}" title="{}#{}">{}</a>').format(node["url"], node["id"], node["rev"], node["name"])
 
 
-_md.add_render_rule("link_open", link_open)
+def render_crite(renderer, tokens, index, options, env):
+    key = tokens[index].content
+    if not env["source"]:
+        return Markup("[[crite:{}]]").format(key)
+    return target(env["outgoing"](env["source"], env["rev"])[key])
 
 
-def markdown(text, targets=None):
-    return Markup(_md.render(text, {"targets": targets}))
+_md.add_render_rule("crite", render_crite)
+
+
+@pass_context
+def markdown(context, text, source, rev):
+    return Markup(_md.render(text, {"source": source, "rev": rev, "outgoing": context["outgoing"]}))
 
 
 def external(url):

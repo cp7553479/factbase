@@ -50,7 +50,7 @@ def link(context, name=None, path=None, **params):
 
 
 templates.env.globals.update(link=link, views=VIEWS)
-templates.env.filters.update(markdown=present.markdown, number=present.number, external=present.external)
+templates.env.filters.update(markdown=present.markdown, target=present.target, number=present.number, external=present.external)
 
 
 def context():
@@ -62,23 +62,27 @@ def node_url(request):
     return partial(link, {"request": request}, "graph")
 
 
-@app.get("/api/nodes/{id}/links", response_class=JSONResponse)
-def links(request: Request, id: str, direction: Literal["out", "in"] = "out", offset: int = 0, limit: int = 20):
-    if "#" in id or "rev" in request.query_params:
-        raise HTTPException(400, "仅支持当前节点。")
+@app.get("/api/nodes/{id}/references", response_class=JSONResponse)
+def references(request: Request, id: str, direction: Literal["out", "in"] = "out", offset: int = 0, limit: int = 20, rev: int | None = None):
     try:
-        return knowledge.link_page(kb(), id, direction, offset, limit, node_url(request))
+        return knowledge.reference_page(kb(), id, node_url(request), direction=direction, offset=offset, limit=limit, rev=rev)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
 
 def page(request, view, ctx, **data):
+    url = node_url(request)
+
     @cache
-    def references(key):
-        return knowledge.references(kb(), key, node_url(request))
+    def outgoing(key, rev=None):
+        return knowledge.outgoing(kb(), key, url, rev)
+
+    @cache
+    def incoming(key):
+        return knowledge.reference_page(kb(), key, url, direction="in", limit=8)
 
     return templates.TemplateResponse(
-        request=request, name=f"{view}.html", context={**ctx, "view": view, "references": references, **data}
+        request=request, name=f"{view}.html", context={**ctx, "view": view, "outgoing": outgoing, "incoming": incoming, **data}
     )
 
 

@@ -3,7 +3,6 @@ import getpass
 import json
 import sys
 from contextlib import suppress
-from shlex import quote
 
 from .application import CommittedError, load
 from .factbase import OPERATION_THEMES, Factbase
@@ -36,19 +35,27 @@ def _operation_help(spec):
 
 
 def _directory_reminder(store, path):
+    readme = store.rows.live(store.owner(path))
+    if readme and readme["path"] != path:
+        yield f"已登记的 {readme['path']!r} 拼写不符，请将文件名改为 README.md，沿用原 ID {readme['id']} 重新登记。"
+        return
     # Managed files are still staged when the final index is available.
     if path in store.changes:
         exists = store.changes[path][1] is not None
     else:
         exists = path in store.unchanged or (store.root / path).is_file()
     if not exists:
-        yield f"缺少 {path}，请创建并登记，写明收录范围、各实体摘要和写入维度。"
-        return
-    readme = store.rows.live(store.owner(path))
-    if not readme or readme["path"] != path or readme["body"] is None:
-        yield f"目录说明未登记，请运行 register {quote(path)}。"
+        yield (
+            f"缺少 {path!r}，请创建并登记，写明收录范围、各实体摘要和写入维度。"
+            "首登用全库唯一 ID 和 --expected 0，重登沿用原 ID。"
+        )
+    elif not readme or readme["body"] is None:
+        yield (
+            f"目录说明未登记（相对路径 {path!r}）。实际文件名须精确为 README.md。"
+            "首次 register 加 --expected 0，沿用声明的唯一 ID，未声明则用 --id 指定全库唯一 ID。"
+        )
     elif not directory_summary(readme):
-        yield f"{path} 没有目录摘要，请补充 description 或正文普通文本后重新登记。"
+        yield f"{path!r} 没有目录摘要，请补充 description 或正文普通文本后沿用原 ID 重新登记。"
 
 
 def _reminders(store):
@@ -57,6 +64,8 @@ def _reminders(store):
         path = row["path"]
         if row["deleted"] or not path:
             continue
+        if path == old.get("path") and row["sha256"] == old["sha256"]:
+            continue
         directory = path.rpartition("/")[0]
         if directory and directory not in directories:
             directories.add(directory)
@@ -64,7 +73,7 @@ def _reminders(store):
         if row["body"] is not None and row["body"] != old.get("body"):
             for target, _, rev in references.neighbors(store, row, "out", -1, 0):
                 if rev is None:
-                    yield f"{path} 引用的 [[crite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
+                    yield f"{path!r} 引用的 [[crite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
 
 
 def main():
@@ -224,7 +233,7 @@ def run():
         return 1
     with suppress(Exception):
         for line in reminders:
-            print("[FACTBASE REMINDER]", line.replace("\r", "\\r").replace("\n", "\\n"), file=sys.stderr)
+            print("[FACTBASE REMINDER]", line, file=sys.stderr)
     return 0
 
 

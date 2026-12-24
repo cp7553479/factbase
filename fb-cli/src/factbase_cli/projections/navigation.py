@@ -69,8 +69,6 @@ def taxonomy(store, links=None):
 
 
 def browse(store, path, depth, offset, limit):
-    bounds(offset, limit)
-    require(integer_in(depth, 1, 32), "invalid directory depth (1–32)")
     path = path.strip("/").removeprefix("./")
     if path == ".":
         path = ""

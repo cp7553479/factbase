@@ -20,11 +20,20 @@ def attach(data, evidence):
         )
 
 
-def validate(store, data, *, bind=False):
+def evidence_ids(data, evidence=None):
+    if evidence is not None:
+        require(isinstance(evidence, list), "invalid evidence")
+        attach(data, evidence)
+    ids = data.get("evidence", [])
+    require(isinstance(ids, list) and all(is_id(i) for i in ids), "invalid evidence")
+    return ids
+
+
+def validate(store, data, *, bind=False, evidence=None):
     require(isinstance(data, dict), "expected object")
     require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
-    evidence = data.get("evidence", [])
-    require(isinstance(evidence, list) and all(is_id(i) for i in evidence), "invalid evidence")
+    if evidence is None:
+        evidence = evidence_ids(data)
     for field in ("source", "target", "s"):
         if field in data:
             require(isinstance(data[field], str), "invalid " + field)
@@ -34,11 +43,11 @@ def validate(store, data, *, bind=False):
             and all(isinstance(data.get(k), str) for k in ("bundle", "name")),
             "invalid OKF record",
         )
-    if data.get("evidence"):
+    if evidence:
         pins = data.get("evidence_revs", {})
         require(isinstance(pins, dict), "invalid evidence pins")
         revisions = {}
-        for key in data["evidence"]:
+        for key in evidence:
             proof = store.get(key, pins.get(key))
             citation = proof["data"]
             require(citation.get("kind") == "evidence", "invalid evidence reference")
@@ -54,12 +63,12 @@ def validate(store, data, *, bind=False):
         locate(store, data)
 
 
-def save(store, key, data, body, path, expected=None, *, header="", binding=None):
+def save(store, key, data, body, path, expected=None, *, header="", binding=None, evidence=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
     if data.get("type") in ("evidence", "type", "predicate"):
         data["kind"] = data["type"]
-    validate(store, data, bind=True)
+    validate(store, data, bind=True, evidence=evidence)
     require((path is None) == (body is None), "Markdown needs path and body")
     meta = {}
     if body is not None:

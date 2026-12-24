@@ -6,7 +6,7 @@ from ..entity import Content, validate_confidence
 from ..projections import navigation
 from ..records import require
 from ..runtime.dispatch import operation
-from .helpers import attach, save
+from .helpers import evidence_ids, save
 from .helpers import restore as restore_revision
 from .registration import commit, register_files, register_resource
 
@@ -16,7 +16,7 @@ def _put_args(name, content, confidence, evidence, **_):
     validate_confidence(confidence)
     c = Content(**content)
     data = dict(c.value) if c.value_type == "record" else {}
-    attach(data, evidence)
+    ids = evidence_ids(data, evidence)
     require(
         {"title", "type", "value_type", "content_format", "confidence"}.isdisjoint(data),
         "reserved content field",
@@ -26,7 +26,7 @@ def _put_args(name, content, confidence, evidence, **_):
             require(isinstance(c.value, str), "expected Markdown text")
         else:
             require(c.value is None, "use a file reference")
-    return {"content": {"envelope": c, "data": data}}
+    return {"content": {"envelope": c, "data": data}, "evidence": ids}
 
 
 class KnowledgeOperations:
@@ -67,12 +67,13 @@ class KnowledgeOperations:
                 c.path,
                 expected,
                 header=old.get("header", ""),
+                evidence=evidence,
             )
         if c.path:
-            return register_resource(self, c.path, key, data, expected, c.format)
+            return register_resource(self, c.path, key, data, expected, c.format, evidence=evidence)
         if c.value_type != "record":
             data["value"] = c.value
-        return save(self, key, data, None, None, expected)
+        return save(self, key, data, None, None, expected, evidence=evidence)
 
     @operation("write", commit=commit)
     def register(

@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unicodedata
 from collections.abc import Callable
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from copy import copy, deepcopy
 from datetime import UTC, datetime
 from graphlib import TopologicalSorter
@@ -247,14 +247,19 @@ class Store:
             dirs[:] = [name for name in dirs if not local_only(base / name)]
             for name in files:
                 path = base / name
-                if local_only(path):
+                dest = target / name
+                if local_only(path) or os.path.lexists(dest):
                     continue
+                temp = target / f".{uuid4().hex}.tmp"
+                out = temp.open("xb")
                 try:
-                    with (target / name).open("xb") as out, path.open("rb") as src:
+                    with out, path.open("rb") as src:
                         shutil.copyfileobj(src, out)
-                except FileExistsError:
-                    continue
-                added.append(path.relative_to(source).as_posix())
+                    with suppress(FileExistsError):
+                        os.link(temp, dest)
+                        added.append(path.relative_to(source).as_posix())
+                finally:
+                    temp.unlink(missing_ok=True)
         return sorted(added)
 
     def local(self, name, *, directory=False, binding=False):

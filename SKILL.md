@@ -5,9 +5,9 @@ description: "在项目中用 Factbase 管理和检索知识。原位登记 Mark
 
 # Factbase 使用流程
 
-Factbase 是基于本体（Ontology）和本地文件的知识库管理系统。本体定义实体的类型、属性和关系。用 Markdown 记录知识，用 Python 从原始数据源取数并计算。
+Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实体类型、设置属性和建立关系。用 Markdown 记录知识，用 Python 从原始数据源取数并计算。
 
-用 `register` 原位登记文件后，用 `find` 查找实体，用 `read` 查看详情。用 `references` 查看文档正文引用了哪些实体，或反查哪些文档引用了某个实体。正文引用不会自动建立实体间的关系。
+用 `register` 原位登记文件，用 `find` 查找实体，用 `read` 查看详情，用 `references` 查询正文引用和被引用情况。
 
 **FactBase CLI** `"<SKILL_DIR>/bin/factbase"`
 
@@ -57,7 +57,9 @@ Factbase 是基于本体（Ontology）和本地文件的知识库管理系统。
 
 ## 登记文件与写入节点
 
-`register` 按项目相对路径原位登记 Markdown 或顶层声明了 `FACTBASE_ENTITY` 字典字面量的 Python 文件。`put` 依次接收名称、类型 ID 和内容 JSON，可保存结构化记录或创建受管 Markdown。下面的示例按需选用。
+描述对象的简单值放在属性里。对象或陈述需要独立引用、单独举证或与其他对象建立关系时，将其建为节点。
+
+`register` 按项目相对路径原位登记 Markdown 或顶层声明了 `FACTBASE_ENTITY` 字典字面量的 Python 文件。`put` 依次接收名称、类型 ID 和内容 JSON，可保存结构化记录或创建受管 Markdown。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register '<FILE_PATH>' --id '<FILE_ID>' --json
@@ -73,7 +75,7 @@ Factbase 是基于本体（Ontology）和本地文件的知识库管理系统。
 
 ## 检索与读取
 
-`ls` 浏览已登记的目录，省略路径从根目录开始。`resolve` 精确匹配名称或别名，重名时按 ID 区分。`find` 检索字段和正文，省略检索词可只按条件筛选。
+`ls` 浏览已登记的目录，省略路径从根目录开始。`resolve` 精确匹配名称或别名。遇到同名实体，先根据来源确认是同一对象，再复用其稳定 ID。`find` 检索字段和正文，省略检索词可只按条件筛选。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" ls --depth 2 --json
@@ -144,7 +146,7 @@ def get(context, params):
 
 ## 正文引用
 
-在 Markdown 正文用 `[[crite:节点ID]]` 提及节点。页面显示目标名称，原文保留 ID。普通链接、图片、代码和文件头不计入正文引用。引用不会建立图谱连线或充当证据。
+在 Markdown 正文用 `[[crite:节点ID]]` 提及节点。页面显示目标名称，原文保留 ID。普通链接、图片、代码和文件头不计入正文引用。正文引用只表示提及，业务关系用 `add` 建立，证据用 `cite` 登记。
 
 下面的独立示例会写入并改写 `report.md`，只在空白临时目录中按顺序运行。先创建两个概念，再登记提及营业收入的报告。
 
@@ -205,7 +207,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 "<SKILL_DIR>/bin/factbase" check --json
 ```
 
-用 `check` 检查引用、证据、约束和文件变化。若退出码为 1，查看返回的 `errors`。
+用 `check` 检查库内一致性，包括引用、证据定位、约束和文件变化。退出码为 1 时查看 `errors`。核实事实还需查阅原始来源。
 
 ## 移除关系与删除节点
 

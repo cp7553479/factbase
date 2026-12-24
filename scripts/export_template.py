@@ -4,7 +4,7 @@
 Markdown keeps its YAML field names, Python entities keep their code and shared
 helpers stay as they are: instance values, bodies and secrets do not. The page
 sources under .factbase/web are copied byte for byte. The rules are documented
-in references/template-export.md.
+in references/projects/template-export.md.
 """
 
 import argparse

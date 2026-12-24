@@ -8,6 +8,6 @@ Factbase stores revisioned nodes and current triples in one local project. Use t
 
 ## Define and inspect local constraints
 
-Use [type and predicate nodes](../references/knowledge-modeling.md) for revisioned constraints. A predicate’s domain and range match type IDs on the endpoints’ pinned type chains. `add` records a particular triple. Changing the graph leaves node revisions alone.
+Use [type and predicate nodes](../references/modeling/knowledge-modeling.md) for revisioned constraints. A predicate’s domain and range match type IDs on the endpoints’ pinned type chains. `add` records a particular triple. Changing the graph leaves node revisions alone.
 
 Read the pinned definitions with `read ID --view types`. `check` audits the project, including graph constraints. See [the semantic contract](semantic-contract.md).

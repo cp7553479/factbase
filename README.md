@@ -2,7 +2,7 @@
 
 Factbase gives Markdown files, Python queries and structured records stable IDs. Browse registered directories with `ls`, locate entities with `find` and inspect selected content with `read`. The CLI and Python SDK share one SQLite database for node revisions and the current directed graph.
 
-[中文指南](README_CN.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk.md) · [API reference](references/api-reference.md)
+[中文指南](README_CN.md) · [Agent workflow](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
 ## Install
 
@@ -63,21 +63,21 @@ Continue in the same project. The first two calls page through the collection's 
 
 The first page gives `edges.next_offset=1`. The next page ends the list. The body search finds `Lens assembly.` and the path runs through `patents`. The removal returns `removed=1` and leaves `alder → owns → patents` intact.
 
-- `find` searches stored fields and bodies. Use `--field name`, `--field aliases`, `--field description`, `--field body` or a property path to narrow the search. Phrase hits include a snippet, field, line and optional page. See [retrieval](references/retrieval.md) for filters, scores and paging.
+- `find` searches stored fields and bodies. Use `--field name`, `--field aliases`, `--field description`, `--field body` or a property path to narrow the search. Phrase hits include a snippet, field, line and optional page. See [retrieval](references/retrieval/retrieval.md) for filters, scores and paging.
 - `add` ignores duplicate triples. Omitted filters match any value. **Calling `remove` with no filters clears the graph.** Use `trace` for multiple hops and `path` for a shortest route.
 - Register an edited file again to update its node while preserving edges. A single registration accepts `--expected REV`. Unchanged bytes and effective metadata keep the revision. `log` shows node history. Fixed reads omit the current graph.
-- A [Python entity](references/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/database-examples.md).
+- A [Python entity](references/entities/python-entities.md) declares `FACTBASE_ENTITY`. Only a live `read` runs its `get(context, params)`. See the [SQLite and database examples](references/entities/database-examples.md).
 - Use `observe` for exact decimal observations.
 
 ## Keep a project
 
 Back up `.factbase/facts.sqlite` with the files. Re-registering files cannot restore the graph, structured records or history. If the [database schema](docs/architecture.md#state-and-identity) is unsupported, keep the original intact and start any new project in a different directory. Use Git directly for file history. `init --git` optionally attempts local initialization and logs the result in `.factbase/activity.jsonl`. Factbase never stages, commits, pushes or manages branches or remotes.
 
-[Markdown and records](references/markdown-entities.md) · [One entity per metric](references/database-examples.md#one-entity-per-metric) · [Filing example](references/research-workflow.md) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
+[Markdown and records](references/entities/markdown-entities.md) · [One entity per metric](references/entities/database-examples.md#one-entity-per-metric) · [Filing example](references/modeling/research-workflow.md) · [Sources and evidence](docs/source-evidence-guide.md) · [Financial research case](docs/financial-research-case-study.md)
 
 ## Serve pages
 
-Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/web-server.md) for the registry format, custom pages and reload behavior.
+Install `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` and use `"$FB" --project DIR init --template research-project` to set up a knowledge base and its FastAPI pages together. Add each reviewed project to `$FB_ROOT/repositories.json`. Run `"$FB_ROOT/bin/factbase" serve` from any directory to open its pages at `http://127.0.0.1:8000/NAME/`. See the [web server guide](references/projects/web-server.md) for the registry format, custom pages and reload behavior.
 
 ## Development
 
@@ -91,4 +91,4 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Research project template](templates/research-project/README.md) · [Template export](references/template-export.md) · [Web server](references/web-server.md)
+[Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Semantic contract](docs/semantic-contract.md) · [Research project template](templates/research-project/README.md) · [Template export](references/projects/template-export.md) · [Web server](references/projects/web-server.md)

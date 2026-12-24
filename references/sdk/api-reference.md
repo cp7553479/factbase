@@ -2,6 +2,8 @@
 
 This document is generated from the public `schema --json` contract. The schema and each operation's `--help` remain authoritative.
 
+[Python SDK](README.md) · [中文示例](README_CN.md) · [建库](project.md) · [写入](writing.md) · [检索](reading.md) · [关系与引用](relations.md) · [观测与核查](evidence.md)
+
 ## Public operations
 
 ### `add`
@@ -310,5 +312,5 @@ Discover active predicate policies and content codecs.
 - `add` accepts three IDs. Graph filters use `--subject`, `--predicate` and `--object` where applicable. Omitted positions are wildcards. An unfiltered `remove` clears the graph. Follow `next_offset` while a query reports `truncated`.
 - `ls` browses directories. `find` and graph queries expose metadata, properties and separately paged direct edges. Phrase hits include snippets and locators. Use `read --view types` for the type chain bound to a revision. Only a live `read` runs a Python entity.
 - `init --git` attempts local Git initialization and records the result in `.factbase/activity.jsonl`. The user or agent manages subsequent Git operations directly.
-- `init --template NAME` copies the files the project still lacks from the Skill template `NAME` and lists them as `added`. Existing files, data and customized pages stay. See [Web server](web-server.md#templates).
+- `init --template NAME` copies the files the project still lacks from the Skill template `NAME` and lists them as `added`. Existing files, data and customized pages stay. See [Web server](../projects/web-server.md#templates).
 - Historical helpers for snapshots, diffs, presentation and restore remain internal to Python and are excluded from the public CLI schema.

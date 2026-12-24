@@ -26,15 +26,15 @@ description: 收录<对象及范围>。要<解决的问题>时看这里。<相�
 
 ## 确定写入维度
 
-从本目录要支持的问题出发，按[列出维度](../SKILL.md#列出维度)核对类型和谓词定义、同类样本及实际关系。用 `read ID --view types` 逐层看继承的字段和必填要求。样本 `properties` 中出现的值只能说明有人填过。
+从本目录要支持的问题出发，[列出材料中值得提取的维度](../../SKILL.md#列出一份材料值得提取的维度)，核对类型和谓词定义、同类样本及实际关系。用 `read ID --view types` 逐层看继承的字段和必填要求。样本 `properties` 中出现的值只能说明有人填过。
 
-把每个候选维度与原文、表头或脚注对照，注明适用对象和依据。需要按值筛选的放在节点属性里，两个独立实体间可核实的联系用[有向关系](../SKILL.md#建立关系与追踪路径)，口径和例外写正文，版本、页码、表行或记录键写入[来源定位](../SKILL.md#管理来源事实与判断)。
+把每个候选维度与原文、表头或脚注对照，注明适用对象和依据。需要按值筛选的放在节点属性里，两个独立实体间可核实的联系用[有向关系](../../SKILL.md#建立关系与追踪路径)，口径和例外写正文，版本、页码、表行或记录键写入[来源定位](../../SKILL.md#管理来源事实与判断)。
 
-区分目录约定和[类型约束](knowledge-modeling.md#define-and-inspect-constraints)。README 里的“必填”供写入者遵循，只有写进类型定义的字段规则才由类型校验执行。来源没披露的值保持未知。缺少必填依据时先回查来源，不能用猜测或占位符补齐。
+区分目录约定和[类型约束](../modeling/knowledge-modeling.md#define-and-inspect-constraints)。README 里的“必填”供写入者遵循，只有写进类型定义的字段规则才由类型校验执行。来源没披露的值保持未知。缺少必填依据时先回查来源，不能用猜测或占位符补齐。
 
 ## 从口径目录选读一个实体
 
-在已初始化的空库练习时，先用 `mkdir -p notes` 建目录。按[写入知识实体](../SKILL.md#写入知识实体)中的 Markdown 示例填写并登记 `notes/sales.md`。再把来源中的期间划分规则和对应章节写入 `notes/periods.md`，用 `"<SKILL_DIR>/bin/factbase" register notes/periods.md --expected 0` 登记。示例名称按项目替换。
+在已初始化的空库练习时，先用 `mkdir -p notes` 建目录并[登记来源](../../SKILL.md#管理来源事实与判断)。按 [Markdown 示例](../../SKILL.md#登记-markdown-文件)填写并登记 `notes/sales.md`。再把期间划分规则和对应章节写入 `notes/periods.md`，紧贴陈述[标注来源](../../SKILL.md#正文引用)，用 `"<SKILL_DIR>/bin/factbase" register notes/periods.md --expected 0` 登记。示例名称按项目替换。
 
 将以下内容保存到 `notes/README.md`。
 
@@ -62,7 +62,7 @@ description: 收录指标定义和期间规则。核对统计范围或跨期边�
 "<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
 ```
 
-要判断交易是否计入销售额，先在[目录列表](../SKILL.md#按目录浏览)的 `items` 中看 `notes` 的 `description`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
+要判断交易是否计入销售额，先在[目录列表](../../SKILL.md#按目录浏览)的 `items` 中看 `notes` 的 `description`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" ls /files --json

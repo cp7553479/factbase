@@ -4,7 +4,7 @@ A Python entity declares what it can answer. Its `get(context, params)` function
 
 ## Use the template
 
-Follow [Install](../README.md#install) to set `FB_ROOT`, `FB` and `PYTHON`. The [template](../templates/research-project/) includes a shared helper, three table-listing entities and an empty settings file. This example uses the `sqlite3` command and the standard Python SQLite driver.
+Follow [Install](../../README.md#install) to set `FB_ROOT`, `FB` and `PYTHON`. The [template](../../templates/research-project/) includes a shared helper, three table-listing entities and an empty settings file. This example uses the `sqlite3` command and the standard Python SQLite driver.
 
 ```sh
 DEMO=$(mktemp -d)
@@ -100,13 +100,13 @@ The first read returns `120000.00` and `90000.00` in period order. The regional 
 
 ## Connection settings
 
-[helpers/db.py](../templates/research-project/helpers/db.py) reads the environment first and fills missing settings from `.env` at the project root. Copy `.env.example` to `.env` for local values and exclude `.env` from Git. Use read-only database credentials. The helper imports a driver only when its engine runs.
+[helpers/db.py](../../templates/research-project/helpers/db.py) reads the environment first and fills missing settings from `.env` at the project root. Copy `.env.example` to `.env` for local values and exclude `.env` from Git. Use read-only database credentials. The helper imports a driver only when its engine runs.
 
 | Engine | Entity | Settings | Defaults |
 | --- | --- | --- | --- |
-| `sqlite` | [sqlite_example.py](../templates/research-project/entities/sqlite_example.py) | `SQLITE_PATH` | `knowledge.sqlite`, opened read-only |
-| `postgres` | [postgres_example.py](../templates/research-project/entities/postgres_example.py) | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | `localhost`, `5432` |
-| `mysql` | [mysql_example.py](../templates/research-project/entities/mysql_example.py) | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | `localhost`, `3306` |
+| `sqlite` | [sqlite_example.py](../../templates/research-project/entities/sqlite_example.py) | `SQLITE_PATH` | `knowledge.sqlite`, opened read-only |
+| `postgres` | [postgres_example.py](../../templates/research-project/entities/postgres_example.py) | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | `localhost`, `5432` |
+| `mysql` | [mysql_example.py](../../templates/research-project/entities/mysql_example.py) | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | `localhost`, `3306` |
 
 For an external database, install its driver into the same interpreter as Factbase with `"$PYTHON" -m pip install psycopg` or `"$PYTHON" -m pip install pymysql`. Set the connection variables and read `postgres_example` or `mysql_example` with `--params '{"limit":5}'`. Each lists non-system tables. Missing required settings fail with `missing environment variable NAME`.
 

@@ -107,7 +107,7 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 
 ## 页面服务
 
-`init --template research-project` 可同时安装研究页。按[页面服务指南](../references/web-server.md)登记项目后启动服务。
+`init --template research-project` 可同时安装研究页。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务。
 
 ```sh
 "$FB_ROOT/bin/factbase" serve

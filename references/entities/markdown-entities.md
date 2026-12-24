@@ -2,7 +2,7 @@
 
 ## Bind an existing document
 
-In an empty project, create `entities/` and save the following example as `entities/apple.md`. YAML front matter is optional. Use `FB` from the [installation guide](../README.md#install).
+In an empty project, create `entities/` and save the following example as `entities/apple.md`. YAML front matter is optional. Use `FB` from the [installation guide](../../README.md#install).
 
 ```markdown
 ---
@@ -58,7 +58,7 @@ The Python SDK method `kb.references(id, *, direction="out", limit=20, offset=0,
 "$FB" objects --subject apple --predicate reports
 ```
 
-Keep amounts exact with decimal strings or `Decimal`. Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](sdk.md) for all six graph operations.
+Keep amounts exact with decimal strings or `Decimal`. Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](../sdk/README.md) for all six graph operations.
 
 ## Write managed Markdown
 
@@ -70,4 +70,4 @@ Use `put` when Factbase should create a file. The Store adds an ID to a new head
 "$FB" edit summary 'Reviewed' 'Final' 2
 ```
 
-A registered `README.md` directly inside a directory supplies the description used by `ls`. See [directory browsing](../SKILL.md#按目录浏览) and [Python entities](python-entities.md).
+A registered `README.md` directly inside a directory supplies the description used by `ls`. See [directory browsing](../../SKILL.md#按目录浏览) and [Python entities](python-entities.md).

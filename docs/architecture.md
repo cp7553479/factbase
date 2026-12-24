@@ -1,6 +1,6 @@
 # Factbase architecture
 
-[中文](architecture_CN.md) · [Operation contract](../references/api-reference.md) · [SDK](../references/sdk.md)
+[中文](architecture_CN.md) · [Operation contract](../references/sdk/api-reference.md) · [SDK](../references/sdk/README.md)
 
 Factbase binds project files to stable node IDs. A node can also hold a structured record. A directed relation connects two live IDs through a predicate. The CLI and Python SDK use the same `Factbase` operations.
 
@@ -52,12 +52,12 @@ The implementation lives under `fb-cli/src/factbase_cli/`. `runtime/` owns dispa
 
 ## Read and extension boundaries
 
-`ls` browses directories. [`find`](../references/retrieval-projections.md) ranks active field chunks and searches text for nodes without eligible vectors. Embedding runs after commit, outside the write lock. A phrase hit carries the winning snippet and coordinates. `read --view types` projects the pinned definitions used for validation.
+`ls` browses directories. [`find`](../references/retrieval/retrieval-projections.md) ranks active field chunks and searches text for nodes without eligible vectors. Embedding runs after commit, outside the write lock. A phrase hit carries the winning snippet and coordinates. `read --view types` projects the pinned definitions used for validation.
 
 A node hit includes metadata, custom properties and one independent edge page. The projection reads outgoing triples by subject, then incoming triples by object, skipping duplicate loops. `triples` separates matching `items` from endpoint `nodes`. `predicates` counts distinct endpoints after filtering. `trace` traverses breadth first and `path` returns a shortest route.
 
-Only a live `read` runs a Python entity. It validates the parameter object and budgets before passing verified bytes to a child process. Raw, historical and excerpt reads keep the entity inactive. Safe mode refuses execution. See [Python entities](../references/python-entities.md).
+Only a live `read` runs a Python entity. It validates the parameter object and budgets before passing verified bytes to a child process. Raw, historical and excerpt reads keep the entity inactive. Safe mode refuses execution. See [Python entities](../references/entities/python-entities.md).
 
 Local extensions run with local permissions. Evidence proves what was recorded at a locator, while source assessment belongs to the consuming project. External inference and hosted HTTP, MCP, SPARQL, OWL and SHACL services remain outside the core.
 
-The CLI handles [`serve`](../references/web-server.md) before opening a project. It mounts each registered FastAPI application under its own URL prefix. The project owns its pages and SDK calls.
+The CLI handles [`serve`](../references/projects/web-server.md) before opening a project. It mounts each registered FastAPI application under its own URL prefix. The project owns its pages and SDK calls.

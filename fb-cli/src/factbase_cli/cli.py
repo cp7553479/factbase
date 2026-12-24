@@ -52,7 +52,7 @@ def run():
             prog="factbase serve",
             allow_abbrev=False,
             description="Serve the knowledge bases of a registry, each under /<repository name>/.",
-            epilog="Registry, templates and page conventions: references/web-server.md",
+            epilog="Registry, templates and page conventions: references/projects/web-server.md",
         )
         control.add_argument("--port", type=int, default=8000, help="listen on 127.0.0.1 (default port 8000)")
         control.add_argument("--reload", action="store_true", help="restart when a Python file under .factbase/web changes")

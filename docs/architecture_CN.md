@@ -1,6 +1,6 @@
 # Factbase 架构
 
-[English](architecture.md) · [操作契约](../references/api-reference.md) · [SDK](../references/sdk_CN.md)
+[English](architecture.md) · [操作契约](../references/sdk/api-reference.md) · [SDK](../references/sdk/README_CN.md)
 
 Factbase 用稳定的节点 ID 绑定项目文件，也允许节点直接保存结构化记录。主语和宾语通过谓词连接。CLI 和 Python SDK 共用 `Factbase` 操作。
 
@@ -56,8 +56,8 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 
 命中节点带元数据、自定义属性和独立的背景边分页。投影先按主语索引读取出边，再按宾语索引读取入边，自环只列一次。`triples` 把命中边放在 `items`，把端点放在 `nodes`。`predicates` 按过滤条件统计不同主语和宾语的数量。`trace` 广度优先遍历，`path` 只返回最短路径。
 
-只有实时 `read` 才会执行 Python 实体。它先校验参数对象和执行预算，再将经过 Store 哈希校验的文件字节交给子进程。原始读取、历史读取和字段摘录都不执行实体。安全模式拒绝执行。详见 [Python 实体](../references/python-entities.md)。
+只有实时 `read` 才会执行 Python 实体。它先校验参数对象和执行预算，再将经过 Store 哈希校验的文件字节交给子进程。原始读取、历史读取和字段摘录都不执行实体。安全模式拒绝执行。详见 [Python 实体](../references/entities/python-entities.md)。
 
 本地扩展使用当前进程权限。证据记录可定位的原文，来源评估由消费项目负责。外部推理及 HTTP、MCP、SPARQL、OWL、SHACL 服务由宿主或扩展提供。
 
-Skill 自带的 [`serve`](../references/web-server.md) 由 CLI 在打开项目之前处理。宿主按独立网址前缀挂载每个登记库的 FastAPI 应用，页面与 SDK 调用由各项目维护。
+Skill 自带的 [`serve`](../references/projects/web-server.md) 由 CLI 在打开项目之前处理。宿主按独立网址前缀挂载每个登记库的 FastAPI 应用，页面与 SDK 调用由各项目维护。

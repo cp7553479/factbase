@@ -77,7 +77,7 @@ printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assem
 
 ## 页面服务
 
-用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template ontology-project` 安装[本体浏览器](templates/ontology-project/README.md)，从实体和有向关系追溯来源。需要研究页时改用 `research-project`。模板只补缺失文件。
+用 `"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"` 安装页面依赖。执行 `"$FB" --project DIR init --template ontology-project` 安装[本体浏览器](templates/ontology-project/README.md)，从实体和有向关系追溯来源。需要同一浏览器和公司、产品等定义时选[科技公司模板](templates/tech-company/README.md) `tech-company`，需要研究页时选 `research-project`。模板只补缺失文件，定义需另行登记。
 
 在 `$FB_ROOT/repositories.json` 中登记可信的知识库，从任意目录运行 `"$FB_ROOT/bin/factbase" serve`，即可分别访问 `http://127.0.0.1:8000/仓库名/`。登记格式、页面定制和刷新方式见 [Web 服务器](references/projects/web-server.md)。
 
@@ -93,4 +93,4 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [本体浏览器](templates/ontology-project/README.md) · [研究项目模板](templates/research-project/README.md) · [模板导出](references/projects/template-export.md) · [Web 服务器](references/projects/web-server.md)
+[工程规则](AGENTS.md) · [中文架构](docs/architecture_CN.md) · [语义契约](docs/semantic-contract_CN.md) · [本体浏览器](templates/ontology-project/README.md) · [科技公司模板](templates/tech-company/README.md) · [研究项目模板](templates/research-project/README.md) · [模板导出](references/projects/template-export.md) · [Web 服务器](references/projects/web-server.md)

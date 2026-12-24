@@ -34,6 +34,24 @@ def neighborhood(kb, current, selected):
     return links, endpoints
 
 
+def reference_page(kb, key, url, *, direction="out", offset=0, limit=20, rev=None):
+    page = kb.references(key, direction=direction, offset=offset, limit=limit, rev=rev)
+    for node in page["items"]:
+        if node["rev"] is not None:
+            node["url"] = url(center=node["id"], rev=node["rev"] if rev else None)
+    return page
+
+
+def outgoing(kb, key, url, rev):
+    targets = {}
+    offset = 0
+    while offset is not None:
+        page = reference_page(kb, key, url, offset=offset, limit=100, rev=rev)
+        targets.update((n["id"], n) for n in page["items"])
+        offset = page["next_offset"]
+    return targets
+
+
 def periods(node):
     params = node.get("properties", {}).get("parameters")
     codes = params.get("periods") if isinstance(params, dict) else None

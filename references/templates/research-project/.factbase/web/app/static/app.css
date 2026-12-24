@@ -73,6 +73,12 @@ tr:hover{background:#f2f2e9}
 .tag{color:#9f4525;font:600 12px system-ui;letter-spacing:1px}
 code{overflow-wrap:anywhere}
 .links{overflow-wrap:anywhere;gap:8px 16px}
+.references{border-top:1px solid #deded4;padding-top:10px;margin-top:12px}
+.references details{padding:0;border:0;margin:0}
+.references div{display:flex;flex-wrap:wrap}
+.unresolved{color:inherit;text-decoration:underline dotted}
+.body img,.verdict img{max-width:100%;height:auto}
+pre{overflow:auto}
 .chart{overflow:auto}.chart svg{min-width:530px}
 .self{align-self:start}
 footer{margin:20px 0}

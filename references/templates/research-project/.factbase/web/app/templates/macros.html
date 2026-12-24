@@ -1,6 +1,6 @@
-{% macro body(value) %}
-{% if value is string %}{{ value|markdown }}
-{% elif value is mapping %}<dl class="record">{% for key, item in value.items() %}<dt>{{ key }}</dt><dd>{{ body(item) }}</dd>{% endfor %}</dl>
+{% macro body(value, source=none, revision=none) %}
+{% if value is string %}{{ value|markdown(source, revision) }}
+{% elif value is mapping %}<dl class="record">{% for key, item in value.items() %}<dt>{{ key }}</dt><dd>{{ body(item, source, revision) }}</dd>{% endfor %}</dl>
 {% elif value is sequence %}<p>{{ value|join('、') }}</p>
 {% elif value is not none %}<p>{{ value }}</p>{% endif %}
 {% endmacro %}
@@ -24,8 +24,32 @@
 {% if p.locator %}{{ body(p.locator) }}{% endif %}
 {% endmacro %}
 
+{% macro navigation(e, pinned) %}
+{% set nodes = outgoing(e.id, e.rev if pinned else none).values()|list %}
+<nav class="links references" aria-label="本文引用">
+<strong>本文引用</strong>
+{% for n in nodes[:8] %}{{ n|target }}{% else %}<small>暂无</small>{% endfor %}
+{% if nodes|length > 8 %}
+<details><summary>另有 {{ nodes|length - 8 }} 个节点</summary><div class="links">
+{% for n in nodes[8:] %}{{ n|target }}{% endfor %}
+</div></details>
+{% endif %}
+</nav>
+{% if not pinned %}
+{% set page = incoming(e.id) %}
+<nav class="links references" aria-label="被引用">
+<strong>被引用</strong>
+{% for n in page['items'] %}{{ n|target }}{% else %}<small>暂无</small>{% endfor %}
+{% if page.next_offset %}
+<button type="button" data-references="{{ request.url_for('references', id=e.id).path }}" data-offset="{{ page.next_offset }}">加载更多被引用</button>
+{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
 {% macro node(d, pinned=false) %}
 {% set e, meta = d.entity, d.provenance.get('meta', {}) %}
+
 <span class="tag">{{ meta.group or e.type }}　{{ meta.epistemic_status }}</span>
 <h2>{{ e.id if e.name|external else e.name }}</h2>
 <small>factbase://{{ e.id }}#{{ e.rev }}{% if meta.as_of %} · {{ meta.as_of }}{% endif %}</small>
@@ -44,8 +68,9 @@
 {% if not pinned %}<a href="{{ link('period', id=e.id) }}">查询期间</a>{% endif %}
 {% endif %}
 {% if meta.source and meta.source.url|external %}<a href="{{ meta.source.url }}" target="_blank" rel="noreferrer">原表 ↗</a>{% endif %}
-{% else %}{{ body(e.value if e.value is not none else meta.description) }}
+{% else %}{{ body(e.value if e.value is not none else meta.description, e.id if e.content.format == "markdown" else none, e.rev if pinned else none) }}
 {{ refs(d.provenance.citations) }}{% endif %}
+{{ navigation(e, pinned) }}
 {% endmacro %}
 
 {% macro revisions() %}

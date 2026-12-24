@@ -2,14 +2,34 @@
 
 from decimal import Decimal, InvalidOperation
 
+from jinja2 import pass_context
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-_render = MarkdownIt("commonmark", {"html": False}).enable("table").render
+from factbase_cli.integrations.okf import crite
+
+_md = MarkdownIt("commonmark", {"html": False}).enable("table").use(crite)
 
 
-def markdown(text):
-    return Markup(_render(text))
+def target(node):
+    if node["rev"] is None:
+        return Markup('<span class="unresolved">{}（未解析）</span>').format(node["id"])
+    return Markup('<a href="{}" title="{}#{}">{}</a>').format(node["url"], node["id"], node["rev"], node["name"])
+
+
+def render_crite(renderer, tokens, index, options, env):
+    key = tokens[index].content
+    if not env["source"]:
+        return Markup("[[crite:{}]]").format(key)
+    return target(env["outgoing"](env["source"], env["rev"])[key])
+
+
+_md.add_render_rule("crite", render_crite)
+
+
+@pass_context
+def markdown(context, text, source, rev):
+    return Markup(_md.render(text, {"source": source, "rev": rev, "outgoing": context["outgoing"]}))
 
 
 def external(url):

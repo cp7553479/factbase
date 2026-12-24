@@ -33,6 +33,18 @@ For a period metric, declare `"parameters": {"periods": ["2025Q3", "2025Q4"]}` i
 
 Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of the two-period `bridge`, and the metadata fields in `facets`. The overview queries each displayed metric once for up to two recent periods. It runs bridge-only metrics when the total and every step declare the same two latest periods. Use `files` to publish individual project-relative paths, with a link label or `null` for files linked only from a source. Map source URLs to published paths in `documents` for PDF page links. The template publishes no project files by default.
 
+## 正文引用与被引用
+
+在 Markdown 正文中写 `[[crite:revenue]]`，其中 `revenue` 是本库的节点 ID。保存后在项目根目录运行 `"$FB" register notes.md`，将 `notes.md` 换成刚修改的文件。打开或刷新 `/graph?center=notes`，将 `notes` 换成该文件的节点 ID。
+
+每处标记都显示目标名称，点击可打开详情。“本文引用”按首次出现顺序列出目标，每个目标只列一次。“被引用”按来源 ID 排序，点击“加载更多被引用”可继续浏览。目标未登记时显示 ID 和“未解析”。固定修订只展示当时的出向引用。
+
+普通 Markdown 链接、代码、转义标记、图片、文件头、手工关系和证据均不计入正文引用。正文引用独立于图谱关系。
+
+用 `GET /api/nodes/notes/references` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/references`。每个 `items` 条目提供 `id`、`name`、`rev` 和可打开的 `url`。未解析的目标没有网址。传 `rev` 可查询指定源修订的出向引用。
+
+`offset` 默认为 0，`limit` 默认为 20。把 `next_offset` 作为下一次请求的 `offset`，直到它为 `null`。
+
 ## Query a database
 
 From the project root, try the SQLite example with the `sqlite3` command.

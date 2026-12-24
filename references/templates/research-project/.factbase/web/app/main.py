@@ -1,12 +1,13 @@
 """The read-only research pages of one knowledge base."""
 
 import json
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
@@ -57,9 +58,27 @@ def context():
     return {"company": company, "conclusion": conclusion, "site": settings()}
 
 
+def node_url(request):
+    return partial(link, {"request": request}, "graph")
+
+
+@app.get("/api/nodes/{id}/links", response_class=JSONResponse)
+def links(request: Request, id: str, direction: Literal["out", "in"] = "out", offset: int = 0, limit: int = 20):
+    if "#" in id or "rev" in request.query_params:
+        raise HTTPException(400, "仅支持当前节点。")
+    try:
+        return knowledge.link_page(kb(), id, direction, offset, limit, node_url(request))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 def page(request, view, ctx, **data):
+    @cache
+    def references(key):
+        return knowledge.references(kb(), key, node_url(request))
+
     return templates.TemplateResponse(
-        request=request, name=f"{view}.html", context={**ctx, "view": view, **data}
+        request=request, name=f"{view}.html", context={**ctx, "view": view, "references": references, **data}
     )
 
 
@@ -121,6 +140,8 @@ def graph(
     }
     pick = center or (next(iter(nodes), {}) if catalog else ctx["conclusion"]).get("id")
     current = kb().read(pick, raw=True, rev=rev, trace=True, limit=7, offset=edge_offset) if pick else None
+    if current and "#" in pick:
+        rev = current.entity.rev
     links, endpoints = knowledge.neighborhood(kb(), current, edge) if current else ([], [])
     choices = {n["id"]: n["name"] for n in nodes}
     choices.update({row["other"]: row["name"] for row in links})
@@ -132,7 +153,7 @@ def graph(
         for key in (left, right):
             if key not in loaded:
                 loaded[key] = kb().read(key, raw=True, trace=True, budget=0)
-            compared.append(loaded[key])
+            compared.append((loaded[key], "#" in key))
     return page(
         request,
         "graph",

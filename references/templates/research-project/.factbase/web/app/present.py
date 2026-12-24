@@ -1,15 +1,33 @@
 """Render stored Markdown, exact financial amounts and a two-period bridge."""
 
+import re
 from decimal import Decimal, InvalidOperation
 
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-_render = MarkdownIt("commonmark", {"html": False}).enable("table").render
+_md = MarkdownIt("commonmark", {"html": False}).enable("table")
 
 
-def markdown(text):
-    return Markup(_render(text))
+def link_open(renderer, tokens, index, options, env):
+    token = tokens[index]
+    href = token.attrGet("href")
+    targets = env["targets"]
+    if targets and href in targets:
+        token.attrSet("href", targets[href])
+    elif href.startswith("fb:") or re.match(r"^(?!//|[a-zA-Z][\w+.-]*:)[^?#]*\.md(?:[?#]|$)", href):
+        del token.attrs["href"]
+        token.attrSet("class", "unresolved")
+        token.attrSet("title", href)
+        token.attrSet("data-status", "固定修订" if targets is None else "未解析")
+    return renderer.renderToken(tokens, index, options, env)
+
+
+_md.add_render_rule("link_open", link_open)
+
+
+def markdown(text, targets=None):
+    return Markup(_md.render(text, {"targets": targets}))
 
 
 def external(url):

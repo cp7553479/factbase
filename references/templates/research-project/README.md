@@ -33,6 +33,16 @@ For a period metric, declare `"parameters": {"periods": ["2025Q3", "2025Q4"]}` i
 
 Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of the two-period `bridge`, and the metadata fields in `facets`. The overview queries each displayed metric once for up to two recent periods. It runs bridge-only metrics when the total and every step declare the same two latest periods. Use `files` to publish individual project-relative paths, with a link label or `null` for files linked only from a source. Map source URLs to published paths in `documents` for PDF page links. The template publishes no project files by default.
 
+## 正文引用与被引用
+
+在 Markdown 正文中写 `[边际成本](fb:cost)` 或 `[边际成本](./cost.md)`。目标须是本库已登记的节点。修改正文后，在项目根目录运行 `"$FB" register notes.md`（将 `notes.md` 换成刚修改的文件）。打开或刷新 `/graph?center=notes`，将 `notes` 换成该文件的节点 ID。
+
+点击正文链接可打开目标详情，从目标的“被引用”可回到原文。同一目标在“本文引用”中只列一次。普通文字、图片、外链、代码、文件头资源和手工关系不计入正文引用。若出现“未解析”，请检查目标 ID、相对路径和登记状态。固定修订不显示当前引用。
+
+用 `GET /api/nodes/notes/links` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/links`。每个 `items` 条目提供对端的 `id`、当前 `rev`、`name` 和可直接打开的 `url`。
+
+`offset` 默认为 0，`limit` 默认为 20。接口按底层 `link` 关系分页，过滤后某一页可能为空。把 `next_offset` 作为下一次请求的 `offset`，直到它为 `null`。
+
 ## Query a database
 
 From the project root, try the SQLite example with the `sqlite3` command.

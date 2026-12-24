@@ -34,6 +34,34 @@ def neighborhood(kb, current, selected):
     return links, endpoints
 
 
+def link_page(kb, key, direction, offset, limit, url, hrefs=None):
+    result = kb.read(key, raw=True, direction=direction, relation="link", offset=offset, limit=limit)
+    side = "object" if direction == "out" else "subject"
+    items = []
+    for edge in result.relations:
+        if edge["category"] != "reference" or not edge.get("body_hrefs"):
+            continue
+        target = edge[side]
+        path = url(center=target)
+        items.append(dict(id=target, rev=edge[side + "_rev"], name=edge["neighbor_name"], url=path))
+        if hrefs is not None:
+            hrefs.update(dict.fromkeys(edge["body_hrefs"], path))
+    return dict(items=items, next_offset=result.diagnostics.get("next_offset"))
+
+
+def references(kb, key, url):
+    hrefs = {}
+
+    def collect(direction):
+        offset = 0
+        while offset is not None:
+            page = link_page(kb, key, direction, offset, 100, url, hrefs if direction == "out" else None)
+            yield from page["items"]
+            offset = page["next_offset"]
+
+    return dict(out=list(collect("out")), incoming=list(collect("in")), hrefs=hrefs)
+
+
 def periods(node):
     params = node.get("properties", {}).get("parameters")
     codes = params.get("periods") if isinstance(params, dict) else None

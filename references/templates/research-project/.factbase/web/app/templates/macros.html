@@ -1,6 +1,6 @@
-{% macro body(value) %}
-{% if value is string %}{{ value|markdown }}
-{% elif value is mapping %}<dl class="record">{% for key, item in value.items() %}<dt>{{ key }}</dt><dd>{{ body(item) }}</dd>{% endfor %}</dl>
+{% macro body(value, targets={}) %}
+{% if value is string %}{{ value|markdown(targets) }}
+{% elif value is mapping %}<dl class="record">{% for key, item in value.items() %}<dt>{{ key }}</dt><dd>{{ body(item, targets) }}</dd>{% endfor %}</dl>
 {% elif value is sequence %}<p>{{ value|join('、') }}</p>
 {% elif value is not none %}<p>{{ value }}</p>{% endif %}
 {% endmacro %}
@@ -24,16 +24,35 @@
 {% if p.locator %}{{ body(p.locator) }}{% endif %}
 {% endmacro %}
 
+{% macro targets(nodes) %}
+{% for n in nodes %}<a href="{{ n.url }}" title="{{ n.id }}#{{ n.rev }}">{{ n.id if n.name|external else n.name }}</a>{% endfor %}
+{% endmacro %}
+
+{% macro navigation(links) %}
+{% for label, nodes in [('本文引用', links.out), ('被引用', links.incoming)] %}
+<nav class="links references" aria-label="{{ label }}">
+<strong>{{ label }}</strong>
+{% if nodes %}{{ targets(nodes[:8]) }}
+{% if nodes|length > 8 %}
+<details><summary>另有 {{ nodes|length - 8 }} 个节点</summary><div class="links">{{ targets(nodes[8:]) }}</div></details>
+{% endif %}
+{% else %}<small>暂无</small>{% endif %}
+</nav>
+{% endfor %}
+{% endmacro %}
+
 {% macro node(d, pinned=false) %}
 {% set e, meta = d.entity, d.provenance.get('meta', {}) %}
+{% set links = references(e.id) if not pinned else none %}
+{% set urls = links.hrefs if links else none %}
 <span class="tag">{{ meta.group or e.type }}　{{ meta.epistemic_status }}</span>
 <h2>{{ e.id if e.name|external else e.name }}</h2>
 <small>factbase://{{ e.id }}#{{ e.rev }}{% if meta.as_of %} · {{ meta.as_of }}{% endif %}</small>
 {% if e.value is mapping and e.value.conclusion and e.value.conclusion.text %}
 <p>{{ e.value.as_of }}　{{ e.value.conclusion.status }}</p>
-{{ body(e.value.conclusion.text) }}
+{{ body(e.value.conclusion.text, urls) }}
 {{ refs(d.provenance.citations) }}
-<details><summary>完整记录</summary>{{ body(e.value) }}</details>
+<details><summary>完整记录</summary>{{ body(e.value, urls) }}</details>
 {% elif e.type == 'evidence' and e.value is mapping %}
 <p>{{ source(e.value) }}</p>
 {% if e.value.metadata and e.value.metadata.sha256 %}<small>SHA-256　{{ e.value.metadata.sha256 }}</small>{% endif %}
@@ -44,8 +63,9 @@
 {% if not pinned %}<a href="{{ link('period', id=e.id) }}">查询期间</a>{% endif %}
 {% endif %}
 {% if meta.source and meta.source.url|external %}<a href="{{ meta.source.url }}" target="_blank" rel="noreferrer">原表 ↗</a>{% endif %}
-{% else %}{{ body(e.value if e.value is not none else meta.description) }}
+{% else %}{{ body(e.value if e.value is not none else meta.description, urls) }}
 {{ refs(d.provenance.citations) }}{% endif %}
+{% if links %}{{ navigation(links) }}{% endif %}
 {% endmacro %}
 
 {% macro revisions() %}

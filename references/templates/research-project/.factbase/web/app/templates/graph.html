@@ -81,7 +81,7 @@
 </datalist>
 <button>比较</button>
 </form>
-{% if compared %}<div class="grid">{% for d in compared %}<article class="body">{{ m.node(d) }}</article>{% endfor %}</div>{% endif %}
+{% if compared %}<div class="grid">{% for d, pinned in compared %}<article class="body">{{ m.node(d, pinned) }}</article>{% endfor %}</div>{% endif %}
 </details>
 {% endif %}
 {% else %}<p>没有匹配的节点。<a href="{{ link('graph', browse=1) }}">浏览全部</a></p>{% endif %}

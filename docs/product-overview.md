@@ -29,7 +29,7 @@ The path is explicit and reviewable:
 1. **Set a bounded question.** Define the subject, time range, and type of answer the project needs. Scope belongs to the research or project workflow, not to the Factbase store.
 2. **Register source files.** Bind each Markdown or Python entity with `register` and retain its ID.
 3. **Choose a small model.** Create only the entities, relation types, attributes, and evidence records needed for the question. Stable IDs distinguish identities from aliases and names.
-4. **Atomize supported claims.** Store independently supportable facts as nodes or observations. Keep measurements, definitions, events, relationships, and derived values distinct. For observations, record applicable time, unit, currency where relevant, and quality status; Factbase does not perform automatic unit or currency conversion.
+4. **Atomize supported claims.** Give each independently supported fact a node. Use `put` to record measurements with [project-defined types](../templates/basic-project/types/README.md), preserving period and unit. Include currency for monetary amounts. The project handles conversion and quality assessment.
 5. **Attach evidence.** Use `cite` for a URL or a pinned Factbase object. Internal citations can include a quote, line, or offset. Record evidence on claim nodes and pin the source revision when needed.
 6. **Add relations.** `add` connects two IDs. `triples` matches edges by subject, predicate or object.
 7. **Read back and validate.** Use `find` to select candidates, then use `read`, `trace`, or a bounded graph operation for detail. Writes use revision checks, commit through the Store, and are read back before a result is returned. `check` validates the project’s references, and related consistency rules.

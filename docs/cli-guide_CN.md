@@ -1,6 +1,6 @@
 # Factbase CLI 使用指南
 
-先按[安装指南](../README_CN.md#安装)设置环境变量。下面的命令按顺序在同一个临时项目运行。`schema --json` 列出操作，`--help` 说明单个操作的参数。
+先按[安装指南](../README_CN.md#安装)设置环境变量。下面的命令按顺序在同一个临时项目运行。`--safe schema --json` 列出 24 个核心操作，`serve` 是独立入口，`--help` 说明单个操作的参数。
 
 ```sh
 DEMO=$(mktemp -d)
@@ -21,16 +21,19 @@ cd "$DEMO"
 
 ## 节点与文件
 
-在空项目中准备一个 Markdown 文件。已有的文件可以直接登记。
+下面用虚构的降水记录演示。普通 `init` 不复制模板。显式选用[观测模板](../references/modeling/observation-types.md)只会补齐缺失文件，查看后按需登记。
 
 ```sh
+"$FB" init --template basic-project --json
+cat types/Observation.md
+"$FB" register types/Observation.md --expected 0
 mkdir -p notes
-printf '%s\n' 'Rain in April' > notes/rain.md
-"$FB" put rain observation '{"value":"15","value_type":"decimal"}' --id rain
+printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 "$FB" register notes/rain.md --id note
 "$FB" register notes --recursive
+"$FB" cite '@note#1' --id proof --locator '{"field":"body","line":1,"offset":0,"quote":"Rain in April 2025 at station A measured 15 mm"}'
+"$FB" put rain numeric_observation '{"value":{"subject":"A","metric":"rainfall","period":"2025-04","value":"15","unit":"mm"}}' --id rain --evidence '[{"id":"proof","rev":1}]'
 "$FB" edit note Rain Rainfall 1
-"$FB" put wind observation '{"value":"3","value_type":"decimal"}' --id wind --expected 0
 ```
 
 `register` 原位登记 Markdown 或声明了 `FACTBASE_ENTITY` 的 Python 文件。文件声明的 ID 和 `--id` 必须一致，未指定时优先沿用路径绑定，新文件默认采用文件名去掉扩展名后的部分。单文件支持 `--expected REV`，传零表示仅创建。
@@ -50,7 +53,7 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 "$FB" subjects --predicate describes --object rain
 "$FB" predicates --subject note --object rain
 "$FB" objects --subject note --predicate describes
-"$FB" cite '@rain#1' --id proof --locator '{"field":"value","offset":0,"quote":"15","line":1}'
+"$FB" read '@rain#1' --trace --json
 "$FB" path note rain --depth 3 --budget 100
 "$FB" trace note --direction out --relation describes
 "$FB" find --where '{"id":"note"}' --edge-limit 1 --json
@@ -58,7 +61,7 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 "$FB" remove --subject note --predicate describes --object rain
 ```
 
-关系只存在 SQLite 当前图中。`add` 参数顺序为主语、谓词、宾语，重复添加返回 `added=0`。查询返回 `items`，后三种投影返回去重 ID。按 `truncated` 和 `next_offset` 翻页。省略的位置表示任意值，**不带过滤条件的 `remove` 会移除所有三元组**。证据和适用时间保存在主张节点上。历史读取不返回当前图。
+`read --trace` 里引文仍指向 `note#1`，此时原文已改到修订 2。关系只存在 SQLite 当前图中。`add` 参数顺序为主语、谓词、宾语，重复添加返回 `added=0`。查询返回 `items`，后三种投影返回去重 ID。按 `truncated` 和 `next_offset` 翻页。省略的位置表示任意值，**不带过滤条件的 `remove` 会移除所有三元组**。证据和适用时间保存在主张节点上。历史读取不返回当前图。
 
 `triples` 可按稳定 ID 组合过滤，或传一个位置参数，在三个位置匹配完整 ID、显示名或别名，保留所有同名命中。按名称查找可能扫描节点表。已知端点 ID 时，直接用 `--subject` 或 `--object` 缩小范围。关系分页会跳过前面已匹配的结果，偏移越深，读取成本越高。`items` 是命中的边，`nodes` 按 ID 显示端点，`predicates` 的 `counts` 给出去重后的主语与宾语数量。
 
@@ -71,7 +74,7 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 ```sh
 "$FB" find rain --source-kind entity --limit 20
 "$FB" find rain --field body --pattern '**/*.md' --limit 20
-"$FB" find --type observation --where '{"value":"15"}'
+"$FB" find --type numeric_observation --where '{"value":"15"}'
 "$FB" resolve rain
 "$FB" read rain --view types --json
 "$FB" ls /files/notes --json
@@ -87,15 +90,33 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 
 只有实时读取已登记的 Python 实体才会执行 `get(context, params)`。`--params` 必须传 JSON 对象，省略时传空对象，显式 `null` 会失败。`--max-rows` 允许零，`--max-bytes` 和 `--timeout` 必须是正整数。实时读取和摘录只支持 `--format json` 和 `--format text`。要查看登记时的视图、追溯信息或存储诊断，请加 `--raw` 读取完整节点。`--relation` 使用谓词 ID。参数无效时不会启动实体。字段摘录、`--raw`、`--rev` 和 `--as-of` 不执行。`--safe` 拒绝实时执行。
 
-## 观测与本体
+## 金额与类型继承
+
+金额类型继承数值观测的字段，另要求文本币种。以下示例按表头分别保留币种和单位。
 
 ```sh
-"$FB" observe 'Revenue FY2024' Acme revenue 1250.000000 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD million
-"$FB" put Company type '{"value":{"fields":{"revenue":{"type":"decimal","required":true}}}}' --id company
+cat types/MoneyObservation.md
+"$FB" register types/MoneyObservation.md --expected 0
+printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
+"$FB" register notes/report.md
+"$FB" cite '@report#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"Acme FY2024 revenue USD 1250.000000 million"}'
+"$FB" put 'Revenue FY2024' money_observation '{"value":{"subject":"Acme","metric":"revenue","value":"1250.000000","period":"FY2024","currency":"USD","unit":"百万美元"}}' --id revenue --evidence '[{"id":"revenue_line","rev":1}]'
+"$FB" read '@revenue#1' --field value --json
+"$FB" read '@revenue#1' --field currency --json
+"$FB" read '@revenue#1' --view types --json
+"$FB" read '@revenue#1' --trace --json
+```
+
+两次字段摘录分别返回 `1250.000000` 和 `USD`。类型链从 `money_observation` 到 `numeric_observation`。项目负责核对币种、期间和单位，不自动换算。
+
+## 谓词约束与继承
+
+```sh
+"$FB" put Company type '{"value":{"fields":{"headcount":{"type":"integer","required":true}}}}' --id company
 "$FB" put Subsidiary type '{"value":{"extends":["company"]}}' --id subsidiary
 "$FB" put Owns predicate '{"value":{"domain":"company","range":"company"}}' --id owns
-"$FB" put Parent company '{"value":{"revenue":"12.50"}}' --id parent
-"$FB" put Child subsidiary '{"value":{"revenue":"2.00"}}' --id child
+"$FB" put Parent company '{"value":{"headcount":12}}' --id parent
+"$FB" put Child subsidiary '{"value":{"headcount":2}}' --id child
 "$FB" add parent owns child
 "$FB" read '@child#1' --view types --json
 "$FB" find --type type
@@ -103,7 +124,7 @@ printf '%s\n' 'Rain in April' > notes/rain.md
 "$FB" check
 ```
 
-子公司继承 `company` 的必填十进制字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `put --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。`observe` 记录的节点类型为 `Observation`。
+子公司继承 `company` 的必填整数字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `put --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。
 
 ## 页面服务
 

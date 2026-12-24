@@ -12,7 +12,7 @@ The research question is not “what is Anthropic worth?” It is a set of testa
 - Which commercial and financial variables are not disclosed in the collected record?
 - Which investment hypotheses follow from the evidence, and what evidence would falsify them?
 
-The first research note records scope, collection date, and exclusions. It is not a fact about Anthropic. A small ontology is sufficient: `Company`, `Product`, `Model`, `Partner`, `FundingEvent`, `Observation`, `Source`, `Claim`, `Risk`, and `Market`. Create an object only when it has a stable identity and a reason to exist in the argument.
+The first research note records scope, collection date, and exclusions. It is not a fact about Anthropic. A small ontology is sufficient: `Company`, `Product`, `Model`, `Partner`, `FundingEvent`, `money_observation`, `Source`, `Claim`, `Risk`, and `Market`. Create an object only when it has a stable identity and a reason to exist in the argument.
 
 ## 1. Build the source ledger before the factbase
 
@@ -24,7 +24,7 @@ cd "$DEMO"
 "$FB" init
 "$FB" schema --json
 "$FB" put --help
-"$FB" observe --help
+"$FB" register --help
 "$FB" add --help
 "$FB" cite --help
 ```
@@ -54,14 +54,22 @@ A press release should not become one oversized company fact. Split it into inde
 "$FB" put anthropic-amazon-event funding_event '{"value":{"announced_date":"2023-09-25","status":"reported event"}}' --id anthropic-amazon-event
 ```
 
-Do not put “reported amount” into an observation until the source supplies a precise decimal, currency, period, reporting entity, and scope. `observe` is for a measured value, not for “unknown”:
+Record an amount only when the source identifies the issuer, amount, currency, unit, period and scope. This commitment belongs to the fictional `demo_issuer`. Copy the [type files](../templates/basic-project/types/README.md), inspect them and register the parent before the money type.
 
 ```sh
+"$FB" init --template basic-project
+cat types/Observation.md types/MoneyObservation.md
+"$FB" register types/Observation.md --expected 0
+"$FB" register types/MoneyObservation.md --expected 0
 "$FB" put 'Example issuer' company '{"value":{"scope":"exercise"}}' --id demo_issuer
-"$FB" observe 'Sample commitment' demo_issuer commitment 123.45 '{"type":"instant","date":"2023-09-25"}' USD million --quality-status unverified
+printf '%s\n' 'demo_issuer 2023-09-25 commitment USD 123.45 million' > pledge.md
+"$FB" register pledge.md
+"$FB" cite '@pledge#1' --id pledge_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer 2023-09-25 commitment USD 123.45 million"}'
+"$FB" put 'Sample commitment' money_observation '{"value":{"subject":"demo_issuer","metric":"commitment","period":"2023-09-25","value":"123.45","currency":"USD","unit":"百万美元"}}' --id demo_commitment --evidence '[{"id":"pledge_line","rev":1}]'
+"$FB" read demo_commitment --view types --json
 ```
 
-The sample amount belongs to `demo_issuer`. For a real record, use the exact source value and pin its evidence. Factbase does no implicit currency or unit conversion.
+The currency is `USD` and the unit is millions of US dollars (`百万美元`). The value stays `123.45`. Review the scale yourself. Factbase performs no conversion.
 
 ## 3. The company template
 
@@ -110,7 +118,7 @@ Start with candidates, then inspect selected objects:
 ```sh
 "$FB" find Anthropic --limit 20
 "$FB" find compute --limit 20 --budget 500 --json
-"$FB" find --type Observation --where '{"subject":"demo_issuer"}'
+"$FB" find --type money_observation --where '{"subject":"demo_issuer"}'
 "$FB" read anthropic --json
 "$FB" read '@claude-3#1' --field claim --line 1 --count 20
 "$FB" path anthropic partner-aws --depth 3 --budget 100
@@ -151,10 +159,19 @@ Never add separate announcements into “total raised” unless scope is consist
 Use two observations for the same fictional issuer, period and currency. Keep both input revisions for any external calculation.
 
 ```sh
-"$FB" observe 'Sample revenue' demo_issuer revenue 45.00 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_revenue
-"$FB" observe 'Sample cost of sales' demo_issuer cost_of_sales 27.50 '{"type":"interval","start":"2024-01-01","end":"2024-12-31"}' USD USD --id demo_cost
-"$FB" read demo_revenue --json
-"$FB" read demo_cost --json
+printf '%s\n' 'demo_issuer FY2024 revenue USD 45.00 million' > revenue.md
+printf '%s\n' 'demo_issuer FY2024 cost of sales USD 27.50 million' > cost.md
+"$FB" register revenue.md
+"$FB" register cost.md
+"$FB" cite '@revenue#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 revenue USD 45.00 million"}'
+"$FB" cite '@cost#1' --id cost_line --locator '{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 27.50 million"}'
+"$FB" put 'Sample revenue' money_observation '{"value":{"subject":"demo_issuer","metric":"revenue","period":"FY2024","value":"45.00","currency":"USD","unit":"百万美元"}}' --id demo_revenue --evidence '[{"id":"revenue_line","rev":1}]'
+"$FB" put 'Sample cost of sales' money_observation '{"value":{"subject":"demo_issuer","metric":"cost_of_sales","period":"FY2024","value":"27.50","currency":"USD","unit":"百万美元"}}' --id demo_cost --evidence '[{"id":"cost_line","rev":1}]'
+"$FB" read '@demo_revenue#1' --field value --json
+"$FB" read '@demo_cost#1' --field value --json
+"$FB" read '@demo_revenue#1' --trace --json
+"$FB" read '@demo_cost#1' --trace --json
+"$FB" log demo_revenue --json
 ```
 
 Check the two amounts and their periods. These values have no connection to Anthropic’s accounts.

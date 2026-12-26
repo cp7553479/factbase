@@ -1,7 +1,6 @@
 """Grouped extensions operations."""
 
 from copy import deepcopy
-from dataclasses import asdict
 from pathlib import Path
 
 from ..records import require
@@ -45,13 +44,9 @@ class ExtensionsOperations:
 
     @operation("local")
     def schema(self):
-        """Describe public operations, predicate policies and content codecs."""
+        """Describe public operations and content codecs."""
         return {
             "operations": public_operations(self.operations),
-            "predicates": {
-                name: asdict(item.fn)
-                for name, item in self.app.entries["predicate"].items()
-            },
             "codecs": sorted(self.app.entries["codec"]),
             "versions": self.app.versions(),
         }

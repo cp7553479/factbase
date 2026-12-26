@@ -116,7 +116,7 @@ def candidates(store, field, seq, kind, filtered):
             yield revision((seq, payload)), blocks
     else:
         for key, name, path, seq, blocks in store.db.execute("select hits.id,name,r.path,seq,blocks " + sql, params):
-            yield dict(id=key, name=name, path=path, seq=seq), blocks
+            yield {"id": key, "rdfs:label": name, "path": path, "seq": seq}, blocks
 
 
 def unit(vector):

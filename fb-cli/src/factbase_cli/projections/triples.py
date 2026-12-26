@@ -3,7 +3,6 @@
 from itertools import islice
 from sys import maxsize
 
-from ..vocabulary import key as term_id
 from ..reasoning.graph import Edge, Traversal, incident
 from ..records import integer_in, require
 
@@ -40,7 +39,7 @@ def backgrounds(store, ids, offset, limit):
     result = {}
     for key, edges in store.graph.store.neighborhoods(ids, offset, limit):
         page = window_page(edges, offset, limit)
-        page["items"] = [Edge(term_id(s), term_id(o), term_id(p)).triple(key) for s, p, o in page["items"]]
+        page["items"] = [Edge(store.terms.key(s), store.terms.key(o), store.terms.key(p)).triple(key) for s, p, o in page["items"]]
         result[key] = page
     return result
 
@@ -52,7 +51,7 @@ def adjacent(store, key, limit=20):
     result = page(traversal.matching(store, key), 0, limit)
     links, rows = [], {}
     for edge, row, revisions in traversal.neighbors(store, key, result.pop("items")):
-        links.append(edge.triple(key, revisions) | {"neighbor_name": row["name"]})
+        links.append(edge.triple(key, revisions) | {"neighbor_name": row["rdfs:label"]})
         if row["id"] != key:
             rows[row["id"], row["rev"]] = row
     if not links:

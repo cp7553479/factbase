@@ -5,8 +5,6 @@ import json
 from rdflib import URIRef
 from rdflib.store import Store
 
-from ..vocabulary import key, uri
-
 COLUMNS = ("subject", "predicate", "object")
 SCHEMA = """
 create table triples(
@@ -27,9 +25,10 @@ def _match(pattern):
 class SQLite(Store):
     """One default graph of Factbase IRIs. Only the session controls transactions."""
 
-    def __init__(self, db, *, historical=False):
+    def __init__(self, db, terms, *, historical=False):
         super().__init__()
         self.db = db
+        self.terms = terms
         self.historical = historical
 
     def add(self, triple, context, quoted=False):
@@ -67,17 +66,17 @@ class SQLite(Store):
                    limit ? offset ?
                  )
                ) from json_each(?) a""",
-            (limit + 1, offset, json.dumps([uri(id) for id in ids])),
+            (limit + 1, offset, json.dumps([self.terms.uri(id) for id in ids])),
         )
         for anchor, edges in rows:
-            yield key(anchor), json.loads(edges)
+            yield self.terms.key(anchor), json.loads(edges)
 
     def positions(self, position, pattern):
         """Distinct IDs at one position of the indexed matches, in index order."""
         if self.historical:
             return iter(())
         clause, values = _match(pattern)
-        return (key(row[0]) for row in self.db.execute(f"select distinct {position} from triples" + clause + f" order by {position}", values))
+        return (self.terms.key(row[0]) for row in self.db.execute(f"select distinct {position} from triples" + clause + f" order by {position}", values))
 
     def counts(self, subject, predicate, object):
         """Count the distinct endpoints of one predicate within its index range."""

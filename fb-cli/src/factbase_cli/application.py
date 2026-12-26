@@ -17,7 +17,6 @@ KINDS = {
     "validator",
     "content",
     "parser",
-    "predicate",
     "codec",
     "middleware",
     "before_commit",
@@ -154,13 +153,6 @@ class Registry:
             return fn
 
         return install
-
-    def relation(self, name, *, version="1", replace=False, **options):
-        from .reasoning.rules import Predicate
-
-        return self.register("predicate", name, version=version, replace=replace)(
-            Predicate(**options)
-        )
 
     def include(self, registry):
         for kind, entries in registry.entries.items():

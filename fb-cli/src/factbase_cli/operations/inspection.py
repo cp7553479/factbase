@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from ..integrations import okf, templates
 from ..projections import navigation
 from ..projections.views import knowledge, project, revision_summary
-from ..reasoning import ontology
+from ..reasoning import entailment, ontology
 from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
 from ..records import dump, integer_in, require
@@ -79,8 +79,8 @@ class InspectionOperations:
             return {
                 "id": id,
                 "ref": okf.ref(id, row["rev"]),
-                "name": row["name"],
-                "type": row["type"],
+                "rdfs:label": row["rdfs:label"],
+                "rdf:type": row["rdf:type"],
                 "url": row["path"],
                 "refreshed_at": datetime.now(UTC).isoformat(),
                 "data": result,
@@ -99,7 +99,7 @@ class InspectionOperations:
     @operation()
     def resolve(self, name: str, *, as_of: str | None = None):
         """List all exact name and alias matches with stable ID and revision."""
-        return [{k: row[k] for k in ("id", "name", "type", "rev")} for row in navigation.named(self, name)]
+        return [{k: row[k] for k in ("id", "rdfs:label", "rdf:type", "rev")} for row in navigation.named(self, name)]
 
     @operation()
     def log(self, id: str, *, as_of: str | None = None):
@@ -159,7 +159,6 @@ class InspectionOperations:
         for row in rows:
             try:
                 ontology.check(self, row)
-                ontology.scalar(self, row["id"], ontology.properties(row))
             except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
                 errors.append(str(exc))
             try:
@@ -184,6 +183,10 @@ class InspectionOperations:
                     )
             except (ValueError, ArithmeticError, KeyError, TypeError, OSError) as exc:
                 errors.append(f"{row['id']}: {exc}")
+        try:
+            entailment.validate(self, errors)
+        except ValueError as exc:
+            errors.append(str(exc))
         warnings = []
         try:
             warnings = navigation.taxonomy(self, links)[-1]

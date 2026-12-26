@@ -53,11 +53,10 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
 
     inherited = data is None
     data = dict(old["data"] if inherited and old else data or {})
-    if meta and meta.get("name"):
-        name = meta["name"]
-        require(inherited or (data.get("title") or data.get("name")) in (None, name), f"entity name mismatch: {name}")
-        data.pop("title", None)
-        data.pop("name", None)
+    if meta and meta.get("rdfs:label"):
+        name = meta["rdfs:label"]
+        require(inherited or data.get("rdfs:label") in (None, name), f"entity name mismatch: {name}")
+        data.pop("rdfs:label", None)
     if file.suffix == ".py" and meta is not None:
         data["provider"] = "python"
     else:
@@ -88,9 +87,9 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
     if not resource:
         data.pop("kind", None)
         if kind is None:
-            data.pop("type", None)
+            data.pop("rdf:type", None)
         else:
-            data["type"] = kind
+            data["rdf:type"] = kind
         item["registration"] = True
     validate(store, data, bind=True)
     return item

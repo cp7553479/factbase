@@ -12,12 +12,12 @@ def _ls_args(depth, offset, limit, **_):
 
 
 def _find_args(
-    phrase, field, where, type, source_kind, path, pattern, sort,
+    phrase, field, where, rdf_type, source_kind, path, pattern, sort,
     offset, limit, edge_offset, edge_limit, budget, **_,
 ):
-    require(sort in ("relevance", "ref", "name"), "invalid find sort")
+    require(sort in ("relevance", "ref", "rdfs:label"), "invalid find sort")
     require(source_kind in (None, "entity", "python"), "invalid source_kind")
-    require(type is None or is_id(type), "invalid type")
+    require(rdf_type is None or is_id(rdf_type), "invalid rdf_type")
     require(integer_in(budget, 1, 50000), "invalid find budget")
     require(path is None or isinstance(path, str), "invalid path")
     require(where is None or isinstance(where, dict), "expected field mapping")
@@ -54,7 +54,7 @@ class RetrievalOperations:
         *,
         field: str | None = None,
         where: dict | None = None,
-        type: str | None = None,
+        rdf_type: str | None = None,
         source_kind: str | None = None,
         path: str | None = None,
         pattern: str = "**",
@@ -72,7 +72,7 @@ class RetrievalOperations:
             field=field,
             phrase=phrase,
             where=where,
-            type=type,
+            rdf_type=rdf_type,
             source_kind=source_kind,
             path=path,
             pattern=pattern,

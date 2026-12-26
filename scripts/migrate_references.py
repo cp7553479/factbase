@@ -1,36 +1,30 @@
-"""Carry the evidence fields of a schema 8 project into whole-node references.
+"""Migrate a closed project into a new directory. The source remains untouched.
 
-Usage: python scripts/migrate_references.py PROJECT_ROOT
-
-Every revision is written to a new database with its sequence, revision,
-timestamp, actor and file unchanged. A stored evidence list and the pinned
-source of a citation node become whole-node references; the citation node
-takes evidence as its type; every other property stays. Vectors of a revised
-payload are dropped and are embedded again by the next index rebuild. A
-missing target or a field named references stops the migration before
-anything is replaced. The previous database stays beside the new one as
-facts.v8.sqlite until it is deleted by hand.
+Usage: python scripts/migrate_references.py SOURCE DESTINATION
 """
 
+import ast
+import hashlib
 import json
-import os
+import re
+import shutil
 import sqlite3
 import sys
 from contextlib import closing
 from pathlib import Path
 
 from factbase_cli.application import Application
-from factbase_cli.persistence import index, references
+from factbase_cli.integrations.okf import assignment, split
+from factbase_cli.persistence import references
 from factbase_cli.persistence.index import revision
 from factbase_cli.projections import catalog
 from factbase_cli.records import dump, require
-from factbase_cli.store import SCHEMA, SCHEMA_VERSION, Store
+from factbase_cli.store import Store
 
-OLD_VERSION = 8
-COPIED = ("triples", "snapshots", "snapshot_components", "commits", "catalog_chunks")
+COPIED = ("snapshots", "snapshot_components", "commits")
 
 
-def convert(row):
+def evidence(row):
     """Revision data as the current core stores it, and the references it carries.
     Only a citation node's stored evidence list and pinned source convert; a
     property named source on any other node stays."""
@@ -51,75 +45,144 @@ def convert(row):
     return data, refs
 
 
-def migrate(root):
-    folder = Path(root).resolve() / ".factbase"
-    source, target, backup = (folder / name for name in ("facts.sqlite", "facts.sqlite.new", f"facts.v{OLD_VERSION}.sqlite"))
-    side = [folder / name for name in ("pending.json", "facts.sqlite-journal", "facts.sqlite-wal")]
-    require(source.is_file() and not target.exists() and not backup.exists(), f"expected only facts.sqlite in {folder}")
-    require(not any(path.exists() for path in side), "close all writers and finish interrupted writes first")
-    carried = 0
+KEYS = {"type": "rdf:type", "name": "rdfs:label", "description": "rdfs:comment", "extends": "rdfs:subClassOf", "references": "dcterms:references"}
+TYPES = {"type": "owl:Class", "predicate": "owl:ObjectProperty"}
+
+
+def fields(data, mapping):
+    result = {}
+    for name, value in data.items():
+        target = mapping.get(name, name)
+        require(target not in result, "conflicting keys: " + target)
+        result[target] = TYPES.get(value, value) if name == "type" else value
+    return result
+
+
+def convert(row, version):
+    data = evidence(row)[0] if version == 8 else row["data"]
+    mapping = KEYS.copy()
+    if row["type"] == "predicate":
+        mapping.update(domain="rdfs:domain", range="rdfs:range")
+        data = {k: v for k, v in data.items() if k not in ("domain", "range") or v is not None}
+    if data.get("kind") in TYPES:
+        data.setdefault("type", data.pop("kind"))
+    row["data"] = fields(data, mapping | {"title": "rdfs:label"})
+    row["meta"] = fields(row["meta"], mapping)
+    row["rdfs:label"] = row.pop("name")
+    kind = row.pop("type")
+    row["rdf:type"] = TYPES.get(kind, kind)
+    if row["header"]:
+        def rename(match):
+            name, value = match.groups()
+            if name == "type":
+                value = re.sub(r"\b(type|predicate)\b", lambda m: TYPES[m[0]], value, count=1)
+            return mapping.get(name, name) + ":" + value
+        row["header"] = re.sub(r"^([a-z_]+):(.*)$", rename, row["header"], flags=re.M)
+        require(fields(split(row["header"])[1], {}) == row["meta"], "unsupported header: " + row["id"])
+        row["sha256"] = hashlib.sha256((row["header"] + row["body"]).encode()).hexdigest()
+    return row
+
+
+def python_file(raw):
+    node = assignment(ast.parse(raw))
+    require(node and isinstance(node.value, ast.Dict), "expected literal Python declaration")
+    lines = raw.splitlines(keepends=True)
+    for name, value in reversed(list(zip(node.value.keys, node.value.values))):
+        if name.value not in KEYS:
+            continue
+        parts = [(name, KEYS[name.value])]
+        if name.value == "type" and value.value in TYPES:
+            parts.append((value, TYPES[value.value]))
+        for part, target in reversed(parts):
+            line = lines[part.lineno - 1]
+            lines[part.lineno - 1] = line[:part.col_offset] + repr(target).encode() + line[part.end_col_offset:]
+    return b"".join(lines)
+
+
+def migrate(source, destination):
+    root, target = Path(source).resolve(), Path(destination).resolve()
+    require(not target.is_relative_to(root) and not target.exists(), "expected a new destination outside the source")
+    folder = root / ".factbase"
+    require(not any((folder / name).exists() for name in ("pending.json", "facts.sqlite-journal", "facts.sqlite-wal")), "close all writers and finish interrupted writes first")
+    shutil.copytree(root, target, symlinks=True)
     try:
-        with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as old, closing(sqlite3.connect(target)) as db:
-            require(old.execute("pragma user_version").fetchone() == (OLD_VERSION,), f"expected project schema {OLD_VERSION}")
-            db.executescript(f"begin immediate;{SCHEMA}pragma user_version={SCHEMA_VERSION};")
-            index.create(db)
-            db.commit()
-            # Settle every revision before any row is projected.
-            rows, converted, carried = [], [], 0
-            for record in old.execute("select seq,payload from revisions order by seq"):
-                row = revision(record)
-                before, row["data"], refs = row["data"], *convert(row)
-                carried += len(refs)
-                if row["data"] != before:
-                    converted.append(row["seq"])
-                rows.append(row)
-            known = {row["id"] for row in rows}
-            revisions = {(row["id"], row["rev"]) for row in rows}
-            for row in rows:
-                for ref in row["data"].get("references", []):
-                    require(ref["id"] in known and (ref.get("rev") is None or (ref["id"], ref["rev"]) in revisions), f"{row['id']}#{row['rev']}: missing reference target {ref['id']}#{ref.get('rev')}; restore it before migrating")
-            # A table the core creates on first use keeps the definition it had.
-            tables = {row[0]: row[1] for row in old.execute("select name, sql from sqlite_master where type='table'")}
-            store = Store(root, "migration")
-            store.app = Application()
-            store.file = target
-            with store.session(True):
-                for table in COPIED:
-                    if table in tables:
-                        if not store.db.execute("select 1 from sqlite_master where name=?", (table,)).fetchone():
-                            store.db.execute(tables[table])
-                        columns = ",".join(row[1] for row in old.execute(f"pragma table_info({table})"))
-                        # A vector belongs to the text of one revision. A converted payload embeds again.
-                        where, args = (" where seq not in (select value from json_each(?))", (dump(converted),)) if table == "catalog_chunks" else ("", ())
-                        store.db.executemany(
-                            f"insert into {table}({columns}) values({','.join('?' for _ in columns.split(','))})",
-                            old.execute(f"select {columns} from {table}{where}", args).fetchall(),
-                        )
-                heads = {}
-                for row in rows:
-                    store.db.execute(
-                        "insert into revisions(seq,id,rev,at,payload,path) values(?,?,?,?,?,?)",
-                        (row["seq"], row["id"], row["rev"], row["at"], dump(row), row["path"]),
-                    )
-                    path_key = store._path_key(row["path"]) if row["path"] else None
-                    store.rows.project(row, path_key)
-                    references.project(store.db, row, path_key)
-                    catalog.refresh(store, row, previous=heads.get(row["id"]))
-                    heads[row["id"]] = row
+        file = target / ".factbase" / "facts.sqlite"
+        require(file.resolve() == file, "unsafe database path")
+        old_file = file.with_name("migration-input.sqlite")
+        require(not old_file.exists(), "migration input already exists")
+        file.rename(old_file)
+        with closing(sqlite3.connect(old_file.as_uri() + "?mode=ro", uri=True)) as old:
+            report = rebuild(old, target)
+        old_file.unlink()
+        return report
     except BaseException:
-        target.unlink(missing_ok=True)
+        shutil.rmtree(target)
         raise
-    os.link(source, backup)
-    os.replace(target, source)
-    return {"revisions": len(rows), "references": carried, "previous": str(backup)}
+
+
+def rebuild(old, root):
+    version = old.execute("pragma user_version").fetchone()[0]
+    require(version in (8, 9), "expected schema 8 or 9")
+    rows = [convert(revision(record), version) for record in old.execute("select seq,payload from revisions order by seq")]
+    known = {(row["id"], row["rev"]) for row in rows}
+    refs = [ref for row in rows for ref in row["data"].get("dcterms:references", [])]
+    for ref in refs:
+        require((ref["id"], ref.get("rev", 1)) in known, "missing reference target: " + ref["id"])
+    store = Store(root, "migration")
+    store.app = Application()
+    store.initialize()
+    with store.session(True):
+        for table in COPIED:
+            definition = old.execute("select sql from sqlite_master where name=?", (table,)).fetchone()
+            if definition:
+                if not store.db.execute("select 1 from sqlite_master where name=?", (table,)).fetchone():
+                    store.db.execute(definition[0])
+                columns = list(old.execute(f"pragma table_info({table})"))
+                store.db.executemany(f"insert into {table} values({','.join('?' for _ in columns)})", old.execute(f"select * from {table}"))
+        for triple in old.execute("select subject,predicate,object from triples"):
+            store.graph.add(store.terms.pattern(*(term.removeprefix("https://factbase.local/id/") for term in triple)))
+        # Preserve every historical ID, including the old vocabulary nodes. New metaclasses precede every original snapshot.
+        kinds = {row["rdf:type"] for row in rows}
+        bootstrap = []
+        for seq, kind in enumerate(TYPES.values(), -2):
+            if kind in kinds and (kind, 1) not in known:
+                item = store.plan(kind, {"rdf:type": "owl:Class", "implicit": True}).item
+                item.update(type_rev=1, seq=seq, rev=1, actor=store.actor, at=rows[0]["at"], components={})
+                bootstrap.append(item)
+        heads = {row["id"]: row for row in rows}
+        for row in heads.values():
+            if row["deleted"] or not row["path"]:
+                continue
+            path = store.local(row["path"])
+            raw = path.read_bytes()
+            if row["body"] is not None:
+                require(split(raw.decode())[2] == row["body"], "body drift: " + row["path"])
+                path.write_bytes((row["header"] + row["body"]).encode())
+            elif row["data"].get("provider") == "python":
+                require(hashlib.sha256(raw).hexdigest() == row["sha256"], "file drift: " + row["path"])
+                raw = python_file(raw)
+                path.write_bytes(raw)
+                row["sha256"] = hashlib.sha256(raw).hexdigest()
+        for row in bootstrap + rows:
+            store.db.execute("insert into revisions(seq,id,rev,at,payload,path) values(?,?,?,?,?,?)", (row["seq"], row["id"], row["rev"], row["at"], dump(row), row["path"]))
+            path_key = store._path_key(row["path"]) if row["path"] else None
+            references.project(store.db, row, path_key)
+            if row["seq"] < 0 or heads[row["id"]] is row:
+                store.rows.project(row, path_key)
+                catalog.refresh(store, row)
+        if version == 9:
+            # Historical bodies may use mention syntax no longer parsed by the current editor.
+            store.db.execute("delete from body_references")
+            store.db.executemany("insert into body_references values(?,?,?,?)", old.execute("select * from body_references"))
+        return {"revisions": len(rows), "classes": len(bootstrap), "references": len(refs), "triples": len(store.graph)}
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 3:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     try:
-        report = migrate(sys.argv[1])
+        report = migrate(*sys.argv[1:])
     except (ValueError, OSError, sqlite3.Error) as exc:
         print(dump({"error": str(exc)}), file=sys.stderr)
         return 2

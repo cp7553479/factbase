@@ -39,7 +39,7 @@ def project(db, row, path_key):
         )
     db.executemany(
         "insert into node_references(seq,source,target,rev) values(?,?,?,?)",
-        ((row["seq"], row["id"], ref["id"], ref.get("rev")) for ref in row["data"].get("references", [])),
+        ((row["seq"], row["id"], ref["id"], ref.get("rev")) for ref in row["data"].get("dcterms:references", [])),
     )
 
 
@@ -49,7 +49,7 @@ def _heads(store, table, column, condition, anchor, order, limit, offset):
         join = f"""left join revisions r on r.seq=(
             select max(seq) from revisions where id=b.{column} and seq<=?
         ) and not json_extract(r.payload,'$.deleted')"""
-        name = "json_extract(r.payload,'$.name')"
+        name = "json_extract(r.payload,'$.rdfs:label')"
         args = (store.cutoff,)
     else:
         join = f"""left join nodes n on n.id=b.{column} and not n.deleted
@@ -81,7 +81,7 @@ def targets(store, refs, limit, offset):
     pins = sorted({(ref["id"], ref["rev"]) for ref in window if ref.get("rev") is not None})
     if store.historical:
         rows = store.db.execute(
-            """select id,rev,json_extract(payload,'$.name') from revisions where seq in (
+            """select id,rev,json_extract(payload,'$.rdfs:label') from revisions where seq in (
                    select max(seq) from revisions where id in (select value from json_each(?)) and seq<=? group by id)
                and not json_extract(payload,'$.deleted')""",
             (dump(ids), store.cutoff),
@@ -96,7 +96,7 @@ def targets(store, refs, limit, offset):
         cutoff = ""
     heads = {key: (rev, name) for key, rev, name in rows}
     rows = store.db.execute(
-        "select r.id,r.rev,json_extract(r.payload,'$.name') from revisions r, json_each(?) p where r.id=p.value->>0 and r.rev=p.value->>1" + cutoff,
+        "select r.id,r.rev,json_extract(r.payload,'$.rdfs:label') from revisions r, json_each(?) p where r.id=p.value->>0 and r.rev=p.value->>1" + cutoff,
         (dump([list(pin) for pin in pins]), store.cutoff) if store.historical else (dump([list(pin) for pin in pins]),),
     )
     pinned = {(key, rev): name for key, rev, name in rows}
@@ -106,7 +106,7 @@ def targets(store, refs, limit, offset):
             rev, name = heads.get(ref["id"], (None, None))
         else:
             rev, name = ref["rev"], pinned.get((ref["id"], ref["rev"]))
-        item = dict(id=ref["id"], rev=rev, name=name)
+        item = {"id": ref["id"], "rev": rev, "rdfs:label": name}
         if ref.get("note") is not None:
             item["note"] = ref["note"]
         if ref.get("locator") is not None:

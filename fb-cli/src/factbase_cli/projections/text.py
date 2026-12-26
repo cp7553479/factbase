@@ -21,7 +21,7 @@ def leaves(key, value):
 
 
 def fields(row):
-    for key in ("id", "name", "type"):
+    for key in ("id", "rdfs:label", "rdf:type"):
         yield key, row[key]
     if row["path"]:
         yield "path", row["path"]
@@ -29,7 +29,7 @@ def fields(row):
     if row["body"] is not None or inline:
         yield "body", markdown_body(row)
     for key, value in properties(row).items():
-        if key in ("id", "name", "title", "type", "path", "url", "parsed", "header"):
+        if key in ("id", "rdfs:label", "rdf:type", "path", "url", "parsed", "header"):
             continue
         if (inline and key == "value") or (key == "body" and (row["path"] or inline)):
             continue

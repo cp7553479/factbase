@@ -6,8 +6,6 @@ from itertools import chain
 from markdown_it import MarkdownIt
 
 from ..integrations.okf import embedded_view, markdown_body, resolve, resources
-from ..vocabulary import key as term_id
-from ..vocabulary import uri
 from ..records import integer_in, is_id, require
 
 
@@ -33,8 +31,8 @@ def active(store):
 
 def authored(store, subject=None, predicate=None, object=None):
     """Project indexed matches into traversal edges. The graph is current only."""
-    for s, p, o in store.graph.triples((uri(subject), uri(predicate), uri(object))):
-        yield Edge(term_id(s), term_id(o), term_id(p))
+    for s, p, o in store.graph.triples((store.terms.uri(subject), store.terms.uri(predicate), store.terms.uri(object))):
+        yield Edge(store.terms.key(s), store.terms.key(o), store.terms.key(p))
 
 
 def references(store, row, errors):
@@ -48,13 +46,11 @@ def references(store, row, errors):
     if codec and hasattr(codec.fn, "dependencies"):
         for ref in codec.fn.dependencies(data.get("value")):
             results.add(Edge(key, ref.id, "depends", ref.rev or 0, "dependency"))
-    results.add(Edge(key, row["type"], "type", row["type_rev"], "schema"))
+    results.add(Edge(key, row["rdf:type"], "rdf:type", row["type_rev"], "schema"))
     for parent, pin in row["parents"].items():
-        results.add(Edge(key, parent, "extends", pin, "schema"))
-    for ref in data.get("references", []):
-        results.add(Edge(key, ref["id"], "reference", ref.get("rev") or 0, "reference"))
-    if "s" in data:
-        results.add(Edge(key, data["s"], "s", 0, "reference"))
+        results.add(Edge(key, parent, "rdfs:subClassOf", pin, "schema"))
+    for ref in data.get("dcterms:references", []):
+        results.add(Edge(key, ref["id"], "dcterms:references", ref.get("rev") or 0, "reference"))
     try:
         links = []
         body = markdown_body(row)
@@ -121,7 +117,7 @@ class Traversal:
         self.refs = {}
 
     def derived(self, store, key):
-        if self.relation and self.relation not in {"depends", "embed", "link", "type", "extends", "reference", "s"}:
+        if self.relation and self.relation not in {"depends", "embed", "link", "rdf:type", "rdfs:subClassOf", "dcterms:references"}:
             return
         if self.direction == "out":
             adjacent = references(store, store.get(key), self.errors)
@@ -152,7 +148,7 @@ class Traversal:
             if reverse and edge.pin and edge.pin != rev:
                 continue
             row = self.endpoint(store, key, edge) if self.kind else None
-            if self.kind and (not row or row["type"] != self.kind):
+            if self.kind and (not row or row["rdf:type"] != self.kind):
                 continue
             yield edge, row
 

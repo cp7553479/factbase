@@ -17,12 +17,12 @@ def public(entity):
         "id": entity.id,
         "rev": entity.rev,
         "content_hash": entity.content_hash,
-        "name": entity.name,
-        "type": entity.type,
+        "rdfs:label": entity.rdfs_label,
+        "rdf:type": entity.rdf_type,
         "content": content,
         **(
-            {"references": [{k: v for k, v in asdict(ref).items() if v is not None} for ref in entity.references]}
-            if entity.references
+            {"dcterms:references": [{k: v for k, v in asdict(ref).items() if v is not None} for ref in entity.dcterms_references]}
+            if entity.dcterms_references
             else {}
         ),
     }
@@ -72,8 +72,8 @@ class Projection:
 def summary(entity):
     value = entity.content.value
     return {
-        "name": entity.name,
-        "type": entity.type,
+        "rdfs:label": entity.rdfs_label,
+        "rdf:type": entity.rdf_type,
         "id": entity.id,
         "rev": entity.rev,
         "content_hash": entity.content_hash,
@@ -94,7 +94,7 @@ def describe(row):
         text = f"{value['value']} {value['unit']}" + (" " + dump(rest) if rest else "")
     else:
         text = value if isinstance(value, str) else dump(value)
-    return f"{row['name']} · {row['type']} [{row['id']}#{row['rev']}]\n{text}"
+    return f"{row['rdfs:label']} · {row['rdf:type']} [{row['id']}#{row['rev']}]\n{text}"
 
 
 class Renderer:
@@ -144,15 +144,15 @@ def project(store, result, view, format):
         if "rendered" in context:
             rows[0]["value"] = context["rendered"]
     elif view == "types":
-        rules = ontology.definitions(store, entity.id, entity.rev) if entity.type == "type" else ontology.held(store, row)
+        rules = ontology.definitions(store, entity.id, entity.rev) if entity.rdf_type == "owl:Class" else ontology.held(store, row)
         rows = []
         for rule in rules:
             fields = ontology.properties(rule)
             rows.append({
                 "id": rule["id"],
                 "rev": rule["rev"],
-                "name": rule["name"],
-                "extends": rule["parents"],
+                "rdfs:label": rule["rdfs:label"],
+                "rdfs:subClassOf": rule["parents"],
                 "fields": fields.get("fields", {}),
                 "required": fields.get("required", []),
             })
@@ -241,7 +241,7 @@ def knowledge(
         "original"
         if row["path"] or "text" in data
         else "inferred"
-        if row["type"] == "inference"
+        if row["rdf:type"] == "inference"
         else "recorded"
     )
     if not raw:

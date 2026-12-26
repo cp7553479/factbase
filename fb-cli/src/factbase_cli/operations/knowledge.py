@@ -12,26 +12,26 @@ from .registration import commit, register_files, register_resource
 
 ASPECTS = ("value", "path", "format", "value_type")
 # Stored text fields a literal replacement must leave alone.
-UNEDITABLE = ("kind", "type", "value_type", "content_format")
+UNEDITABLE = ("kind", "rdf:type", "value_type", "content_format")
 
 
-def _write_args(content, name, confidence, references, **_):
-    require(name is None or isinstance(name, str), "invalid name")
+def _write_args(content, rdfs_label, confidence, dcterms_references, **_):
+    require(rdfs_label is None or isinstance(rdfs_label, str), "invalid rdfs_label")
     validate_confidence(confidence)
     if content is not None:
         require(isinstance(content, dict) and set(content) <= set(ASPECTS), "invalid content")
         if content.get("value") is not None:
             Content(content["value"], content.get("format"), content.get("path"), content.get("value_type"))
-    if references is None:
+    if dcterms_references is None:
         return
-    require(isinstance(references, list), "invalid references")
-    for ref in references:
+    require(isinstance(dcterms_references, list), "invalid dcterms_references")
+    for ref in dcterms_references:
         require(isinstance(ref, (str, dict)), "invalid reference")
         if isinstance(ref, dict):
             require(set(ref) <= {"id", "rev", "note", "locator"} and isinstance(ref.get("id"), str), "invalid reference")
             # The target may be a path or fixed reference until write resolves it.
             Reference("target", ref.get("rev"), ref.get("note"), ref.get("locator"))
-    return {"references": [{"id": ref} if isinstance(ref, str) else dict(ref) for ref in references]}
+    return {"dcterms_references": [{"id": ref} if isinstance(ref, str) else dict(ref) for ref in dcterms_references]}
 
 
 def _target(store, key):
@@ -56,9 +56,9 @@ class KnowledgeOperations:
         *,
         id: str | None = None,
         expected: int = 0,
-        name: str | None = None,
-        type: str | None = None,
-        references: list | None = None,
+        rdfs_label: str | None = None,
+        rdf_type: str | None = None,
+        dcterms_references: list | None = None,
         confidence: str | None = None,
         old: str | None = None,
         new: str | None = None,
@@ -71,12 +71,12 @@ class KnowledgeOperations:
         require(pin is None or pin == expected, "revision conflict")
         require(row.get("data", {}).get("kind") != "okf", "okf bundle member")
         data = dict(row.get("data", {}))
-        if name is not None:
-            data = {k: v for k, v in data.items() if k != "title"} | ({"title": name} if name else {})
-        if type is not None:
-            data["type"] = type
-        if references is not None:
-            data["references"] = [_reference(self, ref) for ref in references]
+        if rdfs_label is not None:
+            data = {k: v for k, v in data.items() if k != "rdfs:label"} | ({"rdfs:label": rdfs_label} if rdfs_label else {})
+        if rdf_type is not None:
+            data["rdf:type"] = rdf_type
+        if dcterms_references is not None:
+            data["dcterms:references"] = [_reference(self, ref) for ref in dcterms_references]
         if confidence is not None:
             data["confidence"] = str(confidence)
         content = content or {}
@@ -121,11 +121,11 @@ class KnowledgeOperations:
         *,
         recursive: bool = False,
         id: str | None = None,
-        type: str | None = None,
+        rdf_type: str | None = None,
         expected: int | None = None,
     ):
-        """Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected."""
-        return register_files(self, path, recursive, id, type, expected)
+        """Register Markdown or declared Python files in place, reusing path IDs. Override rdf:type with rdf_type for one call. Register a directory atomically with --recursive and no id, rdf_type or expected."""
+        return register_files(self, path, recursive, id, rdf_type, expected)
 
     @operation("write", entity_write=True)
     def delete(self, id: str, *, expected: int = 0):

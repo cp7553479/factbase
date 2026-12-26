@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Mapping
 
-from ..reasoning.ontology import aliases, properties
+from ..reasoning.ontology import aliases
 
 
 def unavailable(exc):
@@ -22,12 +22,9 @@ def create(db):
 SCHEMA = """
 create table nodes(
     id text primary key, seq integer not null unique, path text unique,
-    name text not null, type text not null, deleted integer not null,
-    fact_subject text, fact_predicate text
+    name text not null, type text not null, deleted integer not null
 );
 create index nodes_type on nodes(type,id);
-create index facts_by_subject on nodes(fact_subject,id) where fact_subject is not null;
-create index facts_by_predicate on nodes(fact_predicate,id) where fact_predicate is not null;
 create table aliases(name text not null, id text not null, primary key(name,id)) without rowid;
 create index aliases_id on aliases(id);
 """
@@ -67,22 +64,17 @@ class Heads(Mapping):
 
     def project(self, row, path_key):
         db = self.db
-        fields = properties(row)
-        fact = not row["deleted"] and "s" in fields and "p" in fields
         db.execute(
-            """insert into nodes values(?,?,?,?,?,?,?,?) on conflict(id) do update set
+            """insert into nodes values(?,?,?,?,?,?) on conflict(id) do update set
                 seq=excluded.seq, path=excluded.path, name=excluded.name,
-                type=excluded.type, deleted=excluded.deleted,
-                fact_subject=excluded.fact_subject, fact_predicate=excluded.fact_predicate""",
+                type=excluded.type, deleted=excluded.deleted""",
             (
                 row["id"],
                 row["seq"],
                 None if row["deleted"] else path_key,
-                row["name"],
-                row["type"],
+                row["rdfs:label"],
+                row["rdf:type"],
                 row["deleted"],
-                fields["s"] if fact else None,
-                fields["p"] if fact else None,
             ),
         )
         if row["rev"] > 1:

@@ -1,6 +1,7 @@
 """Optional project vocabulary shared by native documents and structured nodes."""
 
-from ..records import number, require
+from ..records import is_id, number, require
+from ..vocabulary import PROPERTIES
 
 PRODUCED = "extracted"
 
@@ -10,8 +11,7 @@ def properties(row):
 
 
 def is_implicit_type(data):
-    """Store creates type stubs with kind alone. Authored records declare type."""
-    return data.get("kind") == "type" and "type" not in data and data.get("implicit") is True
+    return data.get("implicit") is True and data.get("rdf:type") == "owl:Class"
 
 
 def names(value):
@@ -33,7 +33,7 @@ def definitions(store, kind, rev, trail=(), seen=None):
         return
     seen.add((kind, rev))
     rule = store.get(kind, rev)
-    require(rule["type"] == "type", "expected type: " + kind)
+    require(rule["rdf:type"] == "owl:Class", "expected type: " + kind)
     yield rule
     for parent, pin in rule["parents"].items():
         yield from definitions(store, parent, pin, trail + (kind,), seen)
@@ -80,18 +80,18 @@ def validate_fields(fields, rule, key, declaration=False, defer=()):
 def held(store, row):
     """The definitions a row is held to: its own and its parents' when it is the
     root type, else those of its type at the pinned revision."""
-    if row["type"] == row["id"]:
+    if row["rdf:type"] == row["id"]:
         yield row
         for parent, pin in row["parents"].items():
             yield from definitions(store, parent, pin)
     elif row["type_rev"] is not None:
-        yield from definitions(store, row["type"], row["type_rev"])
+        yield from definitions(store, row["rdf:type"], row["type_rev"])
 
 
 def hold(store, row, defer=()):
     """Hold a row to type definitions, except the deferred fields."""
     fields = properties(row)
-    if row["type"] == "type":
+    if row["rdf:type"] == "owl:Class":
         validate_fields({}, fields, row["id"], True)
     for rule in held(store, row):
         validate_fields(fields, properties(rule), row["id"], defer=defer)
@@ -101,12 +101,14 @@ def check(store, row, defer=()):
     """Validate one node and its declared type before any extension runs."""
     fields = properties(row)
     require(
-        not {"relations", "_ends", "_fields"}.intersection(fields) and not {"s", "p", "target"} <= fields.keys(),
+        not {"relations", "_ends", "_fields"}.intersection(fields),
         "inline relations are not supported; use add",
     )
     hold(store, row, defer)
-    if "s" in fields and "p" in fields:
-        require(isinstance(fields["p"], str) and isinstance(fields["s"], str), "invalid predicate or subject")
+    if row["rdf:type"] in PROPERTIES:
+        require(names(fields.get("rdfs:subPropertyOf", [])), "invalid rdfs:subPropertyOf")
+        for attr in ("rdfs:domain", "rdfs:range"):
+            require(attr not in fields or is_id(fields[attr]), "invalid " + attr)
 
 
 def produced(store, row):
@@ -117,46 +119,3 @@ def produced(store, row):
         declared = properties(rule)
         names = set(declared.get("required", [])) | set(declared.get("fields", {}))
         validate_fields(fields, declared, row["id"], defer=names - {PRODUCED})
-
-
-def predicate(rule):
-    return properties(rule) if rule and not rule["deleted"] and rule["type"] == "predicate" else {}
-
-
-def endpoint(store, key, expected, predicate, side, *, errors=None):
-    """One pinned type chain must satisfy every distinct endpoint constraint."""
-    row = store.get(key)
-    missing = dict.fromkeys(kind for kind in expected if kind is not None)
-    if not missing:
-        return
-    for rule in held(store, row):
-        missing.pop(rule["id"], None)
-        if not missing:
-            return
-    for kind in missing:
-        message = f"{predicate}: {side} expects {kind}, got {key}"
-        if errors is None:
-            raise ValueError(message)
-        errors.append(message)
-
-
-def scalar(store, key, fields):
-    """Apply the subject and predicate that are visible together at commit."""
-    if "s" not in fields or "p" not in fields:
-        return
-    subject, name = fields["s"], fields["p"]
-    rule = predicate(store.rows.get(name))
-    if rule.get("domain"):
-        endpoint(store, subject, (rule["domain"],), name, "domain")
-    if rule.get("range") == "decimal":
-        value = number(fields.get("value"))
-        if "min" in rule:
-            require(value >= number(rule["min"]), f"{key}: below minimum")
-        if "max" in rule:
-            require(value <= number(rule["max"]), f"{key}: above maximum")
-        if "unit" in rule:
-            require(fields.get("unit") == rule["unit"], f"{key}: unit mismatch")
-    elif rule.get("range") == "text":
-        require(isinstance(fields.get("value"), str), f"{key}: text required")
-    elif rule.get("range"):
-        raise ValueError(f"{key}: use add for a predicate with entity range")

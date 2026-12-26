@@ -8,7 +8,7 @@ from ..records import require
 
 def references(store, data, *, bind=False):
     """Check each reference against the store. Binding pins it to the revision it reads."""
-    refs = data.get("references", [])
+    refs = data.get("dcterms:references", [])
     require(isinstance(refs, list), "invalid references")
     checked = []
     for ref in refs:
@@ -25,16 +25,14 @@ def references(store, data, *, bind=False):
 def validate(store, data, *, bind=False):
     require(isinstance(data, dict), "expected object")
     require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
-    if "s" in data:
-        require(isinstance(data["s"], str), "invalid s")
     if data.get("kind") == "okf":
         require(
             isinstance(data.get("parsed"), dict)
-            and all(isinstance(data.get(k), str) for k in ("bundle", "name")),
+            and all(isinstance(data.get(k), str) for k in ("bundle", "rdfs:label")),
             "invalid OKF record",
         )
-    if bind and "references" in data:
-        data["references"] = references(store, data, bind=True)
+    if bind and "dcterms:references" in data:
+        data["dcterms:references"] = references(store, data, bind=True)
     else:
         references(store, data)
 
@@ -42,8 +40,6 @@ def validate(store, data, *, bind=False):
 def save(store, key, data, body, path, expected=None, *, header="", binding=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
-    if data.get("type") in ("type", "predicate"):
-        data["kind"] = data["type"]
     validate(store, data, bind=True)
     require((path is None) == (body is None), "Markdown needs path and body")
     meta = {}

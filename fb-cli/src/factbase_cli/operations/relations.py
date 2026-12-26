@@ -2,7 +2,6 @@
 
 from ..persistence.references import cites, sources, targets
 from ..persistence.triples import COLUMNS
-from ..vocabulary import key, uri
 from ..projections import catalog, navigation
 from ..projections.triples import background, backgrounds, bounds, page
 from ..reasoning import entailment, rules
@@ -13,20 +12,15 @@ from ..runtime.dispatch import operation
 POSITIONS = ("subject", "predicate", "object")
 
 
-def _term(value):
-    require(value is None or is_id(value), "expected a Factbase ID")
-    return uri(value)
-
-
 def _matches(store, pattern, phrase):
     """Union exact RDF term matches without counting a triple in two positions."""
     if not phrase:
         yield from store.graph.triples(pattern)
         return
     require(phrase.strip(), "expected a nonblank triple term")
-    terms = {uri(row["id"]) for row in navigation.named(store, phrase)}
+    terms = {store.terms.uri(row["id"]) for row in navigation.named(store, phrase)}
     if is_id(phrase):
-        terms.add(uri(phrase))
+        terms.add(store.terms.uri(phrase))
     if any(term in terms for term in pattern):
         yield from store.graph.triples(pattern)
         return
@@ -81,7 +75,7 @@ class RelationsOperations:
     @operation("write")
     def add(self, subject: str, predicate: str, object: str):
         """Add a directed triple between two live entity IDs. Returns added=1 or 0 for a duplicate."""
-        triple = tuple(map(_term, (subject, predicate, object)))
+        triple = self.terms.pattern(subject, predicate, object)
         require(None not in triple, "add requires subject, predicate and object")
         before = self.db.total_changes
         self.graph.add(triple)
@@ -100,7 +94,7 @@ class RelationsOperations:
     ):
         """Remove matching triples and return the number removed. Omitted positions are wildcards. With no filters this clears the graph."""
         before = self.db.total_changes
-        self.graph.remove(tuple(map(_term, (subject, predicate, object))))
+        self.graph.remove(self.terms.pattern(subject, predicate, object))
         return {"removed": self.db.total_changes - before}
 
     @operation()
@@ -118,9 +112,9 @@ class RelationsOperations:
         edge_offset: int = 0,
         edge_limit: int = 20,
     ):
-        """List directed triples and endpoint nodes. Filter by exact IDs or list the graph. distinct returns the unique IDs at one position with counts per predicate. A positional term matches an ID, name or alias anywhere."""
+        """List authored edges by ID or phrase. Use distinct for unique IDs or semantic for explicit and inferred RDF statements with exact filters."""
         require(distinct in (None, *POSITIONS), "invalid distinct: use subject, predicate or object")
-        pattern = tuple(map(_term, (subject, predicate, object)))
+        pattern = self.terms.pattern(subject, predicate, object)
         if semantic:
             bounds(offset, limit)
             require(not phrase and distinct is None, "semantic statements use exact filters")
@@ -128,12 +122,12 @@ class RelationsOperations:
         if distinct and not phrase:
             items = self.graph.store.positions(distinct, pattern)
         else:
-            items = (dict(zip(COLUMNS, map(key, triple))) for triple in _matches(self, pattern, phrase))
+            items = (dict(zip(COLUMNS, map(self.terms.key, triple))) for triple in _matches(self, pattern, phrase))
             if distinct:
                 items = dict.fromkeys(row[distinct] for row in items)
         result = _hits(self, items, offset, limit, edge_offset, edge_limit, distinct)
         if distinct == "predicate":
-            result["counts"] = {predicate: self.graph.store.counts(pattern[0], uri(predicate), pattern[2]) for predicate in result["items"]}
+            result["counts"] = {predicate: self.graph.store.counts(pattern[0], self.terms.uri(predicate), pattern[2]) for predicate in result["items"]}
         return result
 
     @operation()
@@ -154,7 +148,7 @@ class RelationsOperations:
             limit,
             offset,
             rev,
-            lambda row, _: (dict(id=key, name=name, rev=pin) for key, name, pin in cites(self, row, direction, limit + 1, offset)),
+            lambda row, _: ({"id": key, "rdfs:label": name, "rev": pin} for key, name, pin in cites(self, row, direction, limit + 1, offset)),
         )
 
     @operation()
@@ -171,8 +165,8 @@ class RelationsOperations:
 
         def listed(row, id):
             if direction == "in":
-                return (dict(id=key, name=name, rev=pin) for key, name, pin in sources(self, id, limit + 1, offset))
-            return targets(self, row["data"].get("references", []), limit + 1, offset)
+                return ({"id": key, "rdfs:label": name, "rev": pin} for key, name, pin in sources(self, id, limit + 1, offset))
+            return targets(self, row["data"].get("dcterms:references", []), limit + 1, offset)
 
         return _linked(self, id, direction, limit, offset, rev, listed)
 

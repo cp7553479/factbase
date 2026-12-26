@@ -17,13 +17,13 @@ from .triples import backgrounds
 
 def group(row):
     """The navigation root that lists the row."""
-    return "types" if row["type"] in ("type", "predicate") else "entities"
+    return "types" if row["rdf:type"] in ("owl:Class", "owl:ObjectProperty", "owl:DatatypeProperty", "owl:AnnotationProperty") else "entities"
 
 
 def identity(row, attrs=None):
     root = group(row)
     result = {
-        **{k: row[k] for k in ("id", "rev", "name", "type")},
+        **{k: row[k] for k in ("id", "rev", "rdfs:label", "rdf:type")},
         "ref": f"@{row['id']}#{row['rev']}",
         "resource_ref": f"factbase://{row['id']}#{row['rev']}",
         "path": row["path"] or f"{root}/{row['id']}",
@@ -31,7 +31,7 @@ def identity(row, attrs=None):
     }
     if attrs is None:
         attrs = attributes(row)
-    for key in ("summary", "description", "keywords", "author", "aliases", "references"):
+    for key in ("summary", "rdfs:comment", "keywords", "author", "aliases", "dcterms:references"):
         if attrs.get(key):
             result[key] = attrs[key]
     if row["path"]:
@@ -164,7 +164,7 @@ def snippet(line, pos):
 def attributes(row):
     """Public properties, excluding stored bodies and parser output."""
     data = row["data"].copy()
-    for field in ("title", "type", "body", "text", "extracted", "parsed", "header"):
+    for field in ("rdfs:label", "rdf:type", "body", "text", "extracted", "parsed", "header"):
         data.pop(field, None)
     if row["value_type"] != "record":
         data.pop("value", None)
@@ -186,7 +186,7 @@ def node(row, edges):
 
 
 def scope(row, where, source_kind, pattern, path, kind):
-    if is_implicit_type(row["data"]) or kind is not None and row["type"] != kind:
+    if is_implicit_type(row["data"]) or kind is not None and row["rdf:type"] != kind:
         return False
     if path is not None and row["path"] != path:
         return False
@@ -211,7 +211,7 @@ def locate(row, text, needle, field):
             pos = folded.find(needle)
             if pos < 0:
                 continue
-            score = {"name": 5, "aliases": 3, "id": 3, "path": 2}.get(key, 1) + int(folded == needle)
+            score = {"rdfs:label": 5, "aliases": 3, "id": 3, "path": 2}.get(key, 1) + int(folded == needle)
             if best is None or score > best["score"]:
                 best = dict(score=score, field=key, line=line, snippet=snippet(part, pos))
                 if page:
@@ -222,7 +222,7 @@ def locate(row, text, needle, field):
 def browse_rows(store, kind, source_kind):
     """Sort head metadata first. Fetch complete revisions only for the page."""
     sql = """select n.id,n.name,r.path,n.seq,
-                    case when n.type='type' then json_extract(r.payload,'$.data') end
+                    case when n.type='owl:Class' then json_extract(r.payload,'$.data') end
              from nodes n join revisions r using(seq) where not n.deleted"""
     args = []
     if kind:
@@ -235,7 +235,7 @@ def browse_rows(store, kind, source_kind):
     for key, name, path, seq, definition in store.db.execute(sql, args):
         if definition and is_implicit_type(json.loads(definition)):
             continue
-        yield dict(id=key, name=name, path=path, seq=seq), {"score": 1}
+        yield {"id": key, "rdfs:label": name, "path": path, "seq": seq}, {"score": 1}
 
 
 def text_rows(store, narrow, kind, needle, field, diagnostics, unindexed):
@@ -327,7 +327,7 @@ def query(
     limit,
     path,
     field=None,
-    type=None,
+    rdf_type=None,
     where=None,
     source_kind=None,
     sort="relevance",
@@ -347,7 +347,7 @@ def query(
         narrow = store.rows.live(phrase)
 
     def eligible(row):
-        return scope(row, where, source_kind, pattern, path, type)
+        return scope(row, where, source_kind, pattern, path, rdf_type)
 
     ranked, unindexed = [], []
     needle = phrase.casefold()
@@ -363,15 +363,15 @@ def query(
         index_state(store)
         if store.has_chunks:
             predicate = eligible if where or source_kind or pattern != "**" or path is not None else None
-            hits = semantic.search(store, phrase, field, narrow and narrow["seq"], type, predicate, diagnostics, unindexed)
+            hits = semantic.search(store, phrase, field, narrow and narrow["seq"], rdf_type, predicate, diagnostics, unindexed)
             # Only external pages can lose a slot during resource verification.
             ranked = list(hits) if field in (None, "body") else nsmallest(budget + 1, hits, key=relevance)
 
     vector = diagnostics["index"] == "vector"
     if not needle and not store.historical and not where and path is None and pattern == "**":
-        ranked.extend(browse_rows(store, type, source_kind))
+        ranked.extend(browse_rows(store, rdf_type, source_kind))
     else:
-        for row in text_rows(store, narrow, type, needle, field, diagnostics, unindexed):
+        for row in text_rows(store, narrow, rdf_type, needle, field, diagnostics, unindexed):
             if not eligible(row):
                 continue
             if not needle:
@@ -390,7 +390,7 @@ def query(
         ranked = vector_window(store, ranked, budget, diagnostics)
 
     order = {
-        "name": lambda item: (item[0]["name"].casefold(), item[0]["id"]),
+        "rdfs:label": lambda item: (item[0]["rdfs:label"].casefold(), item[0]["id"]),
         "ref": lambda item: item[0]["id"],
         "relevance": relevance,
     }

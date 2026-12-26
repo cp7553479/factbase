@@ -7,8 +7,8 @@ from collections import deque
 from ..records import dump, require, uid
 
 DEFAULTS = {
-    "output": "{{name}} · {{type}} [{{ref}}]\n{{value}}",
-    "context": "{{ref}} {{name}} · {{type}}\n{{rows}}\n{{provenance}}",
+    "output": "{{rdfs:label}} · {{rdf:type}} [{{ref}}]\n{{value}}",
+    "context": "{{ref}} {{rdfs:label}} · {{rdf:type}}\n{{rows}}\n{{provenance}}",
 }
 
 
@@ -66,7 +66,7 @@ def present(store, result, projection, channel, template):
     obj = result.to_dict()["entity"]
     row = store.get(obj["id"], obj["rev"])
     key, source = select(
-        store, channel, row["type"], row["type_rev"], template, view=projection.name
+        store, channel, row["rdf:type"], row["type_rev"], template, view=projection.name
     )
     context = {
         **obj,

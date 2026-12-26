@@ -12,7 +12,7 @@ from .records import dump, is_id, number, require
 T = TypeVar("T")
 
 # Stored keys that describe a node instead of being part of its value.
-ENVELOPE = frozenset(("title", "type", "value_type", "content_format", "references", "confidence"))
+ENVELOPE = frozenset(("rdfs:label", "rdf:type", "value_type", "content_format", "dcterms:references", "confidence"))
 
 
 def validate_confidence(value):
@@ -31,17 +31,17 @@ def validate_confidence(value):
 @runtime_checkable
 class KnowledgeObject(Protocol[T]):
     @property
-    def name(self) -> str: ...
+    def rdfs_label(self) -> str: ...
     @property
     def id(self) -> str: ...
     @property
-    def type(self) -> str: ...
+    def rdf_type(self) -> str: ...
     @property
     def rev(self) -> int: ...
     @property
     def content(self) -> "Content[T] | T | None": ...
     @property
-    def references(self) -> tuple: ...
+    def dcterms_references(self) -> tuple: ...
     @property
     def deleted(self) -> bool: ...
     @property
@@ -190,13 +190,13 @@ class Content(Generic[T]):
 
 @dataclass(frozen=True)
 class Entity(Generic[T]):
-    name: str
-    type: str
+    rdfs_label: str
+    rdf_type: str
     content: Content[T] | T
     id: str = field(default_factory=lambda: uuid4().hex)
     rev: int = 0
     type_rev: int = 0
-    references: tuple = ()
+    dcterms_references: tuple = ()
     deleted: bool = False
     confidence: str | int | None = None
 
@@ -210,9 +210,9 @@ class Entity(Generic[T]):
 
     def __post_init__(self):
         validate_confidence(self.confidence)
-        if isinstance(self.type, Entity):
-            require(self.type.type == "type", "expected type entity")
-            object.__setattr__(self, "type", self.type.id)
+        if isinstance(self.rdf_type, Entity):
+            require(self.rdf_type.rdf_type == "owl:Class", "expected type entity")
+            object.__setattr__(self, "rdf_type", self.rdf_type.id)
         if not isinstance(self.content, Content):
             object.__setattr__(self, "content", Content(self.content))
 
@@ -221,17 +221,17 @@ class Entity(Generic[T]):
         data = row["data"]
         references = tuple(
             Reference(ref["id"], ref.get("rev"), ref.get("note"), ref.get("locator"))
-            for ref in data.get("references", [])
+            for ref in data.get("dcterms:references", [])
         )
         value = row["body"] if row["body"] is not None else data.get("value")
         value_type = row["value_type"]
         if value_type == "record" or (not row["path"] and "value" not in data):
             value_type = "record"
-            value = {k: v for k, v in data.items() if k not in ENVELOPE and not (k == "kind" and v == row["type"])}
+            value = {k: v for k, v in data.items() if k not in ENVELOPE and not (k == "kind" and v == row["rdf:type"])}
         content = Content(value, row["format"], row["path"], value_type)
         return Entity(
-            row["name"],
-            row["type"],
+            row["rdfs:label"],
+            row["rdf:type"],
             content,
             row["id"],
             row["rev"],

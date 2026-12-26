@@ -25,7 +25,7 @@ VIEWS = BUILTINS["view"]
 
 def directory_summary(row):
     """A directory README's declared description, else its first text line."""
-    declared = properties(row).get("description")
+    declared = properties(row).get("rdfs:comment")
     if declared:
         return declared
     for line in row["body"].splitlines():
@@ -58,7 +58,7 @@ def taxonomy(store, links=None):
         else:
             continue
         for key in [b] if e.relation == "topic" else [a, b]:
-            if store.rows.get(key, {}).get("type") != "topic":
+            if store.rows.get(key, {}).get("rdf:type") != "topic":
                 warnings.append("expected topic: " + key)
     try:
         TopologicalSorter(parents).prepare()
@@ -84,9 +84,9 @@ def browse(store, path, depth, offset, limit):
         else:
             readme = readmes.get(full.removeprefix("files/")) if base.startswith("files") else None
             description = ROOTS.get(key, "") if not base else directory_summary(readme) if readme else ""
-            item = {"name": key, "url": "/" + full, "directory": True}
+            item = {"rdfs:label": key, "url": "/" + full, "directory": True}
             if description:
-                item["description"] = description
+                item["rdfs:comment"] = description
         tree[base][key] = dict(item, virtual=full, field=None)
         return full
 
@@ -124,14 +124,14 @@ def browse(store, path, depth, offset, limit):
         root = group(row)
         if descend(root):
             add(root, row["id"], row)
-        if descend("types/" + row["type"]):
-            add("types/" + row["type"], row["id"], row)
+        if descend("types/" + row["rdf:type"]):
+            add("types/" + row["rdf:type"], row["id"], row)
     branches = set()
     warnings = []
     if descend("topics"):
         parents, children, members, warnings = taxonomy(store)
         for row in rows:
-            if row["type"] == "topic" and not parents[row["id"]]:
+            if row["rdf:type"] == "topic" and not parents[row["id"]]:
                 branches.add(add("topics", row["id"], row))
 
     def expand(base):
@@ -151,7 +151,7 @@ def browse(store, path, depth, offset, limit):
         require(name in tree[base], "unknown virtual path: " + path)
         item = tree[base][name]
         base = item["virtual"]
-    description = item.get("description") if path else None
+    description = item.get("rdfs:comment") if path else None
     items = []
     total = 0
     queue = deque([(path, 0)])
@@ -169,14 +169,14 @@ def browse(store, path, depth, offset, limit):
                 queue.append((item["virtual"], n + 1))
     result = paginate(items, offset, limit, total=total, warnings=warnings, depth=depth)
     if description:
-        result["description"] = description
+        result["rdfs:comment"] = description
     return result
 
 
 def named(store, name):
     """Return all exact display-name and alias hits, preserving distinct IDs."""
     if store.historical:
-        return [row for row in active(store) if not is_implicit_type(row["data"]) and (row["name"] == name or name in aliases(row))]
+        return [row for row in active(store) if not is_implicit_type(row["data"]) and (row["rdfs:label"] == name or name in aliases(row))]
     ids = {key for (key,) in store.db.execute("select id from nodes where name=? and not deleted", (name,))}
     linked = {e.target for key in ids for e in authored(store, subject=key, predicate="alias")}
     ids.update(linked)
@@ -198,7 +198,7 @@ def virtual_item(store, key, rev):
     require(is_id(name), error)
     if root == "topics":
         fixed = rev is not None or store.historical
-        require(not (fixed and tail) and store.get(name, rev)["type"] == "topic", error)
+        require(not (fixed and tail) and store.get(name, rev)["rdf:type"] == "topic", error)
         if fixed:
             return name, rev, None, None
         parents, children, members, _ = taxonomy(store)
@@ -213,7 +213,7 @@ def virtual_item(store, key, rev):
     elif root == "types" and tail:
         member, *tail = tail
         row = store.get(member, rev)
-        require(row["type"] == name, error)
+        require(row["rdf:type"] == name, error)
     else:
         row = store.get(name, rev)
         require(group(row) == root, error)

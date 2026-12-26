@@ -24,17 +24,21 @@ from .persistence import index, references, triples
 from .reasoning import ontology
 from .records import dump, instant, integer_in, is_id, require
 from .skill import local_only
+from .vocabulary import Vocabulary
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 SCHEMA = (
     index.SCHEMA
     + triples.SCHEMA
     + references.SCHEMA
     + """
+create table project(base text primary key);
+insert into project values('https://factbase.local/project/' || lower(hex(randomblob(16))) || '/');
+create table namespaces(prefix text primary key, namespace text unique);
 create table revisions(seq integer primary key, id text not null, rev integer not null, at text not null, payload text not null, path text, unique(id,rev));
 create view entities as
-select id, rev, seq, path, json_extract(payload,'$.name') as name,
-       json_extract(payload,'$.type') as type, json_extract(payload,'$.type_rev') as type_rev,
+select id, rev, seq, path, json_extract(payload,'$.rdfs:label') as name,
+       json_extract(payload,'$.rdf:type') as type, json_extract(payload,'$.type_rev') as type_rev,
        json_extract(payload,'$.value_type') as value_type, json_extract(payload,'$.format') as format,
        json_extract(payload,'$.sha256') as sha256, json_extract(payload,'$.deleted') as deleted
 from revisions as r where seq in (select seq from nodes);
@@ -109,23 +113,24 @@ def markdown(row):
     return row["header"] + row["body"]
 
 
-class Node(TypedDict):
-    components: NotRequired[dict]
-    reason: NotRequired[str | None]
-    name: str
-    type: str
-    type_rev: int
-    parents: dict
-    sha256: str | None
-    format: str | None
-    value_type: str
-    id: str
-    data: dict
-    path: str | None
-    header: str
-    meta: dict
-    body: str | None
-    deleted: bool
+Node = TypedDict("Node", {
+    "components": NotRequired[dict],
+    "reason": NotRequired[str | None],
+    "rdfs:label": str,
+    "rdf:type": str,
+    "type_rev": int,
+    "parents": dict,
+    "sha256": str | None,
+    "format": str | None,
+    "value_type": str,
+    "id": str,
+    "data": dict,
+    "path": str | None,
+    "header": str,
+    "meta": dict,
+    "body": str | None,
+    "deleted": bool,
+})
 
 
 class Revision(Node):
@@ -342,7 +347,7 @@ class Store:
         self.cutoff = cutoff
         self.historical = historical
         self.rows = index.Heads(self.db, cutoff if historical else None)
-        self.graph = Graph(store=triples.SQLite(self.db, historical=historical), bind_namespaces="none")
+        self.graph = Graph(store=triples.SQLite(self.db, self.terms, historical=historical), bind_namespaces="none")
 
     @contextmanager
     def session(self, write, as_of=None):
@@ -376,6 +381,7 @@ class Store:
                     ).fetchone(),
                     "interrupted write; retry a write first",
                 )
+            self.terms = Vocabulary(self.root, db, write)
             cutoff = db.execute(
                 "select coalesce(max(seq),0) from revisions"
             ).fetchone()[0]
@@ -467,15 +473,15 @@ class Store:
 
     def bind(self, key, kind, rev):
         require(is_id(kind), "invalid type")
-        if key == kind == "type":
+        if key == kind == "owl:Class":
             return rev + 1
         require(kind != key, "expected type: " + kind)
         rule = self.rows.get(kind)
         if rule is None:
-            require(key != "type", f"reserved ID: {key}")
+            require(key != "owl:Class", f"reserved ID: {key}")
             return None
         require(not rule["deleted"], "deleted: " + kind)
-        require(rule["type"] == "type", "expected type: " + kind)
+        require(rule["rdf:type"] == "owl:Class", "expected type: " + kind)
         return rule["rev"]
 
     def _path_key(self, path):
@@ -574,12 +580,12 @@ class Store:
             require(key not in inputs, "duplicate resource ID: " + key)
             inputs[key] = item
             fields = ontology.properties(item)
-            if fields.get("type") == "type":
-                parents = fields.get("extends", [])
+            if fields.get("rdf:type") == "owl:Class":
+                parents = fields.get("rdfs:subClassOf", [])
                 require(isinstance(parents, list), "invalid extends")
                 types.add(key, *parents)
-                if key != "type":
-                    types.add(key, "type")
+                if key != "owl:Class":
+                    types.add(key, "owl:Class")
 
         # Plan definitions and the owner of the default type ID before dependants.
         # Hooks and nested calls still see only committed plans.
@@ -627,40 +633,40 @@ class Store:
         else:
             require(type(expected) is int and expected == rev, "revision conflict")
         fields = (meta or {}) | data
-        if "type" in fields:
-            kind = fields["type"]
+        if "rdf:type" in fields:
+            kind = fields["rdf:type"]
         elif "kind" in data:
             kind = data["kind"]
         else:
             entity = self.rows.get("entity")
-            kind = "type:entity" if key == "entity" or entity and entity["type"] != "type" else "entity"
-        require(not old or (old["type"] == "type") == (kind == "type"), "type identity conflict")
-        if external is not None and old and old["sha256"] == resource["sha256"] and old["type"] == kind:
+            kind = "type:entity" if key == "entity" or entity and entity["rdf:type"] != "owl:Class" else "entity"
+        require(not old or (old["rdf:type"] == "owl:Class") == (kind == "owl:Class"), "type identity conflict")
+        if external is not None and old and old["sha256"] == resource["sha256"] and old["rdf:type"] == kind:
             # Passing back the resolved ID must not change the stored override.
             if registration:
-                if "type" in old["data"]:
-                    data["type"] = kind
+                if "rdf:type" in old["data"]:
+                    data["rdf:type"] = kind
                 else:
-                    data.pop("type", None)
+                    data.pop("rdf:type", None)
             if old["data"] == data:
                 binding = old
-        elif registration and kind == meta.get("type", "entity"):
-            data.pop("type", None)
+        elif registration and kind == meta.get("rdf:type", "entity"):
+            data.pop("rdf:type", None)
         if binding:
             kind, pin, parents = (
-                binding["type"],
+                binding["rdf:type"],
                 binding["type_rev"],
                 binding["parents"],
             )
         else:
             pin = self.bind(key, kind, rev)
             parents = {}
-            if kind == "type":
-                bases = fields.get("extends", [])
+            if kind == "owl:Class":
+                bases = fields.get("rdfs:subClassOf", [])
                 require(isinstance(bases, list), "invalid extends")
                 for base in bases:
                     parent = self.get(base)
-                    require(parent["type"] == "type", "invalid parent")
+                    require(parent["rdf:type"] == "owl:Class", "invalid parent")
                     parents[base] = parent["rev"]
         digest = None
         fmt = data.get("content_format")
@@ -675,25 +681,23 @@ class Store:
         )
         if path and body is not None and external is None and not deleted:
             path = self.local(path, binding=True).relative_to(self.root).as_posix()
-        item = Node(
-            name=next(
-                (value for value in (data.get("title"), fields.get("name")) if isinstance(value, str) and value.strip()),
-                key,
-            ),
-            type=kind,
-            type_rev=pin,
-            parents=parents,
-            sha256=digest,
-            format=fmt,
-            value_type=value_type,
-            id=key,
-            data=data,
-            body=body,
-            path=path,
-            deleted=deleted,
-            header=header,
-            meta=meta or {},
-        )
+        label = fields.get("rdfs:label")
+        item: Node = {
+            "rdfs:label": label.strip() if isinstance(label, str) and label.strip() else key,
+            "rdf:type": kind,
+            "type_rev": pin,
+            "parents": parents,
+            "sha256": digest,
+            "format": fmt,
+            "value_type": value_type,
+            "id": key,
+            "data": data,
+            "body": body,
+            "path": path,
+            "deleted": deleted,
+            "header": header,
+            "meta": meta or {},
+        }
         if path and not deleted and external is None:
             require(self.owner(path) in (None, key), "path collision: " + path)
         if path and body is not None:
@@ -709,7 +713,7 @@ class Store:
             if kind not in implicit_types:
                 implicit_types[kind] = self.plan(
                     kind,
-                    {"kind": "type", "title": kind.removeprefix("type:"), "implicit": True},
+                    {"rdf:type": "owl:Class", "rdfs:label": kind, "implicit": True},
                     implicit_types=implicit_types,
                 )
             implicit = implicit_types[kind]
@@ -724,14 +728,14 @@ class Store:
             # A definition can keep its old revision after extraction. Replace
             # only provisional pins, preserving older explicit bindings.
             item = registration.item
-            kind = item["type"]
+            kind = item["rdf:type"]
             if kind in unchanged and item["type_rev"] == unchanged[kind] + 1:
                 item["type_rev"] = unchanged[kind]
             for parent, pin in item["parents"].items():
                 if parent in unchanged and pin == unchanged[parent] + 1:
                     item["parents"][parent] = unchanged[parent]
             row = self.commit(registration)
-            if kind == "type" and row is registration.old:
+            if kind == "owl:Class" and row is registration.old:
                 unchanged[row["id"]] = row["rev"]
             yield row
 
@@ -764,16 +768,16 @@ class Store:
         if item["type_rev"] is None:
             # A nested write can replace the planned implicit type with a
             # definition containing actual requirements.
-            created = self.rows.get(item["type"])
+            created = self.rows.get(item["rdf:type"])
             require(
-                created is None or created["type"] == "type" and not created["deleted"],
-                "expected type: " + item["type"],
+                created is None or created["rdf:type"] == "owl:Class" and not created["deleted"],
+                "expected type: " + item["rdf:type"],
             )
             item["type_rev"] = self.commit(implicit)["rev"] if created is None else created["rev"]
             if created is not None and created["data"] is not implicit.item["data"]:
                 ontology.hold(self, item)
         if not deleted:
-            data, kind, fields = item["data"], item["type"], item["meta"] | item["data"]
+            data, kind, fields = item["data"], item["rdf:type"], item["meta"] | item["data"]
             codec = self.app.entries["codec"].get(item["value_type"])
             if codec and hasattr(codec.fn, "validate"):
                 codec.fn.validate(deepcopy(data.get("value")))

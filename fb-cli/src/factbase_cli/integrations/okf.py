@@ -138,7 +138,7 @@ def assignment(tree):
 def declaration(path, raw):
     """Read a Python entity's literal metadata without executing the file.
 
-    `name`, `description` and `url` count only when they are strings with content.
+    `rdfs:label`, `rdfs:comment` and `url` count only when they are strings with content.
     """
     try:
         node = assignment(ast.parse(raw, filename=path))
@@ -155,8 +155,8 @@ def declaration(path, raw):
 
 
 def metadata(value):
-    require("kind" not in value, "declare type, not kind")
-    for key in ("name", "description", "url"):
+    require("kind" not in value, "declare rdf:type, not kind")
+    for key in ("rdfs:label", "rdfs:comment", "url"):
         if isinstance(value.get(key), str) and value[key].strip():
             value[key] = value[key].strip()
         else:

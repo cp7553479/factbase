@@ -5,7 +5,8 @@ import json
 from rdflib import URIRef
 from rdflib.store import Store
 
-NAMESPACE = "https://factbase.local/id/"
+from ..vocabulary import key, uri
+
 COLUMNS = ("subject", "predicate", "object")
 SCHEMA = """
 create table triples(
@@ -15,15 +16,6 @@ create table triples(
 create index triples_pos on triples(predicate, object, subject);
 create index triples_osp on triples(object, subject, predicate);
 """
-
-
-def uri(value):
-    """An unbound position stays a wildcard, including in Graph.remove."""
-    return None if value is None else URIRef(NAMESPACE + value)
-
-
-def key(term):
-    return str(term).removeprefix(NAMESPACE)
 
 
 def _match(pattern):

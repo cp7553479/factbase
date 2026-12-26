@@ -1,10 +1,11 @@
 """Directed relations, references and bounded traversal."""
 
 from ..persistence.references import cites, sources, targets
-from ..persistence.triples import COLUMNS, key, uri
+from ..persistence.triples import COLUMNS
+from ..vocabulary import key, uri
 from ..projections import catalog, navigation
 from ..projections.triples import background, backgrounds, bounds, page
-from ..reasoning import rules
+from ..reasoning import entailment, rules
 from ..reasoning.graph import walk
 from ..records import is_id, require
 from ..runtime.dispatch import operation
@@ -110,6 +111,7 @@ class RelationsOperations:
         subject: str | None = None,
         predicate: str | None = None,
         object: str | None = None,
+        semantic: bool = False,
         distinct: str | None = None,
         offset: int = 0,
         limit: int = 50,
@@ -119,6 +121,10 @@ class RelationsOperations:
         """List directed triples and endpoint nodes. Filter by exact IDs or list the graph. distinct returns the unique IDs at one position with counts per predicate. A positional term matches an ID, name or alias anywhere."""
         require(distinct in (None, *POSITIONS), "invalid distinct: use subject, predicate or object")
         pattern = tuple(map(_term, (subject, predicate, object)))
+        if semantic:
+            bounds(offset, limit)
+            require(not phrase and distinct is None, "semantic statements use exact filters")
+            return page(entailment.query(self, subject, predicate, object), offset, limit)
         if distinct and not phrase:
             items = self.graph.store.positions(distinct, pattern)
         else:

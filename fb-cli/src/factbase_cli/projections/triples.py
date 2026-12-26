@@ -3,7 +3,7 @@
 from itertools import islice
 from sys import maxsize
 
-from ..persistence.triples import key as term_id
+from ..vocabulary import key as term_id
 from ..reasoning.graph import Edge, Traversal, incident
 from ..records import integer_in, require
 

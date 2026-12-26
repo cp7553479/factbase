@@ -6,8 +6,8 @@ from itertools import chain
 from markdown_it import MarkdownIt
 
 from ..integrations.okf import embedded_view, markdown_body, resolve, resources
-from ..persistence.triples import key as term_id
-from ..persistence.triples import uri
+from ..vocabulary import key as term_id
+from ..vocabulary import uri
 from ..records import integer_in, is_id, require
 
 

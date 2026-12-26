@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from graphlib import TopologicalSorter
 from itertools import chain, islice
 
-from ..persistence.triples import key as term_id
-from ..persistence.triples import uri
+from ..vocabulary import key as term_id
+from ..vocabulary import uri
 from ..records import require
 from . import ontology
 from .graph import references

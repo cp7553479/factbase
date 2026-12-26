@@ -23,11 +23,11 @@ const entries = new Map()
 const run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
 const docs = documents(enter)
 const directions = ['out', 'in']
-const typeName = id => types.get(id)?.name || id
-const name = id => nodes.get(id)?.name || id
-const node = id => nodes.get(id) || {id, name: id, type: '未找到'}
+const typeName = id => types.get(id)?.['rdfs:label'] || id
+const name = id => nodes.get(id)?.['rdfs:label'] || id
+const node = id => nodes.get(id) || {id, 'rdfs:label': id, 'rdf:type': '未找到'}
 const href = id => nodes.get(id)?.href
-const edgeLabel = e => e.predicate === null ? '继承' : predicates.get(e.predicate)?.name || e.predicate
+const edgeLabel = e => e.predicate === null ? '继承' : predicates.get(e.predicate)?.['rdfs:label'] || e.predicate
 const describe = edge => `${name(edge.subject)} → ${edgeLabel(edge)} → ${name(edge.object)}`
 const typeEdges = id => declarations.filter(e => e.subject === id || e.object === id)
 const edgesOf = id => view.mode === 'types' ? typeEdges(id) : edges.get(id) || []
@@ -53,7 +53,7 @@ function tone(type) {
 
 function star(id) {
   const n = nodes.get(id), ontology = view.mode === 'types'
-  return n ? {name: n.name, type: ontology ? 'type' : n.type, meta: ontology ? id : typeName(n.type)} : {name: id, type: '', meta: '未找到'}
+  return n ? {name: n['rdfs:label'], type: ontology ? 'type' : n['rdf:type'], meta: ontology ? id : typeName(n['rdf:type'])} : {name: id, type: '', meta: '未找到'}
 }
 
 const map = canvas({
@@ -217,7 +217,7 @@ byId('forward').onclick = () => history.forward()
 document.querySelector('.brand').onclick = e => { e.preventDefault(); goHome() }
 byId('types').onclick = () => {
   if (view.mode === 'types') return
-  const current = nodes.get(view.key)?.type
+  const current = nodes.get(view.key)?.['rdf:type']
   const target = types.has(current) ? current : [...types.keys()].sort((a, b) => typeEdges(b).length - typeEdges(a).length)[0]
   if (target) enter(target)
 }
@@ -254,38 +254,38 @@ function title(kind, text, id, symbol) {
 const typeLink = id => button('inline type', () => enter(id), icon('layers'), typeName(id))
 function endpoints(e, definition) {
   const end = id => button('list-row', () => definition ? enter(id) : choose(id, true),
-    icon(definition ? 'layers' : 'cube'), row(name(id), `${definition ? '类型' : typeName(node(id).type)} · ${id}`), icon('right'))
+    icon(definition ? 'layers' : 'cube'), row(name(id), `${definition ? '类型' : typeName(node(id)['rdf:type'])} · ${id}`), icon('right'))
   return el('div', 'endpoints', end(e.subject), el('div', 'direction', icon('down'), edgeLabel(e)), end(e.object))
 }
 function constraints(panel, id) {
   const p = predicates.get(id)
   if (!p) { panel.append(note('没有关系定义')); return }
-  const {domain, range, ...fields} = p.properties
+  const {'rdfs:domain': domain, 'rdfs:range': range, ...fields} = p.properties
   const data = section('类型约束')
   for (const [key, type] of [['定义域', domain], ['值域', range]]) {
     data.append(el('div', 'constraint', el('span', '', key), type ? typeLink(type) : '未声明'))
   }
   panel.append(data)
-  if (p.description) data.append(note(p.description))
+  if (p['rdfs:comment']) data.append(note(p['rdfs:comment']))
   data.append(docs.fields(without(fields, 'kind', 'value_type'), {}))
 }
 function edgePanel(panel, edge) {
   const definition = view.mode === 'types'
   const kind = edge.predicate === null ? '类型继承' : definition ? '关系定义' : '实例关系'
-  panel.append(title(kind, edgeLabel(edge), edge.predicate || 'extends', 'link'), endpoints(edge, definition))
+  panel.append(title(kind, edgeLabel(edge), edge.predicate || 'rdfs:subClassOf', 'link'), endpoints(edge, definition))
   if (edge.predicate !== null) constraints(panel, edge.predicate)
   return !definition && docs.evidence(panel, edge)
 }
 function typePanel(panel, n, signal) {
-  if (n.description) panel.append(note(n.description))
-  if (n.properties.extends?.length) panel.append(section('上位类型', ...n.properties.extends.map(typeLink)))
+  if (n['rdfs:comment']) panel.append(note(n['rdfs:comment']))
+  if (n.properties['rdfs:subClassOf']?.length) panel.append(section('上位类型', ...n.properties['rdfs:subClassOf'].map(typeLink)))
   const parents = new Set([n.id])
   const fields = section('字段定义')
   for (const id of parents) {
     const ancestor = types.get(id)
     if (!ancestor) continue
     const p = ancestor.properties
-    for (const parent of p.extends || []) parents.add(parent)
+    for (const parent of p['rdfs:subClassOf'] || []) parents.add(parent)
     for (const [key, spec] of Object.entries(p.fields || {})) {
       const required = spec.required || p.required?.includes(key)
       fields.append(el('div', 'field', row(key, (spec.type || spec) + (required ? ' · 必填' : '')), id === n.id ? '' : typeLink(id)))
@@ -299,7 +299,7 @@ function typePanel(panel, n, signal) {
   const loaded = paged(box, async page => {
     const kept = members.get(n.id)
     if (!page.offset && kept) return kept
-    const result = await read('nodes', {...page, type: n.id}, signal)
+    const result = await read('nodes', {...page, rdf_type: n.id}, signal)
     if (kept) { kept.items.push(...result.items); kept.next_offset = result.next_offset }
     else members.set(n.id, result)
     return result
@@ -309,7 +309,7 @@ function typePanel(panel, n, signal) {
   panel.append(definitions)
   if (predicates.size) {
     const list = section('关系定义')
-    for (const p of predicates.values()) list.append(button('inline type', () => enter(p.id), icon('link'), p.name))
+    for (const p of predicates.values()) list.append(button('inline type', () => enter(p.id), icon('link'), p['rdfs:label']))
     panel.append(list)
   }
   return loaded
@@ -352,7 +352,7 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
   const rev = key === view.center ? view.rev : null
   docs.select(rev ? null : key)
   if (predicate) {
-    panel.append(title('关系定义', predicates.get(predicate).name, predicate, 'link'))
+    panel.append(title('关系定义', predicates.get(predicate)['rdfs:label'], predicate, 'link'))
     constraints(panel, predicate)
   } else if (!key) {
     panel.append(title(mode === 'types' ? '类型' : '实例', site.name, '', 'network'))
@@ -360,12 +360,12 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
     if (site.root_type) panel.append(note(`图谱只显示 ${typeName(site.root_type)} 及其子类。`))
     if (types.size) {
       const catalog = el('details', 'catalog', el('summary', '', `类型 · ${types.size}`, icon('down')))
-      catalog.append(el('div', 'chips', ...[...types.values()].map(n => button('inline type', () => enter(n.id), icon('layers'), n.name))))
+      catalog.append(el('div', 'chips', ...[...types.values()].map(n => button('inline type', () => enter(n.id), icon('layers'), n['rdfs:label']))))
       panel.append(catalog)
     }
     if (predicates.size) {
       const catalog = el('details', 'catalog', el('summary', '', `关系定义 · ${predicates.size}`, icon('down')))
-      catalog.append(el('div', 'chips', ...[...predicates.values()].map(p => button('inline type', () => enter(p.id), icon('link'), p.name))))
+      catalog.append(el('div', 'chips', ...[...predicates.values()].map(p => button('inline type', () => enter(p.id), icon('link'), p['rdfs:label']))))
       panel.append(catalog)
     }
   } else if (map.graph?.edges.has(key)) {
@@ -376,8 +376,8 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
     const actions = el('div', 'actions')
     const info = el('div')
     const relations = el('div')
-    const head = title(rev ? `固定修订 #${rev}` : definition ? '类型' : typeName(n.type), n.name, n.id, definition ? 'layers' : 'cube')
-    if (!definition && types.has(n.type)) head.firstChild.replaceChildren(...(rev ? [`固定修订 #${rev} · `] : []), typeLink(n.type))
+    const head = title(rev ? `固定修订 #${rev}` : definition ? '类型' : typeName(n['rdf:type']), n['rdfs:label'], n.id, definition ? 'layers' : 'cube')
+    if (!definition && types.has(n['rdf:type'])) head.firstChild.replaceChildren(...(rev ? [`固定修订 #${rev} · `] : []), typeLink(n['rdf:type']))
     panel.append(head, ...(rev ? [note('修订固定的是字段与正文；星图与“直接关系”是当前关系，不含修订当时的关系。')] : []), actions, info, relations)
     let loaded
     if (definition) {
@@ -388,8 +388,8 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
       if (signal.aborted) return
       if (result.status === 'fulfilled') {
         const data = result.value
-        head.querySelector('h1').textContent = data.entity.name
-        head.querySelector('small').textContent = data.entity.name === key ? `#${data.entity.rev}` : data.entity.ref
+        head.querySelector('h1').textContent = data.entity['rdfs:label']
+        head.querySelector('small').textContent = data.entity['rdfs:label'] === key ? `#${data.entity.rev}` : data.entity.ref
         loaded = docs.content(info, data, rev, panel)
       } else info.append(note(result.reason.message))
       if (links.status === 'fulfilled') related(relations, key, links.value, actions)
@@ -410,8 +410,8 @@ function hitRow(n) {
     finder.close()
     nodes.set(n.id, n)
     enter(n.id, null, n.href)
-  }, icon(n.type === 'type' ? 'layers' : n.type === 'predicate' ? 'link' : 'cube'), row(n.name, `${typeName(n.type)} · ${n.id}`), icon('right'))
-  if (n.snippet && n.snippet !== n.name && n.source_kind !== 'python') b.querySelector('.item').append(el('small', 'snippet', n.snippet))
+  }, icon(n['rdf:type'] === 'owl:Class' ? 'layers' : n['rdf:type'] === 'owl:ObjectProperty' ? 'link' : 'cube'), row(n['rdfs:label'], `${typeName(n['rdf:type'])} · ${n.id}`), icon('right'))
+  if (n.snippet && n.snippet !== n['rdfs:label'] && n.source_kind !== 'python') b.querySelector('.item').append(el('small', 'snippet', n.snippet))
   return b
 }
 let findRequest, searchTimer
@@ -420,7 +420,7 @@ function results() {
   findRequest?.abort()
   findRequest = new AbortController()
   const {signal} = findRequest
-  const query = {phrase: phrase.value.trim(), type: filter.value}
+  const query = {phrase: phrase.value.trim(), rdf_type: filter.value}
   const hits = byId('hits')
   const summary = byId('summary')
   hits.replaceChildren()
@@ -476,13 +476,13 @@ async function start() {
     for (const n of catalogue.types) {
       nodes.set(n.id, n)
       types.set(n.id, n)
-      filter.add(new Option(n.name, n.id))
+      filter.add(new Option(n['rdfs:label'], n.id))
     }
-    for (const t of types.values()) for (const id of t.properties.extends || []) if (types.has(id)) declarations.push({subject: t.id, predicate: null, object: id})
+    for (const t of types.values()) for (const id of t.properties['rdfs:subClassOf'] || []) if (types.has(id)) declarations.push({subject: t.id, predicate: null, object: id})
     for (const p of catalogue.predicates) {
       nodes.set(p.id, p)
       predicates.set(p.id, p)
-      const {domain, range} = p.properties
+      const {'rdfs:domain': domain, 'rdfs:range': range} = p.properties
       if (types.has(domain) && types.has(range)) declarations.push({subject: domain, predicate: p.id, object: range})
     }
     order = [...types.keys()].sort()

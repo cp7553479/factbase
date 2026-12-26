@@ -71,7 +71,7 @@ def live_detail(tx, id: str):
     reader = Reader(tx)
     detail = reader.detail(id)
     entity = detail["entity"]
-    if entity["type"] not in site["live_types"] or not entity["content"].get("path", "").endswith(".py"):
+    if entity["rdf:type"] not in site["live_types"] or not entity["content"].get("path", "").endswith(".py"):
         raise HTTPException(403, "Live reading is disabled for this node")
     params = detail["provenance"]["meta"].get("parameters", {})
     try:
@@ -100,7 +100,7 @@ class Page(BaseModel, extra="forbid"):
 
 class Search(Page):
     phrase: str = ""
-    type: str | None = None
+    rdf_type: str | None = None
     limit: Limit = 50
 
 
@@ -122,7 +122,7 @@ class Evidence(Page):
 async def read_error(request, exc):
     if str(exc).startswith(("missing: ", "missing revision: ", "deleted: ")):
         return JSONResponse({"detail": "Node or revision not found"}, status_code=404)
-    if str(exc) in ("invalid pagination", "invalid phrase", "invalid type"):
+    if str(exc) in ("invalid pagination", "invalid phrase", "invalid rdf_type"):
         return JSONResponse({"detail": str(exc)}, status_code=422)
     return JSONResponse({"detail": "Unable to read the library"}, status_code=500)
 

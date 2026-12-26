@@ -127,7 +127,7 @@ export function documents(open) {
   function provenance(cards, links) {
     const list = el('div', 'sources')
     for (const card of cards) {
-      const {id, rev, name, locator, note: remark, properties, references: sources} = card
+      const {id, rev, 'rdfs:label': name, locator, note: remark, properties, 'dcterms:references': sources} = card
       const info = el('details', 'source-card', el('summary', '', icon('book'), el('b', '', name ?? id), el('small', '', `${id} #${rev}`), icon('down')))
       list.append(info)
       if (name == null) { info.append(note('未找到引用目标')); continue }
@@ -135,7 +135,7 @@ export function documents(open) {
       if (locator) info.append(heading('来源定位'), fields(locator, links))
       if (remark) info.append(note(remark))
       if (Object.keys(properties).length) info.append(fields(properties, links))
-      if (sources.length) info.append(heading('引用的来源'), el('dl', 'fields', ...sources.flatMap(source => [el('dt', '', source.name ?? source.id), el('dd', '', pinned(source.id, source.rev, links))])))
+      if (sources.length) info.append(heading('引用的来源'), el('dl', 'fields', ...sources.flatMap(source => [el('dt', '', source['rdfs:label'] ?? source.id), el('dd', '', pinned(source.id, source.rev, links))])))
     }
     return list
   }
@@ -180,11 +180,11 @@ export function documents(open) {
     return section('数据', refresh, result)
   }
   function content(panel, data, rev, annotations) {
-    const {entity, provenance: {meta}, html, links, references, properties} = data
-    const {id, type, content} = entity
+    const {entity, provenance: {meta}, html, links, 'dcterms:references': references, properties} = data
+    const {id, 'rdf:type': type, content} = entity
     const python = content.format === 'py'
     const record = content.value_type === 'record'
-    const {description, ...details} = properties
+    const {'rdfs:comment': description, ...details} = properties
     if (typeof description === 'string') panel.append(el('p', 'intro', description))
     if (Object.keys(details).length) panel.append(section(record ? '属性' : '登记信息', fields(details, links)))
     if (python && !rev && site.live_types.includes(type)) {
@@ -213,7 +213,7 @@ export function documents(open) {
       panel.append(box)
       return paged(box, page => read(`${path(id)}/cite`, {...page, direction}),
         ref => ref.rev == null ? el('div', 'list-row', icon('book'), row(ref.id, '未找到引用目标'))
-          : button('list-row', () => open(ref.id, null, ref.href), icon('book'), row(ref.name, ref.id), icon('right')),
+          : button('list-row', () => open(ref.id, null, ref.href), icon('book'), row(ref['rdfs:label'], ref.id), icon('right')),
         {empty: null})
     }))
   }
@@ -221,9 +221,9 @@ export function documents(open) {
     const list = section('批注')
     panel.append(list)
     return paged(list, page => read('relations/evidence', {...edge, ...page}), item => {
-      const record = el('div', 'record', el('h3', '', item.name), el('small', '', item.ref))
+      const record = el('div', 'record', el('h3', '', item['rdfs:label']), el('small', '', item.ref))
       const props = without(item.properties, 'subject', 'predicate', 'object', 'value_type')
-      record.append(fields(props, item.links), provenance(item.references, item.links))
+      record.append(fields(props, item.links), provenance(item['dcterms:references'], item.links))
       return record
     }, {empty: null})
   }

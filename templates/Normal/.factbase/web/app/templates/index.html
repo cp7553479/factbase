@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{ center.name ~ ' · ' if center else '' }}{{ site.name }}</title>
+  <title>{{ center['rdfs:label'] ~ ' · ' if center else '' }}{{ site.name }}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ assets["atlas.css"] }}">
   <script>const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t</script>

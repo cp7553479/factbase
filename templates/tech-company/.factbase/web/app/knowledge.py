@@ -50,19 +50,19 @@ def _fields(result):
     content = result["entity"]["content"]
     if content["value_type"] == "record":
         return content["value"]
-    return {key: value for key, value in result["provenance"].get("meta", {}).items() if key not in ("id", "name", "type")}
+    return {key: value for key, value in result["provenance"].get("meta", {}).items() if key not in ("id", "rdfs:label", "rdf:type")}
 
 
 def _inside(node, scope):
     """Whether a node lies in the canvas scope; every node does without a root type."""
-    return scope is None or node is not None and node["type"] in scope
+    return scope is None or node is not None and node["rdf:type"] in scope
 
 
 def _descendants(root, types):
     """The IDs of `root` and every type extending it, directly or not, among the type definitions `types`."""
     children = {}
     for node in types:
-        for parent in node["properties"].get("extends", []):
+        for parent in node["properties"].get("rdfs:subClassOf", []):
             children.setdefault(parent, []).append(node["id"])
     inside, pending = {root}, [root]
     while pending:
@@ -87,10 +87,13 @@ class Reader:
         self.focus = focus
 
     def types(self, *, scope=True):
-        """Return `{types, predicates}`: every definition as a node whose `properties` carry `extends`, `fields` and `required`, or `domain` and `range`, exactly as declared; with a root type, `scope` keeps the types of the canvas scope."""
+        """List the classes in scope and the declared OWL properties."""
         definitions = self._types()
         inside = _descendants(self.root_type, definitions) if scope and self.root_type else None
-        return {"types": [node for node in definitions if inside is None or node["id"] in inside], "predicates": list(self._hits(type="predicate"))}
+        return {
+            "types": [node for node in definitions if inside is None or node["id"] in inside],
+            "predicates": [item for kind in ("owl:ObjectProperty", "owl:DatatypeProperty", "owl:AnnotationProperty") for item in self._hits(rdf_type=kind)],
+        }
 
     def center(self, id=None):
         """Return the selected node, else the configured focus, else the most connected node among the edges of the canvas scope; None without such a node."""
@@ -152,7 +155,7 @@ class Reader:
             "missing": [edge[other] for edge, node in kept if node is None],
         }
 
-    def find(self, phrase="", *, type=None, scope=True, offset=0, limit=50):
+    def find(self, phrase="", *, rdf_type=None, scope=True, offset=0, limit=50):
         """Return one page of the nodes matching `phrase`, or of the members of `type` without a phrase.
 
         With a root type, `scope` keeps the nodes of the canvas scope and a type outside it has no members.
@@ -160,29 +163,29 @@ class Reader:
         `total` counts the scope only when a page reads the source from its first row to its end.
         """
         inside = self._scope() if scope else None
-        if inside is None or type in inside:
-            page = self.kb.find(phrase, type=type, offset=offset, limit=limit, edge_limit=1)
+        if inside is None or rdf_type in inside:
+            page = self.kb.find(phrase, rdf_type=rdf_type, offset=offset, limit=limit, edge_limit=1)
             return page | {"items": [_node(hit) for hit in page["items"]]}
-        if type is not None:
-            return self.kb.find("", type=type, limit=1, edge_limit=1) | {"items": [], "offset": offset, "limit": limit, "total": 0, "truncated": False, "next_offset": None}
+        if rdf_type is not None:
+            return self.kb.find("", rdf_type=rdf_type, limit=1, edge_limit=1) | {"items": [], "offset": offset, "limit": limit, "total": 0, "truncated": False, "next_offset": None}
         hits, next_offset, total, page = self._scan(lambda at, size: self.kb.find(phrase, offset=at, limit=size, edge_limit=1), lambda hit, page: hit if _inside(hit, inside) else None, offset, limit)
         return page | {"items": [_node(hit) for hit in hits], "offset": offset, "limit": limit, "total": total if offset == 0 else None, "truncated": next_offset is not None, "next_offset": next_offset}
 
     def detail(self, id, rev=None):
         """Return `{entity, provenance, properties, context, references, links}` from the stored content; `rev` reads that revision.
 
-        `references` holds one card per whole-node reference: the reference, the stored fields of the record it names and the references of that record.
+        `dcterms:references` holds one card per whole-node reference: the reference, the stored fields of the record it names and the references of that record.
         `links` holds the page address of every card and record that a card names, of every source that the content names and of every `[[cite:ID]]` of a Markdown body. Edges come from `neighbors`.
         """
         result = self.kb.read(id, rev=rev, raw=True).to_dict()
         body = result["entity"]["content"].get("value")
         references = [self._card(reference) for reference in self._references(id, rev)]
-        ids = {source["id"] for card in references for source in (card, *card["references"])} | set(_sources(result)) | set(CITE.findall(body) if isinstance(body, str) else [])
+        ids = {source["id"] for card in references for source in (card, *card["dcterms:references"])} | set(_sources(result)) | set(CITE.findall(body) if isinstance(body, str) else [])
         return {key: result[key] for key in ("entity", "context")} | {
             "entity": result["entity"] | {"ref": f"@{result['entity']['id']}#{result['entity']['rev']}"},
             "provenance": result["provenance"],
             "properties": _fields(result),
-            "references": references,
+            "dcterms:references": references,
             "links": self.addresses(ids),
         }
 
@@ -202,12 +205,12 @@ class Reader:
 
     def relation_evidence(self, subject, predicate, object, *, offset=0, limit=20):
         """Return one page of the relation evidence records of an authored edge, each with its references and the addresses they name; an empty page states that none is recorded."""
-        page = self.kb.find("", type="relation_evidence", where={"subject": subject, "predicate": predicate, "object": object}, offset=offset, limit=limit, edge_limit=1)
+        page = self.kb.find("", rdf_type="relation_evidence", where={"subject": subject, "predicate": predicate, "object": object}, offset=offset, limit=limit, edge_limit=1)
         records = [(hit, self.detail(hit["id"])) for hit in page["items"]]
-        return page | {"items": [_node(hit) | {"references": detail["references"], "links": detail["links"]} for hit, detail in records]}
+        return page | {"items": [_node(hit) | {"dcterms:references": detail["dcterms:references"], "links": detail["links"]} for hit, detail in records]}
 
     def _types(self):
-        return list(self._hits(type="type"))
+        return list(self._hits(rdf_type="owl:Class"))
 
     def _pages(self, fetch, **query):
         """Yield every page of `fetch`, asked for at most `SCAN_ROWS` rows at a time."""
@@ -232,10 +235,10 @@ class Reader:
 
     def _card(self, reference):
         """A whole-node reference with the stored fields of the record it names and with the references of that record, each read at the revision the reference names; a missing target stays as listed."""
-        if reference["name"] is None:
-            return reference | {"properties": {}, "references": []}
+        if reference["rdfs:label"] is None:
+            return reference | {"properties": {}, "dcterms:references": []}
         result = self.kb.read(reference["id"], rev=reference["rev"], raw=True).to_dict()
-        return reference | {"properties": _fields(result), "references": list(self._references(reference["id"], reference["rev"]))}
+        return reference | {"properties": _fields(result), "dcterms:references": list(self._references(reference["id"], reference["rev"]))}
 
     def _lookup(self, id):
         """The current node with this ID, or None; `call` is the entry point that a `Factbase` shares with the transaction of a live read."""

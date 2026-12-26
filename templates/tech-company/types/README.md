@@ -21,7 +21,7 @@ description: 按对象身份选择业务类型，查看继承、字段和独立�
 | [文献与制度文件](document.md) | 需要查阅内容或沿用版本的文件 |
 | [财务指标](metric.md) | 披露口径或单项观测 |
 
-[关系依据](relation_evidence.md)在业务根之外，按三个精确 ID 查证。每条依据还要填写 `as_of`、`date_role` 和 `epistemic_status`，并绑定引文修订。证据的原文定位见[来源目录](../sources/README.md)。
+[关系依据](relation_evidence.md)在业务根之外，按三个精确 ID 查证。每条依据还要填写 `as_of`、`date_role` 和 `epistemic_status`，并引用来源修订。原文定位见[来源目录](../sources/README.md)。
 
 ## 写入约定
 

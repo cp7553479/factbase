@@ -128,7 +128,7 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 
 ## 页面服务
 
-用 `init --template ontology-project` 安装[本体浏览器](../templates/ontology-project/README.md)，从实体和连线查看来源。需要公司、产品等定义时选[科技公司模板](../templates/tech-company/README.md) `tech-company`，需要研究页时选 `research-project`。模板只补缺失文件。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务。
+用 `init --template Normal` 安装[通用模板 Normal](../templates/Normal/README.md)，从实体和连线查看来源。需要公司、产品等定义时选[科技公司模板](../templates/tech-company/README.md) `tech-company`，需要研究页时选 `research-project`。模板只补缺失文件。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务。
 
 ```sh
 "$FB_ROOT/bin/factbase" serve

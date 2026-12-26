@@ -29,7 +29,7 @@ required: [subject, predicate, object, as_of, epistemic_status, date_role]
 ---
 # 关系依据
 
-用 `cite` 定位支持关系及其方向的原文。用 `add` 建立有向关系，用 `put` 另写本类型的记录。将以下六项放入 `value`，通过 `--evidence` 传入引文的 `id` 和整数 `rev`，固定引文修订。
+先登记支持关系及其方向的原文，再用 `write` 写本类型的记录，`--references` 固定来源修订，`locator` 记录原句与位置。用 `add` 建立有向关系。将以下六项放入 `value`：
 
 - `subject`、`predicate`、`object` 按原方向填写主体、谓词、客体的精确 ID，保留大小写。
 - `as_of` 按原文精度填写时间，`date_role` 说明它指公告、签署、生效还是其他阶段。只有披露日期时，不能据此断定关系开始的日期。
@@ -37,4 +37,4 @@ required: [subject, predicate, object, as_of, epistemic_status, date_role]
 
 按需用 `disclosed_on` 和 `filed_on` 分记披露和申报时间。协议涉及多个日期时，用 `agreement_dates` 列出同一含义的日期，用 `agreement_date_role` 说明含义。缺少必填依据时先回查来源，勿用采集日或占位值补齐。
 
-不同阶段需要分别追溯时，给同一组三元组写多条依据。用 `find --type relation_evidence` 加 `--where` 按三个 ID 联合筛选，再用 `read` 加 `--trace` 回到原文。
+不同阶段需要分别追溯时，给同一组三元组写多条依据。用 `find --type relation_evidence` 加 `--where` 按三个 ID 联合筛选，再用 `references <记录ID>` 读它引用的来源修订。

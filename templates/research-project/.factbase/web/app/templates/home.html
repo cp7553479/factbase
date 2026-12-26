@@ -3,12 +3,12 @@
 {% block view %}
 {% if result %}
 {% set e = result.entity %}
-{% set verdict = e.value.conclusion if e.value is mapping else none %}
+{% set verdict = e.content.value.conclusion if e.content.value is mapping else none %}
 <article class="verdict">
 <h2>{{ e.name }} {% if verdict and verdict.status %}<span class="tag">{{ verdict.status }}</span>{% endif %}</h2>
-{% if rev and e.value is mapping %}<small>{{ e.value.as_of }}</small>{% endif %}
-{{ m.body(verdict.text if verdict and verdict.text else e.value, e.id if e.content.format == "markdown" else none, rev) }}
-<div class="toolbar"><a href="{{ link('graph', center=e.id, rev=rev) }}">{{ '查看完整记录' if rev else '查看判断依据' }}</a>{{ m.refs(result.provenance.citations) }}</div>
+{% if rev and e.content.value is mapping %}<small>{{ e.content.value.as_of }}</small>{% endif %}
+{{ m.body(verdict.text if verdict and verdict.text else e.content.value, e.id if e.content.format == "markdown" else none, rev) }}
+<div class="toolbar"><a href="{{ link('graph', center=e.id, rev=rev) }}">{{ '查看完整记录' if rev else '查看判断依据' }}</a>{{ m.refs(result.references) }}</div>
 {{ m.navigation(e, rev) }}
 {{ m.revisions() }}
 </article>
@@ -57,13 +57,13 @@
 {% endif %}
 {% if result %}
 <section><h3>支撑章节</h3>
-{% for chapter in result.entities %}
-<details data-references="{{ request.url_for('references', id=chapter.id).path }}"><summary>{{ chapter.name }}</summary>
-<div class="body">{{ chapter.value|markdown(deferred=true) if chapter.content.format == "markdown" else m.body(chapter.value) }}</div>
-<a href="{{ link('graph', center=chapter.id) }}">查看相关节点</a>{{ m.refs(chapter.evidence) }}
+{% for chapter in chapters["items"] %}
+<details data-cite="{{ request.url_for('cite', id=chapter.id).path }}"><summary>{{ chapter.name }}</summary>
+<div class="body">{{ chapter.content.value|markdown(deferred=true) if chapter.content.format == "markdown" else m.body(chapter.content.value) }}</div>
+<a href="{{ link('graph', center=chapter.id) }}">查看相关节点</a>{{ m.refs(chapter.references) }}
 </details>
 {% else %}<p class="muted">尚未关联研究章节。</p>{% endfor %}
-{{ m.pager(result.diagnostics) }}
+{{ m.pager(chapters) }}
 </section>
 {% endif %}
 </div>

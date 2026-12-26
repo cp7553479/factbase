@@ -2,6 +2,9 @@
 
 from concurrent.futures import ThreadPoolExecutor
 
+SIDES = ("subject", "predicate", "object")
+PAGE = 1000
+
 
 def overview(kb):
     result = kb.triples(predicate="assessed_by", limit=1, edge_limit=1)
@@ -13,29 +16,29 @@ def overview(kb):
 
 
 def history(kb, entity, rev):
-    if entity.rev == 1 and not rev:
+    if entity["rev"] == 1 and not rev:
         return []
-    return [row for row in kb.log(entity.id) if not row["deleted"]]
+    return [row for row in kb.log(entity["id"]) if not row["deleted"]]
 
 
-def neighborhood(kb, current, selected):
-    """Resolve names for just the displayed neighbors and evidence for the selected edge."""
-    center = current.entity.id
-    links = []
-    endpoints = []
-    for edge in current.relations:
-        s, p, o = edge["subject"], edge["predicate"], edge["object"]
-        other = o if s == center else s
-        triple = f"{s} {p} {o}"
-        if triple == selected:
-            neighbor = current if other == center else kb.read(other, raw=True, trace=True, budget=0)
-            endpoints = [current, neighbor] if s == center else [neighbor, current]
-        links.append(dict(edge, other=other, name=edge["neighbor_name"], triple=triple))
-    return links, endpoints
+def detail(kb, key, rev=None):
+    """The stored node at `rev`, or the current one, with every whole-node reference of that revision."""
+    return kb.read(key, raw=True, rev=rev).to_dict() | {"references": references(kb, key, rev)}
 
 
-def reference_page(kb, key, url, *, direction="out", offset=0, limit=20, rev=None):
-    page = kb.references(key, direction=direction, offset=offset, limit=limit, rev=rev)
+def references(kb, key, rev=None):
+    """Every whole-node reference of the node at `rev`, across pages."""
+    items, offset = [], 0
+    while offset is not None:
+        page = kb.references(key, rev=rev, offset=offset, limit=PAGE)
+        items += page["items"]
+        offset = page["next_offset"]
+    return items
+
+
+def mention_page(kb, key, url, *, direction="out", offset=0, limit=20, rev=None):
+    """One page of the `[[crite:ID]]` targets in the Markdown body of a node, or of the bodies naming it, each at the address of the target it names."""
+    page = kb.cite(key, direction=direction, offset=offset, limit=limit, rev=rev)
     for node in page["items"]:
         if node["rev"] is not None:
             node["url"] = url(center=node["id"], rev=node["rev"] if rev else None)
@@ -46,10 +49,48 @@ def outgoing(kb, key, url, rev):
     targets = {}
     offset = 0
     while offset is not None:
-        page = reference_page(kb, key, url, offset=offset, limit=1000, rev=rev)
+        page = mention_page(kb, key, url, offset=offset, limit=PAGE, rev=rev)
         targets.update((n["id"], n) for n in page["items"])
         offset = page["next_offset"]
     return targets
+
+
+def chapters(kb, key, offset):
+    """One page of the chapters that a judgment draws on, each with its body and its references."""
+    page = kb.triples(subject=key, predicate="draws_on", offset=offset, limit=20, edge_limit=1)
+
+    def chapter(edge):
+        return page["nodes"][edge["object"]] | {"content": kb.read(edge["object"], raw=True).to_dict()["entity"]["content"], "references": references(kb, edge["object"])}
+
+    return page | {"items": [chapter(edge) for edge in page["items"]]}
+
+
+def edges(kb, key, selected, *, offset=0, limit=7):
+    """One page of the authored edges of a node from `offset`, outgoing before incoming and a self-loop once.
+
+    Return `{items, offset, limit, next_offset, endpoints}`: each item names the node at its other end,
+    and `endpoints` holds the details of the two ends of the selected edge, subject first.
+    """
+    rows, names = [], {}
+    for side in ("subject", "object"):
+        at = 0
+        while len(rows) <= offset + limit and at is not None:
+            page = kb.triples(**{side: key}, offset=at, limit=PAGE, edge_limit=1)
+            names |= {id: node["name"] for id, node in page["nodes"].items()}
+            rows += [edge for edge in page["items"] if edge not in rows]
+            at = page["next_offset"]
+    items = []
+    for edge in rows[offset : offset + limit]:
+        other = edge["object"] if edge["subject"] == key else edge["subject"]
+        items.append(edge | {"other": other, "name": names.get(other), "triple": " ".join(edge[side] for side in SIDES)})
+    edge = next((edge for edge in items if edge["triple"] == selected), None)
+    return {
+        "items": items,
+        "offset": offset,
+        "limit": limit,
+        "next_offset": offset + limit if len(rows) > offset + limit else None,
+        "endpoints": [detail(kb, end) for end in (edge["subject"], edge["object"])] if edge else [],
+    }
 
 
 def periods(node):
@@ -62,7 +103,7 @@ def query_metric(kb, key, codes):
     if not codes:
         return {}
     try:
-        data = kb.read(key, params={"periods": codes}, budget=0)["data"]
+        data = kb.read(key, params={"periods": codes})["data"]
     except (RuntimeError, TimeoutError, ValueError) as exc:
         return {"error": str(exc)}
     rows = data.get("rows") if isinstance(data, dict) else None

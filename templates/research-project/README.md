@@ -23,9 +23,9 @@ To serve several projects together, add the project root to the Skill's `reposit
 | View | How the page gets its content |
 | --- | --- |
 | `/` | Connect the company to its investment judgment with `assessed_by`, then the judgment to its chapters with `draws_on`. Without that first relation, the page looks for an `investment_conclusion` node. A structured judgment can supply `as_of` and `conclusion` with `status` and `text`. |
-| `/graph` | Search by phrase or open `?center=ID`. Follow the arrow from subject to object. Select the edge for its endpoints' citations. Browse by date or compare two IDs. A fixed `rev` shows the stored revision without current edges. |
+| `/graph` | Search by phrase or open `?center=ID`. Follow the arrow from subject to object. Select the edge for its endpoints and their references. Browse by date or compare two IDs. A fixed `rev` shows the stored revision without current edges. |
 | `/period` | Choose a registered Python metric and a period, for example `?id=revenue&scope=2025Q4`. The page calls `read` only for that metric and its matching period codes. |
-| `/sources` | Browse evidence grouped by URL on each page. Follow an evidence link to its pinned revision. |
+| `/sources` | Browse source records grouped by URL on each page. Follow a reference link to its pinned revision. |
 
 The graph calls `find(q, where=selected)` on the cached project instance. For vector recall, pass the project’s provider to `Factbase(ROOT, embedding_provider=provider)` in `.factbase/web/app/main.py`. Use the same model and version for writes and run `kb.rebuild_index()` on a configured SDK instance to index existing data. With no provider the page searches stored text.
 
@@ -39,9 +39,9 @@ Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of t
 
 每处标记都显示目标名称，点击可打开详情。“本文引用”按首次出现顺序列出目标，每个目标只列一次。“被引用”按来源 ID 排序，点击“加载更多被引用”可继续浏览。目标未登记时显示 ID 和“未解析”。固定修订只展示当时的出向引用。
 
-普通 Markdown 链接、代码、转义标记、图片、文件头、手工关系和证据均不计入正文引用。正文引用独立于图谱关系。
+普通 Markdown 链接、代码、转义标记、图片、文件头、手工关系和整节点引用均不计入正文引用。正文引用独立于图谱关系。
 
-用 `GET /api/nodes/notes/references` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/references`。每个 `items` 条目提供 `id`、`name`、`rev` 和可打开的 `url`。未解析的目标没有网址。传 `rev` 可查询指定源修订的出向引用。
+用 `GET /api/nodes/notes/cite` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/cite`。每个 `items` 条目提供 `id`、`name`、`rev` 和可打开的 `url`。未解析的目标没有网址。传 `rev` 可查询指定源修订的出向引用。
 
 `offset` 默认为 0，`limit` 默认为 20。把 `next_offset` 作为下一次请求的 `offset`，直到它为 `null`。
 

@@ -7,7 +7,7 @@
 - [安装并试用 Factbase](../README_CN.md#安装)，从一份 Markdown 笔记开始。[产品概览](product-overview_CN.md)介绍适用场景。
 - [编写 Markdown 和结构化记录](../references/entities/markdown-entities.md)、[添加目录简介](../references/entities/directory-readme.md)、[检索项目](../references/retrieval/retrieval.md)。更多命令示例见 [CLI 指南](cli-guide_CN.md)。
 - [引用原文](source-evidence-guide_CN.md)、[备份项目](../README_CN.md#保存项目)。如何整理研究材料，见[知识整理方法](knowledge-methodology_CN.md)。
-- [启动本地页面](../references/projects/web-server.md)。按需选择[本体浏览器](../templates/ontology-project/README.md)、[科技公司模板](../templates/tech-company/README.md)或[研究项目模板](../templates/research-project/README.md)。
+- [启动本地页面](../references/projects/web-server.md)。按需选择[通用模板 Normal](../templates/Normal/README.md)、[科技公司模板](../templates/tech-company/README.md)或[研究项目模板](../templates/research-project/README.md)。
 
 ## 实战案例
 

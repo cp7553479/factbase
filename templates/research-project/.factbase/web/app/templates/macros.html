@@ -5,20 +5,20 @@
 {% elif value is not none %}<p>{{ value }}</p>{% endif %}
 {% endmacro %}
 
-{% macro refs(citations) %}
-{% if citations %}<nav class="links" aria-label="引用证据">
-{% for c in citations %}
-<a href="{{ link('graph', center=c.id, rev=c.rev) }}" title="{{ c.metadata.section if c.metadata else '' }}">{{ c.id }}#{{ c.rev }}{% if c.metadata and c.metadata.form %} ({{ c.metadata.form }}){% endif %}</a>
+{% macro refs(references) %}
+{% if references %}<nav class="links" aria-label="引用的记录">
+{% for c in references %}
+<a href="{{ link('graph', center=c.id, rev=c.rev) }}" title="{{ c.id }}#{{ c.rev }}">{{ c.name or c.id }}</a>
 {% endfor %}
 </nav>{% endif %}
 {% endmacro %}
 
-{% macro source(p) %}
+{% macro source(p, references) %}
 {% set meta = p.metadata or {} %}
 {% set file = site.get('documents', {}).get(p.url) or meta.file %}
 {% if meta.date %}{{ meta.date }}{% endif %}
 {% if p.url|external %}<a href="{{ p.url }}" target="_blank" rel="noreferrer">{{ meta.form or p.url }} ↗</a>{% endif %}
-{% if p.source %}<a href="{{ link('graph', center=p.source, rev=p.source_rev) }}">{{ p.source }}#{{ p.source_rev }}</a>{% endif %}
+{% for c in references %}<a href="{{ link('graph', center=c.id, rev=c.rev) }}">{{ c.id }}#{{ c.rev }}</a>{% endfor %}
 {% if file and file in site.get('files', {}) %}<a href="{{ link('files', file) }}" target="_blank" rel="noreferrer">本地原件</a>{% endif %}
 {% if meta.section %}<br>{{ meta.section }}{% endif %}
 {% if p.locator %}{{ body(p.locator) }}{% endif %}
@@ -41,7 +41,7 @@
 <strong>被引用</strong>
 {% for n in page['items'] %}{{ n|target }}{% else %}<small>暂无</small>{% endfor %}
 {% if page.next_offset %}
-<button type="button" data-references="{{ request.url_for('references', id=e.id).path }}" data-offset="{{ page.next_offset }}">加载更多被引用</button>
+<button type="button" data-cite="{{ request.url_for('cite', id=e.id).path }}" data-offset="{{ page.next_offset }}">加载更多被引用</button>
 {% endif %}
 </nav>
 {% endif %}
@@ -53,14 +53,14 @@
 <span class="tag">{{ meta.group or e.type }}　{{ meta.epistemic_status }}</span>
 <h2>{{ e.id if e.name|external else e.name }}</h2>
 <small>factbase://{{ e.id }}#{{ e.rev }}{% if meta.as_of %} · {{ meta.as_of }}{% endif %}</small>
-{% if e.value is mapping and e.value.conclusion and e.value.conclusion.text %}
-<p>{{ e.value.as_of }}　{{ e.value.conclusion.status }}</p>
-{{ body(e.value.conclusion.text) }}
-{{ refs(d.provenance.citations) }}
-<details><summary>完整记录</summary>{{ body(e.value) }}</details>
-{% elif e.type == 'evidence' and e.value is mapping %}
-<p>{{ source(e.value) }}</p>
-{% if e.value.metadata and e.value.metadata.sha256 %}<small>SHA-256　{{ e.value.metadata.sha256 }}</small>{% endif %}
+{% if e.content.value is mapping and e.content.value.conclusion and e.content.value.conclusion.text %}
+<p>{{ e.content.value.as_of }}　{{ e.content.value.conclusion.status }}</p>
+{{ body(e.content.value.conclusion.text) }}
+{{ refs(d.references) }}
+<details><summary>完整记录</summary>{{ body(e.content.value) }}</details>
+{% elif e.type == 'evidence' and e.content.value is mapping %}
+<p>{{ source(e.content.value, d.references) }}</p>
+{% if e.content.value.metadata and e.content.value.metadata.sha256 %}<small>SHA-256　{{ e.content.value.metadata.sha256 }}</small>{% endif %}
 {% elif e.content.format == 'py' %}
 <p>{{ meta.description }}</p>
 {% if meta.parameters and meta.parameters.periods %}
@@ -68,8 +68,8 @@
 {% if not pinned %}<a href="{{ link('period', id=e.id) }}">查询期间</a>{% endif %}
 {% endif %}
 {% if meta.source and meta.source.url|external %}<a href="{{ meta.source.url }}" target="_blank" rel="noreferrer">原表 ↗</a>{% endif %}
-{% else %}{{ body(e.value if e.value is not none else meta.description, e.id if e.content.format == "markdown" else none, e.rev if pinned else none) }}
-{{ refs(d.provenance.citations) }}{% endif %}
+{% else %}{{ body(e.content.value if e.content.value is not none else meta.description, e.id if e.content.format == "markdown" else none, e.rev if pinned else none) }}
+{{ refs(d.references) }}{% endif %}
 {{ navigation(e, pinned) }}
 {% endmacro %}
 

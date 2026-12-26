@@ -36,12 +36,10 @@
 
 下例在新库中记录“公司 → [提供](predicates/offers.md) → 产品”。用真实材料替换尖括号占位符。已有对象核实身份后沿用原 ID，跳过新建步骤。
 
-按[来源目录](sources/README.md)将材料保存为 `sources/<SOURCE_ID>.md`，文件头声明 `type: source`。把支持关系的原句放在正文开头，保留原始出处、日期和版本。用登记返回的 `entity.rev` 替换 `<SOURCE_REV>`，再固定引文。
+按[来源目录](sources/README.md)将材料保存为 `sources/<SOURCE_ID>.md`，文件头声明 `type: source`。把支持关系的原句放在正文开头，保留原始出处、日期和版本。用登记返回的 `entity.rev` 替换 `<SOURCE_REV>`，引用时固定这一修订。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register 'sources/<SOURCE_ID>.md' --id '<SOURCE_ID>' --expected 0 --json
-"<SKILL_DIR>/bin/factbase" cite '@<SOURCE_ID>#<SOURCE_REV>' --id '<CITE_ID>' \
-  --locator '{"field":"body","offset":0,"quote":"<原句>","position":"<原文章节或段落>"}' --json
 ```
 
 按下列格式分别创建[公司](entities/organizations/README.md)文件 `entities/organizations/<COMPANY_ID>.md` 和[产品](entities/products/README.md)文件 `entities/products/<PRODUCT_ID>.md`。`<ID>` 与文件名一致，`<TYPE_ID>` 分别填 `company` 和 `product`。
@@ -64,21 +62,21 @@ description: "<对象和适用范围>"
 "<SKILL_DIR>/bin/factbase" add '<COMPANY_ID>' offers '<PRODUCT_ID>'
 ```
 
-需要给连线附上批注时，可单独写入[关系依据](types/relation_evidence.md)。前三个字段与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明陈述依据和确定程度。缺少依据时暂缓写入，不猜日期。将 `cite` 返回的整数 `entity.rev` 填入 `<CITE_REV>`。
+需要给连线附上批注时，可单独写入[关系依据](types/relation_evidence.md)。前三个字段与连边的三个 ID 完全一致。`as_of` 填有依据的日期，`date_role` 说明是披露日、生效日或其他日期，`epistemic_status` 说明陈述依据和确定程度。缺少依据时暂缓写入，不猜日期。`--references` 固定来源修订，`locator` 记录原句和位置。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" put '<关系依据摘要>' relation_evidence \
-  '{"value":{"subject":"<COMPANY_ID>","predicate":"offers","object":"<PRODUCT_ID>",
+"<SKILL_DIR>/bin/factbase" write '{"value":{"subject":"<COMPANY_ID>","predicate":"offers","object":"<PRODUCT_ID>",
              "as_of":"<日期>","date_role":"<日期含义>","epistemic_status":"<证据状态>"}}' \
-  --id '<PROOF_ID>' --evidence '[{"id":"<CITE_ID>","rev":<CITE_REV>}]'
+  --type relation_evidence --id '<PROOF_ID>' \
+  --references '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>,"locator":{"quote":"<原句>","position":"<原文章节或段落>"}}]'
 ```
 
 ## 打开图谱查证
 
 确认页面代码可信后，在装有 Factbase 和 `web` 依赖的环境中运行 `(cd .factbase/web && python -m uvicorn app.main:app)`，打开本机 8000 端口的根路径。空库也可启动。多库共用端口时，在 `<SKILL_DIR>/repositories.json` 中保留已有条目，添加 `"<登记名>": "<库根目录绝对路径>"`，改用 `"<SKILL_DIR>/bin/factbase" serve` 并访问 `/<登记名>/`。
 
-在“实例”中打开公司，点节点上的“+”或详情中的“展开全部邻居”查看全部直接关系。继续展开产品可查看它的直接邻居，点“−”收起，点“返回上一级”恢复公司视图。点产品正文引用可读来源。点“提供”连线，在详情底部展开“批注”，核对日期、定位和引文，点来源 ID 和修订号回看当时的原文。写入后刷新页面。
+首页以公司为中心：`site.json` 未设 `focus` 时，取范围内连线最多的节点，通常是关系登记完整的公司。它的全部直接关系按类型聚成星群。单击产品读详情，点节点旁的“+”或详情中的“展开全部邻居”原地展开它的直接关系，点“−”收起。双击产品以它为中心，点淡化的上层节点上的箭头、上层路径中的名称或“返回上一层”回到公司。点产品正文引用可读来源。点“提供”连线，在详情底部展开“批注”查看连线依据的记录，点“查看引用记录”读它引用的来源修订。写入后刷新页面。
 
-`.factbase/web/site.json` 默认只设 `root_type` 为 `knowledge_item`，图谱和搜索聚焦业务对象，仍可沿引用打开来源。可添加 `name` 作为展示名、`focus` 作为起始实体 ID，修改后重启。实时读取默认关闭。仅在确认脚本和依赖可信且只读后，才将允许执行的 Python 实体类型 ID 填入 `live_types` 数组，子类型需单列。点击“读取数据”会以服务进程权限执行。
+`.factbase/web/site.json` 默认只设 `root_type` 为 `knowledge_item`，图谱和搜索聚焦业务对象，仍可沿引用打开来源。可添加 `name` 作为展示名、`focus` 作为首页中心的实体 ID，修改后重启。实时读取默认关闭。仅在确认脚本和依赖可信且只读后，才将允许执行的 Python 实体类型 ID 填入 `live_types` 数组，子类型需单列。点击“读取数据”会以服务进程权限执行。
 
-页面源码以 Factbase 的 `templates/ontology-project/.factbase/web/app/` 为准维护。本模板自带完整副本，运行时无需访问原模板。
+页面源码以 Factbase 的 `templates/Normal/.factbase/web/app/` 为准维护。本模板自带完整副本，运行时无需访问原模板。

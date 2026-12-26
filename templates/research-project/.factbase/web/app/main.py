@@ -61,10 +61,10 @@ def node_url(request):
     return partial(link, {"request": request}, "graph")
 
 
-@app.get("/api/nodes/{id}/references", response_class=JSONResponse)
-def references(request: Request, id: str, direction: Literal["out", "in"] = "out", offset: int = 0, limit: int = 20, rev: int | None = None):
+@app.get("/api/nodes/{id}/cite", response_class=JSONResponse)
+def cite(request: Request, id: str, direction: Literal["out", "in"] = "out", offset: int = 0, limit: int = 20, rev: int | None = None):
     try:
-        return knowledge.reference_page(kb(), id, node_url(request), direction=direction, offset=offset, limit=limit, rev=rev)
+        return knowledge.mention_page(kb(), id, node_url(request), direction=direction, offset=offset, limit=limit, rev=rev)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -78,7 +78,7 @@ def page(request, view, ctx, **data):
 
     @cache
     def incoming(key):
-        return knowledge.reference_page(kb(), key, url, direction="in", limit=8)
+        return knowledge.mention_page(kb(), key, url, direction="in", limit=8)
 
     return templates.TemplateResponse(
         request=request, name=f"{view}.html", context={**ctx, "view": view, "outgoing": outgoing, "incoming": incoming, **data}
@@ -89,13 +89,7 @@ def page(request, view, ctx, **data):
 def home(request: Request, rev: int | None = None, offset: int = 0):
     ctx = context()
     node, site = ctx["conclusion"], ctx["site"]
-    result = (
-        kb().read(
-            node["id"], raw=True, rev=rev, trace=True, expand=True, direction="out", relation="draws_on", offset=offset
-        )
-        if node
-        else None
-    )
+    result = knowledge.detail(kb(), node["id"], rev) if node else None
     metrics = {} if rev else knowledge.highlights(kb(), site)
     return page(
         request,
@@ -103,7 +97,8 @@ def home(request: Request, rev: int | None = None, offset: int = 0):
         ctx,
         result=result,
         rev=rev,
-        history=knowledge.history(kb(), result.entity, rev) if result else [],
+        history=knowledge.history(kb(), result["entity"], rev) if result else [],
+        chapters=knowledge.chapters(kb(), node["id"], offset) if node and not rev else None,
         cards=present.kpis(site, metrics),
         waterfall=present.waterfall(site, metrics),
     )
@@ -142,20 +137,20 @@ def graph(
         k: sorted({v for n in nodes if isinstance(v := n.get("properties", {}).get(k), str)}) for k in facets
     }
     pick = center or (next(iter(nodes), {}) if catalog else ctx["conclusion"]).get("id")
-    current = kb().read(pick, raw=True, rev=rev, trace=True, limit=7, offset=edge_offset) if pick else None
+    current = knowledge.detail(kb(), pick, rev) if pick else None
     if current and "#" in pick:
-        rev = current.entity.rev
-    links, endpoints = knowledge.neighborhood(kb(), current, edge) if current else ([], [])
+        rev = current["entity"]["rev"]
+    edges = knowledge.edges(kb(), pick, edge, offset=edge_offset) if current else {"items": [], "endpoints": []}
     choices = {n["id"]: n["name"] for n in nodes}
-    choices.update({row["other"]: row["name"] for row in links})
+    choices.update({row["other"]: row["name"] for row in edges["items"]})
     compared = []
     if left and right and not rev:
-        loaded = {item.entity.id: item for item in endpoints}
+        loaded = {item["entity"]["id"]: item for item in edges["endpoints"]}
         if current:
             loaded[pick] = current
         for key in (left, right):
             if key not in loaded:
-                loaded[key] = kb().read(key, raw=True, trace=True, budget=0)
+                loaded[key] = knowledge.detail(kb(), key)
             compared.append((loaded[key], "#" in key))
     return page(
         request,
@@ -170,11 +165,10 @@ def graph(
         choices=choices,
         current=current,
         rev=rev,
-        shown=links,
-        endpoints=endpoints,
+        edges=edges,
         edge=edge,
-        height=max(160, 74 * len(links)),
-        history=knowledge.history(kb(), current.entity, rev) if current else [],
+        height=max(160, 74 * len(edges["items"])),
+        history=knowledge.history(kb(), current["entity"], rev) if current else [],
         compared=compared,
         left=left,
         right=right,

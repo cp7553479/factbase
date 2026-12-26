@@ -7,7 +7,7 @@
 - [Install and try Factbase](../README.md#install) with a Markdown note. See the [overview](product-overview.md) for supported workflows.
 - [Write Markdown and records](../references/entities/markdown-entities.md), [describe a directory](../references/entities/directory-readme.md) and [search the project](../references/retrieval/retrieval.md). The [CLI guide](cli-guide_CN.md) is in Chinese.
 - [Reference a source](source-evidence-guide.md) and [back up a project](../README.md#keep-a-project).
-- [Serve local pages](../references/projects/web-server.md). Choose the [ontology browser](../templates/ontology-project/README.md), [tech company template](../templates/tech-company/README.md) or [research project](../templates/research-project/README.md).
+- [Serve local pages](../references/projects/web-server.md). Choose the [Normal template](../templates/Normal/README.md), [tech company template](../templates/tech-company/README.md) or [research project](../templates/research-project/README.md).
 
 ## Worked examples
 

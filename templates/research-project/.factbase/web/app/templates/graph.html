@@ -28,17 +28,17 @@
 <div class="{{ 'grid' if not rev else '' }}">
 {% if not rev %}
 <section class="card chart self">
-{% if shown %}
+{% if edges["items"] %}
 <div class="compact">
 <h3>{{ e.id if e.name|external else e.name }}</h3>
-{% for row in shown %}
+{% for row in edges["items"] %}
 <p><a href="{{ link(center=e.id, edge=row.triple) }}">{{ '→' if row.subject == e.id else '←' }} {{ row.predicate }}</a>
 <a href="{{ link('graph', center=row.other) }}">{{ row.other if row.name|external else row.name }}</a></p>
 {% endfor %}
 </div>
 <svg class="diagram" viewBox="0 0 622 {{ height }}" aria-label="{{ e.name }} 的直接关系">
 <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="#467a70"/></marker></defs>
-{% for row in shown %}
+{% for row in edges["items"] %}
 {% set y = 37 + loop.index0 * 74 %}
 {% set d = 'M176 %sL250 %sH442'|format(height / 2, y) if row.subject == e.id else 'M442 %sH250L176 %s'|format(y, height / 2) %}
 <a href="{{ link(center=e.id, edge=row.triple) }}" class="edge" aria-label="{{ row.triple }}"{% if row.triple == edge %} aria-current="true"{% endif %}>
@@ -51,18 +51,18 @@
 </svg>
 <p class="muted">箭头由主体指向客体。点关系查看两端出处，点节点切换中心。</p>
 {% else %}<p>这一页没有直接关系。</p>{% endif %}
-{{ m.pager(current.diagnostics, true) }}
+{{ m.pager(edges, true) }}
 </section>
 {% endif %}
 <article class="card body">
-{% if endpoints %}
+{% if edges["endpoints"] %}
 <h3>关系与依据</h3>
 <p>{{ edge }}</p>
-{% for d in endpoints %}
+{% for d in edges["endpoints"] %}
 <h4>{{ '主体' if loop.first else '客体' }} · <a href="{{ link('graph', center=d.entity.id) }}">{{ d.entity.name }}</a></h4>
-{{ m.refs(d.provenance.citations) }}
+{{ m.refs(d.references) }}
 {% endfor %}
-<p class="muted">以上是两端节点的引用。关系本身不另存证据。</p>
+<p class="muted">以上是两端节点的引用。关系本身不另存引用。</p>
 <a href="{{ link(edge=None) }}">返回节点</a>
 {% else %}
 {{ m.node(current, rev) }}

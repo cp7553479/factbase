@@ -7,7 +7,6 @@ from html import escape
 from pathlib import Path
 from sys import maxsize
 from typing import Annotated, Literal
-from urllib.parse import quote
 
 from factbase_cli import Application, Factbase
 from factbase_cli.integrations.okf import crite
@@ -24,6 +23,7 @@ from .knowledge import Reader
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+ASSETS = ("atlas.css", "atlas.js", "graph.js", "reader.js")
 
 
 def settings():
@@ -48,7 +48,7 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 def mention(tokens, index, options, env):
     target = tokens[index].content
-    return f'<a data-ref="{escape(target)}" href="?node={quote(target)}">{escape(target)}</a>'
+    return f'<a data-ref="{escape(target)}" href="{env["base"]}{env["links"][target]}">{escape(target)}</a>'
 
 
 # Parse exactly what the reference index parses, but never embed HTML or load images.
@@ -68,13 +68,15 @@ def live_project():
 
 def live_detail(tx, id: str):
     """Authorize the type and read the registered parameters and provider in the same snapshot."""
-    detail = Reader(tx).detail(id)
+    reader = Reader(tx)
+    detail = reader.detail(id)
     entity = detail["entity"]
     if entity["type"] not in site["live_types"] or not entity["content"].get("path", "").endswith(".py"):
         raise HTTPException(403, "Live reading is disabled for this node")
     params = detail["provenance"]["meta"].get("parameters", {})
     try:
-        detail["data"] = tx.read(id, params=params, budget=0)["data"]
+        detail["data"] = tx.read(id, params=params)["data"]
+        detail["links"] |= reader.sources(detail["data"])
     except (OSError, RuntimeError, ValueError):
         detail["error"] = "Live data unavailable"
     return detail
@@ -100,11 +102,11 @@ class Search(Page):
     limit: Limit = 50
 
 
-class References(Page):
+class Mentions(Page):
     direction: Literal["out", "in"] = "out"
 
 
-class Neighbors(References):
+class Neighbors(Mentions):
     limit: Limit = 50
 
 
@@ -123,19 +125,27 @@ async def read_error(request, exc):
     return JSONResponse({"detail": "Unable to read the library"}, status_code=500)
 
 
-@app.get("/")
-def home(request: Request):
-    assets = {
-        name: f"./static/{name}?v={sha256((HERE / 'static' / name).read_bytes()).hexdigest()[:16]}"
-        for name in ("atlas.css", "atlas.js", "graph.js", "reader.js")
-    }
-    imports = {f"./static/{name}": assets[name] for name in ("graph.js", "reader.js")}
+def mount(request):
+    """The address of the home page, hence the prefix of every address of this app."""
+    return request.url_for("home").path
+
+
+def render(request, node, missing=None, landing=False):
+    """The page of one node, the landing page when `landing`, or at 404 the page that names the `missing` address."""
+    base = mount(request)
+    assets = {name: f"{base}static/{name}?v={sha256((HERE / 'static' / name).read_bytes()).hexdigest()[:16]}" for name in ASSETS}
     return templates.TemplateResponse(
         request,
         "index.html",
-        {"site": site, "center": reader.center(), "assets": assets, "imports": imports},
+        {"site": site, "center": node, "base": base, "missing": missing, "landing": landing, "assets": assets, "imports": {name: assets[f"{name}.js"] for name in ("graph", "reader")}},
+        status_code=404 if missing is not None else 200,
         headers={"Cache-Control": "no-cache"},
     )
+
+
+@app.get("/")
+def home(request: Request):
+    return render(request, reader.center(), landing=True)
 
 
 @app.get("/api/types")
@@ -149,7 +159,7 @@ def nodes(query: Annotated[Search, Query()]):
 
 
 @app.get("/api/nodes/{id}")
-def node(id: NodeID, query: Annotated[Selection, Query()]):
+def node(id: NodeID, request: Request, query: Annotated[Selection, Query()]):
     if query.live == "true":
         if query.rev is not None or not site["live_types"]:
             raise HTTPException(403, "Live reading is disabled for this selection")
@@ -158,7 +168,7 @@ def node(id: NodeID, query: Annotated[Selection, Query()]):
     detail = reader.detail(id, rev=query.rev)
     content = detail["entity"]["content"]
     if content.get("format") == "markdown" and isinstance(content.get("value"), str):
-        detail["html"] = markdown.render(content["value"])
+        detail["html"] = markdown.render(content["value"], {"base": mount(request), "links": detail["links"]})
     return detail
 
 
@@ -167,11 +177,18 @@ def neighbors(id: NodeID, query: Annotated[Neighbors, Query()]):
     return reader.neighbors(id, **dict(query))
 
 
-@app.get("/api/nodes/{id}/references")
-def references(id: NodeID, query: Annotated[References, Query()]):
-    return reader.references(id, **dict(query))
+@app.get("/api/nodes/{id}/cite")
+def cite(id: NodeID, query: Annotated[Mentions, Query()]):
+    return reader.cite(id, **dict(query))
 
 
 @app.get("/api/relations/evidence")
 def relation_evidence(query: Annotated[Evidence, Query()]):
     return reader.relation_evidence(**dict(query))
+
+
+@app.get("/{key:path}")
+def page(key: str, request: Request):
+    """The page of the node at `key`: `@` and an ID, or a registered project path, behind `files/` when it starts with a reserved prefix."""
+    node = reader.locate(key)
+    return render(request, node, None if node else key)

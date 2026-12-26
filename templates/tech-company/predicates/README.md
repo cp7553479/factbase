@@ -15,9 +15,9 @@ description: 按问题选有向关系，核对起点、终点、类型约束和�
 
 ## 写入约定
 
-先登记[类型](../types/README.md)，再用 `register predicates --recursive` 登记谓词。按文件中的方向读作“主体 → 谓词 → 客体”。核实两端身份和支持该方向的原文后，用 `add` 传三个 ID。查起点用 `subjects`，查终点用 `objects`，无需再写反向边。
+先登记[类型](../types/README.md)，再用 `register predicates --recursive` 登记谓词。按文件中的方向读作“主体 → 谓词 → 客体”。核实两端身份和支持该方向的原文后，用 `add` 传三个 ID。查起点用 `triples --predicate PREDICATE --object ID --distinct subject`，查终点加 `--subject ID` 并改用 `--distinct object`，无需再写反向边。
 
 - 首席执行官、首席财务官、董事长、董事和总裁的任职关系均为 `person` → `organization`，公司继承组织类型。
 - “法律形式为”的客体限 `legal_form`，“披露指标”的客体限 `metric`。只有文件头的 `domain` 和 `range` 限制端点类型，正文给出选词依据。
-- 给具体连线举证时，按[关系依据](../types/relation_evidence.md)单独记录三项 ID、日期含义及引文修订。端点的介绍、材料中的共现和正文链接都不能代替该关系的依据。
+- 给具体连线举证时，按[关系依据](../types/relation_evidence.md)单独记录三项 ID、日期含义及引用的来源修订。端点的介绍、材料中的共现和正文链接都不能代替该关系的依据。
 - 增补谓词前先比较现有方向和语义。确需新增时，在此列出名称和文件，在声明中写明两端的含义、相邻用法和证据要求。

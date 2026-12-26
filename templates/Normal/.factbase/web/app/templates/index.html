@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{ site.name }} · 知识图谱</title>
-  <link rel="stylesheet" href="{{ assets['atlas.css'] }}">
-  <script type="application/json" id="library">{"site":{{ site | tojson }},"center":{{ center | tojson }}}</script>
+  <title>{{ center.name ~ ' · ' if center and not landing else '' }}{{ site.name }}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ assets["atlas.css"] }}">
+  <script>const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t</script>
+  <script type="application/json" id="library">{"site":{{ site | tojson }},"center":{{ center | tojson }},"base":{{ base | tojson }},"missing":{{ missing | tojson }},"landing":{{ 'true' if landing else 'false' }}}</script>
   <script type="importmap">{{ {'imports': imports} | tojson }}</script>
   <script type="module" src="{{ assets['atlas.js'] }}"></script>
 </head>
 <body>
   <header class="bar">
-    <a class="brand" href="./" title="{{ site.name }}">
+    <a class="brand" href="{{ base }}" title="{{ site.name }}">
       <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M6 12 23 5l7 20-17 6Z" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M6 12 30 25M13 31 23 5" stroke="currentColor" stroke-width="2"/>
@@ -26,19 +28,21 @@
     </nav>
     <button id="find" data-icon="search" aria-label="搜索" aria-keyshortcuts="/" aria-haspopup="dialog"><span>搜索节点或关系</span><kbd>/</kbd></button>
     <nav class="history" aria-label="浏览历史">
-      <button id="back" data-icon="left" aria-label="后退" title="后退" disabled></button>
-      <button id="forward" data-icon="right" aria-label="前进" title="前进" disabled></button>
+      <button id="back" data-icon="left" aria-label="后退" title="后退"></button>
+      <button id="forward" data-icon="right" aria-label="前进" title="前进"></button>
     </nav>
+    <button id="theme" aria-label="主题：跟随系统" title="主题"></button>
   </header>
   <main>
     <section class="map" aria-label="知识图谱">
-      <button id="up" data-icon="left" hidden>返回上一级</button>
-      <div id="stage" tabindex="0" aria-label="关系图，可平移和缩放">
+      <nav id="trail" aria-label="上层路径" hidden></nav>
+      <div id="stage" tabindex="0" aria-label="星图，可平移和缩放">
+        <svg id="links" aria-hidden="true"></svg>
         <div id="world">
-          <svg id="links" width="1" height="1" aria-hidden="true"></svg>
-          <div id="nodes"></div>
           <div id="labels"></div>
+          <div id="stars"></div>
         </div>
+        <div id="tip" role="tooltip" hidden></div>
         <div id="empty" role="status">载入图谱…</div>
       </div>
       <div class="tools">

@@ -13,7 +13,7 @@
 {% for records in groups.values() %}
 <article class="source">
 <nav class="links">{% for n in records %}<a href="{{ link('graph', center=n.id, rev=n.rev) }}">{{ n.id }}#{{ n.rev }}</a>{% endfor %}</nav>
-<div>{{ m.source(records[0].get('properties', {})) }}</div>
+<div>{{ m.source(records[0].get('properties', {}), records[0].get('references', [])) }}</div>
 </article>
 {% else %}<p>还没有可查阅的证据记录。</p>{% endfor %}
 </section>

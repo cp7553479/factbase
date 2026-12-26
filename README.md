@@ -4,7 +4,7 @@ Factbase is a local knowledge base for research that must withstand scrutiny. It
 
 Four ideas shape the tool. A user-defined **ontology** gives entries, fields and relations a shared meaning. **Provenance** binds each claim to the passage and revision it came from. Two kinds of knowledge coexist. Reported values are recorded exactly as disclosed; dynamic values are read from a database at the time they are requested. All data remains **local**, consisting of plain Markdown files and a single SQLite file beside them, with no account and no cloud service.
 
-The command line supports ad hoc lookups, the Python SDK supports scripted queries, and a local graph browser renders the ontology for interactive exploration, from a company to its products, customers and the filings behind them. The [financial research case study](docs/financial-research-case-study.md) demonstrates the complete workflow.
+The command line supports ad hoc lookups, the Python SDK supports scripted queries, and a local star map renders the ontology for interactive exploration, from a company to its products, customers and the filings behind them. The [financial research case study](docs/financial-research-case-study.md) demonstrates the complete workflow.
 
 [中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
@@ -19,9 +19,9 @@ A **type** is an editable Markdown file that declares its required fields, such 
 | Template | What it gives you |
 | --- | --- |
 | `basic-project` | Numeric and money observation types, with period, unit and currency |
-| `tech-company` | Companies, people, products and models, plus source and metric directories wired to the graph browser |
+| `tech-company` | Companies, people, products and models, plus source and metric directories wired to the star map browser |
 | `research-project` | Research pages that connect an investment judgment to the records it draws on |
-| `ontology-project` | The read-only ontology browser on its own |
+| `Normal` | The general-purpose template: the read-only star map browser on its own |
 
 ## Auditable provenance
 
@@ -179,12 +179,12 @@ To open your project in a browser, install the web dependencies and copy the pag
 
 ```sh
 "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
-"$FB" init --template ontology-project
+"$FB" init --template Normal
 ```
 
-The [browser template (Chinese guide)](templates/ontology-project/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
+The [Normal template (Chinese guide)](templates/Normal/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
-The graph view renders the ontology as declared. Selecting a node displays its fields and body, with citations and source links collected in an annotations panel; selecting an edge names its subject, predicate and object and lists the evidence records behind it. A plus sign on a node expands all of its direct neighbors, and the type view displays fields, supertypes and direct instances with inheritance indicated. Search, keyboard navigation and deep links of the form `?node=ID` are provided by the template.
+The home page and every node address open a star map: the node at the center with its whole first layer of relations, read in both directions and grouped by type in radial clusters. Click a node to read its fields and body, with citations and source links collected in an annotations panel; double-click to make it the center; click ＋ and − to expand and collapse its direct relations in place. Clicking an edge names its subject, predicate and object and lists the evidence records behind it, and the type view displays fields, supertypes and direct instances with inheritance indicated. Each node has its own address, the project-relative path of its file or `@ID` for a node without one, so the page reloads on the same node and Back and Forward return to earlier views. Search, keyboard navigation and a light and dark theme are provided by the template.
 
 ## Keep a project
 
@@ -206,7 +206,7 @@ Back up the project files **together with `.factbase/facts.sqlite`**. The files 
 
 **Templates**
 
-- [Tech company ontology (Chinese guide)](templates/tech-company/README.md) and the [measurement types it builds on (Chinese)](templates/basic-project/types/README.md)
+- [Normal template (Chinese guide)](templates/Normal/README.md), [tech company ontology (Chinese guide)](templates/tech-company/README.md) and the [measurement types it builds on (Chinese)](templates/basic-project/types/README.md)
 
 **Comparisons and design**
 

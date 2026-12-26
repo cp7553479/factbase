@@ -35,7 +35,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 普通 `init` 不复制模板。`init --template NAME` 只补缺失文件，保留已有定制，`added` 列出新增文件。复制不会登记类型、执行模板代码或写入样例。
 
-- 从实体和连线查到来源，选[本体浏览器](templates/ontology-project/README.md) `ontology-project`。需要同一浏览器和公司、产品、模型等定义，选[科技公司模板](templates/tech-company/README.md) `tech-company`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
+- 从实体和连线查到来源，选[通用模板 Normal](templates/Normal/README.md) `Normal`。需要同一浏览器和公司、产品、模型等定义，选[科技公司模板](templates/tech-company/README.md) `tech-company`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
 - 需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套观测文件，在项目根目录执行下列命令。
 
 ```sh
@@ -492,7 +492,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 - [选用观测类型](references/modeling/observation-types.md)示范如何单独复制、按依赖登记、写入并更正记录。按[目录](templates/basic-project/types/README.md)选择[数值观测](templates/basic-project/types/Observation.md)或[金额观测](templates/basic-project/types/MoneyObservation.md)。
 - [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
-- [用本体浏览器追溯来源](templates/ontology-project/README.md#从图查到来源)说明如何展开邻居、查看实体与连线的依据、沿正文引用跳转和读取固定修订。
+- [用本体浏览器追溯来源](templates/Normal/README.md#从图查到来源)说明如何展开邻居、查看实体与连线的依据、沿正文引用跳转、读取固定修订和用节点网址直达。
 - [搭建科技公司知识库](templates/tech-company/README.md)示范如何登记类型和谓词、连接公司与产品，并从连线查到原文。
 - [从已有项目导出模板](references/projects/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
 - [在同一端口托管多个库](references/projects/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

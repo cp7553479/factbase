@@ -4,7 +4,7 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 工具的设计围绕四个想法。由使用者定义的**本体**使条目、字段和关系拥有共同的含义。**溯源**把每条判断绑定到它出自的段落和版本。两类知识并存：报告值按披露原样记录，动态值在请求时从数据库读取。全部数据保持**本地**，仅由纯 Markdown 文件和旁边的一个 SQLite 文件组成，不依赖账号和云服务。
 
-命令行适合临时查询，Python SDK 适合脚本化检索，本地图谱浏览器以可视化方式呈现本体，可以从公司走到产品、客户和背后的申报文件。[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)完整演示了这条工作流。
+命令行适合临时查询，Python SDK 适合脚本化检索，本地星图以可视化方式呈现本体，可以从公司走到产品、客户和背后的申报文件。[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)完整演示了这条工作流。
 
 [English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
@@ -19,9 +19,9 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 | 模板 | 提供什么 |
 | --- | --- |
 | `basic-project` | 数值与金额观测类型，带期间、单位和币种 |
-| `tech-company` | 公司、人物、产品、模型等类型，以及接好图谱浏览器的来源与指标目录 |
+| `tech-company` | 公司、人物、产品、模型等类型，以及接好星图浏览器的来源与指标目录 |
 | `research-project` | 把投资判断和它依据的记录连起来的研究页面 |
-| `ontology-project` | 只读本体浏览器本身 |
+| `Normal` | 通用模板：只读的星图浏览器本身 |
 
 ## 可以审计的溯源
 
@@ -179,12 +179,12 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 
 ```sh
 "$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
-"$FB" init --template ontology-project
+"$FB" init --template Normal
 ```
 
-[本体浏览器模板（中文指南）](templates/ontology-project/README.md)会把页面文件放入 `.factbase/web/`。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
+[通用模板 Normal（中文指南）](templates/Normal/README.md)会把页面文件放入 `.factbase/web/`。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
 
-图谱视图按声明的本体原样渲染。选中节点显示字段和正文，引用与来源链接集中在批注区；选中连线显示主体、谓词、客体及其依据记录。节点上的加号一次展开全部直接邻居，类型视图显示字段、上位类型和直接实例，并以虚线表示继承。搜索、键盘导航和 `?node=ID` 深链接均由模板提供。
+首页和每个节点网址都以该节点为中心打开星图，一次读入它双向分页的全部直接关系，按类型聚成径向星群。单击节点查看字段和正文，引用与来源链接集中在批注区；双击节点以它为中心；点 ＋ 和 − 原地展开、收起它的直接关系。选中连线显示主体、谓词、客体及其依据记录，类型视图显示字段、上位类型和直接实例，并以虚线表示继承。每个节点有自己的网址，即其文件在项目内的相对路径，没有文件的节点用 `@ID`，刷新后回到同一节点，前进和后退恢复之前的视图。搜索、键盘导航和深浅主题均由模板提供。
 
 ## 保存项目
 
@@ -206,7 +206,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 
 模板：
 
-- [科技公司本体（中文指南）](templates/tech-company/README.md)，以及它依赖的[观测类型（中文）](templates/basic-project/types/README.md)
+- [通用模板 Normal（中文指南）](templates/Normal/README.md)、[科技公司本体（中文指南）](templates/tech-company/README.md)，以及它依赖的[观测类型（中文）](templates/basic-project/types/README.md)
 
 对比与设计：
 

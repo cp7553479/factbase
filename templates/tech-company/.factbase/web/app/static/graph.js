@@ -1,402 +1,555 @@
 export const edgeKey = e => JSON.stringify([e.subject, e.predicate, e.object])
 export const otherEnd = (e, id) => e.subject === id ? e.object : e.subject
 
-function visible({root, edges}) {
-  const ids = new Set(root ? [root] : [])
-  const shown = new Map()
-  for (const edge of edges) {
-    ids.add(otherEnd(edge, root))
-    shown.set(edgeKey(edge), {edge, anchor: root})
-  }
-  return {ids, edges: shown, positions: new Map()}
+const TAU = Math.PI * 2
+export const GAP = 168
+const CLEAR = 80
+const SLIVER = .2
+export const NAME = 40 / GAP
+export const DETAIL = 92 / GAP
+const DOT = 5
+const ARROW = 9
+const REACH = 16
+const MARGIN = 120
+const ROOM = 60
+const polar = (r, a) => ({x: r * Math.cos(a), y: r * Math.sin(a)})
+const later = (a, b) => a < b ? -1 : a > b ? 1 : 0
+const lerp = (p, q, t) => ({x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t})
+const round = p => `${p.x} ${p.y}`
+const clamp = k => Math.min(6, Math.max(.03, k))
+const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node }
+
+function piece(a, c, b, t1, t2) {
+  const ab = lerp(a, c, t2), end = lerp(ab, lerp(c, b, t2), t2), s = t1 / t2
+  return [lerp(lerp(a, ab, s), lerp(ab, end, s), s), lerp(ab, end, s), end]
 }
 
-function geometry(width, height) {
-  const vertical = width < 790
-  const breadth = vertical ? Math.min(184, Math.max(138, (width - 42) / 2)) : Math.min(212, Math.max(168, (width - 370) / 3))
-  // Three rows share the space left by two label lanes and the outer margins.
-  const lane = 68
-  const depth = vertical ? clamp((height - 24 - 2 * lane) / 3, 60, 80) : 88
-  const step = vertical ? clamp((height - depth - 30) / 2, depth + lane, 224)
-    : Math.max(breadth + 166, Math.min(460, (width - breadth - 74) / 2))
-  const pitch = vertical ? breadth + 20 : Math.max(122, Math.min(172, (height - 112) / 4))
+function boxes() {
+  const cells = new Map(), size = 48
+  const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  const cellsOf = box => {
+    const found = []
+    for (let x = Math.floor(box.left / size); x <= Math.floor(box.right / size); x++)
+      for (let y = Math.floor(box.top / size); y <= Math.floor(box.bottom / size); y++) found.push(`${x},${y}`)
+    return found
+  }
   return {
-    vertical, breadth, depth, step, pitch,
-    half: (vertical ? depth : breadth) / 2,
-    span: (vertical ? breadth : depth) / 2,
-    point: (u, v) => vertical ? {x: v, y: u} : {x: u, y: v},
+    hits: box => cellsOf(box).some(at => (cells.get(at) || []).some(other => overlap(box, other))),
+    add: box => cellsOf(box).forEach(at => cells.set(at, [...cells.get(at) || [], box])),
   }
 }
 
-function place(view, graph, g) {
-  const {root, parent} = view
-  const {positions} = graph
-  positions.set(root, {u: 0, v: 0})
-  const lanes = [[], []]
-  const limit = Math.ceil((graph.ids.size - 1) / 2)
-  if (parent && graph.ids.has(parent.root)) {
-    lanes[0].push(parent.root)
+export function graph({center, open}, edgesOf) {
+  /** The stars and relations of a view: every relation of an expanded star, each once, and both of its ends. */
+  const ids = new Set(center ? [center] : [])
+  const edges = new Map()
+  for (const id of open) {
+    for (const edge of edgesOf(id)) {
+      ids.add(edge.subject)
+      ids.add(edge.object)
+      edges.set(edgeKey(edge), edge)
+    }
   }
-  const placed = new Set([root, ...lanes[0]])
-  for (const edge of view.edges) {
-    const id = otherEnd(edge, root)
-    if (placed.has(id)) continue
-    placed.add(id)
-    let side = edge.subject === root ? 1 : 0
-    if (parent && graph.ids.size <= (g.vertical ? 4 : 6)) side = 1
-    else if (lanes[side].length >= limit) side = 1 - side
-    lanes[side].push(id)
+  return {ids, edges}
+}
+
+export function place({center, open}, edges, star) {
+  /** Where each star stands: a pure function of the center and the ordered expansions, so a star never moves once placed.
+
+  The neighbors of the center fill radial wedges, one per type, by size and name; the new neighbors of an expansion
+  take the nearest free spots around it, outward first, in the order of their type and name.
+  */
+  const spots = new Map(), cells = new Map(), wedges = []
+  let inner = GAP
+  const put = (id, p) => {
+    spots.set(id, p)
+    const cell = `${Math.floor(p.x / GAP)},${Math.floor(p.y / GAP)}`
+    cells.set(cell, [...cells.get(cell) || [], p])
   }
-  if (parent && lanes[0].length > 2) lanes[0].splice(Math.floor(lanes[0].length / 2), 0, lanes[0].shift())
-  lanes.forEach((lane, side) => {
-    lane.forEach((id, i) => {
-      const row = i - (lane.length - 1) / 2
-      positions.set(id, {u: side ? g.step : -g.step, v: row * g.pitch})
+  const clear = p => {
+    const cx = Math.floor(p.x / GAP), cy = Math.floor(p.y / GAP)
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const q of cells.get(`${cx + dx},${cy + dy}`) || []) if (Math.hypot(p.x - q.x, p.y - q.y) < CLEAR) return false
+    }
+    return true
+  }
+  const byName = (a, b) => later(star(a).name, star(b).name) || later(a, b)
+  const burst = ids => {
+    const groups = new Map()
+    for (const id of ids) groups.set(star(id).type, [...groups.get(star(id).type) || [], id])
+    const found = [...groups].map(([type, members]) => ({type, ids: members})).sort((a, b) => b.ids.length - a.ids.length || later(a.type, b.type))
+    const span = w => Math.max(w.ids.length / ids.length, SLIVER / TAU)
+    const share = found.reduce((sum, w) => sum + span(w), 0)
+    inner = GAP * (1 + Math.min(3, Math.sqrt(ids.length) / 5.4))
+    let at = -Math.PI / 2 - span(found[0]) / share * Math.PI
+    for (const w of found) {
+      w.span = span(w) / share * TAU
+      w.at = at
+      for (let ring = 0, done = 0; done < w.ids.length; ring++) {
+        w.r = inner + ring * GAP
+        const count = Math.min(Math.floor(w.span * w.r / GAP), w.ids.length - done)
+        w.ids.slice(done, done + count).forEach((id, k) => put(id, polar(w.r, at + (k + .5) * w.span / count)))
+        done += count
+      }
+      wedges.push(w)
+      at += w.span
+    }
+  }
+  const bloom = (ids, host) => {
+    const out = Math.atan2(host.y, host.x)
+    for (const id of ids) {
+      for (let ring = 1; ; ring++) {
+        const count = 6 * ring
+        const spot = Array.from({length: count}, (_, step) => polar(ring * GAP, out + (step % 2 ? -1 : 1) * Math.ceil(step / 2) * TAU / count))
+          .map(p => ({x: host.x + p.x, y: host.y + p.y}))
+          .find(p => Math.hypot(p.x, p.y) >= inner && clear(p))
+        if (spot) { put(id, spot); break }
+      }
+    }
+  }
+  if (center) {
+    put(center, {x: 0, y: 0})
+    open.forEach((host, order) => {
+      const fresh = new Set()
+      for (const edge of edges.values()) {
+        if (edge.subject !== host && edge.object !== host) continue
+        for (const end of [edge.subject, edge.object]) if (!spots.has(end)) fresh.add(end)
+      }
+      const ids = [...fresh].sort((a, b) => later(star(a).type, star(b).type) || byName(a, b))
+      if (order) bloom(ids, spots.get(host))
+      else if (ids.length) burst(ids)
     })
-  })
+  }
+  return {spots, wedges}
 }
 
-function routes({positions, edges}, g, name) {
-  const boxes = Array.from(positions.values(), p => ({...p, w: g.half, h: g.span}))
-  const pairs = new Map()
-  for (const item of edges.values()) {
-    const {subject, object} = item.edge
-    const pair = JSON.stringify([subject, object].sort())
-    if (!pairs.has(pair)) pairs.set(pair, [])
-    pairs.get(pair).push(item)
+/** The star map of one view at a time: stars in radial clusters, relations as arrows, pan and zoom, names by zoom. */
+export function canvas({star, tone, describe, edgesOf, select, toggle, up, recenter, moved}) {
+  const stage = document.getElementById('stage'), links = document.getElementById('links'), world = document.getElementById('world'),
+    layer = document.getElementById('labels'), sheet = document.getElementById('stars'), tip = document.getElementById('tip'),
+    out = document.getElementById('count'), scale = document.getElementById('scale')
+  const svg = name => document.createElementNS(links.namespaceURI, name)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  const font = getComputedStyle(document.body).fontFamily
+  const measure = document.createElement('canvas').getContext('2d')
+  const widths = new Map()
+  const width = (text, css) => {
+    const at = css + text
+    if (!widths.has(at)) { measure.font = css.replace('F', font); widths.set(at, measure.measureText(text).width) }
+    return widths.get(at)
   }
-  const xy = (u, v) => {
-    const {x, y} = g.point(u, v)
-    return `${x} ${y}`
-  }
-  for (const group of pairs.values()) {
-    const a = positions.get(group[0].anchor)
-    const b = positions.get(otherEnd(group[0].edge, group[0].anchor))
-    const side = Math.sign(b.u - a.u) || Math.sign(a.u) || 1
-    const across = a.u === b.u
-    const self = a === b
-    const long = Math.abs(a.u - b.u) > g.step * 1.5
-    for (const [i, item] of group.entries()) {
-      const label = name(item.edge)
-      const width = clamp(Math.ceil(measure.measureText(label).width) + 42, 72, 144)
-      const w = g.vertical ? 24 : width / 2
-      const h = g.vertical ? width / 2 : 24
-      const lane = (i - (group.length - 1) / 2) * (h * 2 + 8)
-      const u = self ? a.u : across ? a.u + side * (g.half + w + 38)
-        : long ? a.u + side * g.step / 2 : b.u - side * g.step / 2
-      const ideal = self ? a.v + g.span + h + 38 : (across ? (a.v + b.v) / 2 : long ? a.v : b.v) + lane
-      let v = ideal
-      for (let n = 1; boxes.some(p => Math.abs(p.u - u) < p.w + w + 4 && Math.abs(p.v - v) < p.h + h + 4); n++) {
-        v = ideal + Math.ceil(n / 2) * (n % 2 ? 1 : -1) * 8
-      }
-      boxes.push({u, v, w, h})
-      const port = (p, dir) => {
-        if (self) return [p.u - dir * (g.half - 14), p.v + Math.sign(v - p.v) * (g.span + 3)]
-        const offset = (g.span - 10) * Math.tanh((v - p.v) / (g.pitch * .9))
-        return [p.u + (across ? side : side * dir) * (g.half + 3), p.v + offset]
-      }
-      const forward = item.edge.subject === group[0].anchor
-      const start = forward ? port(a, 1) : port(b, -1)
-      const end = forward ? port(b, -1) : port(a, 1)
-      const bend = ([x, y]) => self ? xy(x, v) : xy(x + Math.sign(u - x) * Math.min(60, Math.abs(u - x) * .55), y)
-      const tangent = (p, sign) => across && !self ? xy(u, v + sign * Math.max(36, Math.abs(p[1] - v) * .55)) : xy(u + Math.sign(p[0] - u) * 37, v)
-      const order = Math.sign(start[1] - end[1]) || 1
-      const d = `M${xy(...start)} C${bend(start)} ${tangent(start, order)} ${xy(u, v)} C${tangent(end, -order)} ${bend(end)} ${xy(...end)}`
-      Object.assign(item, {d, label, width, ...g.point(u, v), arrow: across && !self ? (order < 0 ? 'down' : 'up') : (end[0] > start[0] ? 'right' : 'left')})
-      if (g.vertical) item.arrow = ({up: 'left', down: 'right', left: 'up', right: 'down'})[item.arrow]
-    }
-  }
-  return boxes.map(p => ({...g.point(p.u, p.v), w: g.vertical ? p.h : p.w, h: g.vertical ? p.w : p.h}))
-}
+  const MID = '600 12.5px F', BOLD = '650 13.5px F', SMALL = '500 11px F', KIND = '650 12px F', TITLE = '700 15px F', CAPTION = '500 12px F'
+  const trace = svg('path')
+  trace.setAttribute('class', 'trace')
+  links.append(trace)
+  const stars = new Map(), lines = new Map(), kinds = new Map(), marks = new Map()
+  let view, map, order = [], ancestors = new Set(), camera = {x: 0, y: 0, k: 1}, hover, flight = 0, sized = ''
 
-const stage = document.querySelector('#stage')
-const world = document.querySelector('#world')
-const nodes = document.querySelector('#nodes')
-const links = document.querySelector('#links')
-const labels = document.querySelector('#labels')
-const measure = document.createElement('canvas').getContext('2d')
-const font = getComputedStyle(labels)
-measure.font = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`
-const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag)
-const at = (el, {x, y}) => { el.style.left = `${x}px`; el.style.top = `${y}px` }
-const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
+  const middle = () => ({x: stage.clientWidth / 2, y: stage.clientHeight / 2})
+  const name = id => star(id).name
 
-export function canvas({nodeLabel, edgeLabel, name, select, describe, toggle}) {
-  let view, graph, boxes, selected, motion
-  let g = geometry(stage.clientWidth, stage.clientHeight)
-  const entities = new Map()
-  const relations = new Map()
-  const targets = new Map()
-  const center = () => ({x: stage.clientWidth / 2, y: stage.clientHeight / 2})
-  const position = id => {
-    const p = graph.positions.get(id)
-    return g.point(p.u, p.v)
+  function create(id) {
+    const root = el('div'), tag = el('span'), branch = el('button')
+    root.className = 'star'
+    root.dataset.id = id
+    root.tabIndex = 0
+    root.setAttribute('role', 'button')
+    tag.className = 'tag'
+    branch.className = 'branch'
+    branch.tabIndex = -1
+    branch.onclick = e => { e.stopPropagation(); ancestors.has(id) ? up(id) : toggle(id, branch) }
+    root.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); select(id) } }
+    root.append(tag, branch)
+    sheet.append(root)
+    return {root, tag, branch}
   }
-  function transform(camera, ease = false) {
-    const from = ease && !reduce.matches && getComputedStyle(world).transform
-    motion?.cancel()
-    view.camera = camera
-    const {x, y, k} = camera
-    world.classList.toggle('overview', k < .85)
-    const mid = center()
-    world.style.transform = `translate(${mid.x + x}px, ${mid.y + y}px) scale(${k})`
-    if (from && from !== 'none') {
-      motion = world.animate([{transform: from}, {transform: world.style.transform}],
-        {duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)'})
+
+  /** The label a star shows at a zoom level, in stage pixels; the sizes are those of the stylesheet. */
+  function box(id, level, p) {
+    const {name, meta} = star(id)
+    if (id === view.center) {
+      const wide = Math.min(Math.max(width(name, TITLE), width(meta, CAPTION)) + 23, 230)
+      return {left: p.x - wide / 2, right: p.x + wide / 2, bottom: p.y - 16, top: p.y - 16 - (width(name, TITLE) > wide - 23 ? 72 : 51)}
     }
-    document.querySelector('#scale').textContent = `${Math.round(k * 100)}%`
+    const full = level === 'full'
+    const w = full ? Math.min(Math.max(width(name, BOLD), width(meta, SMALL)) + 20, 196) : Math.min(width(name, MID) + 18, 168)
+    const h = full ? (width(name, BOLD) > w - 20 ? 56 : 39) : 24
+    const left = (stars.get(id).root.dataset.side === 'left') !== stars.get(id).flip ? p.x - 11 - w : p.x + 11
+    return {left, right: left + w, top: p.y - h / 2, bottom: p.y + h / 2}
   }
-  function fit(initial = false) {
-    if (!boxes.length) return
-    const minX = Math.min(...boxes.map(p => p.x - p.w))
-    const maxX = Math.max(...boxes.map(p => p.x + p.w))
-    const minY = Math.min(...boxes.map(p => p.y - p.h))
-    const maxY = Math.max(...boxes.map(p => p.y + p.h))
-    const pad = g.vertical ? 24 : 54
-    const scale = Math.min(1, (stage.clientWidth - pad) / (maxX - minX), (stage.clientHeight - pad) / (maxY - minY))
-    const k = initial ? Math.max(.85, scale) : scale
-    if (initial && scale < k) return transform({x: 0, y: 0, k})
-    transform({x: -(minX + maxX) / 2 * k, y: -(minY + maxY) / 2 * k, k}, !initial)
+
+  function state(item, id) {
+    const value = id === view.center ? null : ancestors.has(id) ? 'up' : view.open.includes(id) ? 'on' : 'off'
+    item.branch.hidden = value === null
+    if (value === null || item.state === value) return
+    item.state = value
+    item.branch.dataset.state = value
+    item.branch.textContent = {up: '↑', on: '−', off: '+'}[value]
+    item.branch.setAttribute('aria-expanded', value !== 'off')
+    item.branch.setAttribute('aria-label', `${{up: '返回上一层', on: '收起邻居', off: '展开邻居'}[value]}：${name(id)}`)
   }
-  function zoom(factor, from = center(), to = from) {
-    const cam = view.camera
-    const mid = center()
-    const k = clamp(cam.k * factor, Math.min(.25, cam.k), 2.5)
-    const shift = key => to[key] - mid[key] - (from[key] - mid[key] - cam[key]) * k / cam.k
-    transform({x: shift('x'), y: shift('y'), k})
-  }
-  function locate(key = selected, force = true) {
-    const p = entities.has(key) ? position(key) : graph.edges.get(key)
-    if (!p) return
-    const cam = view.camera
-    const mid = center()
-    const k = force ? Math.max(1, cam.k) : cam.k
-    const shift = (axis, size) => {
-      const limit = Math.max(0, mid[axis] - size * k / 2 - 16)
-      return (force ? 0 : clamp(p[axis] * k + cam[axis], -limit, limit)) - p[axis] * k
-    }
-    transform({x: shift('x', g.breadth), y: shift('y', g.depth), k}, true)
-  }
-  function light(key) {
-    const edge = graph.edges.get(key)?.edge
-    const near = new Set([key])
-    for (const [id, item] of graph.edges) {
-      const {subject, object} = item.edge
-      const on = edge ? id === key : subject === key || object === key
-      if (on) { near.add(subject); near.add(object) }
-      const pair = relations.get(id)
-      for (const el of [pair.line, pair.label]) {
-        el.classList.toggle('linked', on)
-        el.classList.toggle('picked', id === key)
-        el.classList.toggle('far', !on && !!key)
-      }
-    }
-    for (const [id, el] of entities) {
-      el.classList.toggle('linked', near.has(id) && id !== key)
-      el.classList.toggle('far', !near.has(id) && !!key)
-    }
-  }
-  function highlight(next, reveal = false) {
+
+  function draw(next, reveal = false) {
     view = next
-    selected = view.key
-    for (const [el, id] of targets) el.setAttribute('aria-pressed', id === selected)
-    light(selected)
-    if (reveal) locate(selected, false)
-  }
-  function bind(el, key) {
-    el.onclick = () => select(key)
-    el.onpointerenter = e => { if (e.pointerType === 'mouse' && !pointers.size) light(key) }
-    el.onpointerleave = () => light(selected)
-    if (el.tagName === 'BUTTON') {
-      targets.set(el, key)
-      el.onfocus = () => { if (el.matches(':focus-visible')) locate(key, false) }
+    const {ids, edges} = graph(view, edgesOf)
+    const degree = new Map()
+    for (const edge of edges.values()) for (const end of [edge.subject, edge.object]) degree.set(end, (degree.get(end) || 0) + 1)
+    map = {...place(view, edges, star), ids, edges, degree}
+    map.trace = view.trail.map((step, index) => [step.id, view.trail[index + 1]?.id ?? view.center]).filter(([from, to]) => ids.has(from) && ids.has(to))
+    ancestors = new Set(view.trail.map(step => step.id))
+    const afar = id => Math.hypot(map.spots.get(id).x, map.spots.get(id).y)
+    const shared = new Map()
+    for (const id of ids) shared.set(name(id), (shared.get(name(id)) || 0) + 1)
+    order = [...ids].sort((a, b) => rank(a) - rank(b) || later(name(a), name(b)) || later(a, b))
+    for (const [id, item] of stars) if (!ids.has(id)) { item.root.remove(); stars.delete(id) }
+    for (const [id, p] of map.spots) {
+      if (!stars.has(id)) stars.set(id, create(id))
+      const item = stars.get(id), {meta, type} = star(id)
+      item.root.style.setProperty('--x', `${p.x}px`)
+      item.root.style.setProperty('--y', `${p.y}px`)
+      item.root.style.setProperty('--hue', tone(type).hue)
+      item.root.style.setProperty('--light', `${tone(type).light}%`)
+      item.root.dataset.side = id === view.center ? 'middle' : p.x < -1 ? 'left' : 'right'
+      for (const [key, value] of [['middle', id === view.center], ['ancestor', ancestors.has(id)], ['open', view.open.includes(id)]]) item.root.classList.toggle(key, value)
+      item.root.setAttribute('aria-label', name(id))
+      item.tag.replaceChildren(el('b', name(id)), el('small', shared.get(name(id)) > 1 ? `${meta} · ${id}` : meta))
+      state(item, id)
     }
-  }
-  function draw(next, animate = false) {
-    view = next
-    if (view.layout !== g) {
-      view.camera = null
-      view.layout = g
+    const pairs = new Map()
+    for (const edge of edges.values()) {
+      const key = JSON.stringify([edge.subject, edge.object].sort())
+      pairs.set(key, [...pairs.get(key) || [], edgeKey(edge)])
     }
-    document.querySelector('#up').hidden = !view.parent
-    graph = visible(view)
-    if (view.root) place(view, graph, g)
-    boxes = routes(graph, g, edgeLabel)
-    world.classList.toggle('compact', g.depth < 80)
-    world.style.setProperty('--node-width', `${g.breadth}px`)
-    world.style.setProperty('--node-height', `${g.depth}px`)
-    for (const [id, el] of entities) {
-      if (!graph.ids.has(id)) { targets.delete(el); el.parentElement.remove(); entities.delete(id) }
-    }
-    for (const [key, {line, label}] of relations) {
-      if (!graph.edges.has(key)) {
-        targets.delete(label)
-        line.remove(); label.remove(); relations.delete(key)
-      }
-    }
-    const names = new Map()
-    for (const id of graph.ids) names.set(name(id), (names.get(name(id)) || 0) + 1)
-    for (const id of graph.ids) {
-      let el = entities.get(id)
-      if (!el) {
-        el = document.createElement('button')
-        el.className = 'node'
-        el.dataset.id = id
-        bind(el, id)
-        const card = document.createElement('div')
-        card.className = 'card'
-        const control = document.createElement('button')
-        control.className = 'branch'
-        control.onclick = () => toggle(id, control)
-        control.onfocus = () => { if (control.matches(':focus-visible')) locate(id, false) }
-        card.append(el, control)
-        nodes.append(card)
-        entities.set(id, el)
-        if (animate && !reduce.matches) el.animate([{opacity: 0, scale: '.82'}, {opacity: 1, scale: '1'}], {duration: 260, easing: 'ease-out'})
-      }
-      const card = el.parentElement
-      const control = el.nextElementSibling
-      const previous = id === view.parent?.root
-      const open = id === view.root && !!view.expanded
-      at(card, position(id))
-      card.classList.toggle('previous', previous)
-      control.textContent = previous ? '↩' : open ? '−' : '+'
-      control.title = previous ? '返回上一级' : open ? '收起邻居' : '展开全部邻居'
-      control.setAttribute('aria-label', control.title + ' · ' + name(id))
-      if (previous) control.removeAttribute('aria-expanded')
-      else control.setAttribute('aria-expanded', open)
-      nodeLabel(el, id, names)
-    }
-    for (const [key, item] of graph.edges) {
-      let pair = relations.get(key)
-      const entering = !pair && animate && !reduce.matches
-      if (!pair) {
-        const line = svg('g')
-        const stroke = svg('path')
-        const hit = svg('path')
-        const tip = svg('path')
+    for (const [key, item] of lines) if (!edges.has(key)) { item.group.remove(); marks.get(key)?.remove(); marks.delete(key); lines.delete(key) }
+    for (const [key, edge] of edges) {
+      let item = lines.get(key)
+      if (!item) {
+        const group = svg('g'), stroke = svg('path'), arrow = svg('path')
         stroke.setAttribute('class', 'stroke')
-        hit.setAttribute('class', 'hit')
-        tip.setAttribute('class', 'tip')
-        line.append(stroke, hit, tip)
-        const label = document.createElement('button')
-        label.className = 'relation'
-        bind(line, key); bind(label, key)
-        links.append(line); labels.append(label)
-        pair = {line, stroke, hit, tip, label}
-        relations.set(key, pair)
+        arrow.setAttribute('class', 'arrow')
+        arrow.setAttribute('d', 'M1 0-8-4.5-6.5 0-8 4.5Z')
+        group.append(stroke, arrow)
+        links.insertBefore(group, trace)
+        item = {group, stroke, arrow, edge}
+        lines.set(key, item)
       }
-      const {line, stroke, hit, tip, label} = pair
-      const previous = otherEnd(item.edge, view.root) === view.parent?.root
-      line.classList.toggle('previous', previous)
-      label.classList.toggle('previous', previous)
-      line.classList.toggle('inherit', item.edge.predicate === null)
-      for (const path of [hit, stroke]) path.setAttribute('d', item.d)
-      const length = stroke.getTotalLength()
-      if (entering) {
-        label.animate([{opacity: 0}, {opacity: 1}], {duration: 280})
-        const start = item.anchor === item.edge.subject ? length : -length
-        stroke.animate([{strokeDasharray: length, strokeDashoffset: start}, {strokeDasharray: length, strokeDashoffset: 0}],
-          {duration: 220, easing: 'ease-out'})
-      }
-      const end = stroke.getPointAtLength(length)
-      const prev = stroke.getPointAtLength(length - 9)
-      const angle = Math.atan2(end.y - prev.y, end.x - prev.x) * 180 / Math.PI
-      tip.setAttribute('d', 'M0 0 -11 -5 -9 0 -11 5Z')
-      tip.setAttribute('transform', `translate(${end.x} ${end.y}) rotate(${angle})`)
-      at(label, item)
-      label.style.width = `${item.width}px`
-      label.dataset.arrow = item.arrow
-      label.title = describe(item.edge)
-      label.setAttribute('aria-label', label.title)
-      const text = document.createElement('span')
-      text.textContent = item.label
-      label.replaceChildren(text)
+      const pair = pairs.get(JSON.stringify([edge.subject, edge.object].sort()))
+      item.bend = edge.subject === edge.object ? 0 : (pair.indexOf(key) - (pair.length - 1) / 2) * 16
+      item.label = edge.predicate === null ? '继承' : name(edge.predicate)
+      const leaf = afar(edge.subject) < afar(edge.object) ? edge.object : edge.subject, {hue, light} = tone(star(leaf).type)
+      item.group.style.setProperty('--hue', hue)
+      item.group.style.setProperty('--light', `${light}%`)
     }
-    const count = document.querySelector('#count')
-    count.replaceChildren()
-    if (view.root) {
-      for (const text of [`图中 ${graph.ids.size} 个${view.mode === 'types' ? '类型' : '节点'}`, `${graph.edges.size} 条关系`]) {
-        const part = document.createElement('span')
-        part.textContent = text
-        count.append(part)
+    for (const [type, item] of kinds) if (!map.wedges.some(w => w.type === type)) { item.root.remove(); kinds.delete(type) }
+    for (const w of map.wedges) {
+      let item = kinds.get(w.type)
+      if (!item) {
+        item = {root: el('div'), text: el('span')}
+        item.root.className = 'cluster'
+        item.root.append(item.text)
+        layer.append(item.root)
+        kinds.set(w.type, item)
+      }
+      item.wide = width(tone(w.type).name, KIND) + width(String(w.ids.length), SMALL) + 30
+      item.root.style.setProperty('--hue', tone(w.type).hue)
+      item.root.style.setProperty('--light', `${tone(w.type).light}%`)
+      item.text.replaceChildren(el('b', tone(w.type).name), el('small', w.ids.length))
+    }
+    out.textContent = `${ids.size} 个节点 · ${edges.size} 条关系`
+    cancelAnimationFrame(flight)
+    if (view.camera) {
+      if (fits(view.camera)) settle({...view.camera})
+      else {
+        const k = Math.min(view.camera.k, zoomOf(extents(), ROOM)), widen = {x: view.camera.x * k / view.camera.k, y: view.camera.y * k / view.camera.k, k}
+        travel(fits(widen) ? widen : frame())
+      }
+    } else reveal ? travel(frame(), false) : settle(frame())
+    light()
+  }
+
+  /** Stars in the middle first, then the expanded ones, then the rest by how much they are connected. */
+  const rank = id => id === view.center ? 0 : view.open.includes(id) ? 1 : 1000 - map.degree.get(id)
+
+  function refresh() {
+    const {x, y, k} = camera, mid = middle(), level = k < NAME ? 'none' : k < DETAIL ? 'name' : 'full'
+    const on = p => ({x: mid.x + x + p.x * k, y: mid.y + y + p.y * k})
+    world.style.transform = `translate(${mid.x + x}px, ${mid.y + y}px) scale(${k})`
+    world.style.setProperty('--ink', 1 / k)
+    world.dataset.level = links.dataset.level = level
+    scale.textContent = `${Math.round(k * 100)}%`
+    sized = `${stage.clientWidth}x${stage.clientHeight}`
+    for (const [key, item] of lines) {
+      const a = on(map.spots.get(item.edge.subject)), b = on(map.spots.get(item.edge.object))
+      if (item.edge.subject === item.edge.object) {
+        item.stroke.setAttribute('d', `M${a.x - 4} ${a.y - 5}C${a.x - 9} ${a.y - 30},${a.x + 28} ${a.y - 30},${a.x + 6} ${a.y - 6}`)
+        item.arrow.setAttribute('transform', `translate(${a.x + 6} ${a.y - 6}) rotate(${Math.atan2(24, -22) * 180 / Math.PI})`)
+        item.curve = [{x: a.x - 4, y: a.y - 5}, {x: a.x + 9, y: a.y - 30}, {x: a.x + 6, y: a.y - 6}]
+        item.mid = {x: a.x + 9, y: a.y - 26}
+      } else {
+        const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
+        const c = {x: (a.x + b.x) / 2 - dy / length * item.bend * 2, y: (a.y + b.y) / 2 + dx / length * item.bend * 2}
+        const [p0, p1, p2] = piece(a, c, b, Math.min(.45, (DOT + 3) / length), 1 - Math.min(.45, (DOT + 5 + ARROW) / length))
+        item.stroke.setAttribute('d', item.bend ? `M${round(p0)}Q${round(p1)} ${round(p2)}` : `M${round(p0)}L${round(p2)}`)
+        item.arrow.setAttribute('transform', `translate(${round(p2)}) rotate(${Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI})`)
+        item.curve = [p0, p1, p2]
+        item.mid = {x: (p0.x + 2 * p1.x + p2.x) / 4, y: (p0.y + 2 * p1.y + p2.y) / 4}
       }
     }
-    if (view.camera) transform(view.camera)
-    else fit(true)
-    highlight(view)
+    trace.setAttribute('d', map.trace.map(([from, to]) => { const p = on(map.spots.get(from)), q = on(map.spots.get(to)); return `M${round(p)}L${round(q)}` }).join(''))
+    distribute(on, level)
+  }
+
+  /** Names by zoom: cluster names at any zoom, then star names and types as room allows, then relation names; what is hovered or selected is always complete. */
+  function distribute(on, level) {
+    const {x, y, k} = camera, mid = middle()
+    const back = p => ({x: (p.x - mid.x - x) / k, y: (p.y - mid.y - y) / k})
+    const taken = boxes(), at = id => on(map.spots.get(id)), {clientWidth: wide, clientHeight: high} = stage
+    const within = b => b.left >= 4 && b.top >= 4 && b.right <= wide - 4 && b.bottom <= high - 4
+    for (const [id, p] of map.spots) {
+      const s = on(p), side = stars.get(id).root.dataset.side
+      taken.add({left: s.x - 7, right: s.x + 7, top: s.y - 7, bottom: s.y + 7})
+      if (level === 'full' && side !== 'middle') {
+        const [left, right] = side === 'left' ? [s.x + 12, s.x + 36] : [s.x - 36, s.x - 12]
+        taken.add({left, right, top: s.y - 12, bottom: s.y + 12})
+      }
+    }
+    const {along} = lit()
+    const pin = new Set([view.center, view.key, hover?.node].filter(id => map.ids.has(id)))
+    for (const id of pin) {
+      const item = stars.get(id)
+      item.root.dataset.level = 'full'
+      const first = box(id, 'full', at(id))
+      if (id === view.center) { taken.add(first); continue }
+      /** A name that would run off the stage moves to the other side of its star. */
+      item.flip = first.left < 4 || first.right > wide - 4
+      item.tag.style.left = (item.root.dataset.side === 'left') !== item.flip ? 'auto' : '11px'
+      item.tag.style.right = (item.root.dataset.side === 'left') !== item.flip ? '11px' : 'auto'
+      taken.add(item.flip ? box(id, 'full', at(id)) : first)
+    }
+    const heart = on({x: 0, y: 0})
+    for (const w of map.wedges) {
+      const item = kinds.get(w.type), anchor = on(polar(w.r + GAP * .55, w.at + w.span / 2))
+      const span = Math.hypot(anchor.x - heart.x, anchor.y - heart.y) || 1
+      let shown = false
+      for (let tier = 0; tier < 6 && !shown; tier++) {
+        const p = {x: anchor.x + (anchor.x - heart.x) / span * tier * 28, y: anchor.y + (anchor.y - heart.y) / span * tier * 28}
+        const spot = {left: p.x - item.wide / 2, right: p.x + item.wide / 2, top: p.y - 12, bottom: p.y + 12}
+        if (taken.hits(spot) || !within(spot)) continue
+        taken.add(spot)
+        shown = true
+        const q = back(p)
+        item.root.style.setProperty('--x', `${q.x}px`)
+        item.root.style.setProperty('--y', `${q.y}px`)
+      }
+      item.root.hidden = !shown
+    }
+    for (const id of order) {
+      if (pin.has(id)) continue
+      const item = stars.get(id)
+      item.flip = false
+      item.tag.style.left = item.tag.style.right = ''
+      let value = 'none'
+      if (level !== 'none') for (const option of level === 'full' ? ['full', 'name'] : ['name']) {
+        const spot = box(id, option, at(id))
+        if (taken.hits(spot) || !within(spot)) continue
+        taken.add(spot)
+        value = option
+        break
+      }
+      if (item.root.dataset.level !== value) item.root.dataset.level = value
+    }
+    const shown = new Set()
+    for (const key of level === 'none' ? [] : level === 'full' ? map.edges.keys() : along) {
+      const item = lines.get(key), text = item.label, size = width(text, SMALL) + 16
+      let mark = marks.get(key)
+      if (!mark) {
+        mark = el('div')
+        mark.className = 'relation'
+        mark.hidden = true
+        mark.append(el('span'))
+        layer.append(mark)
+        marks.set(key, mark)
+      }
+      mark.firstChild.textContent = text
+      const spot = {left: item.mid.x - size / 2, right: item.mid.x + size / 2, top: item.mid.y - 9, bottom: item.mid.y + 9}
+      if (taken.hits(spot) || !within(spot)) continue
+      taken.add(spot)
+      const q = back(item.mid)
+      mark.style.setProperty('--x', `${q.x}px`)
+      mark.style.setProperty('--y', `${q.y}px`)
+      mark.hidden = false
+      shown.add(key)
+    }
+    for (const [key, mark] of marks) if (!shown.has(key)) mark.hidden = true
+  }
+
+  /** What the hover or the selection lights up: nothing while only the center of the star is selected. */
+  function lit() {
+    const focus = hover?.node ?? hover?.edge ?? view.key, near = new Set(), along = new Set()
+    if (focus != null && (hover || focus !== view.center)) {
+      if (map.ids.has(focus)) {
+        near.add(focus)
+        for (const [key, edge] of map.edges) if (edge.subject === focus || edge.object === focus) { along.add(key); near.add(edge.subject); near.add(edge.object) }
+      } else if (map.edges.has(focus)) {
+        const {subject, object} = map.edges.get(focus)
+        along.add(focus)
+        near.add(subject)
+        near.add(object)
+      }
+    }
+    return {on: near.size > 0, near, along}
+  }
+
+  function light() {
+    const {on, near, along} = lit()
+    for (const [id, item] of stars) {
+      for (const [key, value] of [['near', near.has(id)], ['far', on && !near.has(id)], ['picked', id === view.key], ['hover', id === hover?.node]]) item.root.classList.toggle(key, value)
+      item.root.setAttribute('aria-pressed', id === view.key)
+    }
+    for (const [key, item] of lines) for (const [flag, value] of [['near', along.has(key)], ['far', on && !along.has(key)], ['picked', key === view.key]]) item.group.classList.toggle(flag, value)
+    refresh()
+  }
+
+  function extents() {
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+    for (const p of map.spots.values()) { left = Math.min(left, p.x); right = Math.max(right, p.x); top = Math.min(top, p.y); bottom = Math.max(bottom, p.y) }
+    return {left, right, top, bottom}
+  }
+  /** The greatest zoom at which the stars fit the stage, less the room on each side. */
+  const zoomOf = (b, room) => map.spots.size ? Math.min((stage.clientWidth - 2 * room) / Math.max(b.right - b.left, 1), (stage.clientHeight - 2 * room) / Math.max(b.bottom - b.top, 1)) : 1
+  const inside = (target, room) => {
+    const b = extents(), mid = middle()
+    return mid.x + target.x + b.left * target.k >= room && mid.x + target.x + b.right * target.k <= stage.clientWidth - room && mid.y + target.y + b.top * target.k >= room && mid.y + target.y + b.bottom * target.k <= stage.clientHeight - room
+  }
+  const fits = target => inside(target, ROOM)
+
+  function frame() {
+    const b = extents(), k = Math.min(1.5, zoomOf(b, MARGIN / 2))
+    return {x: -(b.left + b.right) / 2 * k, y: -(b.top + b.bottom) / 2 * k, k}
+  }
+
+  function settle(target) { camera = target; refresh() }
+
+  function travel(target, keep = true) {
+    cancelAnimationFrame(flight)
+    if (reduce.matches) { settle(target); return keep && (view.camera = target, moved()) }
+    const from = camera, start = performance.now()
+    const step = now => {
+      const t = Math.min(1, (now - start) / 320), ease = 1 - (1 - t) ** 3
+      settle({x: from.x + (target.x - from.x) * ease, y: from.y + (target.y - from.y) * ease, k: from.k * (target.k / from.k) ** ease})
+      if (t < 1) flight = requestAnimationFrame(step)
+      else if (keep) { view.camera = target; moved() }
+    }
+    flight = requestAnimationFrame(step)
+  }
+
+  function user(next) { cancelAnimationFrame(flight); view.camera = next; settle(next); moved() }
+
+  function zoom(factor, from = middle()) {
+    if (!map) return
+    const mid = middle(), k = clamp(camera.k * factor), ratio = k / camera.k
+    user({x: from.x - mid.x - (from.x - mid.x - camera.x) * ratio, y: from.y - mid.y - (from.y - mid.y - camera.y) * ratio, k})
+  }
+
+  function locate(id = view.key ?? view.center, force = true) {
+    if (!map) return
+    const edge = map.edges.get(id), p = edge ? {x: (map.spots.get(edge.subject).x + map.spots.get(edge.object).x) / 2, y: (map.spots.get(edge.subject).y + map.spots.get(edge.object).y) / 2} : map.spots.get(id)
+    if (!p) return
+    const k = force ? Math.max(DETAIL * 1.2, camera.k) : camera.k
+    const room = axis => middle()[axis] - MARGIN / 2
+    travel({k, x: Math.abs(p.x * k + camera.x) > room('x') ? -p.x * k : camera.x, y: Math.abs(p.y * k + camera.y) > room('y') ? -p.y * k : camera.y})
+  }
+
+  function pick(p) {
+    const mid = middle(), {x, y, k} = camera, at = id => ({x: mid.x + x + map.spots.get(id).x * k, y: mid.y + y + map.spots.get(id).y * k})
+    let best = null, distance = REACH
+    for (const [id, spot] of map.spots) {
+      const d = Math.hypot(mid.x + x + spot.x * k - p.x, mid.y + y + spot.y * k - p.y)
+      if (d < distance) { distance = d; best = {node: id} }
+    }
+    if (!best) for (const id of order) {
+      const level = stars.get(id).root.dataset.level
+      if (level === 'none') continue
+      const b = box(id, level, at(id))
+      if (p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom) { best = {node: id}; break }
+    }
+    if (best) return best
+    distance = 7
+    for (const [key, item] of lines) {
+      const [a, c, b] = item.curve
+      for (let t = 0; t <= 1; t += 1 / 12) {
+        const u = 1 - t, d = Math.hypot(u * u * a.x + 2 * u * t * c.x + t * t * b.x - p.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y - p.y)
+        if (d < distance) { distance = d; best = {edge: key} }
+      }
+    }
+    return best
+  }
+
+  /** The pointer over the control of a star keeps that star hovered, whatever star lies nearest. */
+  function glance(p, held) {
+    const found = held ? {node: held} : map ? pick(p) : null
+    if ((found?.node || found?.edge) !== (hover?.node || hover?.edge)) { hover = found; light() }
+    if (!found) { tip.hidden = true; return }
+    const edge = map.edges.get(found.edge)
+    tip.replaceChildren(el('b', found.node ? name(found.node) : describe(edge)), el('small', found.node ? `${star(found.node).meta} · ${found.node}` : ''))
+    tip.hidden = false
+    tip.style.transform = `translate(${Math.max(8, Math.min(p.x + 18, stage.clientWidth - tip.offsetWidth - 8))}px, ${Math.max(8, Math.min(p.y + 22, stage.clientHeight - tip.offsetHeight - 8))}px)`
   }
 
   const pointers = new Map()
-  let dragged = false
-  function interrupt() {
-    if (motion?.playState !== 'running') return
-    const matrix = new DOMMatrix(getComputedStyle(world).transform)
-    const mid = center()
-    transform({x: matrix.e - mid.x, y: matrix.f - mid.y, k: matrix.a})
-  }
-  function relative(e) {
-    const rect = stage.getBoundingClientRect()
-    return {x: e.clientX - rect.left, y: e.clientY - rect.top}
-  }
-  function gesture() {
-    const [a, b = a] = pointers.values()
-    return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y)}
-  }
+  const relative = e => ({x: e.clientX - stage.getBoundingClientRect().left, y: e.clientY - stage.getBoundingClientRect().top})
+  const span = points => Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+  const heart = points => ({x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2})
+  let dragged = false, last = null
   stage.onpointerdown = e => {
-    if (!view?.camera || e.button !== 0) return
-    interrupt()
-    if (!pointers.size) dragged = false
+    if (!map || e.button !== 0 || e.target.closest('.branch')) return
     pointers.set(e.pointerId, relative(e))
+    dragged = false
   }
   stage.onpointermove = e => {
-    if (!pointers.has(e.pointerId)) return
-    const before = gesture()
     const p = relative(e)
-    if (!dragged && pointers.size === 1 && Math.hypot(p.x - before.x, p.y - before.y) < 5) return
-    dragged = true
-    stage.setPointerCapture(e.pointerId)
+    if (!pointers.has(e.pointerId)) return void (e.pointerType === 'mouse' && glance(p, e.target.closest('.star')?.dataset.id))
+    const before = [...pointers.values()]
     pointers.set(e.pointerId, p)
-    const after = gesture()
-    zoom(before.distance ? after.distance / before.distance : 1, before, after)
+    const after = [...pointers.values()]
+    if (before.length === 1) {
+      user({x: camera.x + after[0].x - before[0].x, y: camera.y + after[0].y - before[0].y, k: camera.k})
+      dragged ||= Math.hypot(after[0].x - before[0].x, after[0].y - before[0].y) > 3
+    } else {
+      const a = heart(before), b = heart(after), k = clamp(camera.k * span(after) / span(before))
+      user({x: camera.x + (b.x - a.x) + (a.x - middle().x - camera.x) * (k / camera.k - 1), y: camera.y + (b.y - a.y) + (a.y - middle().y - camera.y) * (k / camera.k - 1), k})
+      dragged = true
+    }
+    stage.setPointerCapture(e.pointerId)
   }
   stage.onpointerup = stage.onpointercancel = e => pointers.delete(e.pointerId)
-  stage.onpointerleave = e => { if (!stage.hasPointerCapture(e.pointerId)) pointers.delete(e.pointerId) }
-  stage.addEventListener('click', e => { if (dragged && e.detail) e.stopPropagation() }, true)
-  stage.addEventListener('wheel', e => {
-    e.preventDefault()
-    interrupt()
-    if (view?.camera) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0017)), relative(e))
-  }, {passive: false})
-  const tools = {
-    in: () => zoom(1.2), out: () => zoom(1 / 1.2), scale: () => zoom(1 / view.camera.k),
-    fit, locate: () => locate(),
+  stage.onpointerleave = () => { if (hover) { hover = null; tip.hidden = true; light() } }
+  stage.onclick = e => {
+    if (dragged || !map || e.target.closest('.branch')) return
+    const found = pick(relative(e)), now = performance.now()
+    if (found?.node && last?.node === found.node && now - last.at < 350) { last = null; return recenter(found.node) }
+    last = found?.node ? {node: found.node, at: now} : null
+    select(found?.node ?? found?.edge ?? null)
   }
-  for (const [id, action] of Object.entries(tools)) {
-    document.getElementById(id).onclick = () => { if (view?.camera) action() }
-  }
+  stage.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), relative(e)) }
   stage.onkeydown = e => {
-    if (!view?.camera || e.metaKey || e.ctrlKey || e.altKey) return
-    const action = ({'+': 'in', '=': 'in', '-': 'out', '0': 'fit', f: 'locate'})[e.key]
-    if (action) tools[action]()
-    else if (e.key.startsWith('Arrow')) {
-      const {x, y, k} = view.camera
-      transform({x: x + (e.key === 'ArrowLeft' ? 50 : e.key === 'ArrowRight' ? -50 : 0),
-        y: y + (e.key === 'ArrowUp' ? 50 : e.key === 'ArrowDown' ? -50 : 0), k})
-    } else return
+    if (!map) return
+    const step = {ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80]}[e.key]
+    if (step) user({x: camera.x + step[0], y: camera.y + step[1], k: camera.k})
+    else if (['+', '='].includes(e.key)) zoom(1.25)
+    else if (e.key === '-') zoom(.8)
+    else if (e.key === '0') travel(frame())
+    else if (e.key.toLowerCase() === 'f') locate()
+    else return
     e.preventDefault()
   }
+  for (const [id, action] of [['in', () => zoom(1.3)], ['out', () => zoom(1 / 1.3)], ['fit', () => map && travel(frame())], ['locate', () => locate()]]) document.getElementById(id).onclick = action
+  scale.onclick = () => travel({x: camera.x / camera.k, y: camera.y / camera.k, k: 1})
   new ResizeObserver(() => {
-    if (document.body.classList.contains('reading') && view?.camera) {
-      transform(view.camera)
-      return
-    }
-    const next = geometry(stage.clientWidth, stage.clientHeight)
-    if (next.vertical !== g.vertical || next.step !== g.step || next.pitch !== g.pitch || next.breadth !== g.breadth || next.depth !== g.depth) {
-      g = next
-      if (view?.root) draw(view)
-    } else if (view?.camera) transform(view.camera)
+    if (!map || `${stage.clientWidth}x${stage.clientHeight}` === sized) return
+    cancelAnimationFrame(flight)
+    view.camera ? (fits(view.camera) ? settle(view.camera) : travel(frame())) : settle(frame())
   }).observe(stage)
-  return {draw, highlight, locate, get graph() { return graph }, get preview() { return g.vertical ? 4 : stage.clientHeight < 565 ? 6 : 8 }}
+
+  return {draw, light, locate, fit: () => travel(frame()), get graph() { return map }}
 }

@@ -1,32 +1,41 @@
-import {canvas, edgeKey, otherEnd} from './graph.js'
-import {byId, site, center, read, path, el, icon, button, note, section, row, without, paged, documents} from './reader.js'
+import {canvas, edgeKey, otherEnd, graph} from 'graph'
+import {byId, site, origin, base, missing, landing, read, path, el, icon, button, note, section, row, without, paged, documents} from 'reader'
 
 for (const control of document.querySelectorAll('[data-icon]')) control.prepend(icon(control.dataset.icon))
+
 const inspector = byId('inspector')
 const finder = byId('finder')
 const filter = byId('filter')
 const phrase = byId('phrase')
 const sheet = byId('sheet')
+const empty = byId('empty')
+const trail = byId('trail')
 const mobile = matchMedia('(max-width: 899px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const nodes = new Map()
 const types = new Map()
 const predicates = new Map()
 const declarations = []
-const docs = documents(openNode)
+const layers = new Map()
+const edges = new Map()
+const members = new Map()
+const entries = new Map()
+const run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+const docs = documents(enter)
 const directions = ['out', 'in']
 const typeName = id => types.get(id)?.name || id
+const name = id => nodes.get(id)?.name || id
+const node = id => nodes.get(id) || {id, name: id, type: '未找到'}
+const href = id => nodes.get(id)?.href
 const edgeLabel = e => e.predicate === null ? '继承' : predicates.get(e.predicate)?.name || e.predicate
 const describe = edge => `${name(edge.subject)} → ${edgeLabel(edge)} → ${name(edge.object)}`
-const node = id => nodes.get(id) || {id, name: id, type: '未找到'}
-const name = id => node(id).name
-const viewOf = (root, mode = 'instances') => ({mode, root, key: root, edges: [], pages: new Map(), camera: null})
-let view = viewOf(null)
+const typeEdges = id => declarations.filter(e => e.subject === id || e.object === id)
+const edgesOf = id => view.mode === 'types' ? typeEdges(id) : edges.get(id) || []
+const state = props => ({mode: 'instances', center: null, open: [], key: null, rev: null, predicate: null, note: null, trail: [], index: 0, camera: null, scroll: 0, full: false, opened: [], run, ...props})
+let view = state({})
 let request = new AbortController()
-let pending = new Map()
 let noticeTimer
-let offset = 0
-const historyViews = []
+let order = []
 
 function tell(message) {
   const notice = byId('notice')
@@ -35,19 +44,26 @@ function tell(message) {
   noticeTimer = setTimeout(() => { notice.textContent = '' }, 3200)
 }
 
-function nodeLabel(elm, id, ids) {
-  const n = node(id)
-  const definition = view.mode === 'types'
-  const duplicate = ids.get(n.name) > 1
-  const meta = definition ? n.id : typeName(n.type)
-  const mark = definition ? 'layers' : ['source', 'evidence'].includes(n.type) ? 'book' : 'cube'
-  elm.dataset.mark = mark
-  elm.title = `${n.name} · ${n.id}`
-  elm.setAttribute('aria-label', `${n.name}，${meta}${duplicate ? `，${id}` : ''}`)
-  elm.replaceChildren(el('span', 'node-meta', icon(mark), duplicate && !definition ? `${meta} · ${id}` : meta), el('b', '', n.name))
+function tone(type) {
+  const at = order.indexOf(type)
+  if (view.mode === 'types') return {name: typeName(type), hue: 238, light: 48}
+  return at < 0 ? {name: typeName(type), hue: 215, light: 50} : {name: typeName(type), hue: at * 137.508 % 360, light: [40, 58, 48][at % 3]}
 }
 
-const map = canvas({nodeLabel, edgeLabel, name, describe, select: key => choose(key), toggle})
+function star(id) {
+  const n = nodes.get(id), ontology = view.mode === 'types'
+  return n ? {name: n.name, type: ontology ? 'type' : n.type, meta: ontology ? id : typeName(n.type)} : {name: id, type: '', meta: '未找到'}
+}
+
+const map = canvas({
+  star, tone, describe, edgesOf,
+  select: key => choose(key),
+  toggle,
+  up: id => go(view.trail.find(step => step.id === id)),
+  recenter,
+  moved: save,
+})
+
 function setSheet(full) {
   document.body.classList.toggle('reading', full)
   sheet.setAttribute('aria-expanded', full)
@@ -57,179 +73,172 @@ function setSheet(full) {
 sheet.onclick = () => setSheet(sheet.getAttribute('aria-expanded') !== 'true')
 setSheet(false)
 
+/** One history entry per star, expansion and collapse; the address names the star's center and `history.state` the rest of the view. */
+function snapshot() {
+  Object.assign(view, {scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true', opened: Array.from(inspector.querySelectorAll('details'), d => d.open)})
+}
 function remember() {
-  if (!historyViews.length) return
-  historyViews[offset] = {...view,
-    scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true',
-    opened: Array.from(inspector.querySelectorAll('details'), d => d.open)}
+  snapshot()
+  if (history.state) history.replaceState(view, '', location.href)
 }
-function move(next, {replace = false, animate = false, reveal = false, restore = false, detail, focusAction} = {}) {
-  if (!restore) {
-    if (!replace) { remember(); offset = historyViews.length ? offset + 1 : 0 }
-    historyViews.splice(offset, Infinity, next)
-  }
+let timer
+function save() { clearTimeout(timer); timer = setTimeout(remember, 200) }
+inspector.onscroll = save
+const url = (next, at) => `${base}${at}${next.rev ? `?rev=${next.rev}` : ''}`
+function go(step) {
+  if (!step) return
+  snapshot()
+  history.go(step.index - view.index)
+}
+window.onpopstate = e => {
+  snapshot()
+  const next = e.state?.run === run ? entries.get(e.state.index) : e.state
+  Array.isArray(next?.open) ? show(next, {restore: true}) : location.reload()
+}
+
+async function show(next, {restore = false, reveal = false, focusAction} = {}) {
   request.abort()
-  pending = new Map()
   request = new AbortController()
-  const redraw = next.edges !== view.edges || next.root !== view.root || !map.graph
+  const {signal} = request
   view = next
-  byId('back').disabled = offset === 0
-  byId('forward').disabled = offset === historyViews.length - 1
-  for (const mode of ['instances', 'types']) byId(mode).setAttribute('aria-pressed', mode === view.mode)
-  byId('empty').hidden = !!view.root
-  if (!view.root) byId('empty').textContent = view.mode === 'types' ? '没有可展示的类型' : '暂无相连的节点'
-  document.body.dataset.mode = view.mode
-  if (redraw) map.draw(view, animate)
-  else map.highlight(view, reveal)
-  const url = new URL(location.href)
-  const id = view.document?.id || (map.graph.ids.has(view.key) ? view.key : view.root)
-  if (id) url.searchParams.set('node', id)
-  else url.searchParams.delete('node')
-  if (view.document?.rev) url.searchParams.set('rev', view.document.rev)
-  else url.searchParams.delete('rev')
-  history.replaceState(null, '', url)
-  setSheet(restore ? !!next.full : !!view.document && mobile.matches)
-  render(request.signal, {restore, detail, focusAction})
+  entries.set(next.index, next)
+  inspector.replaceChildren()
+  byId('back').disabled = next.index < 1
+  for (const mode of ['instances', 'types']) byId(mode).setAttribute('aria-pressed', mode === next.mode)
+  document.body.dataset.mode = next.mode
+  trail.replaceChildren(...next.trail.map(step => button('crumb', () => go(step), icon('up'), step.name)), el('span', 'crumb', name(next.center ?? next.predicate)))
+  trail.hidden = !next.trail.length
+  empty.hidden = !next.center && !next.note
+  empty.textContent = next.note ?? (next.center ? '载入图谱…' : '选择一个节点开始')
+  setSheet(restore ? next.full : mobile.matches && !!next.key)
+  if (next.center) {
+    try { await Promise.all(next.open.map(id => layer(id))) }
+    catch (error) {
+      if (!signal.aborted) { empty.hidden = false; empty.textContent = error.message }
+      return
+    }
+    if (signal.aborted) return
+  }
+  document.title = next.center && !atLanding(next) || next.predicate ? `${name(next.center ?? next.predicate)} · ${site.name}` : site.name
+  map.draw(next, reveal && !restore)
+  empty.hidden = !!next.center
+  render(signal, {restore, reveal, focusAction})
 }
-function travel(delta) {
-  if (!historyViews[offset + delta]) return
+
+/** Push a view; an expansion or a fold keeps the current address, a new center takes `at`. */
+function move(build, {at, ...options} = {}) {
   remember()
-  offset += delta
-  const entry = historyViews[offset]
-  move({...entry}, {restore: true})
+  const next = build(view)
+  next.index = view.index + 1
+  history.pushState(next, '', at === undefined ? location.href : url(next, at))
+  return show(next, options)
 }
-byId('back').onclick = () => travel(-1)
-byId('forward').onclick = () => travel(1)
+
+function update(patch, options = {}) {
+  request.abort()
+  request = new AbortController()
+  Object.assign(view, patch)
+  remember()
+  map.light()
+  render(request.signal, options)
+}
 
 function choose(key, reveal = false) {
-  if (view.key === key && !view.document) {
-    if (reveal) map.locate(key)
+  if (view.key === key) {
+    if (reveal) map.locate(key, false)
     if (mobile.matches) setSheet(true)
     return
   }
-  move({...view, key, document: null}, {reveal})
+  update({key}, {reveal})
+  if (mobile.matches) setSheet(true)
 }
-function up() {
-  move({...view.parent}, {animate: true})
-}
-byId('up').onclick = up
 
-function layer(id, edges, expanded, key = id, focusAction = false) {
-  const parent = id === view.root ? view.parent : view
-  const next = {...viewOf(id, view.mode), parent, pages: view.pages, edges, expanded, key}
-  move(next, {animate: true, focusAction})
-  if (key !== id) map.locate(key, false)
+function pageOf(id, rev) {
+  if (!rev) {
+    if (types.has(id)) return {mode: 'types', center: id, open: [id], key: id}
+    if (predicates.has(id)) {
+      const edge = declarations.find(e => e.predicate === id)
+      return edge ? {mode: 'types', center: edge.subject, open: [edge.subject], key: edgeKey(edge), predicate: id} : {mode: 'types', predicate: id}
+    }
+  }
+  return {center: id, open: [id], key: id, rev}
 }
+
+/** Make a star the center, behind the current one in the trail of upper levels. */
+function arrive(page, at) {
+  const trail = view.center ? [...view.trail, {id: view.center, name: name(view.center), index: view.index, mode: view.mode}] : []
+  return move(() => state({...page, trail}), {reveal: true, at})
+}
+
+function enter(id, rev = null, at = href(id)) {
+  const page = pageOf(id, rev)
+  if (!rev && view.mode === page.mode && map.graph?.ids.has(id)) return choose(id, true)
+  return arrive(page, at)
+}
+function recenter(id) { return arrive(pageOf(id), href(id)) }
+
+/** The landing page: the star of the focus with nothing selected, so the reader starts with the introduction and the catalogue. */
+const landingView = () => origin ? {mode: 'instances', center: origin.id, open: [origin.id]} : {}
+const atLanding = next => next.mode === 'instances' && !next.trail.length && !next.key && !next.predicate && (origin ? next.center === origin.id : !next.center)
+function home() {
+  return atLanding(view) ? map.fit() : move(() => state(landingView()), {at: ''})
+}
+
+async function toggle(id, trigger, focusAction = false) {
+  if (trigger?.hasAttribute('aria-busy')) return
+  if (view.open.includes(id)) return fold(id)
+  const current = view
+  trigger?.setAttribute('aria-busy', 'true')
+  try { await layer(id) } catch (error) { tell(error.message); return } finally { trigger?.removeAttribute('aria-busy') }
+  if (view === current) move(view => ({...view, open: [...view.open, id]}), {focusAction})
+}
+
+function fold(id) {
+  return move(view => {
+    const next = {...view, open: view.open.filter(x => x !== id)}
+    if (next.key && !graph(next, edgesOf).ids.has(next.key)) next.key = id
+    return next
+  })
+}
+
 function pickEdge(id, edge) {
   const key = edgeKey(edge)
-  if (map.graph.edges.has(key)) choose(key, true)
-  else layer(id, [...(id === view.root ? view.edges : entryEdges(id)), edge], false, key)
+  if (map.graph?.edges.has(key)) return choose(key, true)
+  return move(view => ({...view, open: [...view.open, id], key})).then(() => map.locate(key, false))
 }
-function entryEdges(id) {
-  const other = id === view.root ? view.parent?.root : id
-  return view.edges.filter(e => otherEnd(e, view.root) === other)
-}
-function loading(key, fetchPage) {
-  const requests = pending
-  if (!requests.has(key)) requests.set(key, fetchPage().finally(() => requests.delete(key)))
-  return requests.get(key)
-}
-function firstPages(id, signal) {
-  if (view.mode === 'types') return [{items: typeEdges(id)}]
-  const pages = view.pages
-  return pages.get(id) || loading(id, async () => {
-    const groups = await Promise.all(directions.map(d => neighbors(id, d, 0, signal)))
-    pages.set(id, groups)
-    return groups
-  })
-}
-function loadPage(group, signal) {
-  return loading(group, async () => {
-    const page = await neighbors(group.id, group.direction, group.next_offset, signal)
-    group.items.push(...page.items)
-    group.next_offset = page.next_offset
-  })
-}
-async function toggle(id, trigger, focusAction = false) {
-  if (id === view.parent?.root) return up()
-  if (id === view.root && view.expanded) return layer(id, entryEdges(id), false, id, focusAction)
-  if (trigger.hasAttribute('aria-busy')) return
-  const {signal} = request
-  trigger.setAttribute('aria-busy', 'true')
-  try {
-    const groups = await firstPages(id, signal)
-    await Promise.all(groups.map(async group => {
-      while (group.next_offset != null) await loadPage(group, signal)
-    }))
-    if (!signal.aborted) layer(id, uniqueEdges(neighborhood(groups)), true, id, focusAction)
-  } catch {
-    if (!signal.aborted) tell('关系读取失败，可重试')
-  } finally {
-    trigger.removeAttribute('aria-busy')
-  }
-}
-function typeEdges(id) {
-  return declarations.filter(e => e.subject === id || e.object === id)
-}
-function openType(id, replace = false) {
-  if (!types.has(id)) { openNode(id, null, replace, true); return }
-  if (view.mode === 'types' && map.graph.ids.has(id)) { choose(id, true); return }
-  const next = viewOf(id, 'types')
-  const edges = typeEdges(id)
-  next.edges = edges.slice(0, map.preview)
-  next.expanded = !!edges.length && edges.length === next.edges.length
-  move(next, {replace})
-}
-function predicate(id) {
-  const edge = declarations.find(e => e.predicate === id)
-  if (!edge) { move({...view, key: null, document: {id, predicate: true}}); return }
-  if (view.mode !== 'types' || !map.graph.edges.has(edgeKey(edge))) {
-    const next = viewOf(edge.subject, 'types')
-    next.edges = [edge]
-    next.key = edgeKey(edge)
-    move(next)
-  } else choose(edgeKey(edge), true)
-}
+
+byId('back').onclick = () => history.back()
+byId('forward').onclick = () => history.forward()
+document.querySelector('.brand').onclick = e => { e.preventDefault(); home() }
 byId('types').onclick = () => {
   if (view.mode === 'types') return
   const current = nodes.get(view.key)?.type
   const target = types.has(current) ? current : [...types.keys()].sort((a, b) => typeEdges(b).length - typeEdges(a).length)[0]
-  if (target) openType(target)
-  else move(viewOf(null, 'types'))
+  if (target) enter(target)
 }
 byId('instances').onclick = () => {
-  if (view.mode === 'instances' && !view.document) return
-  const prev = historyViews.slice(0, offset).reverse().find(item => item.mode === 'instances' && !item.document)
-  if (prev) move({...prev})
-  else if (center) openNode(center.id)
-  else move(viewOf(null))
+  if (view.mode === 'instances') return
+  const back = view.trail.findLast(step => step.mode === 'instances')
+  back ? go(back) : home()
 }
 
-async function openNode(id, rev, replace = false, asDocument = false) {
-  if (!rev && !asDocument) {
-    if (types.has(id)) { openType(id, replace); return }
-    if (predicates.has(id)) { predicate(id); return }
-    if (view.mode === 'instances' && map.graph?.ids.has(id)) { choose(id, true); return }
+function layer(id) {
+  if (view.mode === 'types') return Promise.resolve([{items: typeEdges(id)}])
+  let pending = layers.get(id)
+  if (!pending) {
+    pending = Promise.all(directions.map(async direction => {
+      const group = {id, direction, items: []}
+      for (let page, offset = 0; !page || page.next_offset != null; offset = page.next_offset) {
+        page = await read(`${path(id)}/neighbors`, {direction, offset, limit: 1000})
+        group.items.push(...page.items)
+        for (const n of [page.node, ...Object.values(page.nodes)]) nodes.set(n.id, n)
+      }
+      return group
+    }))
+    pending.then(groups => edges.set(id, groups.flatMap(group => group.items)), () => layers.delete(id))
+    layers.set(id, pending)
   }
-  if (rev || asDocument) {
-    move({...view, key: null, document: {id, rev}}, {replace})
-    return
-  }
-  let detail
-  if (!nodes.has(id)) {
-    const signal = request.signal
-    detail = read(path(id), {}, signal)
-    try {
-      const {entity} = await detail
-      nodes.set(id, {id, name: entity.name, type: entity.type})
-    } catch {
-      if (signal.aborted) return
-    }
-  }
-  const n = nodes.get(id)
-  const showDocument = !n || (site.root_type && n.type !== site.root_type && !types.has(n.type)) ||
-    ['source', 'evidence', 'relation_evidence', 'type', 'predicate'].includes(n.type)
-  move(showDocument ? {...view, key: null, document: {id}} : viewOf(id), {replace, detail})
+  return pending
 }
 
 function title(kind, text, id, symbol) {
@@ -237,9 +246,9 @@ function title(kind, text, id, symbol) {
   if (!reduced.matches) head.animate([{opacity: .35, transform: 'translateY(5px)'}, {opacity: 1, transform: 'none'}], {duration: 170, easing: 'ease-out'})
   return head
 }
-const typeLink = id => button('inline type', () => openType(id), icon('layers'), typeName(id))
+const typeLink = id => button('inline type', () => enter(id), icon('layers'), typeName(id))
 function endpoints(e, definition) {
-  const end = id => button('list-row', () => definition ? openType(id) : choose(id, true),
+  const end = id => button('list-row', () => definition ? enter(id) : choose(id, true),
     icon(definition ? 'layers' : 'cube'), row(name(id), `${definition ? '类型' : typeName(node(id).type)} · ${id}`), icon('right'))
   return el('div', 'endpoints', end(e.subject), el('div', 'direction', icon('down'), edgeLabel(e)), end(e.object))
 }
@@ -253,7 +262,7 @@ function constraints(panel, id) {
   }
   panel.append(data)
   if (p.description) data.append(note(p.description))
-  data.append(docs.fields(without(fields, 'kind', 'value_type')))
+  data.append(docs.fields(without(fields, 'kind', 'value_type'), {}))
 }
 function edgePanel(panel, edge) {
   const definition = view.mode === 'types'
@@ -263,9 +272,10 @@ function edgePanel(panel, edge) {
   return !definition && docs.evidence(panel, edge)
 }
 function typePanel(panel, n, signal) {
+  if (n.description) panel.append(note(n.description))
+  if (n.properties.extends?.length) panel.append(section('上位类型', ...n.properties.extends.map(typeLink)))
   const parents = new Set([n.id])
   const fields = section('字段定义')
-  let total = 0
   for (const id of parents) {
     const ancestor = types.get(id)
     if (!ancestor) continue
@@ -273,204 +283,133 @@ function typePanel(panel, n, signal) {
     for (const parent of p.extends || []) parents.add(parent)
     for (const [key, spec] of Object.entries(p.fields || {})) {
       const required = spec.required || p.required?.includes(key)
-      const field = el('div', 'field', row(key, (spec.type || spec) + (required ? ' · 必填' : '')),
-        id === n.id ? '' : typeLink(id))
-      fields.append(field)
-      total++
+      fields.append(el('div', 'field', row(key, (spec.type || spec) + (required ? ' · 必填' : '')), id === n.id ? '' : typeLink(id)))
     }
   }
-  if (n.description) panel.append(note(n.description))
-  if (n.properties.extends?.length) panel.append(section('上位类型', ...n.properties.extends.map(typeLink)))
-  if (total) panel.append(fields)
-  const members = section('直接实例')
+  if (fields.childElementCount) panel.append(fields)
+  const box = section('直接实例')
   const summary = el('small')
-  members.firstChild.append(summary)
-  panel.append(members)
-  const {pages} = view
-  async function loadMembers(page) {
-    const loaded = pages.get(n.id)
-    if (!page.offset && loaded) return loaded
+  box.firstChild.append(summary)
+  panel.append(box)
+  const loaded = paged(box, async page => {
+    const kept = members.get(n.id)
+    if (!page.offset && kept) return kept
     const result = await read('nodes', {...page, type: n.id}, signal)
-    if (loaded) {
-      loaded.items.push(...result.items)
-      loaded.next_offset = result.next_offset
-    } else pages.set(n.id, result)
+    if (kept) { kept.items.push(...result.items); kept.next_offset = result.next_offset }
+    else members.set(n.id, result)
     return result
-  }
-  const loaded = paged(members, loadMembers, hitRow, {summary, empty: '暂无直接实例'})
+  }, hitRow, {summary, empty: '暂无直接实例'})
   const definitions = section('类型目录')
   for (const t of types.values()) definitions.append(typeLink(t.id))
   panel.append(definitions)
   if (predicates.size) {
     const list = section('关系定义')
-    for (const p of predicates.values()) list.append(button('inline type', () => predicate(p.id), icon('link'), p.name))
+    for (const p of predicates.values()) list.append(button('inline type', () => enter(p.id), icon('link'), p.name))
     panel.append(list)
   }
   return loaded
 }
 
-function related(panel, id, groups, actions, signal) {
+/** Every direct relation of the selected star, both ways, with the actions on its neighbors. */
+function related(panel, id, groups, actions) {
   const block = section('直接关系')
   const list = el('div')
   block.append(list)
   panel.append(block)
-  async function appendPage(group, trigger) {
-    trigger.disabled = true
-    try {
-      await loadPage(group, signal)
-      fill()
-    } catch {
-      trigger.disabled = false
-      if (!signal.aborted) tell('关系读取失败，可重试')
-    }
+  const all = [...new Map(groups.flatMap(group => group.items).map(edge => [edgeKey(edge), edge])).values()]
+  if (view.trail.some(step => step.id === id)) actions.append(button('primary', () => go(view.trail.find(step => step.id === id)), icon('up'), '返回上一层'))
+  else if (id !== view.center && map.graph?.ids.has(id) && all.length) {
+    const on = view.open.includes(id)
+    actions.append(button(on ? 'secondary' : 'primary', event => toggle(id, event.currentTarget, event.detail === 0), icon(on ? 'minus' : 'open'), on ? '收起邻居' : '展开全部邻居'))
   }
-  function fill() {
-    actions.replaceChildren()
-    list.replaceChildren()
-    const edges = uniqueEdges(groups.flatMap(page => page.items))
-    const more = groups.some(page => page.next_offset != null)
-    if (id === view.parent?.root) {
-      actions.append(button('primary', up, icon('left'), '返回上一级'))
-    } else if (more || edges.length) {
-      const open = id === view.root && view.expanded
-      actions.append(button(open ? 'secondary' : 'primary', event => toggle(id, event.currentTarget, event.detail === 0),
-        icon(open ? 'minus' : 'open'), open ? '收起邻居' : '展开全部邻居'))
+  if (map.graph?.ids.has(id)) actions.append(button('secondary', () => map.locate(id), icon('target'), '定位'))
+  for (const direction of directions) {
+    const items = all.filter(edge => (edge.subject === id ? 'out' : 'in') === direction)
+    if (!items.length) continue
+    const outgoing = direction === 'out'
+    const sub = el('div', 'group')
+    sub.append(el('h3', '', outgoing ? '指向' : '来自', el('small', '', `${items.length}`)))
+    for (const e of items) {
+      const b = button('list-row', () => pickEdge(id, e), icon(outgoing ? 'arrow' : 'incoming'), row(name(otherEnd(e, id)), edgeLabel(e)), icon('right'))
+      b.title = describe(e)
+      sub.append(b)
     }
-    if (id === view.root && !view.expanded && view.edges.some(e => otherEnd(e, id) !== view.parent?.root)) {
-      actions.append(button('secondary', event => layer(id, entryEdges(id), false, id, event.detail === 0), icon('minus'), '收起邻居'))
-    }
-    const locate = button('secondary', () => map.locate(id), icon('target'), '定位')
-    locate.title = '定位所选'
-    actions.append(locate)
-    for (const direction of directions) {
-      const group = groups.find(p => p.direction === direction)
-      const items = edges.filter(edge => (edge.subject === id ? 'out' : 'in') === direction)
-      if (!items.length && group?.next_offset == null) continue
-      const outgoing = direction === 'out'
-      const sub = el('div', 'group')
-      sub.append(el('h3', '', outgoing ? '指向' : '来自', el('small', '', group?.next_offset == null ? `${items.length}` : `已载入 ${items.length}`)))
-      for (const e of items) {
-        const other = otherEnd(e, id)
-        const b = button('list-row', () => pickEdge(id, e), icon(outgoing ? 'arrow' : 'incoming'), row(name(other), edgeLabel(e)), icon('right'))
-        b.title = describe(e)
-        sub.append(b)
-      }
-      if (group?.next_offset != null) {
-        const load = button('more', () => appendPage(group, load), outgoing ? '继续加载出向关系' : '继续加载入向关系', icon('down'))
-        sub.append(load)
-      }
-      list.append(sub)
-    }
-    if (!list.childElementCount) list.append(note('没有直接关系'))
+    list.append(sub)
   }
-  fill()
+  if (!list.childElementCount) list.append(note('没有直接关系'))
 }
-function uniqueEdges(edges) {
-  const seen = new Set()
-  return edges.filter(edge => {
-    const key = edgeKey(edge)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-function neighborhood(groups) {
-  const [out, incoming] = groups
-  if (!incoming) return out.items
-  const edges = []
-  for (let i = 0; i < Math.max(out.items.length, incoming.items.length); i++) {
-    if (out.items[i]) edges.push(out.items[i])
-    if (incoming.items[i]) edges.push(incoming.items[i])
-  }
-  return edges
-}
-async function neighbors(id, direction, offset, signal) {
-  const page = await read(`${path(id)}/neighbors`, {direction, offset, limit: 50}, signal)
-  for (const n of Object.values(page.nodes)) nodes.set(n.id, n)
-  return page
-}
-async function render(signal, {restore, detail, focusAction} = {}) {
+
+async function render(signal, {restore, reveal, focusAction} = {}) {
   const panel = el('div', 'reader')
   inspector.replaceChildren(panel)
   inspector.scrollTop = 0
-  const {key, document: doc, root, mode} = view
-  if (doc?.predicate) {
-    panel.append(title('关系定义', predicates.get(doc.id).name, doc.id, 'link'))
-    constraints(panel, doc.id)
-  } else if (!doc && !key) {
-    panel.append(title(mode === 'types' ? '类型' : '实例', site.name, '', 'network'), button('primary', search, icon('search'), '查找节点'))
-    for (const p of predicates.values()) panel.append(button('list-row', () => predicate(p.id), icon('link'), p.name))
-  } else if (!doc && map.graph.edges.has(key)) {
-    await edgePanel(panel, map.graph.edges.get(key).edge)
+  const {key, predicate, mode, rev} = view
+  if (predicate) {
+    panel.append(title('关系定义', predicates.get(predicate).name, predicate, 'link'))
+    constraints(panel, predicate)
+  } else if (!key) {
+    panel.append(title(mode === 'types' ? '类型' : '实例', site.name, '', 'network'))
+    panel.append(note('单击节点查看详情，双击节点以它为中心。节点旁的 ＋ 展开它的全部直接关系，− 原地收起；拖动平移，滚轮或双指缩放。'), button('primary', search, icon('search'), '查找节点'))
+    if (site.root_type) panel.append(note(`图谱只显示 ${typeName(site.root_type)} 及其子类。`))
+    if (types.size) {
+      const catalog = el('details', 'catalog', el('summary', '', `类型 · ${types.size}`, icon('down')))
+      catalog.append(el('div', 'chips', ...[...types.values()].map(n => button('inline type', () => enter(n.id), icon('layers'), n.name))))
+      panel.append(catalog)
+    }
+    if (predicates.size) {
+      const catalog = el('details', 'catalog', el('summary', '', `关系定义 · ${predicates.size}`, icon('down')))
+      catalog.append(el('div', 'chips', ...[...predicates.values()].map(p => button('inline type', () => enter(p.id), icon('link'), p.name))))
+      panel.append(catalog)
+    }
+  } else if (map.graph?.edges.has(key)) {
+    await edgePanel(panel, map.graph.edges.get(key))
   } else {
-    const id = doc?.id || key
-    const n = node(id)
-    const definition = mode === 'types' && !doc
+    const n = node(key)
+    const definition = mode === 'types'
     const actions = el('div', 'actions')
     const info = el('div')
     const relations = el('div')
-    const head = title(doc?.rev ? `固定修订 #${doc.rev}` : definition ? '类型' : typeName(n.type), n.name, n.id,
-      doc ? 'book' : definition ? 'layers' : 'cube')
-    if (!doc && !definition && types.has(n.type)) head.firstChild.replaceChildren(typeLink(n.type))
+    const head = title(rev ? `固定修订 #${rev}` : definition ? '类型' : typeName(n.type), n.name, n.id, definition ? 'layers' : 'cube')
+    if (!definition && types.has(n.type)) head.firstChild.replaceChildren(typeLink(n.type))
     panel.append(head, actions, info, relations)
     let loaded
     if (definition) {
-      related(relations, id, [{items: typeEdges(id)}], actions, signal)
+      related(relations, key, [{items: typeEdges(key)}], actions)
       loaded = typePanel(info, n, signal)
     } else {
-      const adjacent = doc ? null : firstPages(id, signal)
-      detail ??= read(path(id), {rev: doc?.rev}, signal)
-      const [result, links] = await Promise.allSettled([detail, adjacent])
+      const [result, links] = await Promise.allSettled([read(path(key), {rev}, signal), layer(key)])
       if (signal.aborted) return
       if (result.status === 'fulfilled') {
         const data = result.value
         head.querySelector('h1').textContent = data.entity.name
-        head.querySelector('small').textContent = data.entity.name === id ? `#${data.entity.rev}` : data.entity.ref
-        if (doc && !doc.rev) head.firstChild.replaceChildren(icon('book'), typeName(data.entity.type))
-        loaded = docs.content(info, data, doc?.rev, panel)
-      } else info.append(note('未找到资料或暂时无法读取。'))
-      if (!doc && links.status === 'fulfilled') {
-        const groups = links.value
-        if (root === id && view.expanded == null) {
-          const edges = uniqueEdges(neighborhood(groups))
-          if (id !== center?.id && !view.upstream) {
-            const entry = edges.find(e => otherEnd(e, id) === center?.id) ||
-              edges.find(e => e.object === id && e.subject !== id)
-            if (entry) {
-              view.parent = {...viewOf(otherEnd(entry, id)), pages: view.pages, upstream: true}
-              edges.splice(edges.indexOf(entry), 1)
-              edges.unshift(entry)
-            }
-          }
-          view.edges = edges.slice(0, map.preview)
-          view.expanded = !!edges.length && !groups.some(g => g.next_offset != null) && edges.length === view.edges.length
-          view.camera = null
-          map.draw(view, true)
-        }
-        related(relations, id, groups, actions, signal)
-      } else if (links.status === 'rejected') relations.append(button('more', () => render(signal), '关系读取失败，重试'))
+        head.querySelector('small').textContent = data.entity.name === key ? `#${data.entity.rev}` : data.entity.ref
+        loaded = docs.content(info, data, rev, panel)
+      } else info.append(note(result.reason.message))
+      if (links.status === 'fulfilled') related(relations, key, links.value, actions)
+      else relations.append(note(links.reason.message))
     }
     if (focusAction && document.activeElement === document.body) actions.firstElementChild?.focus()
     await loaded
   }
   if (restore && !signal.aborted) {
-    inspector.querySelectorAll('details').forEach((d, i) => { d.open = !!view.opened?.[i] })
+    inspector.querySelectorAll('details').forEach((d, i) => { d.open = !!view.opened[i] })
     inspector.scrollTop = view.scroll || 0
   }
+  if (reveal && key != null && view.camera) map.locate(key, false)
 }
 
 function hitRow(n) {
   const b = button('list-row', () => {
     finder.close()
     nodes.set(n.id, n)
-    openNode(n.id)
+    enter(n.id, null, n.href)
   }, icon(n.type === 'type' ? 'layers' : n.type === 'predicate' ? 'link' : 'cube'), row(n.name, `${typeName(n.type)} · ${n.id}`), icon('right'))
   if (n.snippet && n.snippet !== n.name && n.source_kind !== 'python') b.querySelector('.item').append(el('small', 'snippet', n.snippet))
   return b
 }
-let findRequest, timer
+let findRequest, searchTimer
 function results() {
-  clearTimeout(timer)
+  clearTimeout(searchTimer)
   findRequest?.abort()
   findRequest = new AbortController()
   const {signal} = findRequest
@@ -489,10 +428,10 @@ function search() {
 }
 byId('find').onclick = search
 byId('dismiss').onclick = () => finder.close()
-finder.onclose = () => { findRequest?.abort(); clearTimeout(timer) }
+finder.onclose = () => { findRequest?.abort(); clearTimeout(searchTimer) }
 finder.onclick = e => { if (e.target === finder) finder.close() }
 byId('query').onsubmit = e => { e.preventDefault(); results() }
-phrase.oninput = () => { clearTimeout(timer); timer = setTimeout(results, 160) }
+phrase.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(results, 160) }
 filter.onchange = results
 finder.onkeydown = e => {
   if (!['ArrowDown', 'ArrowUp'].includes(e.key) || e.target === filter) return
@@ -505,11 +444,26 @@ document.onkeydown = e => {
   if (finder.open || e.ctrlKey || e.metaKey) return
   if (e.key === '/') { e.preventDefault(); search() }
   if (e.key === 'Escape') setSheet(false)
-  if (e.altKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); travel(e.key === 'ArrowLeft' ? -1 : 1) }
 }
 
+const themes = [null, 'light', 'dark']
+const theme = byId('theme')
+const current = () => document.documentElement.dataset.theme ?? null
+function paint(value) {
+  if (value) document.documentElement.dataset.theme = value
+  else delete document.documentElement.dataset.theme
+  theme.replaceChildren(icon(value === 'light' ? 'sun' : value === 'dark' ? 'moon' : 'theme'))
+  theme.setAttribute('aria-label', `主题：${{light: '浅色', dark: '深色'}[value] || '跟随系统'}`)
+}
+theme.onclick = () => {
+  const next = themes[(themes.indexOf(current()) + 1) % themes.length]
+  paint(next)
+  next ? localStorage.setItem('theme', next) : localStorage.removeItem('theme')
+}
+paint(current())
+
 async function start() {
-  if (center) nodes.set(center.id, center)
+  if (origin) nodes.set(origin.id, origin)
   try {
     const catalogue = await read('types')
     for (const n of catalogue.types) {
@@ -517,20 +471,20 @@ async function start() {
       types.set(n.id, n)
       filter.add(new Option(n.name, n.id))
     }
-    for (const t of types.values()) {
-      for (const id of t.properties.extends || []) {
-        if (types.has(id)) declarations.push({subject: t.id, predicate: null, object: id})
-      }
-    }
+    for (const t of types.values()) for (const id of t.properties.extends || []) if (types.has(id)) declarations.push({subject: t.id, predicate: null, object: id})
     for (const p of catalogue.predicates) {
+      nodes.set(p.id, p)
       predicates.set(p.id, p)
       const {domain, range} = p.properties
       if (types.has(domain) && types.has(range)) declarations.push({subject: domain, predicate: p.id, object: range})
     }
+    order = [...types.keys()].sort()
   } catch { tell('类型信息暂时不可用') }
-  const query = new URLSearchParams(location.search)
-  const initial = query.get('node') || center?.id
-  if (initial) openNode(initial, query.get('rev'), true)
-  else move(viewOf(null))
+  const query = new URLSearchParams(location.search), kept = history.state
+  const rev = /^\d+$/.test(query.get('rev')) ? Number(query.get('rev')) : null
+  const page = origin ? {...(landing ? landingView() : pageOf(origin.id, rev)), trail: Array.isArray(kept?.trail) ? kept.trail : []} : {note: missing ? `此地址没有对应的节点：${missing}` : null}
+  const next = state({index: Number.isInteger(kept?.index) ? kept.index : 0, ...page})
+  history.replaceState(next, '', url(next, origin && !landing ? origin.href : ''))
+  show(next, {reveal: true})
 }
 start()

@@ -2,7 +2,7 @@
 
 from markdown_it import MarkdownIt
 
-from ..integrations.okf import crite, markdown_body
+from ..integrations.okf import cite, markdown_body
 from ..records import dump
 
 SCHEMA = """
@@ -26,12 +26,12 @@ def project(db, row, path_key):
     if row["deleted"]:
         return
     body = markdown_body(row)
-    if "[[crite:" in body:
+    if "[[cite:" in body:
         targets = dict.fromkeys(
             child.content
-            for token in MarkdownIt().use(crite).parse(body)
+            for token in MarkdownIt().use(cite).parse(body)
             for child in token.children or ()
-            if child.type == "crite"
+            if child.type == "cite"
         )
         db.executemany(
             "insert into body_references(seq,source,target) values(?,?,?)",
@@ -63,7 +63,7 @@ def _heads(store, table, column, condition, anchor, order, limit, offset):
 
 
 def cites(store, row, direction, limit, offset):
-    """Page [[crite:ID]] occurrences against the visible heads."""
+    """Page [[cite:ID]] occurrences against the visible heads."""
     if direction == "out":
         return _heads(store, "body_references", "target", "b.seq=?", (row["seq"],), "b.position", limit, offset)
     return _heads(store, "body_references", "source", "b.target=? and b.seq=r.seq", (row["id"],), "b.source", limit, offset)

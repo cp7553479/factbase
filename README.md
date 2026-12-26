@@ -25,7 +25,7 @@ A **type** is an editable Markdown file that declares its required fields, such 
 
 ## Auditable provenance
 
-Every claim can carry its basis. A Markdown statement mentions its source with `[[crite:ID]]` beside it, and `cite` lists those targets. A record references a source node as a whole: `write --references` pins the source revision and may carry a note and a position within the source. `references` lists the references of a node and the nodes that reference it. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
+Every claim can carry its basis. A Markdown statement mentions its source with `[[cite:ID]]` beside it, and `cite` lists those targets. A record references a source node as a whole: `write --references` pins the source revision and may carry a note and a position within the source. `references` lists the references of a node and the nodes that reference it. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
 
 History is maintained per record, so a fixed read such as `@alder_founding#1` returns exactly what a memo cited months earlier, including the sentence, the fields and the value. When the source is later corrected, the correction becomes revision 2 beside it. Both the memo and the current filing remain checkable, and the difference between them is recorded in `log`.
 

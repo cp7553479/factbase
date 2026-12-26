@@ -20,7 +20,7 @@ function citeLink({id, name, rev, url}) {
 document.querySelectorAll('details[data-cite]').forEach(chapter => {
   chapter.ontoggle = async function load() {
     if (!chapter.open) return;
-    const mentions = chapter.querySelectorAll('[data-crite]');
+    const mentions = chapter.querySelectorAll('[data-cite]');
     chapter.ontoggle = null;
     if (!mentions.length) return;
     const targets = new Map();
@@ -33,13 +33,13 @@ document.querySelectorAll('details[data-cite]').forEach(chapter => {
       }
     } catch {
       chapter.ontoggle = load;
-      for (const mark of mentions) mark.textContent = `${mark.dataset.crite}（加载失败，重新展开重试）`;
+      for (const mark of mentions) mark.textContent = `${mark.dataset.cite}（加载失败，重新展开重试）`;
       return;
     }
     for (const mark of mentions) {
-      const item = targets.get(mark.dataset.crite);
+      const item = targets.get(mark.dataset.cite);
       if (item?.url) mark.replaceWith(citeLink(item));
-      else mark.textContent = `${mark.dataset.crite}（未解析）`;
+      else mark.textContent = `${mark.dataset.cite}（未解析）`;
     }
   };
 });

@@ -50,7 +50,7 @@ with TemporaryDirectory(prefix="Factbase references ") as root:
 
 ## 正文提及
 
-Markdown 正文里的 `[[crite:ID]]` 是提及，由 [`cite`](api-reference.md#cite) 按所选视图列出目标，不固定修订，也不会进入 `references`。两者各自存取，见[关系与引用](relations.md)。
+Markdown 正文里的 `[[cite:ID]]` 是提及，由 [`cite`](api-reference.md#cite) 按所选视图列出目标，不固定修订，也不会进入 `references`。两者各自存取，见[关系与引用](relations.md)。
 
 ## 迁移旧版项目
 

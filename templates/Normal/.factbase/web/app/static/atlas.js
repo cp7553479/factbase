@@ -350,6 +350,7 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
   inspector.scrollTop = 0
   const {key, predicate, mode} = view
   const rev = key === view.center ? view.rev : null
+  docs.select(rev ? null : key)
   if (predicate) {
     panel.append(title('关系定义', predicates.get(predicate).name, predicate, 'link'))
     constraints(panel, predicate)

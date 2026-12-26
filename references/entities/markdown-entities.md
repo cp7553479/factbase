@@ -35,7 +35,7 @@ After an external edit, run `$FB register entities/apple.md` again. Use `--expec
 
 ## Body mentions
 
-Write `[[crite:revenue]]` in the body of `entities/report.md` to mention the exact node ID `revenue`. Register the file again after edits. A page can display the target's current name without changing the Markdown. Ordinary links, images, escaped markers, code, headers, graph edges and whole-node references do not count as mentions. Mentions create no graph edges and are not promoted to references.
+Write `[[cite:revenue]]` in the body of `entities/report.md` to mention the exact node ID `revenue`. Register the file again after edits. A page can display the target's current name without changing the Markdown. Ordinary links, images, escaped markers, code, headers, graph edges and whole-node references do not count as mentions. Mentions create no graph edges and are not promoted to references.
 
 ```python
 from factbase_cli import Factbase

@@ -2,12 +2,12 @@
 
 from decimal import Decimal, InvalidOperation
 
-from factbase_cli.integrations.okf import crite
+from factbase_cli.integrations.okf import cite
 from jinja2 import pass_context
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-_md = MarkdownIt().use(crite)
+_md = MarkdownIt().use(cite)
 _md.renderer.rules.update(html_block=_md.renderer.text, html_inline=_md.renderer.text)
 
 
@@ -17,16 +17,16 @@ def target(node):
     return Markup('<a href="{}" title="{}#{}">{}</a>').format(node["url"], node["id"], node["rev"], node["name"])
 
 
-def render_crite(renderer, tokens, index, options, env):
+def render_cite(renderer, tokens, index, options, env):
     key = tokens[index].content
     if env["deferred"]:
-        return Markup('<span data-crite="{}">{}</span>').format(key, key)
+        return Markup('<span data-cite="{}">{}</span>').format(key, key)
     if not env["source"]:
-        return Markup("[[crite:{}]]").format(key)
+        return Markup("[[cite:{}]]").format(key)
     return target(env["outgoing"](env["source"], env["rev"])[key])
 
 
-_md.add_render_rule("crite", render_crite)
+_md.add_render_rule("cite", render_cite)
 
 
 @pass_context

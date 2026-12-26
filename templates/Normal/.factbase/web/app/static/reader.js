@@ -7,6 +7,10 @@ export async function read(resource, params = {}, signal) {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) if (value != null && value !== '') query.set(key, value)
   const response = await fetch(`${base}api/${resource}?${query}`, {signal, cache: 'no-store'})
+  if (!response.ok && params.live) {
+    const {error, detail} = await response.json().catch(() => ({}))
+    throw new Error(`读取失败（HTTP ${response.status}）：${error || detail || response.statusText}`)
+  }
   if (!response.ok) throw new Error(response.status === 404 ? '未找到所选资料' : '暂时无法读取，请稍后重试')
   return response.json()
 }
@@ -155,6 +159,26 @@ export function documents(open) {
     list.append(scrollTable(el('table', '', el('thead', '', head), body)))
     return list
   }
+  let live
+  function select(id) {
+    if (live?.id !== id) live = null
+  }
+  function liveData(id, links) {
+    const result = el('div')
+    const refresh = button('primary', load, '刷新数据')
+    async function load() {
+      refresh.disabled = true
+      result.replaceChildren(note('读取中…'))
+      try {
+        const response = await read(path(id), {live: true})
+        result.replaceChildren(table(response.data, {...links, ...response.links}))
+      } catch (error) {
+        result.replaceChildren(note(error.message))
+      } finally { refresh.disabled = false }
+    }
+    load()
+    return section('数据', refresh, result)
+  }
   function content(panel, data, rev, annotations) {
     const {entity, provenance: {meta}, html, links, references, properties} = data
     const {id, type, content} = entity
@@ -164,18 +188,8 @@ export function documents(open) {
     if (typeof description === 'string') panel.append(el('p', 'intro', description))
     if (Object.keys(details).length) panel.append(section(record ? '属性' : '登记信息', fields(details, links)))
     if (python && !rev && site.live_types.includes(type)) {
-      const result = el('div')
-      const run = button('primary', async () => {
-        run.disabled = true
-        result.replaceChildren(note('读取中…'))
-        try {
-          const live = await read(path(id), {live: true})
-          result.replaceChildren(table(live.data, {...links, ...live.links}))
-        } catch {
-          result.replaceChildren(note('数据读取失败，可稍后重试。'))
-        } finally { run.disabled = false }
-      }, '读取数据')
-      panel.append(section('数据', run, result))
+      live ??= {id, panel: liveData(id, links)}
+      panel.append(live.panel)
     }
     if (!python && !record && content.value != null) {
       const body = el('article', 'body')
@@ -213,5 +227,5 @@ export function documents(open) {
       return record
     }, {empty: null})
   }
-  return {content, evidence, fields}
+  return {select, content, evidence, fields}
 }

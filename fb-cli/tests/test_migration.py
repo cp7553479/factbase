@@ -21,7 +21,7 @@ def project(tmp_path):
     kb = Factbase(tmp_path / "kb")
     kb.init()
     kb.write({"value": "# Report\n\nRain fell.\n"}, id="doc", name="Report", type="document")
-    kb.write({"path": "note.md", "value": "[[crite:doc]] repeats it."}, id="margin", name="Margin", type="note")
+    kb.write({"path": "note.md", "value": "[[cite:doc]] repeats it."}, id="margin", name="Margin", type="note")
     kb.write(
         {"value": {"quote": "Rain fell.", "locator": {"line": 3, "quote": "Rain fell."}}},
         id="proof",

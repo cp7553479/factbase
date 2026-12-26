@@ -12,6 +12,8 @@ FORMULA_VERSION = 1
 
 
 def query(project, sql, bindings, limit=20, offset=0):
+    if not 1 <= limit <= 1000 or offset < 0:
+        raise ValueError("Expected limit 1–1000 and non-negative offset")
     uri = (Path(project) / DATABASE).resolve().as_uri()
     with closing(sqlite3.connect(uri + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -28,7 +30,7 @@ def cutoff(as_of):
     return as_of
 
 
-def visible(as_of, filters, history=False):
+def visible(as_of, filters, history=False, caliber_id=None):
     at = cutoff(as_of)
     conditions = ["effective_at <= ?", "(report_id IS NULL OR disclosed_at <= ?)"]
     args = [at, at]
@@ -43,30 +45,34 @@ def visible(as_of, filters, history=False):
         sql = f"""
             WITH eligible AS ({sql})
             SELECT e.* FROM eligible e JOIN (
-                SELECT observation_id, max(revision) AS revision FROM eligible GROUP BY observation_id
-            ) USING (observation_id, revision)
+                SELECT company_id, observation_id, max(revision) AS revision FROM eligible GROUP BY company_id, observation_id
+            ) USING (company_id, observation_id, revision)
         """
+    if caliber_id is not None:
+        sql = f"SELECT * FROM ({sql}) WHERE caliber_id = ?"
+        args.append(caliber_id)
     return at, sql, args
 
 
-def read(project, *, as_of=None, history=False, limit=20, offset=0, **filters):
-    at, sql, args = visible(as_of, filters, history)
+def read(project, *, as_of=None, history=False, caliber_id=None, limit=20, offset=0, **filters):
+    at, sql, args = visible(as_of, filters, history, caliber_id)
     sql += " ORDER BY end_date DESC, company_id, observation_id, revision DESC"
     return {"as_of": at, **query(project, sql, args, limit, offset)}
 
 
-def margin(project, *, as_of=None, limit=20, offset=0, **filters):
-    at, inputs, args = visible(as_of, dict(filters, statement="income"))
+def margin(project, *, as_of=None, caliber_id=None, limit=20, offset=0, **filters):
+    at, inputs, args = visible(as_of, dict(filters, statement="income"), caliber_id=caliber_id)
     sql = f"""
         WITH current_inputs AS ({inputs})
-        SELECT company_id, start_date, end_date, scope, segment, basis, currency, normalized_unit,
+        SELECT company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit,
                p.observation_id AS profit_id, p.revision AS profit_revision, p.value AS profit,
                p.source_ref AS profit_source, p.status AS profit_status,
                r.observation_id AS revenue_id, r.revision AS revenue_revision, r.value AS revenue,
                r.source_ref AS revenue_source, r.status AS revenue_status
         FROM current_inputs p JOIN current_inputs r
-        USING (company_id, start_date, end_date, scope, segment, basis, currency, normalized_unit)
+        USING (company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit)
         WHERE p.account_id = 'net_profit' AND r.account_id = 'revenue'
+          AND p.report_id IS NOT NULL AND r.report_id IS NOT NULL
         ORDER BY end_date DESC, company_id, profit_id
     """
     result = query(project, sql, args, limit, offset)
@@ -84,7 +90,7 @@ def margin(project, *, as_of=None, limit=20, offset=0, **filters):
 def trace(project, calculation_id):
     sql = """
         SELECT m.*, e.* FROM net_margin m JOIN evidence e
-          ON (observation_id, revision) IN ((profit_id, profit_revision), (revenue_id, revenue_revision))
+          ON e.company_id = m.company_id AND (observation_id, revision) IN ((profit_id, profit_revision), (revenue_id, revenue_revision))
         WHERE calculation_id = ? ORDER BY account_id
     """
     return query(project, sql, (calculation_id,))

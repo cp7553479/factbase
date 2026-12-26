@@ -26,7 +26,7 @@ CREATE TABLE account (
 ) STRICT;
 
 CREATE TABLE observation (
-    observation_id TEXT PRIMARY KEY,
+    observation_id TEXT,
     company_id TEXT NOT NULL REFERENCES company,
     account_id TEXT NOT NULL REFERENCES account,
     start_date TEXT NOT NULL,
@@ -37,7 +37,7 @@ CREATE TABLE observation (
     currency TEXT NOT NULL DEFAULT '',
     normalized_unit TEXT NOT NULL,
     UNIQUE (company_id, account_id, start_date, end_date, scope, segment, basis, currency, normalized_unit),
-    UNIQUE (company_id, observation_id)
+    PRIMARY KEY (company_id, observation_id)
 ) STRICT;
 
 CREATE TABLE disclosure (
@@ -58,22 +58,24 @@ CREATE TABLE disclosure (
     unit_evidence TEXT,
     value TEXT,
     decimals INTEGER,
-    caliber TEXT NOT NULL,
+    caliber_id TEXT NOT NULL,
+    caliber_note TEXT,
     k_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('人工','待核验','机检','已互证','待补')),
     verification TEXT NOT NULL,
     tag TEXT,
     note TEXT,
-    PRIMARY KEY (observation_id, revision),
+    PRIMARY KEY (company_id, observation_id, revision),
     FOREIGN KEY (company_id, observation_id) REFERENCES observation(company_id, observation_id),
     FOREIGN KEY (company_id, report_id) REFERENCES report,
-    CHECK (status <> '待补' OR value IS NULL)
+    CHECK (status <> '待补' OR value IS NULL),
+    CHECK (report_id IS NOT NULL OR status IN ('待核验', '待补'))
 ) STRICT;
 
 CREATE VIEW evidence AS
 SELECT o.*, a.statement, a.label, c.name, d.revision, d.effective_at, d.reason,
        d.section, d.pdf_page, d.printed_page, d.table_name, d.locator, d.quote,
-       d.raw_value, d.raw_unit, d.unit_evidence, d.value, d.decimals, d.caliber,
+       d.raw_value, d.raw_unit, d.unit_evidence, d.value, d.decimals, d.caliber_id, d.caliber_note,
        d.k_id, d.status, d.verification, d.tag, d.note,
        r.report_id, r.title, r.period_start, r.period_end, r.disclosed_at,
        r.url, r.sha256, r.source_ref
@@ -85,6 +87,7 @@ LEFT JOIN report r USING (company_id, report_id);
 
 CREATE TABLE net_margin (
     calculation_id INTEGER PRIMARY KEY,
+    company_id TEXT NOT NULL,
     as_of TEXT NOT NULL,
     formula TEXT NOT NULL,
     formula_version INTEGER NOT NULL,
@@ -93,7 +96,7 @@ CREATE TABLE net_margin (
     profit_revision INTEGER NOT NULL,
     revenue_id TEXT NOT NULL,
     revenue_revision INTEGER NOT NULL,
-    FOREIGN KEY (profit_id, profit_revision) REFERENCES disclosure,
-    FOREIGN KEY (revenue_id, revenue_revision) REFERENCES disclosure
+    FOREIGN KEY (company_id, profit_id, profit_revision) REFERENCES disclosure,
+    FOREIGN KEY (company_id, revenue_id, revenue_revision) REFERENCES disclosure
 ) STRICT;
 COMMIT;

@@ -1,9 +1,9 @@
 ---
 id: metric
-type: type
-name: 财务指标
-description: 用于核对财务披露口径或定位单项观测的指标。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 财务指标
+rdfs:comment: 用于核对财务披露口径或定位单项观测的指标。
+rdfs:subClassOf: [knowledge_item]
 fields:
   subject:
     type: text

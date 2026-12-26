@@ -6,7 +6,7 @@
 {% if catalog.offset %}<input type="hidden" name="offset" value="{{ catalog.offset }}">{% endif %}
 <select name="id" aria-label="指标" data-submit>
 {% if not metric %}<option value="">请选择指标</option>{% endif %}
-{% for id, node in metrics.items() %}<option value="{{ id }}"{% if id == key %} selected{% endif %}>{{ node.name }} · {{ id }}</option>{% endfor %}
+{% for id, node in metrics.items() %}<option value="{{ id }}"{% if id == key %} selected{% endif %}>{{ node['rdfs:label'] }} · {{ id }}</option>{% endfor %}
 </select>
 <select name="scope" aria-label="期间" data-submit>
 <option value="">全部期间</option>
@@ -19,8 +19,8 @@
 <noscript><button>查询</button></noscript>
 </form>
 {% if metric %}
-<h2>{{ metric.name }} <small><a href="{{ link('graph', center=key) }}">查看指标依据</a></small></h2>
-<p>{{ metric.description or '' }}</p>
+<h2>{{ metric['rdfs:label'] }} <small><a href="{{ link('graph', center=key) }}">查看指标依据</a></small></h2>
+<p>{{ metric['rdfs:comment'] or '' }}</p>
 {% if site.period_note %}<p class="muted">{{ site.period_note }}</p>{% endif %}
 {% if table %}
 <article class="card scroll"><table>

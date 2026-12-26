@@ -1,9 +1,9 @@
 ---
 id: protocol
-type: type
-name: 协议标准
-description: 规定参与方如何交互或交换数据的协议与标准。
-extends: [concept]
+rdf:type: owl:Class
+rdfs:label: 协议标准
+rdfs:comment: 规定参与方如何交互或交换数据的协议与标准。
+rdfs:subClassOf: [concept]
 fields:
   spec_version:
     type: text

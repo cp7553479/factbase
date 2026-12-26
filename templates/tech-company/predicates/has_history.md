@@ -1,8 +1,8 @@
 ---
 id: has_history
-type: predicate
-name: 历史事件包括
-description: 主体指向其沿革中的事件。
+rdf:type: owl:ObjectProperty
+rdfs:label: 历史事件包括
+rdfs:comment: 主体指向其沿革中的事件。
 ---
 # 历史事件包括
 

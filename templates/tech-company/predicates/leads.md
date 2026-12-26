@@ -1,8 +1,8 @@
 ---
 id: leads
-type: predicate
-name: 负责
-description: 负责人或负责机构指向其主管的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 负责
+rdfs:comment: 负责人或负责机构指向其主管的对象。
 ---
 # 负责
 

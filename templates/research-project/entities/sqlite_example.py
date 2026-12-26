@@ -3,8 +3,8 @@
 from helpers import db
 
 FACTBASE_ENTITY = {
-    "name": "SQLite tables",
-    "description": "Tables of the project SQLite database",
+    "rdfs:label": "SQLite tables",
+    "rdfs:comment": "Tables of the project SQLite database",
     "url": "entities/sqlite_example.py",
     "keywords": ["sqlite", "tables", "schema"],
     "parameters": {"limit": "maximum number of tables to return, default 50"},

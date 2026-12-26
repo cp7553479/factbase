@@ -57,7 +57,7 @@
 | 字段 | 用途 |
 | --- | --- |
 | `name` | 展示名，默认取目录名。 |
-| `root_type` | 类型 ID。将图谱和搜索限定在该类型及其子类型内。按 ID 打开域外来源和正文目标仍可用，这不是访问权限。 |
+| `root_type` | 类型 ID。实例图和搜索仅包含该类型及其子类型。类型目录保留全部声明。按 ID 打开域外来源和正文目标仍可用，这不是访问权限。 |
 | `focus` | 首页中心的实体 ID。未指定或不可用时，从范围内的全部关系中选取连线最多的节点；没有连线时可搜索节点。 |
 | `live_types` | 允许自动读取的 Python 实体类型 ID 数组，默认 `[]`。只匹配列出的类型，不自动包含子类型。 |
 
@@ -69,9 +69,9 @@
 
 | 地址 | 返回 |
 | --- | --- |
-| `api/types` | `types` 和 `predicates`。继承、字段、定义域和值域只取声明。 |
-| `api/nodes` | `phrase` 检索；`type` 按直接类型筛选。默认 50 条。 |
-| `api/nodes/{id}` | `entity`、`provenance`、`context`、`references` 和 `links`，Markdown 另含 `html`。`references` 每项给出目标节点、固定修订、可选的批注与定位，以及目标自己的字段和引用。`links` 给出这些节点和正文 `[[cite:ID]]` 目标的页面地址，`html` 中的正文链接使用同一地址。用 `rev=N` 读取固定修订；用 `live=true` 单独请求获准的实时 `data`，不与 `rev` 同用。 |
+| `api/types` | `types` 和 `predicates`。从 `schema` 的 `ontology` 读取登记声明和根目录 `ontology.ttl` 中的类、属性与端点。 |
+| `api/nodes` | `phrase` 检索；`rdf_type` 按直接类型筛选。默认 50 条。 |
+| `api/nodes/{id}` | `entity`、`provenance`、`context`、`dcterms:references` 和 `links`，Markdown 另含 `html`。`dcterms:references` 每项给出目标节点、固定修订、可选的批注与定位，以及目标自己的字段和引用。`links` 给出这些节点和正文 `[[cite:ID]]` 目标的页面地址，`html` 中的正文链接使用同一地址。用 `rev=N` 读取固定修订；用 `live=true` 单独请求获准的实时 `data`，不与 `rev` 同用。 |
 | `api/nodes/{id}/neighbors` | 节点自身 `node`、当前三元组 `items` 和对端 `nodes`，默认 50 条。 |
 | `api/nodes/{id}/cite` | 正文 `[[cite:ID]]` 的目标或提及该节点的文档，默认 20 条。与邻居查询均可指定 `direction=out`（默认）或 `in`。 |
-| `api/relations/evidence` | 按 `subject`、`predicate`、`object` 三项精确匹配 `relation_evidence` 记录，附其 `references` 卡片和 `links`，默认 20 条。没有记录时为空。 |
+| `api/relations/evidence` | 按 `subject`、`predicate`、`object` 三项精确匹配 `relation_evidence` 记录，附其 `dcterms:references` 卡片和 `links`，默认 20 条。没有记录时为空。 |

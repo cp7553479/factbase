@@ -9,7 +9,7 @@ async function cites(path, query) {
   return response.json();
 }
 
-function citeLink({id, name, rev, url}) {
+function citeLink({id, 'rdfs:label': name, rev, url}) {
   const link = document.createElement('a');
   link.href = url;
   link.title = `${id}#${rev}`;

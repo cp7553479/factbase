@@ -24,8 +24,8 @@ Files, pasted text, images, and pages the Agent opens are all material. Take one
 ```sh
 mkdir -p "$D/entities"
 printf '%s\n' '---
-name: Apple Inc.
-description: Consumer electronics company; fiscal year ends in late September
+rdfs:label: Apple Inc.
+rdfs:comment: Consumer electronics company; fiscal year ends in late September
 keywords: [consumer electronics, iPhone, fiscal year]
 aliases: [AAPL]
 ---
@@ -38,14 +38,14 @@ Apple Inc. designs, manufactures and markets smartphones, personal computers, ta
 2. Write the filing as a source node and pin it on the company profile with a locator. The URL is recorded and never fetched.
 
 ```sh
-"$FB" --project "$D" write '{"value":{"url":"https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm"}}' --id apple_10k_fy2024 --name 'Apple Form 10-K FY2024'
-"$FB" --project "$D" write --id apple --expected 1 --references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}}]'
+"$FB" --project "$D" write '{"value":{"url":"https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm"}}' --id apple_10k_fy2024 --rdfs-label 'Apple Form 10-K FY2024'
+"$FB" --project "$D" write --id apple --expected 1 --dcterms-references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}}]'
 ```
 
 3. Record the reporting period, currency and scale. The original value is in millions of US dollars (`百万美元`). The reference locates the net sales line in the filing.
 
 ```sh
-"$FB" --project "$D" write '{"value":{"subject":"apple","metric":"net_sales","value":"391035","period":"FY2024 ended 2024-09-28","currency":"USD","unit":"百万美元"}}' --type money_observation --id apple_net_sales_fy2024 --name 'Apple net sales FY2024' --references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"section":"Consolidated Statements of Operations","row":"Total net sales","period":"FY2024"}}]'
+"$FB" --project "$D" write '{"value":{"subject":"apple","metric":"net_sales","value":"391035","period":"FY2024 ended 2024-09-28","currency":"USD","unit":"百万美元"}}' --rdf-type money_observation --id apple_net_sales_fy2024 --rdfs-label 'Apple net sales FY2024' --dcterms-references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"section":"Consolidated Statements of Operations","row":"Total net sales","period":"FY2024"}}]'
 ```
 
 4. Connect the profile and the observation, then list what the filing supports.

@@ -1,9 +1,9 @@
 ---
 id: product
-type: type
-name: 产品
-description: 可单独使用、交付或订购的产品与服务。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 产品
+rdfs:comment: 可单独使用、交付或订购的产品与服务。
+rdfs:subClassOf: [knowledge_item]
 fields:
   use_case:
     type: text

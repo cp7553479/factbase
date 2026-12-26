@@ -1,10 +1,10 @@
 ---
 id: president_of
-type: predicate
-name: 担任总裁
-description: 人物指向其担任总裁的组织。
-domain: person
-range: organization
+rdf:type: owl:ObjectProperty
+rdfs:label: 担任总裁
+rdfs:comment: 人物指向其担任总裁的组织。
+rdfs:domain: person
+rdfs:range: organization
 ---
 # 担任总裁
 

@@ -13,7 +13,7 @@ Factbase binds project files to stable node IDs. A node can also hold a structur
 | Authored subject, predicate and object triples | RDFLib `Graph` on the same SQLite connection | Current set, changed by `add` and `remove` |
 | Node heads, path and alias lookup, mention and reference indexes, full-text and optional vector indexes | Projections | Derived lookup data |
 
-Keep the database with the files. A new scan of the files cannot recover the graph, records or node history. The Store requires SQLite `user_version` 9. The unique `nodes.path` index holds filesystem matching keys. Schema 8 stored whole-node references under other names, so the Store refuses to open it before recovery or writes. [`scripts/migrate_references.py`](../references/sdk/references.md#迁移旧版项目) converts a schema 8 database once into a new file and keeps the original. The Store never migrates a database it opens.
+Back up files and database together. Schema 10 persists the project base and shared prefixes. Store rejects incompatible schemas before recovery or writes. [Migrate](../references/sdk/references.md#迁移旧版项目) a schema 8 or 9 project to a new directory.
 
 `Entity` represents a node in Python. `ObjectRef` identifies a node and can pin a revision. Use `factbase://ID#REV` for a fixed reference. Names, aliases, paths and provider parameters do not change identity. The node content hash describes normalized content. The separate SHA-256 covers the exact file bytes.
 
@@ -23,7 +23,7 @@ Keep the database with the files. A new scan of the files cannot recover the gra
 
 The registration operation reads the file, parses its metadata without executing code, matches its declared or requested ID to the path owner, and plans the node. A new path without an ID uses the file stem. Each revision keeps the filesystem's spelling of the path. The path index follows the directory's case rules. A different ID cannot claim the same path.
 
-Markdown front matter and `FACTBASE_ENTITY` accept `type` and reject a top-level `kind`, even with an override. The `type` argument overrides the declaration for one registration. Both require an exact type ID. When the node itself or another ordinary node uses the ID `entity`, an explicit `entity` fails. Omitting both the argument and the declaration lets the default resolve to `type:entity`.
+Markdown front matter and `FACTBASE_ENTITY` accept `rdf:type` and reject a top-level `kind`, even with an override. The `rdf_type` argument overrides the declaration for one registration. Both require an exact type ID. When the node itself or another ordinary node uses the ID `entity`, an explicit `entity` fails. Omitting both the argument and the declaration lets the default resolve to `type:entity`.
 
 An explicit `expected` requires that revision, with zero reserved for creation. Otherwise the write uses the state locked by `BEGIN IMMEDIATE`. Unchanged bytes, effective type ID and metadata keep both the node revision and its pinned type revision. Passing back the resolved ID and then omitting it has no effect as long as both choices resolve to the same ID. The Store checks the original bytes before commit and never rewrites a file during registration.
 
@@ -33,11 +33,11 @@ Registration plans the complete input before policy hooks and middleware. An ord
 
 ## The graph
 
-`Store.session` supplies `store.graph`, an RDFLib `Graph` backed by `persistence.triples.SQLite`. Each term is a `URIRef` derived from its Factbase ID. Use `uri(id)` to bind a term, `None` to match any term, and `key(term)` to return an ID. For traversal, `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` yields matching edges. The SQLite adapter returns no authored triples in a historical view. This applies to all four graph queries, including nested calls.
+`Store.session` supplies `store.graph`, an RDFLib `Graph` backed by `persistence.triples.SQLite`. Each term is a `URIRef` derived from its Factbase ID. Use `store.terms.uri(id)` to bind a term, `None` to match any term, and `store.terms.key(term)` to return an ID. For traversal, `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` yields matching edges. The SQLite adapter returns no authored triples in a historical view. This applies to all four graph queries, including nested calls.
 
 The `triples` primary key enforces set membership in subject, predicate, object order. Two covering indexes start with predicate and object respectively. A filtered read or removal binds its positions in SQL. The `triples` operation reads matches through `Graph.triples`. A `distinct` position reads the unique IDs at that position from the table, and `distinct predicate` adds the distinct endpoint counts of each listed predicate. Pages consume one extra result to determine `truncated` and `next_offset`. Deep offsets still require iterating earlier matches.
 
-Extension policies and predicate nodes both constrain the endpoints. Each required domain or range ID must appear in the endpoint's pinned type and ancestor IDs. A matching display name cannot satisfy the constraint. Writes and `check` use the same rules.
+The [declaration graph](../references/sdk/vocabulary.md) combines project `ontology.ttl` with registered classes and properties. `schema` lists declarations. `triples --semantic` flags consequences of class and property hierarchies, domain and range. Before commit and during `check`, pySHACL validates the explicit graph against `shapes.ttl` without pre-inferring endpoint types.
 
 Graph membership is independent of file registration. Remove incoming and outgoing triples before deleting a node. A triple has no separate ID, revision, payload or endpoint pin. Keep dated claims, amounts, confidence and references on a node, then connect its ID to other nodes. Body mentions, whole-node references and schema references are computed for traversal. They do not enter the authored graph.
 

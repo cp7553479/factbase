@@ -3,8 +3,8 @@
 from helpers import db
 
 FACTBASE_ENTITY = {
-    "name": "PostgreSQL tables",
-    "description": "Tables of the PostgreSQL database in every non-system schema",
+    "rdfs:label": "PostgreSQL tables",
+    "rdfs:comment": "Tables of the PostgreSQL database in every non-system schema",
     "url": "entities/postgres_example.py",
     "keywords": ["postgres", "postgresql", "tables", "schema"],
     "parameters": {"limit": "maximum number of tables to return, default 50"},

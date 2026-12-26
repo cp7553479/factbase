@@ -8,7 +8,7 @@ A node ID identifies an object. An `ObjectRef` can fix its revision. A reference
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' 'Sample revenue 125.00 USD million for Example Co, FY2024.' > statement.md
 "$FB" register statement.md
-"$FB" write '{"value":{"subject":"Example Co","metric":"revenue","period":"FY2024","value":"125.00","currency":"USD","unit":"百万美元"}}' --type money_observation --id revenue --name 'Sample revenue' --references '[{"id":"statement","rev":1,"locator":{"field":"body","line":1,"offset":15,"quote":"125.00"}}]'
+"$FB" write '{"value":{"subject":"Example Co","metric":"revenue","period":"FY2024","value":"125.00","currency":"USD","unit":"百万美元"}}' --rdf-type money_observation --id revenue --rdfs-label 'Sample revenue' --dcterms-references '[{"id":"statement","rev":1,"locator":{"field":"body","line":1,"offset":15,"quote":"125.00"}}]'
 "$FB" add statement supports revenue
 "$FB" read '@revenue#1' --field value --json
 "$FB" references '@revenue#1' --json

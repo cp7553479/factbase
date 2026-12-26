@@ -1,7 +1,7 @@
 ---
 id: tech_company_entities_index
-name: 科技公司实体目录
-description: 从主体、产品、技术、治理、事件和文献选择条目。财务口径和原始材料另存。
+rdfs:label: 科技公司实体目录
+rdfs:comment: 从主体、产品、技术、治理、事件和文献选择条目。财务口径和原始材料另存。
 ---
 # 科技公司实体目录
 
@@ -14,6 +14,6 @@ description: 从主体、产品、技术、治理、事件和文献选择条目�
 
 ## 写入约定
 
-先按名称和别名定位候选，核实身份后复用 ID。新条目在文件头写独立的 `id`、`name`、[类型](../types/README.md)和一句说明对象及适用范围的 `description`。按需用 `as_of` 记录资料对应的时间，用 `epistemic_status` 保留陈述的确定程度。正文按陈述标明[出处](../sources/README.md)，独立对象间的联系按[谓词](../predicates/README.md)登记。
+先按名称和别名定位候选，核实身份后复用 ID。新条目在文件头写独立的 `id`、`rdfs:label`、[类型](../types/README.md)和一句说明对象及适用范围的 `rdfs:comment`。按需用 `as_of` 记录资料对应的时间，用 `epistemic_status` 保留陈述的确定程度。正文按陈述标明[出处](../sources/README.md)，独立对象间的联系按[谓词](../predicates/README.md)登记。
 
 新增或移动条目时，在直属目录的选读清单补上相对路径或稳定 ID，写一句能回答的问题和区分同类对象的条件。重登条目和目录 README 后，用 `ls /files/entities` 浏览。清单只引导选读，研究结论和原始数表留在各自的工作材料里。

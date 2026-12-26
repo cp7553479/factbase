@@ -13,7 +13,7 @@ Factbase 用稳定的节点 ID 绑定项目文件，也允许节点直接保存�
 | 显式写入的主语、谓词、宾语三元组 | 绑定同一 SQLite 连接的 RDFLib `Graph` | 当前集合，由 `add` 和 `remove` 改变 |
 | 节点当前版本、路径与别名查找、正文提及与整节点引用索引、全文和可选向量索引 | 查询投影 | 可从对应数据派生 |
 
-请将数据库和项目文件一起备份。重新扫描文件无法恢复关系、结构化记录或节点历史。Store 要求 SQLite 的 `user_version` 为 9，唯一索引 `nodes.path` 存放按文件系统规则匹配的路径键。结构 8 用其他字段保存整节点引用，Store 会在恢复日志或写入前拒绝打开。[`scripts/migrate_references.py`](../references/sdk/references.md#迁移旧版项目) 把结构 8 的库一次性转换到新文件，原库保留。Store 打开库时不做迁移。
+备份项目文件时保留数据库。结构 10 在 SQLite 中持久保存项目基址和共享前缀。Store 在恢复或写入前拒绝不兼容结构。用[迁移脚本](../references/sdk/references.md#迁移旧版项目)把结构 8 或 9 的项目转换到新目录。
 
 Python 中的 `Entity` 表示节点，`ObjectRef` 指向节点并可固定修订。固定引用写作 `factbase://ID#REV`。名称、别名、文件路径和 Provider 参数不会改变节点身份。内容哈希描述规范化内容，文件 SHA-256 单独校验原始字节。
 
@@ -23,7 +23,7 @@ Python 中的 `Entity` 表示节点，`ObjectRef` 指向节点并可固定修订
 
 登记时读取文件并静态解析元数据，将文件声明和参数指定的 ID 与路径归属核对。修订保留磁盘上的真实路径，路径索引按所在目录的大小写规则匹配。同一路径只能绑定一个 ID。新文件未指定 ID 时使用去掉扩展名的文件名。
 
-Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `kind` 时，即使传入覆盖参数也会拒绝登记。`type` 参数仅覆盖本次登记，省略时采用文件当前声明。两者都要求精确匹配类型 ID。若当前节点或其他普通节点占用 ID `entity`，显式指定或声明 `entity` 会失败。只有未传参数且文件未声明类型时，默认类型才可自动改用 `type:entity`。
+Markdown 头部和 `FACTBASE_ENTITY` 只用 `rdf:type` 声明类型。顶层出现 `kind` 时，即使传入覆盖参数也会拒绝登记。`rdf_type` 参数仅覆盖本次登记，省略时采用文件当前声明。两者都要求精确匹配类型 ID。若当前节点或其他普通节点占用 ID `entity`，显式指定或声明 `entity` 会失败。只有未传参数且文件未声明类型时，默认类型才可自动改用 `type:entity`。
 
 显式 `expected` 要求修订匹配，其中零表示仅创建。省略时使用 `BEGIN IMMEDIATE` 锁定的当前状态。文件字节、实际类型 ID 和有效元数据均未改变时，节点修订和固定的类型修订都保持不变。例如，回填登记返回的 `type:entity` 再省略该参数，只要实际类型相同，就沿用原绑定。Store 在提交前核对原始字节，登记过程不会改写文件。
 
@@ -33,11 +33,11 @@ Markdown 头部和 `FACTBASE_ENTITY` 只用 `type` 声明类型。顶层出现 `
 
 ## 关系图
 
-`Store.session` 提供 `store.graph`，由 `persistence.triples.SQLite` 为 RDFLib `Graph` 提供存储。每个词项都是由 Factbase ID 生成的 `URIRef`。用 `uri(id)` 绑定词项，`None` 表示该位置不限，`key(term)` 取回 ID。遍历投影可用 `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` 获取匹配的边。历史视图的 SQLite 适配器返回空图，四个图查询及其嵌套调用都遵循这一规则。
+`Store.session` 提供 `store.graph`，由 `persistence.triples.SQLite` 为 RDFLib `Graph` 提供存储。每个词项都是由 Factbase ID 生成的 `URIRef`。用 `store.terms.uri(id)` 绑定词项，`None` 表示该位置不限，`store.terms.key(term)` 取回 ID。遍历投影可用 `reasoning.graph.authored(store, subject=..., predicate=..., object=...)` 获取匹配的边。历史视图的 SQLite 适配器返回空图，四个图查询及其嵌套调用都遵循这一规则。
 
 `triples` 以主语、谓词、宾语为联合主键去重，另有以谓词和宾语开头的两个覆盖索引。过滤查询和删除直接将已知位置绑定到 SQL。`triples` 操作通过 `Graph.triples` 读取匹配项，`distinct` 位置直接从表中读取该位置的去重 ID，列谓词时另给出每个谓词的不同主语数和宾语数。分页多读一项即可确定 `truncated` 和 `next_offset`。深分页仍需逐条跳过排在前面的匹配项。
 
-扩展策略和谓词节点的端点约束同时生效。域和值域要求的每个类型 ID 都必须出现在对应端点固定的类型及其父类型 ID 中。仅显示名称相同不能满足约束。写入与 `check` 共用同一套规则。
+项目根目录的 `ontology.ttl` 与登记的类和属性共同构成声明图。`schema` 返回声明目录。`triples --semantic` 单独标出根据类层次、属性层次、定义域和值域推出的陈述。提交前和 `check` 用 pySHACL 将显式图与 `shapes.ttl` 对照。校验不预先推出端点类型。见[词汇与范围](../references/sdk/vocabulary.md)。
 
 重新登记文件不改变图中的关系。删除节点前，先移除以它为主语或宾语的三元组。三元组没有独立 ID、修订、载荷或端点版本。需要保存日期、数值、置信度或引用时，将主张写成节点，再用 ID 连接相关节点。正文提及、整节点引用与类型引用在遍历时计算，不会写入三元组表。
 

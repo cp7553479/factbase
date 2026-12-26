@@ -15,9 +15,9 @@ DEMO=$(mktemp -d)
 cd "$DEMO"
 "$FB" init
 mkdir notes
-printf '%s\n' '---' 'name: Alder Optics' 'type: company' 'region: West' '---' 'Alder Optics owns the portfolio.' > notes/alder.md
-printf '%s\n' '---' 'name: Patents' 'type: collection' '---' 'Portfolio includes P001.' > notes/patents.md
-printf '%s\n' '---' 'name: Lens' 'type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
+printf '%s\n' '---' 'rdfs:label: Alder Optics' 'rdf:type: company' 'region: West' '---' 'Alder Optics owns the portfolio.' > notes/alder.md
+printf '%s\n' '---' 'rdfs:label: Patents' 'rdf:type: collection' '---' 'Portfolio includes P001.' > notes/patents.md
+printf '%s\n' '---' 'rdfs:label: Lens' 'rdf:type: patent' 'serial: P001' '---' 'Lens assembly.' > notes/lens.md
 "$FB" register notes --recursive
 ```
 

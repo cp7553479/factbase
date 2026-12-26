@@ -17,7 +17,7 @@ cd "$DEMO"
 cat types/Observation.md types/MoneyObservation.md
 "$FB" register types/Observation.md --expected 0
 "$FB" register types/MoneyObservation.md --expected 0
-"$FB" write '{"value":{"scope":"exercise"}}' --type company --id demo_issuer --name 'Example issuer'
+"$FB" write '{"value":{"scope":"exercise"}}' --rdf-type company --id demo_issuer --rdfs-label 'Example issuer'
 ```
 
 现在库里有两个计量类型和一家公司 `demo_issuer`。这条公司记录可以不附引用。接下来记录每笔金额时，我们会保留对应的原句。
@@ -30,8 +30,8 @@ cat types/Observation.md types/MoneyObservation.md
 printf '%s\n' 'demo_issuer 2023-09-25 commitment USD 123.45 million' > pledge.md
 "$FB" register pledge.md
 "$FB" write '{"value":{"subject":"demo_issuer","metric":"commitment","period":"2023-09-25","value":"123.45","currency":"USD","unit":"million"}}' \
-  --type money_observation --id demo_commitment --name 'Sample commitment' \
-  --references '[{"id":"pledge","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer 2023-09-25 commitment USD 123.45 million"}}]'
+  --rdf-type money_observation --id demo_commitment --rdfs-label 'Sample commitment' \
+  --dcterms-references '[{"id":"pledge","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer 2023-09-25 commitment USD 123.45 million"}}]'
 ```
 
 指标是 `commitment`，引用指向 `pledge` 第 1 版的第 1 行。原文没有说这笔钱来自销售，因此不计入收入。
@@ -48,17 +48,17 @@ printf '%s\n' 'demo_issuer FY2024 cost of sales USD 27.50 million' > cost.md
 "$FB" register revenue.md
 "$FB" register cost.md
 "$FB" write '{"value":{"subject":"demo_issuer","metric":"revenue","period":"FY2024","value":"45.00","currency":"USD","unit":"million"}}' \
-  --type money_observation --id demo_revenue --name 'Sample revenue' \
-  --references '[{"id":"revenue","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 revenue USD 45.00 million"}}]'
+  --rdf-type money_observation --id demo_revenue --rdfs-label 'Sample revenue' \
+  --dcterms-references '[{"id":"revenue","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 revenue USD 45.00 million"}}]'
 "$FB" write '{"value":{"subject":"demo_issuer","metric":"cost_of_sales","period":"FY2024","value":"27.50","currency":"USD","unit":"million"}}' \
-  --type money_observation --id demo_cost --name 'Sample cost of sales' \
-  --references '[{"id":"cost","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 27.50 million"}}]'
+  --rdf-type money_observation --id demo_cost --rdfs-label 'Sample cost of sales' \
+  --dcterms-references '[{"id":"cost","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 27.50 million"}}]'
 ```
 
 金额用十进制字符串保存，币种和计量单位分开记录。相减之前要核对这两项，Factbase 不会自动换算。
 
 ```sh
-"$FB" find --type money_observation --where '{"subject":"demo_issuer","period":"FY2024"}' --json
+"$FB" find --rdf-type money_observation --where '{"subject":"demo_issuer","period":"FY2024"}' --json
 "$FB" references '@demo_revenue#1' --json
 "$FB" references '@demo_cost#1' --json
 ```
@@ -81,7 +81,7 @@ printf '%s\n' 'demo_issuer FY2024 cost of sales USD 28.00 million' > cost.md
 ```sh
 "$FB" write '{"value":{"subject":"demo_issuer","metric":"cost_of_sales","period":"FY2024","value":"28.00","currency":"USD","unit":"million"}}' \
   --id demo_cost --expected 1 \
-  --references '[{"id":"cost","rev":2,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 28.00 million"}}]'
+  --dcterms-references '[{"id":"cost","rev":2,"locator":{"field":"body","line":1,"offset":0,"quote":"demo_issuer FY2024 cost of sales USD 28.00 million"}}]'
 "$FB" references demo_cost --json
 "$FB" check
 ```

@@ -1,8 +1,8 @@
 ---
 id: develops
-type: predicate
-name: 开发
-description: 开发方指向其研发的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 开发
+rdfs:comment: 开发方指向其研发的对象。
 ---
 # 开发
 

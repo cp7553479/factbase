@@ -1,9 +1,9 @@
 ---
 id: is_organized_as
-type: predicate
-name: 法律形式为
-description: 主体指向其采用的法律组织形式。
-range: legal_form
+rdf:type: owl:ObjectProperty
+rdfs:label: 法律形式为
+rdfs:comment: 主体指向其采用的法律组织形式。
+rdfs:range: legal_form
 ---
 # 法律形式为
 

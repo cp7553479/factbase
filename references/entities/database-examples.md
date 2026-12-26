@@ -51,8 +51,8 @@ Save the total as `entities/net_sales.py`.
 from helpers import metrics
 
 FACTBASE_ENTITY = {
-    "name": "Apple Net Sales",
-    "description": "Total net sales by fiscal quarter",
+    "rdfs:label": "Apple Net Sales",
+    "rdfs:comment": "Total net sales by fiscal quarter",
     "url": "entities/net_sales.py",
     "keywords": ["Apple", "net sales"],
     "parameters": {"periods": "Fiscal quarters such as FY2024Q1 and FY2024Q2"},
@@ -70,8 +70,8 @@ Save the regional metric as `entities/greater_china_sales.py`.
 from helpers import metrics
 
 FACTBASE_ENTITY = {
-    "name": "Apple Greater China Net Sales",
-    "description": "Greater China net sales by fiscal quarter",
+    "rdfs:label": "Apple Greater China Net Sales",
+    "rdfs:comment": "Greater China net sales by fiscal quarter",
     "url": "entities/greater_china_sales.py",
     "keywords": ["Apple", "Greater China", "net sales"],
     "parameters": {"periods": "Fiscal quarters such as FY2024Q1 and FY2024Q2"},

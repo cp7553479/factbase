@@ -1,9 +1,9 @@
 ---
 id: legal_form
-type: type
-name: 法律组织形式
-description: 特定司法辖区规定的组织形式。
-extends: [concept]
+rdf:type: owl:Class
+rdfs:label: 法律组织形式
+rdfs:comment: 特定司法辖区规定的组织形式。
+rdfs:subClassOf: [concept]
 fields:
   jurisdiction:
     type: text

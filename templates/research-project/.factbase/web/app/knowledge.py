@@ -11,7 +11,7 @@ def overview(kb):
     if result["items"]:
         edge = result["items"][0]
         return result["nodes"][edge["subject"]], result["nodes"][edge["object"]]
-    conclusions = kb.find(type="investment_conclusion", limit=1, edge_limit=1)
+    conclusions = kb.find(rdf_type="investment_conclusion", limit=1, edge_limit=1)
     return None, next(iter(conclusions["items"]), None)
 
 
@@ -23,7 +23,7 @@ def history(kb, entity, rev):
 
 def detail(kb, key, rev=None):
     """The stored node at `rev`, or the current one, with every whole-node reference of that revision."""
-    return kb.read(key, raw=True, rev=rev).to_dict() | {"references": references(kb, key, rev)}
+    return kb.read(key, raw=True, rev=rev).to_dict() | {"dcterms:references": references(kb, key, rev)}
 
 
 def references(kb, key, rev=None):
@@ -60,7 +60,7 @@ def chapters(kb, key, offset):
     page = kb.triples(subject=key, predicate="draws_on", offset=offset, limit=20, edge_limit=1)
 
     def chapter(edge):
-        return page["nodes"][edge["object"]] | {"content": kb.read(edge["object"], raw=True).to_dict()["entity"]["content"], "references": references(kb, edge["object"])}
+        return page["nodes"][edge["object"]] | {"content": kb.read(edge["object"], raw=True).to_dict()["entity"]["content"], "dcterms:references": references(kb, edge["object"])}
 
     return page | {"items": [chapter(edge) for edge in page["items"]]}
 
@@ -76,13 +76,13 @@ def edges(kb, key, selected, *, offset=0, limit=7):
         at = 0
         while len(rows) <= offset + limit and at is not None:
             page = kb.triples(**{side: key}, offset=at, limit=PAGE, edge_limit=1)
-            names |= {id: node["name"] for id, node in page["nodes"].items()}
+            names |= {id: node["rdfs:label"] for id, node in page["nodes"].items()}
             rows += [edge for edge in page["items"] if edge not in rows]
             at = page["next_offset"]
     items = []
     for edge in rows[offset : offset + limit]:
         other = edge["object"] if edge["subject"] == key else edge["subject"]
-        items.append(edge | {"other": other, "name": names.get(other), "triple": " ".join(edge[side] for side in SIDES)})
+        items.append(edge | {"other": other, "rdfs:label": names.get(other), "triple": " ".join(edge[side] for side in SIDES)})
     edge = next((edge for edge in items if edge["triple"] == selected), None)
     return {
         "items": items,
@@ -138,7 +138,7 @@ def highlights(kb, site):
         data = query_metric(kb, key, codes)
         rows = {row.get("period"): row for row in data.get("rows", [])}
         return {
-            "name": node["name"],
+            "rdfs:label": node["rdfs:label"],
             "rows": [rows.get(code, {}) for code in codes],
             "error": data.get("error"),
         }

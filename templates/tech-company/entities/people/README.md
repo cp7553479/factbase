@@ -1,7 +1,7 @@
 ---
 id: tech_company_people_index
-name: 人物
-description: 按姓名、所属机构和时间区分人物，追溯创立、任职和负责事项。
+rdfs:label: 人物
+rdfs:comment: 按姓名、所属机构和时间区分人物，追溯创立、任职和负责事项。
 ---
 # 人物
 

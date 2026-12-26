@@ -14,13 +14,13 @@ from factbase_cli import Factbase
 with TemporaryDirectory(prefix="Factbase reading ") as root:
     kb = Factbase(root)
     fields = {"color": {"type": "text", "required": True}}
-    kb.write({"value": {"fields": fields}}, id="sample", name="样品", type="type")
-    kb.write({"value": {"extends": ["sample"]}}, id="tile", name="色片", type="type")
+    kb.write({"value": {"fields": fields}}, id="sample", rdfs_label="样品", rdf_type="owl:Class")
+    kb.write({"value": {"rdfs:subClassOf": ["sample"]}}, id="tile", rdfs_label="色片", rdf_type="owl:Class")
     (Path(root) / "card.md").write_text(
         "---\nname: 圆片\naliases: [红片]\ntype: tile\ncolor: red\n---\n圆形样片。\n",
         encoding="utf-8",
     )
-    (Path(root) / "echo.py").write_text('''FACTBASE_ENTITY = {"name": "回显"}
+    (Path(root) / "echo.py").write_text('''FACTBASE_ENTITY = {"rdfs:label": "回显"}
 def get(context, params):
     return {"rows": [params]}
 ''', encoding="utf-8")
@@ -34,7 +34,7 @@ def get(context, params):
         offset = page["next_offset"]
     print(kb.resolve("红片"))
 
-    hits = kb.find("圆形", field="body", type="tile", where={"color": "red"})
+    hits = kb.find("圆形", field="body", rdf_type="tile", where={"color": "red"})
     hit = hits["items"][0]
     print(hit["ref"], hit["snippet"])
     excerpt = kb.read(hit["ref"], field=hit["field"], line=hit["line"], count=1)
@@ -49,8 +49,8 @@ def get(context, params):
 ## 如何使用结果
 
 - **选文件。** 两页各有一个文件。遇到 `directory=True` 时将 `url` 传给下一次 `ls`。目录摘要取自直属且已登记的 README，详见[虚拟目录](../../SKILL.md#按目录浏览)。`resolve` 返回列表，本例唯一匹配的 ID 为 `card`。
-- **找原文。** `find` 的 `type` 精确筛选生效类型，不含子类型。`where` 精确匹配属性。省略检索词可只筛选。带词时可限定 `name`、`description`、`body` 或属性路径。本例命中 `@card#1`，摘录返回 `["圆形样片。"]`。有页码时一并传入 `page`。普通整条读取用 `.entity.value`。命中的 `ref` 或 `resource_ref`（`factbase://card#1`）固定修订，裸 ID 或路径读当前内容。
-- **查定义。** `view="types"` 返回投影。逐行看 `.rows` 中的 `id`、`rev`、`extends`、`fields` 和 `required`。此处 `tile` 固定继承 `sample` 的修订 1，必填的 `color` 定义在父类型。
+- **找原文。** `find` 的 `rdf_type` 精确筛选生效类型，不含子类型。`where` 精确匹配属性。省略检索词可只筛选。带词时可限定 `rdfs:label`、`rdfs:comment`、`body` 或属性路径。本例命中 `@card#1`，摘录返回 `["圆形样片。"]`。有页码时一并传入 `page`。普通整条读取用 `.entity.value`。命中的 `ref` 或 `resource_ref`（`factbase://card#1`）固定修订，裸 ID 或路径读当前内容。
+- **查定义。** `view="types"` 返回投影。逐行看 `.rows` 中的 `id`、`rev`、`rdfs:subClassOf`、`fields` 和 `required`。此处 `tile` 固定继承 `sample` 的修订 1，必填的 `color` 定义在父类型。
 - **取实时值。** `ls`、`find`、原始读取和固定修订都不会执行 Python。实时读取用当前 ID，只有这时才能传 `params`。子进程执行 `get`，本例的 `data.rows` 为 `[{"color": "red"}]`。按需限制 `timeout`、`max_rows` 和 `max_bytes`。安全模式拒绝执行，仍可用 `raw=True` 查声明。
 
 `find` 与 `ls` 在 `truncated` 为真时按 `next_offset` 续页。查漏时看 `find` 的 `missing`、`unindexed` 和可用的 `warnings`。向量检索还要看 `budget_reached`，必要时调整[检索预算或索引](../retrieval/retrieval-projections.md#vector-recall)。

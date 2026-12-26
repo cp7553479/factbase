@@ -1,9 +1,9 @@
 ---
 id: company
-type: type
-name: 公司
-description: 以公司身份开展业务、签署协议或披露信息的主体。
-extends: [organization]
+rdf:type: owl:Class
+rdfs:label: 公司
+rdfs:comment: 以公司身份开展业务、签署协议或披露信息的主体。
+rdfs:subClassOf: [organization]
 fields:
   legal_name:
     type: text

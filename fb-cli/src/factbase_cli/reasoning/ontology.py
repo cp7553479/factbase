@@ -106,7 +106,8 @@ def check(store, row, defer=()):
     )
     hold(store, row, defer)
     if row["rdf:type"] in PROPERTIES:
-        require(names(fields.get("rdfs:subPropertyOf", [])), "invalid rdfs:subPropertyOf")
+        parents = fields.get("rdfs:subPropertyOf", [])
+        require(isinstance(parents, list) and all(map(is_id, parents)), "invalid rdfs:subPropertyOf")
         for attr in ("rdfs:domain", "rdfs:range"):
             require(attr not in fields or is_id(fields[attr]), "invalid " + attr)
 

@@ -12,7 +12,7 @@ def test_research_mentions(tmp_path, monkeypatch):
     kb = Factbase(tmp_path / "research")
     kb.init(template="research-project")
     for key in ("b", "c"):
-        (kb.root / f"{key}.md").write_text(f"---\nname: Node {key}\n---\nText")
+        (kb.root / f"{key}.md").write_text(f"---\nrdfs:label: Node {key}\n---\nText")
         kb.register(f"{key}.md")
     source = kb.root / "a.md"
     source.write_text("[[cite:b]] and [[cite:b]] [[cite:missing]] [regular](fb:c) [file](./c.md) ![image](fb:c) `[[cite:c]]` [site](https://example.org/a.md)")
@@ -26,8 +26,8 @@ def test_research_mentions(tmp_path, monkeypatch):
             return json.loads(get(base, f"/research/api/nodes/{key}/cite{params}")[2])
 
         first = cites("a", "?limit=1")
-        assert first == {"items": [{"id": "b", "rev": 1, "name": "Node b", "url": "/research/graph?center=b"}], "next_offset": 1}
-        assert cites("a", "?offset=1")["items"] == [{"id": "missing", "rev": None, "name": None}]
+        assert first == {"items": [{"id": "b", "rev": 1, "rdfs:label": "Node b", "url": "/research/graph?center=b"}], "next_offset": 1}
+        assert cites("a", "?offset=1")["items"] == [{"id": "missing", "rev": None, "rdfs:label": None}]
         detail = "/research/graph?center=a"
         html = get(base, detail)[2].decode()
         assert html.count('href="/research/graph?center=b" title="b#1">Node b</a>') == 3
@@ -48,11 +48,11 @@ def test_research_references_and_edges(tmp_path, monkeypatch):
     kb = Factbase(tmp_path / "research")
     kb.init(template="research-project")
     for key, text in (("chapter", "Chapter text"), ("note", "Note text")):
-        (kb.root / f"{key}.md").write_text(f"---\nname: Node {key}\n---\n{text}")
+        (kb.root / f"{key}.md").write_text(f"---\nrdfs:label: Node {key}\n---\n{text}")
         kb.register(f"{key}.md")
-    kb.write({"value": {"url": "https://example.test/filing"}}, id="source", type="evidence", name="Example filing", references=[{"id": "note", "rev": 1}])
-    kb.write({"value": {"conclusion": {"status": "hold", "text": "Verdict text"}}}, id="verdict", type="investment_conclusion", name="Verdict", references=[{"id": "source", "rev": 1, "locator": {"page": 3}}])
-    kb.write({"value": {}}, id="issuer", type="company", name="Example Co")
+    kb.write({"value": {"url": "https://example.test/filing"}}, id="source", rdf_type="evidence", rdfs_label="Example filing", dcterms_references=[{"id": "note", "rev": 1}])
+    kb.write({"value": {"conclusion": {"status": "hold", "text": "Verdict text"}}}, id="verdict", rdf_type="investment_conclusion", rdfs_label="Verdict", dcterms_references=[{"id": "source", "rev": 1, "locator": {"page": 3}}])
+    kb.write({"value": {}}, id="issuer", rdf_type="company", rdfs_label="Example Co")
     kb.add("issuer", "assessed_by", "verdict")
     kb.add("verdict", "draws_on", "chapter")
     kb.add("note", "link", "chapter")

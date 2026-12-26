@@ -1,9 +1,9 @@
 ---
 id: plan
-type: type
-name: 产品方案
-description: 具有独立权益或使用条件的产品套餐与订购方案。
-extends: [product]
+rdf:type: owl:Class
+rdfs:label: 产品方案
+rdfs:comment: 具有独立权益或使用条件的产品套餐与订购方案。
+rdfs:subClassOf: [product]
 fields:
   eligibility:
     type: text

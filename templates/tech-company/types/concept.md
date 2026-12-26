@@ -1,9 +1,9 @@
 ---
 id: concept
-type: type
-name: 概念
-description: 可独立定义和复用的技术、架构或制度概念。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 概念
+rdfs:comment: 可独立定义和复用的技术、架构或制度概念。
+rdfs:subClassOf: [knowledge_item]
 fields:
   scope:
     type: text

@@ -57,7 +57,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 ### 查看实体历史与备份项目
 
 - 用 Factbase 的 `log` 查看实体历史。修订随实体变更写入知识库，独立于 Git 提交。
-- 备份知识库时，一起保存项目文件和 `.factbase/facts.sqlite`。数据库保存结构化记录、实体修订和当前关系图，重新登记文件无法恢复这些数据。修订版本 8 的旧库先按[迁移说明](references/sdk/references.md#迁移旧版项目)一次性转换。遇到其他[数据库结构](docs/architecture.md#state-and-identity)不兼容时，保留原库，在其他目录新建项目。
+- 备份知识库时，一起保存项目文件和 `.factbase/facts.sqlite`。数据库保存结构化记录、实体修订和当前关系图，重新登记文件无法恢复这些数据。结构 8 或 9 的旧库先按[迁移说明](references/sdk/references.md#迁移旧版项目)一次性转换。遇到其他[数据库结构](docs/architecture.md#state-and-identity)不兼容时，保留原库，在其他目录新建项目。
 
 ## 查看命令与扩展
 
@@ -88,25 +88,25 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 ```sh
 "<SKILL_DIR>/bin/factbase" register '<FILE_PATH>' --id '<FILE_ID>' --json
 "<SKILL_DIR>/bin/factbase" register '<DIRECTORY>' --recursive --json
-"<SKILL_DIR>/bin/factbase" --actor '<ACTOR>' write '{"value":{"description":"<DESCRIPTION>"}}' --name '<NAME>' --type '<TYPE_ID>' --id '<RECORD_ID>' --json
+"<SKILL_DIR>/bin/factbase" --actor '<ACTOR>' write '{"value":{"rdfs:comment":"<DESCRIPTION>"}}' --rdfs-label '<NAME>' --rdf-type '<TYPE_ID>' --id '<RECORD_ID>' --json
 ```
 
 - 已绑定的路径沿用原 ID，新文件默认用文件名去掉扩展名。声明的 `id` 必须与 `--id` 一致。
-- 两种文件都用 `type` 声明类型，拒绝顶层 `kind`。`--type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
-- `name` 缺省时显示 ID，`url` 来自文件路径。用 `description`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
-- 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
-- `write` 默认只新建节点，省略 `--id` 时生成 ID。改写已有节点时，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号，省略的方面沿用已存值。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
+- 两种文件都用 `rdf:type` 声明类型，拒绝顶层 `kind`。`--rdf-type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
+- `rdfs:label` 缺省时显示 ID，`url` 来自文件路径。用 `rdfs:comment`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
+- 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--rdf-type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
+- `write` 默认只新建节点，省略 `--id` 时生成 ID。改写已有节点时，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号，省略的方面沿用已存值。用 `owl:Class` 节点定义字段和继承，用 `owl:ObjectProperty` 声明关系，用 SHACL 约束两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
 
 ### 登记 Markdown 文件
 
-项目内的 `.md` 文件只写正文即可登记。可选的 YAML 文件头以 `---` 开始和结束，`id`、`name` 和 `type` 均可省略。需要按属性筛选时，把属性放在文件头。
+项目内的 `.md` 文件只写正文即可登记。可选的 YAML 文件头以 `---` 开始和结束，`id`、`rdfs:label` 和 `rdf:type` 均可省略。需要按属性筛选时，把属性放在文件头。
 
 在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。按原文替换占位符，把 `sales_policy` 换成[已登记的来源节点](#管理来源事实与判断)。
 
 ```markdown
 ---
-name: 销售额
-type: metric
+rdfs:label: 销售额
+rdf:type: metric
 source_table: "<TABLE>"
 ---
 # 销售额
@@ -136,7 +136,7 @@ cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
 ```python
 from helpers import db
 
-FACTBASE_ENTITY = {"id": "sales_by_period", "name": "按期间查询销售额"}
+FACTBASE_ENTITY = {"id": "sales_by_period", "rdfs:label": "按期间查询销售额"}
 
 def get(context, params):
     sql = "SELECT <PERIOD_COLUMN>, <VALUE_COLUMN> FROM <TABLE> WHERE <PERIOD_COLUMN> = ?"
@@ -159,17 +159,17 @@ def get(context, params):
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register notes/sales.md --expected 1
-"<SKILL_DIR>/bin/factbase" find --type metric --where '{"unit":"<UNIT>"}' --json
+"<SKILL_DIR>/bin/factbase" find --rdf-type metric --where '{"unit":"<UNIT>"}' --json
 ```
 
 下例分别定义要求填写单位的子类型和限制两端类型的谓词。新定义用新 ID。修改已有定义时，先读出完整定义，合并字段、继承和约束后按当前修订号写回。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" write '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --name '金额指标' --type type --id amount_metric --expected 0
-"<SKILL_DIR>/bin/factbase" write '{"value":{"domain":"entity","range":"metric"}}' --name '查询指标' --type predicate --id queries --expected 0
+"<SKILL_DIR>/bin/factbase" write '{"value":{"rdfs:subClassOf":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --rdfs-label '金额指标' --rdf-type owl:Class --id amount_metric --expected 0
+"<SKILL_DIR>/bin/factbase" write '{"value":{"rdfs:domain":"entity","rdfs:range":"metric"}}' --rdfs-label '查询指标' --rdf-type owl:ObjectProperty --id queries --expected 0
 ```
 
-已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/modeling/knowledge-modeling.md#define-and-inspect-constraints)。
+已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `rdf:type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/modeling/knowledge-modeling.md#define-and-inspect-constraints)。
 
 确认 `sales_by_period` 确实查询该指标后，按 `sales_by_period → queries → sales` 的方向[建立并查看关系](#建立关系与追踪路径)。
 
@@ -194,9 +194,9 @@ def get(context, params):
 
 `ls notes` 等同于 `ls /files/notes`。项目目录与入口同名时写全路径，例如 `ls /files/entities`。没有已登记文件的目录不会列出，访问不存在的路径会报 `unknown virtual path`。
 
-看 `items` 中的 `name` 和 `description` 选条目。`directory` 为 `true` 时将虚拟路径 `url` 传给 `ls`，为 `false` 时将 `id` 传给 `read`。文件的 `url` 是项目相对路径，摘要取自实体声明。`ls` 不执行 `source_kind` 为 `python` 的实体。
+看 `items` 中的 `rdfs:label` 和 `rdfs:comment` 选条目。`directory` 为 `true` 时将虚拟路径 `url` 传给 `ls`，为 `false` 时将 `id` 传给 `read`。文件的 `url` 是项目相对路径，摘要取自实体声明。`ls` 不执行 `source_kind` 为 `python` 的实体。
 
-项目目录的摘要只取自直属且已登记的 [`README.md`](references/entities/directory-readme.md)。优先用文件头的 `description`，缺省时取正文首个可用文本行的前 200 个字符。没有可用摘要时省略 `description`。
+项目目录的摘要只取自直属且已登记的 [`README.md`](references/entities/directory-readme.md)。优先用文件头的 `rdfs:comment`，缺省时取正文首个可用文本行的前 200 个字符。没有可用摘要时省略 `rdfs:comment`。
 
 默认只列下一层。`--depth` 可选 1 至 32 层，按广度优先展开。`--limit` 默认每页 50 项，`total` 是总数。`truncated` 为 `true` 时将 `next_offset` 传给 `--offset` 续查。要看指定时刻的目录，传 `--as-of '<ISO_TIMESTAMP>'`。
 
@@ -207,10 +207,10 @@ def get(context, params):
 ```sh
 "<SKILL_DIR>/bin/factbase" resolve '<NAME_OR_ALIAS>' --json
 "<SKILL_DIR>/bin/factbase" find '<TERM>' --field body --limit 10 --json
-"<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --where '{"description":"<DESCRIPTION>"}' --json
+"<SKILL_DIR>/bin/factbase" find --rdf-type '<TYPE_ID>' --where '{"rdfs:comment":"<DESCRIPTION>"}' --json
 ```
 
-`--where` 按 JSON 值精确匹配。`--type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。命中项含元数据、自定义属性 `properties` 和直接关系 `edges`。[分别翻页](references/retrieval/retrieval.md)时，将各自的 `next_offset` 传给 `--offset` 和 `--edge-offset`，留意 `truncated`、`missing` 和 `unindexed`。
+`--where` 按 JSON 值精确匹配。`--rdf-type` 筛选生效类型，`--source-kind python` 只查 Python 声明。有可用向量时在目标字段的分块内召回，否则检索文本。命中项含元数据、自定义属性 `properties` 和直接关系 `edges`。[分别翻页](references/retrieval/retrieval.md)时，将各自的 `next_offset` 传给 `--offset` 和 `--edge-offset`，留意 `truncated`、`missing` 和 `unindexed`。
 
 `read` 接受 ID、登记路径或固定引用。用 `@<ID>#<REV>` 或 `--rev` 固定修订，支持 `--as-of` 的读取命令也可按时间查询。按命中的 `ref`、`field`、`line` 读取 `snippet` 上下文，有页码时再加 `--page`。行号和页码均从 1 开始。`--view types` 展示所选修订固定的类型与继承链。历史读取不带入当前关系图。
 
@@ -223,27 +223,29 @@ def get(context, params):
 
 ### 核对字段和关系
 
+用 `schema --json` 的 `ontology` 查看项目根目录 `ontology.ttl` 和登记声明。用 `triples --semantic --subject ID` 对照显式与推断陈述。需要约束时写入 `shapes.ttl`，见[标准词汇与 SHACL](references/sdk/vocabulary.md)。
+
 前两项查显式类型和谓词定义，`triples --distinct predicate` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。`schema` 列的是操作参数。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" find --type type --json
-"<SKILL_DIR>/bin/factbase" find --type predicate --json
+"<SKILL_DIR>/bin/factbase" find --rdf-type owl:Class --json
+"<SKILL_DIR>/bin/factbase" find --rdf-type owl:ObjectProperty --json
 "<SKILL_DIR>/bin/factbase" triples --distinct predicate --json
-"<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --limit 3 --json
+"<SKILL_DIR>/bin/factbase" find --rdf-type '<TYPE_ID>' --limit 3 --json
 "<SKILL_DIR>/bin/factbase" read '<SAMPLE_ID>' --view types --json
 ```
 
-`find --type` 只查指定类型，子类型需分别查。将命中的样本 ID 填入 `<SAMPLE_ID>`。对照样本的 `properties` 和类型链各层的 `fields`、`required`，区分实填属性与声明字段。
+`find --rdf-type` 只查指定类型，子类型需分别查。将命中的样本 ID 填入 `<SAMPLE_ID>`。对照样本的 `properties` 和类型链各层的 `fields`、`required`，区分实填属性与声明字段。
 
 ## 管理来源、事实与判断
 
 原始记录和数值由权威来源维护。知识库记录来源、稳定定位、输入字段和统计口径。分开保存观测事实、派生结果和研究判断，判断应能追溯到[支撑证据](references/modeling/provenance-and-integrity.md)。缺失值保持未知，不猜测、不复制整表，不把密钥写进文件、命令或返回值。
 
-来源先建为节点：登记来源文件，或用 `write` 写一个记录网址的节点，网址只记录、不抓取。整节点引用用 `--references` 写入，每条给出目标 `id`，可附 `note` 和 `locator`。省略 `rev` 时固定到目标的当前修订。将返回的 `entity.rev` 填入 `<SOURCE_REV>`。
+来源先建为节点：登记来源文件，或用 `write` 写一个记录网址的节点，网址只记录、不抓取。整节点引用用 `--dcterms-references` 写入，每条给出目标 `id`，可附 `note` 和 `locator`。省略 `rev` 时固定到目标的当前修订。将返回的 `entity.rev` 填入 `<SOURCE_REV>`。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" write '{"value":{"url":"<SOURCE_URL>"}}' --name '<SOURCE_NAME>' --id '<SOURCE_ID>' --json
-"<SKILL_DIR>/bin/factbase" write '{}' --id '<NOTE_ID>' --name '<NOTE_NAME>' --references '[{"id":"<SOURCE_ID>","locator":{"key_field":"<KEY_FIELD>","fields":["<LEFT_FIELD>","<RIGHT_FIELD>"]},"note":"<BASIS>"}]' --json
+"<SKILL_DIR>/bin/factbase" write '{"value":{"url":"<SOURCE_URL>"}}' --rdfs-label '<SOURCE_NAME>' --id '<SOURCE_ID>' --json
+"<SKILL_DIR>/bin/factbase" write '{}' --id '<NOTE_ID>' --rdfs-label '<NOTE_NAME>' --dcterms-references '[{"id":"<SOURCE_ID>","locator":{"key_field":"<KEY_FIELD>","fields":["<LEFT_FIELD>","<RIGHT_FIELD>"]},"note":"<BASIS>"}]' --json
 ```
 
 将下面的 [Python 实体](references/entities/python-entities.md)保存到项目相对路径 `<ENTITY_PATH>`，文件扩展名为 `.py`。将 `PROJECT_HELPER` 替换为[实例自有的只读取数模块](references/entities/database-examples.md)。由该模块实现 `read_inputs`，按期间或记录键只读取所需字段。此例按期间取出两个同口径的十进制字符串以及记录键、单位和来源版本，缺少输入时由取数模块报错。
@@ -252,7 +254,7 @@ def get(context, params):
 from decimal import Decimal
 from PROJECT_HELPER import read_inputs
 
-FACTBASE_ENTITY = {"id": "<METRIC_ID>", "description": "<BASIS>", "source_ref": "@<SOURCE_ID>#<SOURCE_REV>"}
+FACTBASE_ENTITY = {"id": "<METRIC_ID>", "rdfs:comment": "<BASIS>", "source_ref": "@<SOURCE_ID>#<SOURCE_REV>"}
 
 def get(context, params):
     period = params["period"]
@@ -289,7 +291,7 @@ def get(context, params):
 普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文来源节点的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](templates/basic-project/types/MoneyObservation.md)。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" write '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --name '<OBS_NAME>' --type numeric_observation --references '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
+"<SKILL_DIR>/bin/factbase" write '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --rdfs-label '<OBS_NAME>' --rdf-type numeric_observation --dcterms-references '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
 "<SKILL_DIR>/bin/factbase" read '@<OBS_ID>#<REV>' --field value --json
 "<SKILL_DIR>/bin/factbase" references '<OBS_ID>' --json
 ```
@@ -298,14 +300,14 @@ def get(context, params):
 
 引用有两种，都可以指向用来支撑说法的材料。原文是否支持该说法，需要结合上下文核对。
 
-在 Markdown 正文的具体说法旁写 `[[cite:节点ID]]`，`cite` 按所选修订列出这些目标，不固定修订。整个节点的引用用 [`write`](#登记文件与写入节点) 的 `--references` 写入，固定修订，可带批注和来源定位，用 `references` 查询，见[管理来源、事实与判断](#管理来源事实与判断)。两者各自存取，不能互相推断。普通链接、图片、代码和文件头不计入正文引用。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
+在 Markdown 正文的具体说法旁写 `[[cite:节点ID]]`，`cite` 按所选修订列出这些目标，不固定修订。整个节点的引用用 [`write`](#登记文件与写入节点) 的 `--dcterms-references` 写入，固定修订，可带批注和来源定位，用 `references` 查询，见[管理来源、事实与判断](#管理来源事实与判断)。两者各自存取，不能互相推断。普通链接、图片、代码和文件头不计入正文引用。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
 
 下面的独立示例会写入并改写 `report.md`，只在空白临时目录中按顺序运行。先创建两个概念，再登记提及营业收入的报告。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" init
-"<SKILL_DIR>/bin/factbase" write '{}' --name '营业收入' --type entity --id revenue
-"<SKILL_DIR>/bin/factbase" write '{}' --name '营业成本' --type entity --id cost
+"<SKILL_DIR>/bin/factbase" write '{}' --rdfs-label '营业收入' --rdf-type entity --id revenue
+"<SKILL_DIR>/bin/factbase" write '{}' --rdfs-label '营业成本' --rdf-type entity --id cost
 printf '%s\n' '这份示例报告介绍 [[cite:revenue]] 的统计口径。' > report.md
 "<SKILL_DIR>/bin/factbase" register report.md
 "<SKILL_DIR>/bin/factbase" cite report --json
@@ -325,7 +327,7 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 
 此时 `report` 引用 `cost`（营业成本），`revenue` 的入向列表为空，`cost` 的入向列表包含 `report`。最后一条查询固定报告的首个修订，仍返回 `revenue`。
 
-每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/entities/markdown-entities.md#body-mentions)。
+每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`rdfs:label` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/entities/markdown-entities.md#body-mentions)。
 
 ## 建立关系与追踪路径
 
@@ -434,14 +436,14 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 - **同类实体集中存放。** 将同类知识实体文件放在同一子文件夹，优先复用已有目录。在该目录下建立并维护 [README.md](references/entities/directory-readme.md)，写明收录范围、各实体摘要和写入维度。新建或修改 README 后及时登记，让 `ls` 显示最新目录摘要。
 - **凭依据认定对象和关系。** 确认是同一对象才复用 ID，不凭同名合并。只有来源支持关系及其方向时才[连边](#建立关系与追踪路径)，不能从共现推断。
 - **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源节点，紧贴所支持的陈述写 `[[cite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[cite:sales_policy]]（第 1 段）。`
-- **按需要附上来源。** 用 `write` 的 `--references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
+- **按需要附上来源。** 用 `write` 的 `--dcterms-references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
 - **保留原意和适用范围。** 区分原始陈述、直接观测和派生结果，派生值写明输入和计算方法。区分披露日和数据所属期间，保留原文的不确定性。未披露不填零，冲突说法分别标明来源和范围，同源转载只算一份证据。
 
 ## 常见问题与解决办法（FAQ）
 
 **找不到命令，或参数和文档对不上？** 核对当前 Skill 的绝对路径，避免调用全局旧命令或知识库里的同名脚本。用开头的 `schema` 示例核对核心操作。缺少依赖时查[安装指南](README_CN.md#安装)或[英文指南](README.md#install)。
 
-**打开旧库报 `unsupported project schema 8`？** 旧库把整节点引用存为 `evidence`。关闭所有写入进程，按[迁移说明](references/sdk/references.md#迁移旧版项目)运行一次性脚本，再用 `check` 核对。旧库保留为 `.factbase/facts.v8.sqlite`。
+**旧库结构不兼容？** 关闭写入进程，按[迁移说明](references/sdk/references.md#迁移旧版项目)把结构 8 或 9 的项目迁到新目录，在副本执行 `check`。
 
 **已知节点查不到，目录也是空的？** 找到包含原库 `.factbase/facts.sqlite` 的项目根目录。按开头的示例把这个根目录传给 `--project`，别指向 `.factbase/` 本身。
 

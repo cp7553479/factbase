@@ -1,8 +1,8 @@
 ---
 id: filed
-type: predicate
-name: 提交申报
-description: 申报方指向所提交的申报文件。
+rdf:type: owl:ObjectProperty
+rdfs:label: 提交申报
+rdfs:comment: 申报方指向所提交的申报文件。
 ---
 # 提交申报
 

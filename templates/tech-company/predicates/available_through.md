@@ -1,8 +1,8 @@
 ---
 id: available_through
-type: predicate
-name: 可通过其访问
-description: 可获取的对象指向访问渠道。
+rdf:type: owl:ObjectProperty
+rdfs:label: 可通过其访问
+rdfs:comment: 可获取的对象指向访问渠道。
 ---
 # 可通过其访问
 

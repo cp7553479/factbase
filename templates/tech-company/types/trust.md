@@ -1,9 +1,9 @@
 ---
 id: trust
-type: type
-name: 信托
-description: 有可核实设立依据、目的或授权范围的信托安排。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 信托
+rdfs:comment: 有可核实设立依据、目的或授权范围的信托安排。
+rdfs:subClassOf: [knowledge_item]
 fields:
   purpose:
     type: text

@@ -1,8 +1,8 @@
 ---
 id: researches
-type: predicate
-name: 研究
-description: 研究者或研究机构指向其研究对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 研究
+rdfs:comment: 研究者或研究机构指向其研究对象。
 ---
 # 研究
 

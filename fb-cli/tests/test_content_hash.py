@@ -10,7 +10,7 @@ def test_content_hash_excludes_metadata():
         Content("hello"),
         id="a",
         rev=9,
-        references=(Reference("e"),),
+        dcterms_references=(Reference("e"),),
     )
     assert first.content_hash == second.content_hash
     assert public(second)["content_hash"] == first.content_hash

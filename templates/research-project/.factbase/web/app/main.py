@@ -141,8 +141,8 @@ def graph(
     if current and "#" in pick:
         rev = current["entity"]["rev"]
     edges = knowledge.edges(kb(), pick, edge, offset=edge_offset) if current else {"items": [], "endpoints": []}
-    choices = {n["id"]: n["name"] for n in nodes}
-    choices.update({row["other"]: row["name"] for row in edges["items"]})
+    choices = {n["id"]: n["rdfs:label"] for n in nodes}
+    choices.update({row["other"]: row["rdfs:label"] for row in edges["items"]})
     compared = []
     if left and right and not rev:
         loaded = {item["entity"]["id"]: item for item in edges["endpoints"]}
@@ -179,7 +179,7 @@ def graph(
 def period(request: Request, id: str = "", scope: str = "", offset: int = 0):
     ctx = context()
     site = ctx["site"]
-    catalog = kb().find(source_kind="python", sort="name", offset=offset, limit=250, edge_limit=1)
+    catalog = kb().find(source_kind="python", sort="rdfs:label", offset=offset, limit=250, edge_limit=1)
     nodes = {n["id"]: n for n in catalog["items"]}
     if id and id not in nodes and (offset or catalog["truncated"]):
         extra = kb().find(source_kind="python", where={"id": id}, edge_limit=1)["items"]
@@ -212,7 +212,7 @@ def period(request: Request, id: str = "", scope: str = "", offset: int = 0):
 @app.get("/sources")
 def sources(request: Request, offset: int = 0):
     ctx = context()
-    catalog = kb().find(type="evidence", sort="ref", offset=offset, limit=60, edge_limit=1)
+    catalog = kb().find(rdf_type="evidence", sort="ref", offset=offset, limit=60, edge_limit=1)
     groups = {}
     for node in catalog["items"]:
         url = node.get("properties", {}).get("url")

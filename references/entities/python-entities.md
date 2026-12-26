@@ -23,8 +23,8 @@ Save the following as `entities/apple_china_revenue.py`. It declares one top-lev
 from helpers import db
 
 FACTBASE_ENTITY = {
-    "name": "Apple China Revenue",
-    "description": "Apple revenue in China by fiscal year",
+    "rdfs:label": "Apple China Revenue",
+    "rdfs:comment": "Apple revenue in China by fiscal year",
     "url": "entities/apple_china_revenue.py",
     "keywords": ["Apple", "China", "revenue"],
     "aliases": ["china-revenue"],
@@ -39,9 +39,9 @@ def get(context, params):
     return {"sql": sql, "rows": db.query(context["project"], "sqlite", sql, (params["year"],))}
 ```
 
-- `name`, `description`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `name` names the entity and a declared `title` does not; without a `name` the ID does. Data written with the entity may not give it another name: that fails with `entity name mismatch: NAME`. Results always report the registered path as `url`, and a declared `url` must equal that path.
-- `description` says what knowledge the entity provides; `find` and `ls` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
-- Declare the type ID with `type`, which defaults to `entity`. The `register --type` option overrides it for that call only. A top-level `kind` field prevents registration, including during a directory scan.
+- `rdfs:label`, `rdfs:comment`, and `url` are recommended and may be left out or empty. Whitespace around them is trimmed, and a blank or non-string value counts as absent. A declared `rdfs:label` names the entity and a declared `title` does not; without a `rdfs:label` the ID does. Data written with the entity may not give it another name: that fails with `entity name mismatch: NAME`. Results always report the registered path as `url`, and a declared `url` must equal that path.
+- `rdfs:comment` says what knowledge the entity provides; `find` and `ls` return it when it is there. `keywords`, `aliases`, and `parameters` help discovery and reading. `aliases` must be a list of names: any other value, such as `null`, a string, or a list with a blank member, declares no alias and leaves every other entity resolvable. Keep aliases distinct: when two entities declare the same one, `resolve` returns both. Every other field is kept as given: `source` names where the data comes from and `author` who maintains the entity.
+- Declare the type ID with `rdf:type`, which defaults to `entity`. The `register --rdf-type` option overrides it for that call only. A top-level `kind` field prevents registration, including during a directory scan.
 - The declaration must be a dict literal. Factbase reads it with `ast.literal_eval` and never imports the file to learn what it declares.
 
 ## Register and revise
@@ -50,11 +50,11 @@ def get(context, params):
 "$FB" register entities/apple_china_revenue.py --json
 ```
 
-To choose a custom ID and type in a separate fresh project, use `"$FB" register entities/apple_china_revenue.py --id revenue --type dataset` as the first registration. Read `revenue` there and repeat `--type dataset` to retain the override. The remaining examples use the default ID and type.
+To choose a custom ID and type in a separate fresh project, use `"$FB" register entities/apple_china_revenue.py --id revenue --rdf-type dataset` as the first registration. Read `revenue` there and repeat `--rdf-type dataset` to retain the override. The remaining examples use the default ID and type.
 
 `PATH` is the file's canonical project-relative path. An absolute path, `..`, a non-canonical form such as `./entities/x.py`, or a path through a symlink fails with `unsafe path`, `invalid resource path`, or `unsafe symlink`, and nothing is written.
 
-Factbase plans the path, declaration, type, ID, expected revision and local ontology constraints before any policy hook, middleware, content handler or validator runs. Examples of rejected inputs include inline relations, invalid definition fields, missing required fields, an explicit empty `--type` or `--id`, and an ID that would take the place of an implicit type. Use `add` to connect registered IDs.
+Factbase plans the path, declaration, type, ID, expected revision and local ontology constraints before any policy hook, middleware, content handler or validator runs. Examples of rejected inputs include inline relations, invalid definition fields, missing required fields, an explicit empty `--rdf-type` or `--id`, and an ID that would take the place of an implicit type. Use `add` to connect registered IDs.
 
 A project extension may extract a field such as `extracted` from the file. Factbase checks that field against the entity's type once the handler has returned, so a value the type does not accept refuses the registration and nothing is written.
 
@@ -91,8 +91,8 @@ Selected output fields are shown below.
 {
   "id": "apple_china_revenue",
   "ref": "factbase://apple_china_revenue#1",
-  "name": "Apple China Revenue",
-  "type": "entity",
+  "rdfs:label": "Apple China Revenue",
+  "rdf:type": "entity",
   "url": "entities/apple_china_revenue.py",
   "data": {"sql": "SELECT fiscal_year, revenue FROM china_revenue WHERE fiscal_year = ?", "rows": [{"fiscal_year": "FY2024", "revenue": "66.72"}]}
 }

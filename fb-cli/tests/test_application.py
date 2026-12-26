@@ -37,16 +37,16 @@ def parse(text):
 def sample(tx, key: str, text: str, expected: int = 0):
     """Parse and record a sensor reading."""
     value = tx.parse('reading', text)
-    tx.write({'value': value}, id=key, name='reading', type='sensor', expected=expected)
+    tx.write({'value': value}, id=key, rdfs_label='reading', rdf_type='sensor', expected=expected)
     return {'value': tx.read(key).entity.content.value}
 
 @app.command('illegal')
 def illegal(tx):
-    return tx.write({'value': 1}, id='bad', name='reading', type='sensor')
+    return tx.write({'value': 1}, id='bad', rdfs_label='reading', rdf_type='sensor')
 
 @app.command('abort', write=True)
 def abort(tx):
-    tx.write({'path': 'draft.md', 'value': 'draft'}, id='draft', name='draft', type='note')
+    tx.write({'path': 'draft.md', 'value': 'draft'}, id='draft', rdfs_label='draft', rdf_type='note')
     return {}
 
 @app.command('notify', write=True)
@@ -55,7 +55,7 @@ def notify(tx):
 
 @app.view('card')
 def card(result):
-    return [{'label': result.entity.name, 'number': result.entity.content.value}]
+    return [{'label': result.entity.rdfs_label, 'number': result.entity.content.value}]
 
 @app.renderer('label')
 def label(projection):
@@ -135,7 +135,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
     path = activate(p)
     p.call("sample", key="a", text="10")
     body = "## Display\n```factbase\ncard a\n```\n"
-    p.write({"value": body, "path": "note.md"}, id="note", name="note", type="entity")
+    p.write({"value": body, "path": "note.md"}, id="note", rdfs_label="note", rdf_type="entity")
     p.snapshot("before")
     p.call("sample", key="a", text="14", expected=1)
     result = p.read("note", as_of="before")
@@ -172,7 +172,7 @@ def test_snapshot_and_views(project, monkeypatch, capsys):
 def test_identity_writeback_and_graph(project):
     p = project
     for key in ("a", "b"):
-        p.write({"value": 1}, id=key, name="same", type="reading")
+        p.write({"value": 1}, id=key, rdfs_label="same", rdf_type="reading")
     assert {item["id"] for item in p.resolve("same")} == {"a", "b"}
     p.add("a", "peer", "b")
     p.add("b", "peer", "a")
@@ -195,23 +195,23 @@ def test_identity_writeback_and_graph(project):
 
 def test_readable_output_and_embedded_cycle(project, monkeypatch, capsys):
     p = project
-    p.write({"value": "Rain: 20 mm", "path": "doc.md"}, id="doc", name="doc", type="entity")
+    p.write({"value": "Rain: 20 mm", "path": "doc.md"}, id="doc", rdfs_label="doc", rdf_type="entity")
     p.write(
         {"value": {"value": 20, "unit": "mm"}},
         id="rain",
-        name="North",
-        type="fact",
-        references=["doc"],
+        rdfs_label="North",
+        rdf_type="fact",
+        dcterms_references=["doc"],
     )
     p.write({"value": "Rain: 30 mm"}, id="doc", expected=1, reason="new source")
     human = cli(p, monkeypatch, capsys, "read", "rain")
     assert "North" in human and "20 mm" in human and "sha256" not in human
-    assert p.references("rain")["items"] == [{"id": "doc", "rev": 1, "name": "doc"}]
+    assert p.references("rain")["items"] == [{"id": "doc", "rev": 1, "rdfs:label": "doc"}]
     p.write(
         {"value": "```factbase\noverview cycle\n```", "path": "cycle.md"},
         id="cycle",
-        name="cycle",
-        type="entity",
+        rdfs_label="cycle",
+        rdf_type="entity",
     )
     with pytest.raises(ValueError, match="cycle"):
         p.read("cycle")
@@ -242,5 +242,5 @@ def swallow(tx):
         Factbase(p.root).schema()
     safe = Factbase(p.root, safe=True)
     assert safe.read("first", raw=True).entity.content.value == 2
-    safe.write({"value": {"value": 1}}, id="plain", name="plain", type="entity")
+    safe.write({"value": {"value": 1}}, id="plain", rdfs_label="plain", rdf_type="entity")
     assert safe.read("plain", raw=True).entity.rev == 1

@@ -10,6 +10,7 @@ from ..integrations.okf import is_python
 from ..persistence.index import create, revision, unavailable
 from ..reasoning.ontology import is_implicit_type, names
 from ..records import dump
+from ..vocabulary import DECLARATIONS
 from . import semantic
 from .text import PDF_REQUIRED, fields, pages, sections
 from .triples import backgrounds
@@ -17,7 +18,7 @@ from .triples import backgrounds
 
 def group(row):
     """The navigation root that lists the row."""
-    return "types" if row["rdf:type"] in ("owl:Class", "owl:ObjectProperty", "owl:DatatypeProperty", "owl:AnnotationProperty") else "entities"
+    return "types" if row["rdf:type"] in DECLARATIONS else "entities"
 
 
 def identity(row, attrs=None):

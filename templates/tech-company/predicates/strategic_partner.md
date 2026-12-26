@@ -1,8 +1,8 @@
 ---
 id: strategic_partner
-type: predicate
-name: 战略合作伙伴
-description: 按来源叙述从合作一方指向其战略伙伴。
+rdf:type: owl:ObjectProperty
+rdfs:label: 战略合作伙伴
+rdfs:comment: 按来源叙述从合作一方指向其战略伙伴。
 ---
 # 战略合作伙伴
 

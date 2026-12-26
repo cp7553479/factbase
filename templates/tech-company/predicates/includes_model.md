@@ -1,8 +1,8 @@
 ---
 id: includes_model
-type: predicate
-name: 包含模型
-description: 系列、方案等整体指向明确列入的模型。
+rdf:type: owl:ObjectProperty
+rdfs:label: 包含模型
+rdfs:comment: 系列、方案等整体指向明确列入的模型。
 ---
 # 包含模型
 

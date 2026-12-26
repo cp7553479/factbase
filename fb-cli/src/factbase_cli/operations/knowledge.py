@@ -72,7 +72,10 @@ class KnowledgeOperations:
         require(row.get("data", {}).get("kind") != "okf", "okf bundle member")
         data = dict(row.get("data", {}))
         if rdfs_label is not None:
-            data = {k: v for k, v in data.items() if k != "rdfs:label"} | ({"rdfs:label": rdfs_label} if rdfs_label else {})
+            if rdfs_label.strip():
+                data["rdfs:label"] = rdfs_label.strip()
+            else:
+                data.pop("rdfs:label", None)
         if rdf_type is not None:
             data["rdf:type"] = rdf_type
         if dcterms_references is not None:

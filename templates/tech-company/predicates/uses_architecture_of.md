@@ -1,8 +1,8 @@
 ---
 id: uses_architecture_of
-type: predicate
-name: 采用其架构
-description: 采用方指向所沿用架构的原对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 采用其架构
+rdfs:comment: 采用方指向所沿用架构的原对象。
 ---
 # 采用其架构
 

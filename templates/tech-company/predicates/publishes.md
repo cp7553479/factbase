@@ -1,8 +1,8 @@
 ---
 id: publishes
-type: predicate
-name: 发布
-description: 发布方指向公开发布的成果或文件。
+rdf:type: owl:ObjectProperty
+rdfs:label: 发布
+rdfs:comment: 发布方指向公开发布的成果或文件。
 ---
 # 发布
 

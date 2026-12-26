@@ -8,7 +8,7 @@
 {% macro refs(references) %}
 {% if references %}<nav class="links" aria-label="引用的记录">
 {% for c in references %}
-<a href="{{ link('graph', center=c.id, rev=c.rev) }}" title="{{ c.id }}#{{ c.rev }}">{{ c.name or c.id }}</a>
+<a href="{{ link('graph', center=c.id, rev=c.rev) }}" title="{{ c.id }}#{{ c.rev }}">{{ c['rdfs:label'] or c.id }}</a>
 {% endfor %}
 </nav>{% endif %}
 {% endmacro %}
@@ -50,26 +50,26 @@
 {% macro node(d, pinned=false) %}
 {% set e, meta = d.entity, d.provenance.get('meta', {}) %}
 
-<span class="tag">{{ meta.group or e.type }}　{{ meta.epistemic_status }}</span>
-<h2>{{ e.id if e.name|external else e.name }}</h2>
+<span class="tag">{{ meta.group or e['rdf:type'] }}　{{ meta.epistemic_status }}</span>
+<h2>{{ e.id if e['rdfs:label']|external else e['rdfs:label'] }}</h2>
 <small>factbase://{{ e.id }}#{{ e.rev }}{% if meta.as_of %} · {{ meta.as_of }}{% endif %}</small>
 {% if e.content.value is mapping and e.content.value.conclusion and e.content.value.conclusion.text %}
 <p>{{ e.content.value.as_of }}　{{ e.content.value.conclusion.status }}</p>
 {{ body(e.content.value.conclusion.text) }}
-{{ refs(d.references) }}
+{{ refs(d['dcterms:references']) }}
 <details><summary>完整记录</summary>{{ body(e.content.value) }}</details>
-{% elif e.type == 'evidence' and e.content.value is mapping %}
-<p>{{ source(e.content.value, d.references) }}</p>
+{% elif e['rdf:type'] == 'evidence' and e.content.value is mapping %}
+<p>{{ source(e.content.value, d['dcterms:references']) }}</p>
 {% if e.content.value.metadata and e.content.value.metadata.sha256 %}<small>SHA-256　{{ e.content.value.metadata.sha256 }}</small>{% endif %}
 {% elif e.content.format == 'py' %}
-<p>{{ meta.description }}</p>
+<p>{{ meta['rdfs:comment'] }}</p>
 {% if meta.parameters and meta.parameters.periods %}
 <p class="muted">{{ meta.parameters.periods|join('、') }}</p>
 {% if not pinned %}<a href="{{ link('period', id=e.id) }}">查询期间</a>{% endif %}
 {% endif %}
 {% if meta.source and meta.source.url|external %}<a href="{{ meta.source.url }}" target="_blank" rel="noreferrer">原表 ↗</a>{% endif %}
-{% else %}{{ body(e.content.value if e.content.value is not none else meta.description, e.id if e.content.format == "markdown" else none, e.rev if pinned else none) }}
-{{ refs(d.references) }}{% endif %}
+{% else %}{{ body(e.content.value if e.content.value is not none else meta['rdfs:comment'], e.id if e.content.format == "markdown" else none, e.rev if pinned else none) }}
+{{ refs(d['dcterms:references']) }}{% endif %}
 {{ navigation(e, pinned) }}
 {% endmacro %}
 
@@ -77,7 +77,7 @@
 {% if history|length > 1 %}
 <details id="history"><summary>修订记录</summary><ol class="record">
 {% for r in history %}
-<li><a href="{{ link('graph', center=r.id, rev=r.rev) if view == 'graph' else link('home', rev=r.rev) }}">#{{ r.rev }} {{ r.name }}</a> {{ r.at[:10] }} {{ r.reason or '' }}</li>
+<li><a href="{{ link('graph', center=r.id, rev=r.rev) if view == 'graph' else link('home', rev=r.rev) }}">#{{ r.rev }} {{ r['rdfs:label'] }}</a> {{ r.at[:10] }} {{ r.reason or '' }}</li>
 {% endfor %}
 </ol></details>
 {% endif %}

@@ -1,8 +1,8 @@
 ---
 id: uses
-type: predicate
-name: 采用
-description: 使用方指向实际采用的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 采用
+rdfs:comment: 使用方指向实际采用的对象。
 ---
 # 采用
 

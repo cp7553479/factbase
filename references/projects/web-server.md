@@ -96,7 +96,7 @@ def home(request: Request):
 <!doctype html>
 <title>Knowledge</title>
 <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
-<ul>{% for hit in hits %}<li>{{ hit.name }}</li>{% endfor %}</ul>
+<ul>{% for hit in hits %}<li>{{ hit['rdfs:label'] }}</li>{% endfor %}</ul>
 ```
 
 - Use `request.url_for("home")` in Python and `url_for(...)` in Jinja. A redirect such as `RedirectResponse(request.url_for("home"))` keeps the mount prefix. Hard-coded paths starting with `/` point to the host root.

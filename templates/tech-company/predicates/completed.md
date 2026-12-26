@@ -1,8 +1,8 @@
 ---
 id: completed
-type: predicate
-name: 完成
-description: 实施方指向已完成的事项。
+rdf:type: owl:ObjectProperty
+rdfs:label: 完成
+rdfs:comment: 实施方指向已完成的事项。
 ---
 # 完成
 

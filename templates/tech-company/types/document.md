@@ -1,9 +1,9 @@
 ---
 id: document
-type: type
-name: 文献与制度文件
-description: 需要单独引用其内容或追踪版本的研究、披露或制度文件。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 文献与制度文件
+rdfs:comment: 需要单独引用其内容或追踪版本的研究、披露或制度文件。
+rdfs:subClassOf: [knowledge_item]
 fields:
   edition:
     type: text

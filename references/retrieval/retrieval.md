@@ -18,12 +18,12 @@ Use the project from [Find a patent from a fragment of a note](../../docs/patent
 ```sh
 "$FB" ls notes --depth 2 --json
 "$FB" find Alder --source-kind entity --json
-"$FB" find --type company --where '{"region":"West"}' --sort name --json
+"$FB" find --rdf-type company --where '{"region":"West"}' --sort rdfs:label --json
 "$FB" find --path notes/lens.md --json
 "$FB" find assembly --field body --pattern 'notes/*.md' --json
 ```
 
-Search all stored fields and bodies, or choose one with `--field`, for example `name`, `aliases`, `description`, `body` or `address.city`. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties.type`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both.
+Search all stored fields and bodies, or choose one with `--field`, for example `rdfs:label`, `aliases`, `rdfs:comment`, `body` or `address.city`. Omit the phrase to browse by filters alone. `--where` compares exact JSON values, including their types. `--rdf-type` selects the effective type ID. When a registration overrides the file's type, the hit keeps the declared ID in `properties["rdf:type"]`. `--source-kind entity` selects ordinary nodes and `--source-kind python` selects declared Python files. Omit the flag for both.
 
 Each phrase hit includes `snippet`, `field`, a one-based `line` and an optional `page`. Pass the hit’s `ref` and coordinates to `read` for the surrounding text. Search covers registered Markdown, text, code and PDF documents. Install the PDF extra for PDF text. Check `unindexed` for unavailable files or missing text layers.
 
@@ -50,7 +50,7 @@ A triple preserves `subject → predicate → object`. Omitted filters match any
 
 ## Page through results
 
-The default result page has 50 items. Set `--limit` between 1 and 1000. Pass `next_offset` as `--offset` with the same filters until `truncated` is false. `find` filters, ranks and deduplicates before paging. The default `--sort relevance` breaks equal scores by registered path and then by reference. See [ordering](retrieval-projections.md#catalog) for `name` and `ref`. `total` counts matches across pages.
+The default result page has 50 items. Set `--limit` between 1 and 1000. Pass `next_offset` as `--offset` with the same filters until `truncated` is false. `find` filters, ranks and deduplicates before paging. The default `--sort relevance` breaks equal scores by registered path and then by reference. See [ordering](retrieval-projections.md#catalog) for `rdfs:label` and `ref`. `total` counts matches across pages.
 
 Each matching node includes its stored metadata and custom `properties`. Its `edges.items` contains direct background triples. Direction is relative to this node. `out` starts here, `in` ends here and `both` marks a self-loop. Neighbors are IDs only. A background edge need not match the main query.
 

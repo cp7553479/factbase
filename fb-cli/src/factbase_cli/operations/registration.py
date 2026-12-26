@@ -99,7 +99,7 @@ def register_files(store, path, recursive, key, kind, expected):
     files, batch = store.registration_paths(path, recursive)
     if not batch:
         return store.plan(**_input(store, files[0], key, kind, expected))
-    require(key is None and kind is None and expected is None, "id, type and expected require a single entity file")
+    require(key is None and kind is None and expected is None, "id, rdf_type and expected require a single entity file")
     return store.plan_batch(_input(store, file, None, None, None, batch=True) for file in files)
 
 

@@ -1,8 +1,8 @@
 ---
 id: purchased_in
-type: predicate
-name: 参与认购
-description: 认购方指向所参与的发行或融资事项。
+rdf:type: owl:ObjectProperty
+rdfs:label: 参与认购
+rdfs:comment: 认购方指向所参与的发行或融资事项。
 ---
 # 参与认购
 

@@ -13,10 +13,10 @@ def kb(tmp_path):
 
 
 def test_builtin_is_a_valid_instance_template(kb):
-    kb.write({"value": "hello"}, id="foo", name="foo", type="custom")
+    kb.write({"value": "hello"}, id="foo", rdfs_label="foo", rdf_type="custom")
     folder = kb.root / ".factbase/templates/output"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "builtin.md").write_text("selected {{name}}")
+    (folder / "builtin.md").write_text("selected {{rdfs:label}}")
     assert kb.present("foo", template="builtin", view="table")["text"] == "selected foo"
     assert (
         "selected"

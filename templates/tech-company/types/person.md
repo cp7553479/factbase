@@ -1,9 +1,9 @@
 ---
 id: person
-type: type
-name: 人物
-description: 在创立、任职、研究或项目中有明确身份的人物。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 人物
+rdfs:comment: 在创立、任职、研究或项目中有明确身份的人物。
+rdfs:subClassOf: [knowledge_item]
 ---
 # 人物
 

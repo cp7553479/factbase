@@ -33,15 +33,15 @@ The export lists `files` and `skipped`. Expect three Python entities in the new 
 
 ## Template metadata
 
-Mark a file whose `name` and `description` describe the template's role with `template: true`. Export then keeps the fields that let a reader discover what the file is for.
+Mark a file whose `rdfs:label` and `rdfs:comment` describe the template's role with `template: true`. Export then keeps the fields that let a reader discover what the file is for.
 
 | Field | `template: true` | Otherwise |
 | --- | --- | --- |
 | `url`, `parameters`, `template` | kept | kept |
-| `name`, `description`, `type`, `keywords`, `aliases` | kept | cleared |
+| `rdfs:label`, `rdfs:comment`, `rdf:type`, `keywords`, `aliases` | kept | cleared |
 | every other field, at any depth | key kept, value cleared | key kept, value cleared |
 
-Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `type` is left out instead, because `register` can infer an ID and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The [research project template](../../templates/research-project/) uses these fields.
+Cleared values become `''` for scalars and `[]` for lists. A cleared top-level `id` or `rdf:type` is left out instead, because `register` can infer an ID and the Store rejects an empty type. Company names, tickers, amounts, dates, identifiers, people, and data sources are instance values: keep them out of the role fields and store them in their own field or in the body. The [research project template](../../templates/research-project/) uses these fields.
 
 Python code is not rewritten. A company name inside a query or a condition stays in the exported script, so remove such values before exporting or name them with `--redact`, which aborts the export when an exported file's text or name contains the term in any letter case. A matching directory or file name is reported as `PATH contains TERM`; the script never renames a path, because Python entities declare their `url`.
 

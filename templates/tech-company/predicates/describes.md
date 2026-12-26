@@ -1,8 +1,8 @@
 ---
 id: describes
-type: predicate
-name: 描述
-description: 材料指向其具体阐述的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 描述
+rdfs:comment: 材料指向其具体阐述的对象。
 ---
 # 描述
 

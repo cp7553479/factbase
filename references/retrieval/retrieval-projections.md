@@ -4,7 +4,7 @@
 
 ## Catalog
 
-`find` searches names, aliases, descriptions, bodies, keywords and stored properties. Use `field="address.city"` for one nested property. Restrict candidates with `type`, `where`, `source_kind`, `path` or `pattern`. A bare exact ID selects its current node. Empty phrases browse the filtered set. Historical reads and searches within a write transaction use stored text.
+`find` searches names, aliases, descriptions, bodies, keywords and stored properties. Use `field="address.city"` for one nested property. Restrict candidates with `rdf:type`, `where`, `source_kind`, `path` or `pattern`. A bare exact ID selects its current node. Empty phrases browse the filtered set. Historical reads and searches within a write transaction use stored text.
 
 Each hit includes the pinned reference and, for a phrase, the matching field, one-based line and optional page. Use `read` with those coordinates. `snippet` shows up to 200 characters of the best matching line or vector block. Text queries use FTS5 where available. Short terms and historical queries can require scanning. Check `unindexed` for unavailable resources.
 

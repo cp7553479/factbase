@@ -1,8 +1,8 @@
 ---
 id: announced
-type: predicate
-name: 发布公告
-description: 公告方指向公开宣布的事项。
+rdf:type: owl:ObjectProperty
+rdfs:label: 发布公告
+rdfs:comment: 公告方指向公开宣布的事项。
 ---
 # 发布公告
 

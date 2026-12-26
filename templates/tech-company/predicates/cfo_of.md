@@ -1,10 +1,10 @@
 ---
 id: cfo_of
-type: predicate
-name: 担任首席财务官
-description: 人物指向其担任首席财务官的组织。
-domain: person
-range: organization
+rdf:type: owl:ObjectProperty
+rdfs:label: 担任首席财务官
+rdfs:comment: 人物指向其担任首席财务官的组织。
+rdfs:domain: person
+rdfs:range: organization
 ---
 # 担任首席财务官
 

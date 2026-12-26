@@ -1,7 +1,7 @@
 ---
 id: tech_company_products_index
-name: 产品、模型与渠道
-description: 按用途、版本、订购权益和接入条件选择产品、模型、方案或分发渠道。
+rdfs:label: 产品、模型与渠道
+rdfs:comment: 按用途、版本、订购权益和接入条件选择产品、模型、方案或分发渠道。
 ---
 # 产品、模型与渠道
 

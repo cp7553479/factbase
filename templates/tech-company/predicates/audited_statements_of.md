@@ -1,8 +1,8 @@
 ---
 id: audited_statements_of
-type: predicate
-name: 审计其财报
-description: 审计方指向被审计财报所属的主体。
+rdf:type: owl:ObjectProperty
+rdfs:label: 审计其财报
+rdfs:comment: 审计方指向被审计财报所属的主体。
 ---
 # 审计其财报
 

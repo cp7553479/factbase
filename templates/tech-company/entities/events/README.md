@@ -1,7 +1,7 @@
 ---
 id: tech_company_events_index
-name: 事件与交易
-description: 按参与方、事项和阶段追溯发布、治理变动、合作或融资事件。
+rdfs:label: 事件与交易
+rdfs:comment: 按参与方、事项和阶段追溯发布、治理变动、合作或融资事件。
 ---
 # 事件与交易
 

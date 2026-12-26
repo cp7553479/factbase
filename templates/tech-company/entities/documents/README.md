@@ -1,7 +1,7 @@
 ---
 id: tech_company_documents_index
-name: 文献与制度文件
-description: 按标题、发布方和版本查研究文献、规范、申报材料与治理文件。
+rdfs:label: 文献与制度文件
+rdfs:comment: 按标题、发布方和版本查研究文献、规范、申报材料与治理文件。
 ---
 # 文献与制度文件
 

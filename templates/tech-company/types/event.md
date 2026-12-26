@@ -1,9 +1,9 @@
 ---
 id: event
-type: type
-name: 事件
-description: 可由来源定位的行动、变动或里程碑。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 事件
+rdfs:comment: 可由来源定位的行动、变动或里程碑。
+rdfs:subClassOf: [knowledge_item]
 fields:
   date_role:
     type: text

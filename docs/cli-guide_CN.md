@@ -33,13 +33,13 @@ mkdir -p notes
 printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 "$FB" register notes/rain.md --id note
 "$FB" register notes --recursive
-"$FB" write '{"value":{"subject":"A","metric":"rainfall","period":"2025-04","value":"15","unit":"mm"}}' --type numeric_observation --id rain --references '[{"id":"note","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Rain in April 2025 at station A measured 15 mm"}}]'
+"$FB" write '{"value":{"subject":"A","metric":"rainfall","period":"2025-04","value":"15","unit":"mm"}}' --rdf-type numeric_observation --id rain --dcterms-references '[{"id":"note","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Rain in April 2025 at station A measured 15 mm"}}]'
 "$FB" write --old Rain --new Rainfall --id note --expected 1
 ```
 
 `register` 原位登记 Markdown 或声明了 `FACTBASE_ENTITY` 的 Python 文件。文件声明的 ID 和 `--id` 必须一致，未指定时优先沿用路径绑定，新文件默认采用文件名去掉扩展名后的部分。单文件支持 `--expected REV`，传零表示仅创建。
 
-两种文件都用 `type` 声明类型 ID。顶层出现 `kind` 时，单文件或整批登记都会失败。`--type` 只覆盖本次登记。省略时采用文件当前声明的类型。参数或声明指定的类型 ID 若被普通节点占用，登记会失败。只有缺省的 `entity` 可以自动改用 `type:entity`。文件和有效元数据不变时，回填相同类型 ID 会沿用节点修订和固定的类型修订。
+两种文件都用 `rdf:type` 声明类型 ID。顶层出现 `kind` 时，单文件或整批登记都会失败。`--rdf-type` 只覆盖本次登记。省略时采用文件当前声明的类型。参数或声明指定的类型 ID 若被普通节点占用，登记会失败。只有缺省的 `entity` 可以自动改用 `type:entity`。文件和有效元数据不变时，回填相同类型 ID 会沿用节点修订和固定的类型修订。
 
 目录使用 `--recursive`，跳过普通 Python 辅助脚本和符号链接。已登记的 Python 实体如果缺失有效声明，整批登记都会失败。
 
@@ -66,7 +66,7 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 
 `triples` 可按稳定 ID 组合过滤，或传一个位置参数，在三个位置匹配完整 ID、显示名或别名，保留所有同名命中。按名称查找可能扫描节点表。已知端点 ID 时，直接用 `--subject` 或 `--object` 缩小范围。关系分页会跳过前面已匹配的结果，偏移越深，读取成本越高。`items` 是命中的边，`nodes` 按 ID 显示端点，`--distinct predicate` 的 `counts` 给出每个谓词去重后的主语与宾语数量。
 
-节点顶层的 `type` 是生效类型 ID。登记时若覆盖文件声明，`properties.type` 保留原类型 ID。
+节点顶层的 `rdf:type` 是生效类型 ID。登记时若覆盖文件声明，`properties["rdf:type"]` 保留原类型 ID。
 
 节点的 `edges.items` 只列直接边，顺序为出边、入边。`direction` 以本节点为准，`out` 表示出边，`in` 表示入边，`both` 表示自环。三元组始终保留原始方向。背景边默认每页 20 条，独立于命中项分页。可用 `find --where '{"id":"note"}'` 指定节点，把 `edges.next_offset` 传给 `--edge-offset`，保持 `--edge-limit` 不变。`read --view table` 同样返回前 20 个直接邻居及其已存值。
 
@@ -75,7 +75,7 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 ```sh
 "$FB" find rain --source-kind entity --limit 20
 "$FB" find rain --field body --pattern '**/*.md' --limit 20
-"$FB" find --type numeric_observation --where '{"value":"15"}'
+"$FB" find --rdf-type numeric_observation --where '{"value":"15"}'
 "$FB" resolve rain
 "$FB" read rain --view types --json
 "$FB" ls /files/notes --json
@@ -83,7 +83,7 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 "$FB" log rain --json
 ```
 
-`ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索已存字段与正文。用 `--field` 限定字段，例如 `name`、`aliases`、`description`、`body` 或 `address.city`。可用 `--type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort name` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
+`ls` 默认列一层已登记的目录，`--depth` 可指定 1 到 32 层。`find` 默认检索已存字段与正文。用 `--field` 限定字段，例如 `rdfs:label`、`aliases`、`rdfs:comment`、`body` 或 `address.city`。可用 `--rdf-type`、`--source-kind entity|python`、`--where`、`--path` 和 `--pattern` 过滤。默认的 `--sort relevance` 按得分从高到低排列，同分时先按登记路径（无文件则为空），再按 `resource_ref` 排列。`--sort rdfs:label` 先按忽略大小写的名称，再按引用排列。`--sort ref` 只按引用排列。缺少名称时按 ID 展示。`properties` 保留自定义属性。
 
 带检索词的 `find` 返回每个节点的最佳命中字段、片段、行号和适用的页码。用 `--field body` 只搜正文。配置向量提供方并建立索引后，`find` 自动按目标字段的向量分块召回。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
 
@@ -100,7 +100,7 @@ cat types/MoneyObservation.md
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 "$FB" register notes/report.md
-"$FB" write '{"value":{"subject":"Acme","metric":"revenue","value":"1250.000000","period":"FY2024","currency":"USD","unit":"百万美元"}}' --type money_observation --id revenue --references '[{"id":"report","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Acme FY2024 revenue USD 1250.000000 million"}}]'
+"$FB" write '{"value":{"subject":"Acme","metric":"revenue","value":"1250.000000","period":"FY2024","currency":"USD","unit":"百万美元"}}' --rdf-type money_observation --id revenue --dcterms-references '[{"id":"report","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Acme FY2024 revenue USD 1250.000000 million"}}]'
 "$FB" read '@revenue#1' --field value --json
 "$FB" read '@revenue#1' --field currency --json
 "$FB" read '@revenue#1' --view types --json
@@ -112,19 +112,19 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 ## 谓词约束与继承
 
 ```sh
-"$FB" write '{"value":{"fields":{"headcount":{"type":"integer","required":true}}}}' --type type --id company --name Company
-"$FB" write '{"value":{"extends":["company"]}}' --type type --id subsidiary --name Subsidiary
-"$FB" write '{"value":{"domain":"company","range":"company"}}' --type predicate --id owns --name Owns
-"$FB" write '{"value":{"headcount":12}}' --type company --id parent --name Parent
-"$FB" write '{"value":{"headcount":2}}' --type subsidiary --id child --name Child
+"$FB" write '{"value":{"fields":{"headcount":{"type":"integer","required":true}}}}' --rdf-type owl:Class --id company --rdfs-label Company
+"$FB" write '{"value":{"rdfs:subClassOf":["company"]}}' --rdf-type owl:Class --id subsidiary --rdfs-label Subsidiary
+"$FB" write '{"value":{"rdfs:domain":"company","rdfs:range":"company"}}' --rdf-type owl:ObjectProperty --id owns --rdfs-label Owns
+"$FB" write '{"value":{"headcount":12}}' --rdf-type company --id parent --rdfs-label Parent
+"$FB" write '{"value":{"headcount":2}}' --rdf-type subsidiary --id child --rdfs-label Child
 "$FB" add parent owns child
 "$FB" read '@child#1' --view types --json
-"$FB" find --type type
-"$FB" find --type predicate
+"$FB" find --rdf-type owl:Class
+"$FB" find --rdf-type owl:ObjectProperty
 "$FB" check
 ```
 
-子公司继承 `company` 的必填整数字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `write --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。
+子公司继承 `company` 的必填整数字段。`owns` 的定义域和值域提供推断依据。用 [SHACL 形状](../references/sdk/vocabulary.md)约束端点。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `write --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。
 
 ## 页面服务
 

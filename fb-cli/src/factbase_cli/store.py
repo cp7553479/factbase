@@ -635,8 +635,8 @@ class Store:
         fields = (meta or {}) | data
         if "rdf:type" in fields:
             kind = fields["rdf:type"]
-        elif "kind" in data:
-            kind = data["kind"]
+        elif data.get("kind") == "okf":
+            kind = "okf"
         else:
             entity = self.rows.get("entity")
             kind = "type:entity" if key == "entity" or entity and entity["rdf:type"] != "owl:Class" else "entity"

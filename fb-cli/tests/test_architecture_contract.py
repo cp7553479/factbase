@@ -83,7 +83,7 @@ def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
     events = (project.root / ".factbase" / "activity.jsonl").read_text()
     assert '"operation":"git-init"' in events
 
-    project.write({"value": "kept"}, id="item", name="item", type="note")
+    project.write({"value": "kept"}, id="item", rdfs_label="item", rdf_type="note")
     assert project.read("item").entity.value == "kept"
 
     failed = Factbase(tmp_path / "failed-git")
@@ -93,7 +93,7 @@ def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
     monkeypatch.setattr(store.subprocess, "run", lambda *args, **kwargs: subprocess_result)
     result = failed.init(git=True)
     assert result["git"]["initialized"] is False
-    failed.write({"value": "kept"}, id="item", name="item", type="note")
+    failed.write({"value": "kept"}, id="item", rdfs_label="item", rdf_type="note")
 
 
 def test_architecture_contract_names_all_adapters_and_boundaries():

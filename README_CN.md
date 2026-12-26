@@ -12,7 +12,7 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 项目可以从纯笔记开始，初期不要求词汇表。当同一区分在多条记录中反复出现时，应将其定义一次，避免在每条笔记中重复表述。
 
-**类型**是一份可编辑的 Markdown 文件，按领域需要声明必填字段，例如主体、期间或单位。**谓词**是有名称、有方向的关系，可以声明两端允许的类型，`add` 会拒绝违反约束的连线。类型可以继承其他类型，例如 `money_observation` 继承 `numeric_observation` 的全部字段，并增加币种。定义登记之后，按其写入的记录共享同一套字段名和约束。缺少这一共同结构，自由文本会分叉，`revenue`、`Revenue` 和"总营收"作为不同字符串累积，任何筛选都无法将其合并。具备这一结构，筛选、比较或图谱查询在项目存续期间都保持原有含义。
+**类型**是一份可编辑的 Markdown 文件，按领域需要声明必填字段，例如主体、期间或单位。对象属性给有向关系命名。定义域和值域用于推断端点所属的类。用 [SHACL 形状](references/sdk/vocabulary.md)拒绝不合规的连线。类型可以继承其他类型，例如 `money_observation` 继承 `numeric_observation` 的全部字段，并增加币种。定义登记之后，按其写入的记录共享同一套字段名和约束。缺少这一共同结构，自由文本会分叉，`revenue`、`Revenue` 和"总营收"作为不同字符串累积，任何筛选都无法将其合并。具备这一结构，筛选、比较或图谱查询在项目存续期间都保持原有含义。
 
 `init --template` 会把起步本体复制进项目。模板只补齐缺失文件，不执行登记；应先阅读定义，调整不合适的部分，再登记需要使用的定义。
 
@@ -25,7 +25,7 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 ## 可以审计的溯源
 
-每条判断都能附带自己的依据。Markdown 陈述在原处用 `[[cite:ID]]` 提及来源，`cite` 列出这些目标。记录则整体引用一个来源节点：`write --references` 固定来源修订，并可附上批注和它在来源中的位置。`references` 列出一个节点的引用，以及引用它的节点。来源文件随后被改动时，`check` 会报告漂移，直到文件重新登记。
+每条判断都能附带自己的依据。Markdown 陈述在原处用 `[[cite:ID]]` 提及来源，`cite` 列出这些目标。记录则整体引用一个来源节点：`write --dcterms-references` 固定来源修订，并可附上批注和它在来源中的位置。`references` 列出一个节点的引用，以及引用它的节点。来源文件随后被改动时，`check` 会报告漂移，直到文件重新登记。
 
 历史按条目保留，`@alder_founding#1` 这样的固定读取返回的，正是数月前备忘引用的那份内容，包括原句、字段和数值。来源随后被更正时，更正成为其旁边的修订 2。备忘与当前申报均可核对，两者的差异记录在 `log` 中。
 
@@ -110,7 +110,7 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
 printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' > alder.md
 "$FB" register alder.md
-"$FB" write '{"value":{"date":"2019-04-11"}}' --name 'Alder Optics founding date' --type claim --id alder_founding --references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
+"$FB" write '{"value":{"date":"2019-04-11"}}' --rdfs-label 'Alder Optics founding date' --rdf-type claim --id alder_founding --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
 "$FB" add alder_founding describes alder
 "$FB" references alder_founding
 ```
@@ -124,7 +124,7 @@ printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
-"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
+"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --dcterms-references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
 "$FB" log alder_founding
 "$FB" read '@alder_founding#1' --field date
 ```
@@ -140,7 +140,7 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register types/Observation.md
 printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
 "$FB" register revenue.md
-"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --name 'Alder Q2 revenue' --type numeric_observation --id alder_q2_revenue --references '[{"id":"revenue","rev":1}]'
+"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --rdfs-label 'Alder Q2 revenue' --rdf-type numeric_observation --id alder_q2_revenue --dcterms-references '[{"id":"revenue","rev":1}]'
 "$FB" references alder_q2_revenue
 ```
 
@@ -152,7 +152,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 - 关系没有历史。只保存当前集合，不带筛选的 `remove` 会清空全部关系。
 - `delete` 在文件自登记后未被修改时会连文件一起删除，包括你原位登记的文件。
 - 数据库 schema 带版本号。Factbase 会拒绝由不支持的 schema 写入的数据库。上一次写入早于整节点引用的项目，用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换一次。
-- `find --type` 只匹配声明的类型本身，不包含子类型。
+- `find --rdf-type` 只匹配声明的类型本身，不包含子类型。
 - 在没有 `.factbase/` 的目录里运行命令，会在那里创建一个空项目。请先进入项目目录，或用 `--project DIR` 指定。
 - 项目代码以你的权限运行。大多数操作会先加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`；实时读取会执行对应的 Python 条目。给命令加 `--safe` 可以两项都跳过。
 

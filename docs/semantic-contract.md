@@ -27,6 +27,6 @@ A `[[cite:ID]]` mention in a Markdown body is listed by `cite` and resolved in t
 | Component | Responsibility |
 | --- | --- |
 | Application Service | CLI and SDK share operation specifications and dispatch. HTTP API and MCP hosting belong to external adapters. |
-| Ontology/RDF/OWL | Local definitions constrain nodes and predicates. [External systems](ontology-comparisons.md) handle OWL reasoning, SHACL, SPARQL and federation. |
+| Ontology/RDF/OWL | [Project declarations](../references/sdk/vocabulary.md) support class and property inheritance, domain and range inference and SHACL validation. Full OWL reasoning and federation remain external. |
 | Vector candidate index | Supplies optional recall. Candidates need source review before inclusion as facts. |
 | OKF providers and project extensions | Local code runs with current permissions. `--safe` skips project extensions. Only a live `read` executes a registered Python entity. |

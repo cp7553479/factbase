@@ -3,8 +3,8 @@
 from helpers import db
 
 FACTBASE_ENTITY = {
-    "name": "MySQL tables",
-    "description": "Tables of the MySQL server in every non-system schema",
+    "rdfs:label": "MySQL tables",
+    "rdfs:comment": "Tables of the MySQL server in every non-system schema",
     "url": "entities/mysql_example.py",
     "keywords": ["mysql", "mariadb", "tables", "schema"],
     "parameters": {"limit": "maximum number of tables to return, default 50"},

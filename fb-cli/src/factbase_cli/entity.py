@@ -227,7 +227,7 @@ class Entity(Generic[T]):
         value_type = row["value_type"]
         if value_type == "record" or (not row["path"] and "value" not in data):
             value_type = "record"
-            value = {k: v for k, v in data.items() if k not in ENVELOPE and not (k == "kind" and v == row["rdf:type"])}
+            value = {k: v for k, v in data.items() if k not in ENVELOPE}
         content = Content(value, row["format"], row["path"], value_type)
         return Entity(
             row["rdfs:label"],

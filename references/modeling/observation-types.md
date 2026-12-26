@@ -20,14 +20,14 @@ cp -n "$FB_ROOT/templates/basic-project/types/Observation.md" types/
 
 ```sh
 "$FB" init --template basic-project --json
-"$FB" find --type type --json
+"$FB" find --rdf-type owl:Class --json
 ```
 
 `added` 只列出补齐的文件。接着上例执行，已有的 `Observation.md` 保持原样，新增另外两个文件。此时临时库中仍没有登记的类型。这个模板不包含配置、脚本或数据，重复执行也不会注册文件。
 
 ## 登记父类型
 
-先查看并按项目需要修改文件。用 `ls /types` 核对已有类型，若 ID 已另有用途，为新定义选空闲 ID，并同步修改子类型的 `extends` 和后续命令。先登记定义，再写记录。直接向未知类型 ID 写记录可能创建没有这些约束的隐式类型。
+先查看并按项目需要修改文件。用 `ls /types` 核对已有类型，若 ID 已另有用途，为新定义选空闲 ID，并同步修改子类型的 `rdfs:subClassOf` 和后续命令。先登记定义，再写记录。直接向未知类型 ID 写记录可能创建没有这些约束的隐式类型。
 
 ```sh
 cat types/Observation.md
@@ -39,7 +39,7 @@ cat types/Observation.md
 ```sh
 printf '%s\n' '甲站 2025-04 累计降水量 15.20 毫米' > rain.md
 "$FB" register rain.md --id rain_sheet
-"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.20","unit":"毫米"}}' --type numeric_observation --id rain --name 四月降水 --references '[{"id":"rain_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.20 毫米"}}]'
+"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.20","unit":"毫米"}}' --rdf-type numeric_observation --id rain --rdfs-label 四月降水 --dcterms-references '[{"id":"rain_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.20 毫米"}}]'
 "$FB" read '@rain#1' --field value --json
 "$FB" references '@rain#1' --json
 ```
@@ -53,9 +53,9 @@ cat types/MoneyObservation.md
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' '乙厂 2025 年合并营业收入 12.50 万元人民币' > income.md
 "$FB" register income.md --id income_sheet
-"$FB" write '{"value":{"subject":"乙厂","metric":"营业收入","period":"2025","value":"12.50","currency":"CNY","unit":"万元","accounting_basis":"合并"}}' --type money_observation --id income --name 营业收入 --references '[{"id":"income_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"乙厂 2025 年合并营业收入 12.50 万元人民币"}}]'
+"$FB" write '{"value":{"subject":"乙厂","metric":"营业收入","period":"2025","value":"12.50","currency":"CNY","unit":"万元","accounting_basis":"合并"}}' --rdf-type money_observation --id income --rdfs-label 营业收入 --dcterms-references '[{"id":"income_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"乙厂 2025 年合并营业收入 12.50 万元人民币"}}]'
 "$FB" read income --view types --json
-"$FB" find --type money_observation --where '{"currency":"CNY"}' --json
+"$FB" find --rdf-type money_observation --where '{"currency":"CNY"}' --json
 "$FB" read '@income#1' --field unit --json
 ```
 
@@ -69,7 +69,7 @@ printf '%s\n' '乙厂 2025 年合并营业收入 12.50 万元人民币' > income
 
 ```sh
 "$FB" write --old 15.20 --new 15.25 --id rain_sheet --expected 1 --field body --reason '修正原表'
-"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.25","unit":"毫米"}}' --id rain --expected 1 --references '[{"id":"rain_sheet","rev":2,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.25 毫米"}}]'
+"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.25","unit":"毫米"}}' --id rain --expected 1 --dcterms-references '[{"id":"rain_sheet","rev":2,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.25 毫米"}}]'
 "$FB" log rain --json
 "$FB" references '@rain#1' --json
 "$FB" references '@rain#2' --json

@@ -1,9 +1,9 @@
 ---
 id: model_family
-type: type
-name: 模型系列
-description: 发布方归为同一系列的模型集合。
-extends: [product]
+rdf:type: owl:Class
+rdfs:label: 模型系列
+rdfs:comment: 发布方归为同一系列的模型集合。
+rdfs:subClassOf: [product]
 ---
 # 模型系列
 

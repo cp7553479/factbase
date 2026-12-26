@@ -1,7 +1,7 @@
 ---
 id: tech_company_organizations_index
-name: 公司与组织
-description: 核对公司、机构和团队的名称、主体边界与职责，区分独立法人和内部单位。
+rdfs:label: 公司与组织
+rdfs:comment: 核对公司、机构和团队的名称、主体边界与职责，区分独立法人和内部单位。
 ---
 # 公司与组织
 

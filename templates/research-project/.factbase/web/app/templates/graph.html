@@ -19,7 +19,7 @@
 {% if catalog %}
 <p class="muted">{{ catalog.total }} 个候选{% if catalog.warnings %} · {{ '部分节点缺少向量，已补充文字匹配结果' if catalog.index == 'vector' else '语义检索暂不可用，显示文字匹配结果' }}{% endif %}</p>
 <nav class="candidates" aria-label="候选节点">
-{% for n in nodes %}<a href="{{ link(center=n.id, edge=None, edge_offset=None, rev=None) }}" title="{{ n.id }}" {% if current and n.id == current.entity.id %}aria-current="true"{% endif %}>{% if browse %}<small>{{ n.get('properties', {}).get('as_of', '') }}</small>{% endif %} {{ n.id if n.name|external else n.name }}</a>{% endfor %}
+{% for n in nodes %}<a href="{{ link(center=n.id, edge=None, edge_offset=None, rev=None) }}" title="{{ n.id }}" {% if current and n.id == current.entity.id %}aria-current="true"{% endif %}>{% if browse %}<small>{{ n.get('properties', {}).get('as_of', '') }}</small>{% endif %} {{ n.id if n['rdfs:label']|external else n['rdfs:label'] }}</a>{% endfor %}
 </nav>
 {{ m.pager(catalog) }}
 {% endif %}
@@ -30,13 +30,13 @@
 <section class="card chart self">
 {% if edges["items"] %}
 <div class="compact">
-<h3>{{ e.id if e.name|external else e.name }}</h3>
+<h3>{{ e.id if e['rdfs:label']|external else e['rdfs:label'] }}</h3>
 {% for row in edges["items"] %}
 <p><a href="{{ link(center=e.id, edge=row.triple) }}">{{ '→' if row.subject == e.id else '←' }} {{ row.predicate }}</a>
-<a href="{{ link('graph', center=row.other) }}">{{ row.other if row.name|external else row.name }}</a></p>
+<a href="{{ link('graph', center=row.other) }}">{{ row.other if row['rdfs:label']|external else row['rdfs:label'] }}</a></p>
 {% endfor %}
 </div>
-<svg class="diagram" viewBox="0 0 622 {{ height }}" aria-label="{{ e.name }} 的直接关系">
+<svg class="diagram" viewBox="0 0 622 {{ height }}" aria-label="{{ e['rdfs:label'] }} 的直接关系">
 <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="#467a70"/></marker></defs>
 {% for row in edges["items"] %}
 {% set y = 37 + loop.index0 * 74 %}
@@ -45,9 +45,9 @@
 <title>{{ row.subject }} → {{ row.predicate }} → {{ row.object }}</title>
 <path d="{{ d }}" class="hit"/><path d="{{ d }}" marker-end="url(#tip)"/><rect x="254" y="{{ y - 26 }}" width="180" height="24" rx="5"/>
 <text x="344" y="{{ y - 9 }}">{{ row.predicate|truncate(23, true, '…', 0) }}</text></a>
-<a href="{{ link('graph', center=row.other) }}">{{ box(row.other if row.name|external else row.name, 444, y, '#f4eadf') }}</a>
+<a href="{{ link('graph', center=row.other) }}">{{ box(row.other if row['rdfs:label']|external else row['rdfs:label'], 444, y, '#f4eadf') }}</a>
 {% endfor %}
-{{ box(e.id if e.name|external else e.name, 2, height / 2, '#cde4da') }}
+{{ box(e.id if e['rdfs:label']|external else e['rdfs:label'], 2, height / 2, '#cde4da') }}
 </svg>
 <p class="muted">箭头由主体指向客体。点关系查看两端出处，点节点切换中心。</p>
 {% else %}<p>这一页没有直接关系。</p>{% endif %}
@@ -59,8 +59,8 @@
 <h3>关系与依据</h3>
 <p>{{ edge }}</p>
 {% for d in edges["endpoints"] %}
-<h4>{{ '主体' if loop.first else '客体' }} · <a href="{{ link('graph', center=d.entity.id) }}">{{ d.entity.name }}</a></h4>
-{{ m.refs(d.references) }}
+<h4>{{ '主体' if loop.first else '客体' }} · <a href="{{ link('graph', center=d.entity.id) }}">{{ d.entity['rdfs:label'] }}</a></h4>
+{{ m.refs(d['dcterms:references']) }}
 {% endfor %}
 <p class="muted">以上是两端节点的引用。关系本身不另存引用。</p>
 <a href="{{ link(edge=None) }}">返回节点</a>

@@ -12,7 +12,7 @@ The command line supports ad hoc lookups, the Python SDK supports scripted queri
 
 A project may begin with plain notes, and no vocabulary is required initially. When a distinction recurs across records, define it once rather than restating it in each note.
 
-A **type** is an editable Markdown file that declares its required fields, such as subject, period or unit, according to the needs of the domain. A **predicate** is a named, directed relation that may declare which types it connects, and `add` rejects a connection that violates the constraint. Types can extend other types, so `money_observation` inherits every field of `numeric_observation` and adds a currency. Once definitions are registered, records written against them share the same field names and constraints. Free text without this shared structure diverges; `revenue`, `Revenue` and `total revenue` accumulate as distinct strings that no filter can reconcile. With it, a filter, a comparison or a graph query retains its meaning for the life of the project.
+A **type** is an editable Markdown file that declares its required fields, such as subject, period or unit, according to the needs of the domain. An object property names a directed relation. Its domain and range imply class membership. Use [SHACL shapes](references/sdk/vocabulary.md) to reject invalid connections. Types can extend other types, so `money_observation` inherits every field of `numeric_observation` and adds a currency. Once definitions are registered, records written against them share the same field names and constraints. Free text without this shared structure diverges; `revenue`, `Revenue` and `total revenue` accumulate as distinct strings that no filter can reconcile. With it, a filter, a comparison or a graph query retains its meaning for the life of the project.
 
 `init --template` copies starter ontologies into the project. They fill in missing files only and perform no registration; review the definitions, adjust any that do not fit, and register those you intend to use.
 
@@ -25,7 +25,7 @@ A **type** is an editable Markdown file that declares its required fields, such 
 
 ## Auditable provenance
 
-Every claim can carry its basis. A Markdown statement mentions its source with `[[cite:ID]]` beside it, and `cite` lists those targets. A record references a source node as a whole: `write --references` pins the source revision and may carry a note and a position within the source. `references` lists the references of a node and the nodes that reference it. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
+Every claim can carry its basis. A Markdown statement mentions its source with `[[cite:ID]]` beside it, and `cite` lists those targets. A record references a source node as a whole: `write --dcterms-references` pins the source revision and may carry a note and a position within the source. `references` lists the references of a node and the nodes that reference it. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
 
 History is maintained per record, so a fixed read such as `@alder_founding#1` returns exactly what a memo cited months earlier, including the sentence, the fields and the value. When the source is later corrected, the correction becomes revision 2 beside it. Both the memo and the current filing remain checkable, and the difference between them is recorded in `log`.
 
@@ -110,7 +110,7 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
 printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' > alder.md
 "$FB" register alder.md
-"$FB" write '{"value":{"date":"2019-04-11"}}' --name 'Alder Optics founding date' --type claim --id alder_founding --references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
+"$FB" write '{"value":{"date":"2019-04-11"}}' --rdfs-label 'Alder Optics founding date' --rdf-type claim --id alder_founding --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
 "$FB" add alder_founding describes alder
 "$FB" references alder_founding
 ```
@@ -124,7 +124,7 @@ When the source changes, record the correction and keep the earlier wording read
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
-"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
+"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --dcterms-references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
 "$FB" log alder_founding
 "$FB" read '@alder_founding#1' --field date
 ```
@@ -140,7 +140,7 @@ Give reported figures a shared structure so that filters and comparisons remain 
 "$FB" register types/Observation.md
 printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
 "$FB" register revenue.md
-"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --name 'Alder Q2 revenue' --type numeric_observation --id alder_q2_revenue --references '[{"id":"revenue","rev":1}]'
+"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --rdfs-label 'Alder Q2 revenue' --rdf-type numeric_observation --id alder_q2_revenue --dcterms-references '[{"id":"revenue","rev":1}]'
 "$FB" references alder_q2_revenue
 ```
 
@@ -152,7 +152,7 @@ The type requires subject, metric, period, value and unit; a record missing any 
 - Relations have no history. Only the current set is stored, and `remove` without filters deletes all of it.
 - `delete` removes the node's file when the file is unchanged since it was registered. This includes files you registered in place.
 - The database schema is versioned. Factbase refuses a database written by an unsupported schema. A project last written before whole-node references is converted once with the [migration script](references/sdk/references.md#迁移旧版项目).
-- `find --type` matches the declared type exactly; subtypes are not included.
+- `find --rdf-type` matches the declared type exactly; subtypes are not included.
 - A command run in a directory without `.factbase/` creates an empty project there. Start in the project directory or pass `--project DIR`.
 - Project code runs with your permissions. Most operations load `.factbase/app.py` first, including top-level `--help` and `schema`, and a live read runs its Python entry. Pass `--safe` before a command to skip both.
 

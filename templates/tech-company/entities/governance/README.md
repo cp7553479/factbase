@@ -1,7 +1,7 @@
 ---
 id: tech_company_governance_index
-name: 法律形式与治理
-description: 查主体的法律形式、治理安排、信托授权和公益目的。
+rdfs:label: 法律形式与治理
+rdfs:comment: 查主体的法律形式、治理安排、信托授权和公益目的。
 ---
 # 法律形式与治理
 

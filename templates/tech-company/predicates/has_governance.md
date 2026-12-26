@@ -1,8 +1,8 @@
 ---
 id: has_governance
-type: predicate
-name: 治理机制包括
-description: 受治理的主体指向治理安排。
+rdf:type: owl:ObjectProperty
+rdfs:label: 治理机制包括
+rdfs:comment: 受治理的主体指向治理安排。
 ---
 # 治理机制包括
 

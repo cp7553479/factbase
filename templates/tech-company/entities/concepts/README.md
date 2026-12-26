@@ -1,7 +1,7 @@
 ---
 id: tech_company_concepts_index
-name: 技术概念与协议
-description: 查术语定义、技术架构、协议适用范围及版本差异。
+rdfs:label: 技术概念与协议
+rdfs:comment: 查术语定义、技术架构、协议适用范围及版本差异。
 ---
 # 技术概念与协议
 

@@ -1,8 +1,8 @@
 ---
 id: defines
-type: predicate
-name: 定义
-description: 给出定义的一方指向被定义的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 定义
+rdfs:comment: 给出定义的一方指向被定义的对象。
 ---
 # 定义
 

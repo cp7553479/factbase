@@ -1,8 +1,8 @@
 ---
 id: signed_note_agreement_with
-type: predicate
-name: 签订票据协议
-description: 签约方指向与其签订票据协议的对方。
+rdf:type: owl:ObjectProperty
+rdfs:label: 签订票据协议
+rdfs:comment: 签约方指向与其签订票据协议的对方。
 ---
 # 签订票据协议
 

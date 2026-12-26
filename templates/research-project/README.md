@@ -41,7 +41,7 @@ Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of t
 
 普通 Markdown 链接、代码、转义标记、图片、文件头、手工关系和整节点引用均不计入正文引用。正文引用独立于图谱关系。
 
-用 `GET /api/nodes/notes/cite` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/cite`。每个 `items` 条目提供 `id`、`name`、`rev` 和可打开的 `url`。未解析的目标没有网址。传 `rev` 可查询指定源修订的出向引用。
+用 `GET /api/nodes/notes/cite` 查询本文引用，追加 `?direction=in` 查询被引用。挂载到 `/research/` 时，请求 `/research/api/nodes/notes/cite`。每个 `items` 条目提供 `id`、`rdfs:label`、`rev` 和可打开的 `url`。未解析的目标没有网址。传 `rev` 可查询指定源修订的出向引用。
 
 `offset` 默认为 0，`limit` 默认为 20。把 `next_offset` 作为下一次请求的 `offset`，直到它为 `null`。
 

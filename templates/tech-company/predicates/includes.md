@@ -1,8 +1,8 @@
 ---
 id: includes
-type: predicate
-name: 包括
-description: 整体指向组成部分。
+rdf:type: owl:ObjectProperty
+rdfs:label: 包括
+rdfs:comment: 整体指向组成部分。
 ---
 # 包括
 

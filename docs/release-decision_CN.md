@@ -42,7 +42,7 @@ printf '%s\n' \
   'disconnect,1' > retries.csv
 printf '%s\n' \
   'import csv' \
-  'FACTBASE_ENTITY = {"name": "Duplicate orders"}' \
+  'FACTBASE_ENTITY = {"rdfs:label": "Duplicate orders"}' \
   'def get(context, params):' \
   '    with open("retries.csv") as rows:' \
   '        return {"duplicates": sum(int(row["duplicates"]) for row in csv.DictReader(rows))}' > duplicates.py

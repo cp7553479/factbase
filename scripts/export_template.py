@@ -26,9 +26,9 @@ from ruamel.yaml import YAML, YAMLError  # noqa: E402
 TEXT = {".py", ".md"}
 ENV = {".env", ".env.example"}
 KEPT = ("url", "parameters", "template")
-ROLE = ("name", "description", "type", "keywords", "aliases")
+ROLE = ("rdfs:label", "rdfs:comment", "rdf:type", "keywords", "aliases")
 # Omit cleared ID and type so registration can infer them.
-OMIT = ("id", "type")
+OMIT = ("id", "rdf:type")
 SECRET = (
     re.compile(
         r"""\b\w*(?:password|passwd|pwd|secret(?:_?key)?|token"""

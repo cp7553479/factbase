@@ -1,9 +1,9 @@
 ---
 id: reports_metric
-type: predicate
-name: 披露指标
-description: 披露方或披露文件指向财务指标。
-range: metric
+rdf:type: owl:ObjectProperty
+rdfs:label: 披露指标
+rdfs:comment: 披露方或披露文件指向财务指标。
+rdfs:range: metric
 ---
 # 披露指标
 

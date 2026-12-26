@@ -10,7 +10,7 @@ from factbase_cli import Factbase
 
 with TemporaryDirectory(prefix="Factbase demo ") as root:
     kb = Factbase(root)
-    note = kb.write({"value": {"color": "red"}}, id="card", name="Swatch", type="sample").entity
+    note = kb.write({"value": {"color": "red"}}, id="card", rdfs_label="Swatch", rdf_type="sample").entity
     print(kb.read(note.id, rev=note.rev).entity.value["color"])
 ```
 
@@ -24,7 +24,7 @@ The following guides are in Chinese, with standalone Python examples.
 - [Write and revise entities](writing.md) covers registration, the single `write` operation, revision checks, targeted edits and deletion.
 - [Find and read entities](reading.md) covers directories, aliases, field filters, paging, pinned types and live Python results.
 - [Query directed relations and references](relations.md) covers triple patterns, distinct endpoints, shortest paths, traversal, Markdown mentions and whole-node references.
-- [Reference sources and audit a project](references.md) covers reference notes, source locators, pinned revisions, revision history, integrity checks and the migration of a schema 8 project.
+- [Reference sources and audit a project](references.md) covers reference notes, source locators, pinned revisions, revision history, integrity checks and the migration of a schema 8 or 9 project.
 
 ## Shared service and adapters
 

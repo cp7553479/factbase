@@ -1,8 +1,8 @@
 ---
 id: knowledge_item
-type: type
-name: 知识对象
-description: 科技公司研究中可独立引用、修订或连边的对象。
+rdf:type: owl:Class
+rdfs:label: 知识对象
+rdfs:comment: 科技公司研究中可独立引用、修订或连边的对象。
 fields:
   as_of:
     type: text

@@ -1,9 +1,9 @@
 ---
 id: money_observation
-type: type
-name: 金额观测
-description: 记录带币种和计量单位的原始金额，按披露情况补充会计口径。
-extends: [numeric_observation]
+rdf:type: owl:Class
+rdfs:label: 金额观测
+rdfs:comment: 记录带币种和计量单位的原始金额，按披露情况补充会计口径。
+rdfs:subClassOf: [numeric_observation]
 fields:
   currency:
     type: text

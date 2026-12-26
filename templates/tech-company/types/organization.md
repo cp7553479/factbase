@@ -1,9 +1,9 @@
 ---
 id: organization
-type: type
-name: 组织
-description: 有独立名称和职责的机构、团队或其他组织。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 组织
+rdfs:comment: 有独立名称和职责的机构、团队或其他组织。
+rdfs:subClassOf: [knowledge_item]
 fields:
   mandate:
     type: text

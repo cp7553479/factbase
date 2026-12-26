@@ -20,7 +20,7 @@
 独立 URL 用 `write` 写成来源节点，连同访问信息一起记录。Factbase **不会**抓取或验证页面：
 
 ```sh
-"$FB" write '{"value":{"url":"https://example.test/report","publisher":"Example","accessed":"2026-12-22"}}' --id source --name 'Example report'
+"$FB" write '{"value":{"url":"https://example.test/report","publisher":"Example","accessed":"2026-12-22"}}' --id source --rdfs-label 'Example report'
 ```
 
 ## 引用与定位
@@ -34,8 +34,8 @@
 使用应用层写入操作，并保留返回的 revision：
 
 ```sh
-"$FB" write '{"value":{"name":"Example Co"}}' --type company --id COMPANY --name 'Example Co' --references '[{"id":"source","rev":1,"locator":{"page":3}}]'
-"$FB" write '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --expected 1
+"$FB" write '{"value":{"rdfs:label":"Example Co"}}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
+"$FB" write '{"value":{"rdfs:label":"Example Co","rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
 "$FB" add source supports COMPANY
 "$FB" triples --predicate supports --object COMPANY --distinct subject
 ```

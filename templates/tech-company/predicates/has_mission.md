@@ -1,8 +1,8 @@
 ---
 id: has_mission
-type: predicate
-name: 公益目的为
-description: 主体指向其明示的公益目的。
+rdf:type: owl:ObjectProperty
+rdfs:label: 公益目的为
+rdfs:comment: 主体指向其明示的公益目的。
 ---
 # 公益目的为
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-{% set title = company.name if company else site.title or '投资研究知识库' %}
+{% set title = company['rdfs:label'] if company else site.title or '投资研究知识库' %}
 <title>{{ title }} · {{ views[view] }}</title>
 <link rel="stylesheet" href="{{ link('static', 'app.css') }}">
 {% if view in ('period', 'home', 'graph') and not rev %}<script src="{{ link('static', 'app.js') }}" defer></script>{% endif %}

@@ -18,7 +18,7 @@ Before relying on a claim, check who it concerns, when it applies and what the s
 A URL source is a node that records the address together with the access details. Factbase does not fetch the page:
 
 ```sh
-"$FB" write '{"value":{"url":"https://example.test/report","publisher":"Example","accessed":"2026-12-22"}}' --id source --name 'Example report'
+"$FB" write '{"value":{"url":"https://example.test/report","publisher":"Example","accessed":"2026-12-22"}}' --id source --rdfs-label 'Example report'
 ```
 
 ## Reference and locator
@@ -31,8 +31,8 @@ A reference belongs to the record it supports. It names the source node, pins it
 Use the application write operations and retain the returned revision:
 
 ```sh
-"$FB" write '{"value":{"name":"Example Co"}}' --type company --id COMPANY --name 'Example Co' --references '[{"id":"source","rev":1,"locator":{"page":3}}]'
-"$FB" write '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --expected 1
+"$FB" write '{"value":{"rdfs:label":"Example Co"}}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
+"$FB" write '{"value":{"rdfs:label":"Example Co","rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
 "$FB" add source supports COMPANY
 "$FB" triples --predicate supports --object COMPANY --distinct subject
 ```

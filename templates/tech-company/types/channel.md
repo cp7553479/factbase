@@ -1,9 +1,9 @@
 ---
 id: channel
-type: type
-name: 分发渠道
-description: 用户获取、购买或调用产品的入口。
-extends: [knowledge_item]
+rdf:type: owl:Class
+rdfs:label: 分发渠道
+rdfs:comment: 用户获取、购买或调用产品的入口。
+rdfs:subClassOf: [knowledge_item]
 fields:
   access_method:
     type: text

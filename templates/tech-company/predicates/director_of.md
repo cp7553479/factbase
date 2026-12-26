@@ -1,10 +1,10 @@
 ---
 id: director_of
-type: predicate
-name: 担任董事
-description: 人物指向其担任董事的组织。
-domain: person
-range: organization
+rdf:type: owl:ObjectProperty
+rdfs:label: 担任董事
+rdfs:comment: 人物指向其担任董事的组织。
+rdfs:domain: person
+rdfs:range: organization
 ---
 # 担任董事
 

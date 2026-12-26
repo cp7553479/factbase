@@ -15,26 +15,26 @@ Create or revise the node at id with a record value, Markdown body or file refer
 Parameters
 - `confidence` (str, default `None`)
 - `content` (dict, default `None`)
+- `dcterms_references` (list, default `None`)
 - `expected` (int, default `0`)
 - `field` (str, default `None`)
 - `id` (str, default `None`)
-- `name` (str, default `None`)
 - `new` (str, default `None`)
 - `old` (str, default `None`)
+- `rdf_type` (str, default `None`)
+- `rdfs_label` (str, default `None`)
 - `reason` (str, default `None`)
-- `references` (list, default `None`)
-- `type` (str, default `None`)
 
 ### `register`
 
-Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected.
+Register Markdown or declared Python files in place, reusing path IDs. Override rdf:type with rdf_type for one call. Register a directory atomically with --recursive and no id, rdf_type or expected.
 
 Parameters
 - `expected` (int, default `None`)
 - `id` (str, default `None`)
 - `path` (str, required)
+- `rdf_type` (str, default `None`)
 - `recursive` (bool, default `False`)
-- `type` (str, default `None`)
 
 ### `delete`
 
@@ -107,9 +107,10 @@ Parameters
 
 ### `triples`
 
-List directed triples and endpoint nodes. Filter by exact IDs or list the graph. distinct returns the unique IDs at one position with counts per predicate. A positional term matches an ID, name or alias anywhere.
+List authored edges by ID or phrase. Use distinct for unique IDs or semantic for explicit and inferred RDF statements with exact filters.
 
 Parameters
+- `as_of` (str, default `None`)
 - `distinct` (str, default `None`)
 - `edge_limit` (int, default `20`)
 - `edge_offset` (int, default `0`)
@@ -118,6 +119,7 @@ Parameters
 - `offset` (int, default `0`)
 - `phrase` (str, default `''`)
 - `predicate` (str, default `None`)
+- `semantic` (bool, default `False`)
 - `subject` (str, default `None`)
 
 ### `cite`
@@ -200,9 +202,9 @@ Parameters
 - `path` (str, default `None`)
 - `pattern` (str, default `'**'`)
 - `phrase` (str, default `''`)
+- `rdf_type` (str, default `None`)
 - `sort` (str, default `'relevance'`)
 - `source_kind` (str, default `None`)
-- `type` (str, default `None`)
 - `where` (dict, default `None`)
 
 ### `init`
@@ -215,15 +217,16 @@ Parameters
 
 ### `schema`
 
-Describe public operations, predicate policies and content codecs.
+Describe public operations, codecs and the project ontology.
 
 ## Boundaries
 
-- `write` is the only node write. `content` holds a record value, a Markdown body with its `path`, or a `path` alone to bind an existing file in place. Omitted aspects keep their stored values; `references` replaces the whole reference list and each entry is checked and pinned when it is written. A literal replacement needs `old` to occur once.
+- `schema` lists project classes and properties under `ontology`. Use [semantic queries](vocabulary.md) to see supported inferences and typed literals.
+- `write` is the only node write. `content` holds a record value, a Markdown body with its `path`, or a `path` alone to bind an existing file in place. Omitted aspects keep their stored values. `dcterms_references` replaces the whole reference list and each entry is checked and pinned when it is written. A literal replacement needs `old` to occur once.
 - `register` binds project files in place. Node revisions and current triples share `.factbase/facts.sqlite`. Preserve the database with the files.
 - `add` accepts three IDs. `triples` filters with `subject`, `predicate` and `object`, lists the unique IDs at one position with `distinct` and counts each listed predicate. Omitted positions of `remove` are wildcards. Follow `next_offset` while a query reports `truncated`.
 - `cite` lists `[[cite:ID]]` mentions in Markdown bodies. `references` lists whole-node references with their notes and locators. Both resolve targets in the selected view (`rev`) and never turn one kind into the other. `trace` and `path` are the only multi-hop reads.
 - `ls` browses directories. `find` and graph queries expose metadata, properties and separately paged direct edges. Phrase hits include snippets and locators. Use `read --view types` for the type chain bound to a revision. Only a live `read` runs a Python entity.
 - `init --git` attempts local Git initialization and records the result in `.factbase/activity.jsonl`. The user or agent manages subsequent Git operations directly.
 - `init --template NAME` copies the files the project still lacks from the Skill template `NAME` and lists them as `added`. Existing files, data and customized pages stay. See [type templates](../modeling/observation-types.md) and [web pages](../projects/web-server.md#templates).
-- Snapshots, diffs, presentation, restore and index rebuilding stay internal to Python. A project written before whole-node references is converted once with [the migration script](references.md#迁移旧版项目).
+- Snapshots, diffs, presentation, restore and index rebuilding stay internal to Python. Convert a schema 8 or 9 project into a new directory with [the migration script](references.md#迁移旧版项目).

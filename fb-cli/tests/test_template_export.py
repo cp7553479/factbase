@@ -16,9 +16,9 @@ EXPORT = ROOT / "scripts" / "export_template.py"
 TEMPLATE = ROOT / "templates" / "research-project"
 README = """\
 ---
-name: Company research
-description: Research plan for one listed company
-type: note
+rdfs:label: Company research
+rdfs:comment: Research plan for one listed company
+rdf:type: note
 keywords: [company, annual report]
 template: true
 ---
@@ -29,9 +29,9 @@ Fiscal 2024 revenue was 391.028 billion USD.
 APPLE = """\
 ---
 id: apple
-name: Apple Inc.
-description: Consumer electronics company
-type: company
+rdfs:label: Apple Inc.
+rdfs:comment: Consumer electronics company
+rdf:type: company
 keywords: [Apple, iPhone]
 aliases: [AAPL]
 listed: 1980-12-12
@@ -44,8 +44,8 @@ from decimal import Decimal
 from helpers import db
 
 FACTBASE_ENTITY = {
-    "name": "Apple China Revenue",
-    "description": "Apple revenue in China by fiscal year",
+    "rdfs:label": "Apple China Revenue",
+    "rdfs:comment": "Apple revenue in China by fiscal year",
     "url": "entities/revenue.py",
     "keywords": ["Apple", "China", "revenue"],
     "parameters": {"limit": "integer"},
@@ -59,7 +59,7 @@ def get(context, params):
     return {"sql": sql, "rows": db.query(context["project"], "sqlite", sql, (params["limit"],))}
 """
 BOM = """\
-FACTBASE_ENTITY = {"name": "Bom", "url": "entities/bom.py"}
+FACTBASE_ENTITY = {"rdfs:label": "Bom", "url": "entities/bom.py"}
 
 
 def get(context, params):
@@ -80,7 +80,7 @@ def by_period(project, engine, table, periods):
 POSTGRES_PERIODS = """\
 from helpers import metrics
 
-FACTBASE_ENTITY = {"name": "Net sales on PostgreSQL", "url": "entities/postgres_periods.py"}
+FACTBASE_ENTITY = {"rdfs:label": "Net sales on PostgreSQL", "url": "entities/postgres_periods.py"}
 
 
 def get(context, params):
@@ -90,8 +90,8 @@ NET_SALES = """\
 from helpers import metrics
 
 FACTBASE_ENTITY = {
-    "name": "Apple Net Sales",
-    "description": "Apple total net sales by fiscal quarter",
+    "rdfs:label": "Apple Net Sales",
+    "rdfs:comment": "Apple total net sales by fiscal quarter",
     "url": "entities/net_sales.py",
     "keywords": ["Apple", "net sales"],
     "parameters": {"periods": "fiscal quarters to return, such as ['FY2024Q1', 'FY2024Q2']"},
@@ -153,7 +153,7 @@ def build(root, files):
 
 def query(name, engine, sql, params=""):
     """A Python entity that returns the rows of one query through the helper."""
-    return f'from helpers import db\n\nFACTBASE_ENTITY = {{"name": "Query", "url": "entities/{name}.py"}}\n\n\ndef get(context, params):\n    return {{"rows": db.query(context["project"], {engine!r}, {sql!r}{params})}}\n'
+    return f'from helpers import db\n\nFACTBASE_ENTITY = {{"rdfs:label": "Query", "url": "entities/{name}.py"}}\n\n\ndef get(context, params):\n    return {{"rows": db.query(context["project"], {engine!r}, {sql!r}{params})}}\n'
 
 
 def export(source, destination, *args, code=0):
@@ -228,16 +228,16 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
     assert (out / "notes" / "drafts").is_dir()
     for name in ("main.py", "static/app.css", "static/logo.bin", "templates/index.html"):
         assert (out / ".factbase" / "web" / "app" / name).read_bytes() == (project / ".factbase" / "web" / "app" / name).read_bytes()
-    assert (out / "README.md").read_text() == ("---\nname: Company research\ndescription: Research plan for one listed company\ntype: note\nkeywords:\n  - company\n  - annual report\ntemplate: true\n---\n")
-    assert (out / "entities" / "apple.md").read_text() == ("---\nname: ''\ndescription: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n")
+    assert (out / "README.md").read_text() == ("---\nrdfs:label: Company research\nrdfs:comment: Research plan for one listed company\nrdf:type: note\nkeywords:\n  - company\n  - annual report\ntemplate: true\n---\n")
+    assert (out / "entities" / "apple.md").read_text() == ("---\nrdfs:label: ''\nrdfs:comment: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n")
     assert (out / ".env.example").read_text() == "PGHOST=\nPGPASSWORD=\nSQLITE_PATH=\nPGUSER=\n"
     assert (out / "data" / "activity.jsonl").read_text() == "log"
     assert (out / "helpers" / "db.py").read_bytes() == (TEMPLATE / "helpers" / "db.py").read_bytes()
     exported = (out / "entities" / "revenue.py").read_text()
     node = next(n for n in ast.parse(exported).body if isinstance(n, ast.Assign) and n.targets[0].id == "FACTBASE_ENTITY")
     assert ast.literal_eval(node.value) == {
-        "name": "",
-        "description": "",
+        "rdfs:label": "",
+        "rdfs:comment": "",
         "url": "entities/revenue.py",
         "keywords": [],
         "parameters": {"limit": "integer"},
@@ -295,7 +295,7 @@ def test_init_fills_a_project_from_a_template_without_touching_what_exists(tmp_p
     assert not (project.root / ".venv").exists()
     assert not (project.root / ".factbase" / "web" / "app" / "__pycache__").exists()
 
-    project.write({"value": "kept"}, id="item", name="item", type="note")
+    project.write({"value": "kept"}, id="item", rdfs_label="item", rdf_type="note")
     page = project.root / ".factbase" / "web" / "app" / "main.py"
     page.write_text("app = None\n")
     (page.parent / "routes.py").write_text("router = None\n")
@@ -317,7 +317,7 @@ def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypat
     project.init()
     for engine, name in names.items():
         row = project.register(f"entities/{engine}_example.py")
-        assert (row.entity.id, row.entity.name) == (f"{engine}_example", name)
+        assert (row.entity.id, row.entity.rdfs_label) == (f"{engine}_example", name)
     assert {i["url"] for i in project.find("tables", source_kind="python")["items"]} == {f"entities/{engine}_example.py" for engine in names}
 
     monkeypatch.delenv("SQLITE_PATH", raising=False)
@@ -330,7 +330,7 @@ def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypat
     db.commit()
     db.close()
     result = project.read("sqlite_example", params={"limit": 5})
-    assert result["name"] == "SQLite tables"
+    assert result["rdfs:label"] == "SQLite tables"
     assert result["data"] == {
         "sql": "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name LIMIT ?",
         "rows": [{"name": "revenue"}],
@@ -339,7 +339,7 @@ def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypat
     (root / "helpers" / "db.py").write_text((root / "helpers" / "db.py").read_text() + FAKE_DRIVER)
     for engine in ("postgres", "mysql"):
         result = project.read(f"{engine}_example", params={"limit": 3})
-        assert result["name"] == names[engine]
+        assert result["rdfs:label"] == names[engine]
         assert result["data"]["rows"] == [{"table_schema": "public", "table_name": "revenue"}]
         sent, params = json.loads((root / "driver.json").read_text())[1:]
         assert sent == result["data"]["sql"] and "LIMIT %s" in sent and params == [3]
@@ -350,7 +350,7 @@ def test_export_removes_comments_and_checks_names_for_a_redacted_term(tmp_path):
     build(
         source,
         {
-            "ConfidentialCo/ConfidentialCo.md": ("---\n# CustomerAccountA\nname: ConfidentialCo  # CustomerAccountB\ntype: company\n---\nBody.\n"),
+            "ConfidentialCo/ConfidentialCo.md": ("---\n# CustomerAccountA\nrdfs:label: ConfidentialCo  # CustomerAccountB\nrdf:type: company\n---\nBody.\n"),
             "CustomerAccountC/entities/revenue.py": REVENUE,
             ".env": "PGHOST=db.internal\n",
         },
@@ -373,14 +373,14 @@ def test_export_removes_comments_and_checks_names_for_a_redacted_term(tmp_path):
         assert not out.exists()
 
     export(source, out)
-    assert (out / "ConfidentialCo" / "ConfidentialCo.md").read_text() == "---\nname: ''\n---\n"
+    assert (out / "ConfidentialCo" / "ConfidentialCo.md").read_text() == "---\nrdfs:label: ''\n---\n"
 
 
 def test_an_exported_template_registers_again(tmp_path):
     source = tmp_path / "instance"
     typed = REVENUE.replace(
         '"source": {"name": "financial_db", "admin": "vincent"},',
-        '"source": {"name": "financial_db", "admin": "vincent", "type": "internal"},\n    "type": "dataset",',
+        '"source": {"name": "financial_db", "admin": "vincent", "rdf:type": "internal"},\n    "rdf:type": "dataset",',
     )
     build(
         source,
@@ -396,12 +396,12 @@ def test_an_exported_template_registers_again(tmp_path):
     exported = (template / "entities" / "revenue.py").read_text()
     node = next(n for n in ast.parse(exported).body if isinstance(n, ast.Assign))
     assert ast.literal_eval(node.value) == {
-        "name": "",
-        "description": "",
+        "rdfs:label": "",
+        "rdfs:comment": "",
         "url": "entities/revenue.py",
         "keywords": [],
         "parameters": {"limit": "integer"},
-        "source": {"name": "", "admin": "", "type": ""},
+        "source": {"name": "", "admin": "", "rdf:type": ""},
         "author": "",
     }
     assert (template / "entities" / "bom.py").read_bytes().startswith(b"\xef\xbb\xbf")
@@ -415,15 +415,15 @@ def test_an_exported_template_registers_again(tmp_path):
     database.close()
     project = Factbase(root)
     project.init()
-    assert project.register("entities/revenue.py").entity.type == "entity"
+    assert project.register("entities/revenue.py").entity.rdf_type == "entity"
     assert project.read("revenue", params={"limit": 1})["data"]["rows"] == [{"fiscal_year": "FY2024", "revenue": "66952.00"}]
-    assert project.register("entities/bom.py").entity.name == "bom"
+    assert project.register("entities/bom.py").entity.rdfs_label == "bom"
     assert project.read("bom")["data"] == {"value": "kept"}
     shutil.copyfile(template / "entities" / "apple.md", root / "entities" / "apple.md")
     project.register("entities/apple.md")
     assert (
-        project.read("apple", raw=True).entity.name,
-        project.read("apple", raw=True).entity.type,
+        project.read("apple", raw=True).entity.rdfs_label,
+        project.read("apple", raw=True).entity.rdf_type,
     ) == ("apple", "entity")
 
 
@@ -520,7 +520,7 @@ def test_one_entity_per_metric_shares_a_fetch_function_and_reads_several_periods
     # Each metric is found on its own, through the description it declares.
     hits = {hit["id"]: hit for hit in project.find("net sales", source_kind="python")["items"]}
     assert set(hits) == set(amounts)
-    assert hits["greater_china_sales"]["description"] == "Apple Greater China net sales by fiscal quarter"
+    assert hits["greater_china_sales"]["rdfs:comment"] == "Apple Greater China net sales by fiscal quarter"
     # and read for the periods a model needs, in period order.
     rows = project.read("net_sales", params={"periods": ["FY2024Q2", "FY2024Q1"]})["data"]["rows"]
     assert rows == [

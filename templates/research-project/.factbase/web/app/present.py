@@ -14,7 +14,7 @@ _md.renderer.rules.update(html_block=_md.renderer.text, html_inline=_md.renderer
 def target(node):
     if node["rev"] is None:
         return Markup('<span class="unresolved">{}（未解析）</span>').format(node["id"])
-    return Markup('<a href="{}" title="{}#{}">{}</a>').format(node["url"], node["id"], node["rev"], node["name"])
+    return Markup('<a href="{}" title="{}#{}">{}</a>').format(node["url"], node["id"], node["rev"], node["rdfs:label"])
 
 
 def render_cite(renderer, tokens, index, options, env):
@@ -60,7 +60,7 @@ def kpis(site, metrics):
             rows = metric["rows"]
             yield dict(
                 id=key,
-                name=metric["name"],
+                name=metric["rdfs:label"],
                 error=metric["error"],
                 latest=rows[-1],
                 previous=rows[0] if len(rows) == 2 else None,

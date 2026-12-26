@@ -10,7 +10,7 @@ from factbase_cli import Factbase
 
 with TemporaryDirectory(prefix="Factbase demo ") as root:
     kb = Factbase(root)
-    note = kb.write({"value": {"color": "red"}}, id="card", name="色卡", type="sample").entity
+    note = kb.write({"value": {"color": "red"}}, id="card", rdfs_label="色卡", rdf_type="sample").entity
     print(kb.read(note.id, rev=note.rev).entity.value["color"])
 ```
 

@@ -1,8 +1,8 @@
 ---
 id: co_founded
-type: predicate
-name: 共同创立
-description: 创立者指向参与创立的组织。
+rdf:type: owl:ObjectProperty
+rdfs:label: 共同创立
+rdfs:comment: 创立者指向参与创立的组织。
 ---
 # 共同创立
 

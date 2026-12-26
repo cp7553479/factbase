@@ -8,7 +8,7 @@
 
 ```markdown
 ---
-description: 收录<对象及范围>。要<解决的问题>时看这里。<相邻问题>去<其他目录>。
+rdfs:comment: 收录<对象及范围>。要<解决的问题>时看这里。<相邻问题>去<其他目录>。
 ---
 # <目录主题>
 
@@ -40,7 +40,7 @@ description: 收录<对象及范围>。要<解决的问题>时看这里。<相�
 
 ```markdown
 ---
-description: 收录指标定义和期间规则。核对统计范围或跨期边界时看这里。不收录实时值。
+rdfs:comment: 收录指标定义和期间规则。核对统计范围或跨期边界时看这里。不收录实时值。
 ---
 # 统计口径
 
@@ -62,7 +62,7 @@ description: 收录指标定义和期间规则。核对统计范围或跨期边�
 "<SKILL_DIR>/bin/factbase" register notes/README.md --id notes_index --expected 0
 ```
 
-要判断交易是否计入销售额，先在[目录列表](../../SKILL.md#按目录浏览)的 `items` 中看 `notes` 的 `description`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
+要判断交易是否计入销售额，先在[目录列表](../../SKILL.md#按目录浏览)的 `items` 中看 `notes` 的 `rdfs:comment`，再读 README 的 `entity.content.value`，按清单选中 `sales`。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" ls /files --json

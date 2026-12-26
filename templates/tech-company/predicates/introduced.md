@@ -1,8 +1,8 @@
 ---
 id: introduced
-type: predicate
-name: 介绍
-description: 介绍方指向所介绍的对象。
+rdf:type: owl:ObjectProperty
+rdfs:label: 介绍
+rdfs:comment: 介绍方指向所介绍的对象。
 ---
 # 介绍
 

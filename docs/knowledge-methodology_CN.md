@@ -67,8 +67,8 @@ Factbase 可以保存研究结论，但结论必须作为独立的派生内容�
 
 ```yaml
 id: 稳定的 Factbase ID
-name: 可读名称
-type: 实体类型
+rdfs:label: 可读名称
+rdf:type: 实体类型
 aliases: [别名甲, 别名乙]
 summary: 可选短摘要
 attributes:
@@ -101,8 +101,8 @@ references:
 确认两端节点的 ID 和依据后，用三元组记录关系。下面用空目录里的两个演示节点说明方向。先按[安装指南](../README_CN.md#安装)设置 `FB`。
 
 ```sh
-"$FB" write '{}' --type company --id issuer --name '示例发行人'
-"$FB" write '{}' --type filing --id report --name '示例报告'
+"$FB" write '{}' --rdf-type company --id issuer --rdfs-label '示例发行人'
+"$FB" write '{}' --rdf-type filing --id report --rdfs-label '示例报告'
 "$FB" add report issued_by issuer
 "$FB" triples --subject report --predicate issued_by
 ```

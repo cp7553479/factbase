@@ -1,9 +1,9 @@
 ---
 id: model
-type: type
-name: 模型
-description: 能按名称或版本区分的具体模型。
-extends: [product]
+rdf:type: owl:Class
+rdfs:label: 模型
+rdfs:comment: 能按名称或版本区分的具体模型。
+rdfs:subClassOf: [product]
 fields:
   model_version:
     type: text

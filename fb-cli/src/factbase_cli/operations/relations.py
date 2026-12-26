@@ -106,6 +106,7 @@ class RelationsOperations:
         predicate: str | None = None,
         object: str | None = None,
         semantic: bool = False,
+        as_of: str | None = None,
         distinct: str | None = None,
         offset: int = 0,
         limit: int = 50,
@@ -118,7 +119,7 @@ class RelationsOperations:
         if semantic:
             bounds(offset, limit)
             require(not phrase and distinct is None, "semantic statements use exact filters")
-            return page(entailment.query(self, subject, predicate, object), offset, limit)
+            return page(entailment.query(self, *pattern), offset, limit)
         if distinct and not phrase:
             items = self.graph.store.positions(distinct, pattern)
         else:

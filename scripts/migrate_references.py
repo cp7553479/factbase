@@ -14,7 +14,7 @@ from contextlib import closing
 from pathlib import Path
 
 from factbase_cli.application import Application
-from factbase_cli.integrations.okf import assignment, split
+from factbase_cli.integrations.okf import assignment, metadata, split
 from factbase_cli.persistence import references
 from factbase_cli.persistence.index import revision
 from factbase_cli.projections import catalog
@@ -42,7 +42,7 @@ def evidence(row):
         data.setdefault("type", data.pop("kind"))
     if refs:
         data["references"] = [{k: v for k, v in ref.items() if v is not None} for ref in refs]
-    return data, refs
+    return data
 
 
 KEYS = {"type": "rdf:type", "name": "rdfs:label", "description": "rdfs:comment", "extends": "rdfs:subClassOf", "references": "dcterms:references"}
@@ -59,7 +59,7 @@ def fields(data, mapping):
 
 
 def convert(row, version):
-    data = evidence(row)[0] if version == 8 else row["data"]
+    data = evidence(row) if version == 8 else row["data"]
     mapping = KEYS.copy()
     if row["type"] == "predicate":
         mapping.update(domain="rdfs:domain", range="rdfs:range")
@@ -74,12 +74,11 @@ def convert(row, version):
     if row["header"]:
         def rename(match):
             name, value = match.groups()
-            if name == "type":
+            if name == "type" and row["meta"].get("rdf:type") in TYPES.values():
                 value = re.sub(r"\b(type|predicate)\b", lambda m: TYPES[m[0]], value, count=1)
             return mapping.get(name, name) + ":" + value
         row["header"] = re.sub(r"^([a-z_]+):(.*)$", rename, row["header"], flags=re.M)
-        require(fields(split(row["header"])[1], {}) == row["meta"], "unsupported header: " + row["id"])
-        row["sha256"] = hashlib.sha256((row["header"] + row["body"]).encode()).hexdigest()
+        require(metadata(split(row["header"])[1]) == row["meta"], "unsupported header: " + row["id"])
     return row
 
 
@@ -156,14 +155,17 @@ def rebuild(old, root):
             path = store.local(row["path"])
             raw = path.read_bytes()
             if row["body"] is not None:
-                require(split(raw.decode())[2] == row["body"], "body drift: " + row["path"])
-                path.write_bytes((row["header"] + row["body"]).encode())
+                require(hashlib.sha256(raw).hexdigest() == row["sha256"], "document drift: " + row["path"])
+                raw = (row["header"] + row["body"]).encode()
+                path.write_bytes(raw)
             elif row["data"].get("provider") == "python":
                 require(hashlib.sha256(raw).hexdigest() == row["sha256"], "file drift: " + row["path"])
                 raw = python_file(raw)
                 path.write_bytes(raw)
                 row["sha256"] = hashlib.sha256(raw).hexdigest()
         for row in bootstrap + rows:
+            if row["body"] is not None:
+                row["sha256"] = hashlib.sha256((row["header"] + row["body"]).encode()).hexdigest()
             store.db.execute("insert into revisions(seq,id,rev,at,payload,path) values(?,?,?,?,?,?)", (row["seq"], row["id"], row["rev"], row["at"], dump(row), row["path"]))
             path_key = store._path_key(row["path"]) if row["path"] else None
             references.project(store.db, row, path_key)

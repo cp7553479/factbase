@@ -24,13 +24,13 @@ def _acyclic(start, successors, label, *, first=None):
 
 
 def added(store, subject, predicate, object):
-    """Only a new triple can increase a degree or close a cycle."""
+    """Check the live endpoints and the declaration of this predicate."""
     store.get(subject)
     store.get(object)
     graph = store.graph
-    s, p, o = store.terms.uri(subject), store.terms.uri(predicate), store.terms.uri(object)
-    entailment.resource_property(store, entailment.declarations(store), p)
+    entailment.resource_property(store, predicate)
     if predicate in ("broader", "narrower"):
+        s, o = store.terms.uri(subject), store.terms.uri(object)
         start, end = (s, o) if predicate == "broader" else (o, s)
         _acyclic(
             start,
@@ -38,7 +38,6 @@ def added(store, subject, predicate, object):
             "topic",
             first=end,
         )
-
 
 
 def changed(store):
@@ -53,14 +52,11 @@ def changed(store):
         row = store.rows.get(key)
         return row["parents"] if row and not row["deleted"] else ()
 
-    schema = entailment.declarations(store) if store.written else None
-    for key, (old, row) in store.written.items():
+    for key, (_, row) in store.written.items():
         if row["deleted"]:
             node = store.terms.uri(key)
             require((node, None, None) not in store.graph and (None, None, node) not in store.graph, f"remove triples referencing {key} before deleting it")
             continue
-        for _ in entailment.values(store, row, schema):
-            pass
         if row["parents"]:
             _acyclic(key, parents, "inheritance")
         if row["value_type"] in store.app.entries["codec"]:
@@ -72,13 +68,12 @@ def changed(store):
 
 def audit_graph(store, links, errors):
     graphs = defaultdict(lambda: defaultdict(set))
-    schema = entailment.declarations(store)
     for edge in links:
         s, p, o = edge.source, edge.relation, edge.target
         if edge.category == "semantic":
             try:
                 store.get(s)
-                entailment.resource_property(store, schema, store.terms.uri(p))
+                entailment.resource_property(store, p)
             except ValueError as exc:
                 errors.append(str(exc))
         try:

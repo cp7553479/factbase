@@ -18,6 +18,7 @@ from factbase_cli.integrations.okf import assignment, metadata, split
 from factbase_cli.persistence import references
 from factbase_cli.persistence.index import revision
 from factbase_cli.projections import catalog
+from factbase_cli.reasoning.ontology import properties
 from factbase_cli.records import dump, require
 from factbase_cli.store import Store
 
@@ -46,57 +47,102 @@ def evidence(row):
 
 
 KEYS = {"type": "rdf:type", "name": "rdfs:label", "description": "rdfs:comment", "extends": "rdfs:subClassOf", "references": "dcterms:references"}
-TYPES = {"type": "owl:Class", "predicate": "owl:ObjectProperty"}
+PROPERTY_KEYS = {"domain": "rdfs:domain", "range": "rdfs:range"}
+DATATYPES = {"decimal": "xsd:decimal", "text": "xsd:string"}
+PROPERTY_TYPES = ("owl:ObjectProperty", "owl:DatatypeProperty")
+METACLASSES = ("owl:Class", *PROPERTY_TYPES)
 
 
-def fields(data, mapping):
+def key_map(kind):
+    return KEYS | PROPERTY_KEYS if kind in PROPERTY_TYPES else KEYS
+
+
+def fields(data, kind, *, record=False):
+    mapping = key_map(kind)
     result = {}
     for name, value in data.items():
-        target = mapping.get(name, name)
+        target = "rdfs:label" if record and name == "title" else mapping.get(name, name)
         require(target not in result, "conflicting keys: " + target)
-        result[target] = TYPES.get(value, value) if name == "type" else value
+        if name == "type" and value in ("type", "predicate"):
+            value = kind
+        elif target == "rdfs:range" and kind == "owl:DatatypeProperty":
+            value = DATATYPES[value]
+        if record and target in PROPERTY_KEYS.values() and value is None:
+            continue
+        result[target] = value
     return result
 
 
 def convert(row, version):
     data = evidence(row) if version == 8 else row["data"]
-    mapping = KEYS.copy()
-    if row["type"] == "predicate":
-        mapping.update(domain="rdfs:domain", range="rdfs:range")
-        data = {k: v for k, v in data.items() if k not in ("domain", "range") or v is not None}
-    if data.get("kind") in TYPES:
-        data.setdefault("type", data.pop("kind"))
-    row["data"] = fields(data, mapping | {"title": "rdfs:label"})
-    row["meta"] = fields(row["meta"], mapping)
-    row["rdfs:label"] = row.pop("name")
     kind = row.pop("type")
-    row["rdf:type"] = TYPES.get(kind, kind)
+    if kind == "predicate":
+        target = data.get("range", row["meta"].get("range"))
+        kind = "owl:DatatypeProperty" if target in DATATYPES else "owl:ObjectProperty"
+    elif kind == "type":
+        kind = "owl:Class"
+    if data.get("kind") in ("type", "predicate"):
+        data.setdefault("type", data.pop("kind"))
+    row["rdf:type"] = kind
+    row["data"] = fields(data, kind, record=True)
+    meta = row["meta"]
+    row["meta"] = fields(meta, kind)
+    row["rdfs:label"] = row.pop("name")
     if row["header"]:
+        mapping = key_map(kind)
+
         def rename(match):
             name, value = match.groups()
-            if name == "type" and row["meta"].get("rdf:type") in TYPES.values():
-                value = re.sub(r"\b(type|predicate)\b", lambda m: TYPES[m[0]], value, count=1)
-            return mapping.get(name, name) + ":" + value
+            key = mapping.get(name, name)
+            if name in ("type", "range") and meta[name] != row["meta"][key]:
+                value = re.sub(r"""^(\s*["']?)[\w:-]+""", lambda m: m[1] + row["meta"][key], value)
+            return key + ":" + value
+
         row["header"] = re.sub(r"^([a-z_]+):(.*)$", rename, row["header"], flags=re.M)
         require(metadata(split(row["header"])[1]) == row["meta"], "unsupported header: " + row["id"])
     return row
 
 
-def python_file(raw, kind):
+def python_file(raw, row):
     node = assignment(ast.parse(raw))
     require(node and isinstance(node.value, ast.Dict), "expected literal Python declaration")
-    mapping = KEYS | ({"domain": "rdfs:domain", "range": "rdfs:range"} if kind == "owl:ObjectProperty" else {})
+    mapping = key_map(row["rdf:type"])
     lines = raw.splitlines(keepends=True)
     for name, value in reversed(list(zip(node.value.keys, node.value.values))):
         if name.value not in mapping:
             continue
-        parts = [(name, mapping[name.value])]
-        if name.value == "type" and value.value in TYPES:
-            parts.append((value, TYPES[value.value]))
+        key = mapping[name.value]
+        parts = [(name, key)]
+        if name.value in ("type", "range") and value.value != row["meta"][key]:
+            parts.append((value, row["meta"][key]))
         for part, target in reversed(parts):
             line = lines[part.lineno - 1]
             lines[part.lineno - 1] = line[:part.col_offset] + repr(target).encode() + line[part.end_col_offset:]
     return b"".join(lines)
+
+
+def require_portable(heads):
+    """A qualified statement cannot be flattened into a literal without losing its owner or qualifiers."""
+    blocked = []
+    for row in heads.values():
+        if row["deleted"]:
+            continue
+        props = properties(row)
+        if row["rdf:type"] == "owl:DatatypeProperty":
+            limits = {k: props[k] for k in ("unit", "min", "max") if k in props}
+            if limits:
+                blocked.append(f"{row['id']} {dump(limits)}")
+        if "s" in props and isinstance(props.get("p"), str):
+            rule = heads.get(props["p"])
+            if rule and rule["rdf:type"] == "owl:DatatypeProperty":
+                blocked.append(f"{row['id']} ({props['p']})")
+    if blocked:
+        raise ValueError(
+            "Cannot migrate scalar constraints or statements: " + ", ".join(blocked) +
+            ". In a project copy, model each observation with a typed value and unit. Define SHACL shapes in shapes.ttl "
+            "with sh:datatype, sh:hasValue, sh:minInclusive and sh:maxInclusive as applicable. "
+            "Convert affected records and retire the old rules before retrying. See references/sdk/references.md."
+        )
 
 
 def migrate(source, destination):
@@ -124,6 +170,8 @@ def rebuild(old, root):
     version = old.execute("pragma user_version").fetchone()[0]
     require(version in (8, 9), "expected schema 8 or 9")
     rows = [convert(revision(record), version) for record in old.execute("select seq,payload from revisions order by seq")]
+    heads = {row["id"]: row for row in rows}
+    require_portable(heads)
     known = {(row["id"], row["rev"]) for row in rows}
     refs = [ref for row in rows for ref in row["data"].get("dcterms:references", [])]
     for ref in refs:
@@ -142,16 +190,19 @@ def rebuild(old, root):
                 columns = list(old.execute(f"pragma table_info({table})"))
                 store.db.executemany(f"insert into {table} values({','.join('?' for _ in columns)})", old.execute(f"select * from {table}"))
         for triple in old.execute("select subject,predicate,object from triples"):
-            store.graph.add(store.terms.pattern(*(term.removeprefix("https://factbase.local/id/") for term in triple)))
+            subject, predicate, target = (term.removeprefix("https://factbase.local/id/") for term in triple)
+            rule = heads.get(predicate)
+            if rule and rule["rdf:type"] == "owl:DatatypeProperty":
+                raise ValueError(f"{predicate}: convert resource edge {subject} → {target} to a typed literal or choose a separate object property before migration")
+            store.graph.add(store.terms.pattern(subject, predicate, target))
         # Preserve every historical ID, including the old vocabulary nodes. New metaclasses precede every original snapshot.
         kinds = {row["rdf:type"] for row in rows}
         bootstrap = []
-        for seq, kind in enumerate(TYPES.values(), -2):
+        for seq, kind in enumerate(METACLASSES, -len(METACLASSES)):
             if kind in kinds and (kind, 1) not in known:
                 item = store.plan(kind, {"rdf:type": "owl:Class", "implicit": True}).item
                 item.update(type_rev=1, seq=seq, rev=1, actor=store.actor, at=rows[0]["at"], components={})
                 bootstrap.append(item)
-        heads = {row["id"]: row for row in rows}
         for row in heads.values():
             if row["deleted"] or not row["path"]:
                 continue
@@ -163,7 +214,7 @@ def rebuild(old, root):
             if row["body"] is not None:
                 raw = (row["header"] + row["body"]).encode()
             else:
-                raw = python_file(raw, row["rdf:type"])
+                raw = python_file(raw, row)
                 row["sha256"] = hashlib.sha256(raw).hexdigest()
             path.write_bytes(raw)
         for row in bootstrap + rows:

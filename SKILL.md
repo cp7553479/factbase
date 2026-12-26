@@ -61,7 +61,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 ## 查看命令与扩展
 
-用 `--help` 查看总览，放在具体命令后查看该命令的参数。`schema` 列出操作、参数和默认值，以及项目的谓词策略、编解码器和扩展版本。加 `--safe` 只看核心操作。项目扩展按当前权限运行。
+用 `--help` 查看总览，放在具体命令后查看该命令的参数。`schema` 列出操作、参数和默认值，以及本体目录 `ontology`、编解码器和扩展版本。加 `--safe` 跳过项目扩展，仍可查看本体声明。项目扩展按当前权限运行。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" --help
@@ -225,7 +225,7 @@ def get(context, params):
 
 用 `schema --json` 的 `ontology` 查看项目根目录 `ontology.ttl` 和登记声明。用 `triples --semantic --subject ID` 对照显式与推断陈述。需要约束时写入 `shapes.ttl`，见[标准词汇与 SHACL](references/sdk/vocabulary.md)。
 
-前两项查显式类型和谓词定义，`triples --distinct predicate` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。`schema` 列的是操作参数。
+`find` 只查已登记或写入的节点。前两项分别查类节点和对象属性节点，单独在 Turtle 中声明的词项请查 `schema`。`triples --distinct predicate` 列出当前关系中实际使用的谓词。`ls /types` 也列出自动创建的隐式类型。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" find --rdf-type owl:Class --json

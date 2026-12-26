@@ -38,6 +38,6 @@ def hello(tx):
 
 ## 判断能调用什么
 
-[`schema`](api-reference.md#schema) 返回 `operations`、`predicates`、`codecs` 和 `versions`。`operations` 按操作名给出说明、模式、主题和参数，这里第二行输出 `extension hello`。调用项目命令用 `kb.call(命令名, **参数)`。即使只查能力，普通实例的首次操作也会按当前权限加载 `.factbase/app.py`。确认代码可信后再启用，每个实例只加载一次。更新扩展后重新构造实例。
+[`schema`](api-reference.md#schema) 返回 `operations`、`ontology`、`codecs` 和 `versions`。`operations` 按操作名给出说明、模式、主题和参数，这里第二行输出 `extension hello`。调用项目命令用 `kb.call(命令名, **参数)`。即使只查能力，普通实例的首次操作也会按当前权限加载 `.factbase/app.py`。确认代码可信后再启用，每个实例只加载一次。更新扩展后重新构造实例。
 
-`predicates` 列出扩展的谓词策略，`codecs` 列出编解码器，`versions` 列出组件版本，本例版本表中有 `command:hello`。要查图中实际使用的谓词，改用[关系查询](relations.md)。
+`ontology` 列出项目根目录 `ontology.ttl` 和已登记节点声明的类及属性。`find` 仅检索已登记或写入的节点。`codecs` 列出编解码器，`versions` 列出组件版本，本例版本表中有 `command:hello`。要查图中实际使用的谓词，改用[关系查询](relations.md)。

@@ -62,3 +62,13 @@ Markdown 正文里的 `[[cite:ID]]` 是提及，由 [`cite`](api-reference.md#ci
 ```
 
 脚本复制整个项目，在副本中转换声明、Markdown 文件头、Python 实体元数据和每个修订的键，重建三元组 IRI 与索引。保留原 ID、修订号、序列、时间、操作者、正文、引用定位和快照。输出原修订数、补建的元类数、引用数和三元组数。自定义页面和外部调用者需改用[标准字段](vocabulary.md)。若项目使用向量，按[索引指南](../retrieval/retrieval-projections.md)重新生成。
+
+### 处理旧谓词
+
+旧谓词的 `range` 为 `decimal` 或 `text` 时，脚本将其转为 `owl:DatatypeProperty`，值域分别为 `xsd:decimal` 和 `xsd:string`。其他类型 ID 保留为对象属性的值域，未指定值域的谓词转为 `owl:ObjectProperty`。用 `schema --json` 的 `ontology` 查看节点和 `ontology.ttl` 的声明。`find` 仅检索已登记或写入的节点。
+
+如果当前标量声明含 `unit`、`min`、`max`，或仍有 `s`、`p` 指向标量谓词的独立记录，脚本会列出相关 ID 并删除未完成的目标目录。要保留观测身份、出处和限定条件，请在原项目的独立副本中处理。
+
+1. 用旧版 SDK 修订相关记录，保留 ID、引用和修订历史。把值放到以谓词 ID 命名的字段，单位放在同一观测节点的独立属性，主体用显式关系连接。原有对象边若使用了标量谓词，先给关系选择独立的对象属性。
+2. 在项目根目录的 `ontology.ttl` 声明单位属性及其数据类型。在 `shapes.ttl` 中用 `sh:targetClass` 选择观测类，按 `sh:path` 分别约束数值和单位。用 `sh:datatype`、`sh:minInclusive` 和 `sh:maxInclusive` 指定数据类型和原上下限。用 `sh:hasValue` 配合 `sh:maxCount 1` 要求唯一指定单位。必填值用 `sh:minCount 1`。需要限制关系端点时使用 `sh:class`，定义域和值域只提供推断依据。见[形状示例](vocabulary.md#validate-a-transaction)。
+3. 在副本中修订旧声明，移除已由形状接管的限定字段，再迁移到新目录。执行 `check`，用合规值、错误单位和越界值验证写入结果。原库继续保留。

@@ -66,9 +66,9 @@ def margin(project, *, as_of=None, caliber_id=None, limit=20, offset=0, **filter
         WITH current_inputs AS ({inputs})
         SELECT company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit,
                p.observation_id AS profit_id, p.revision AS profit_revision, p.value AS profit,
-               p.source_ref AS profit_source, p.status AS profit_status,
+               p.report_id AS profit_report, p.source_ref AS profit_source, p.status AS profit_status,
                r.observation_id AS revenue_id, r.revision AS revenue_revision, r.value AS revenue,
-               r.source_ref AS revenue_source, r.status AS revenue_status
+               r.report_id AS revenue_report, r.source_ref AS revenue_source, r.status AS revenue_status
         FROM current_inputs p JOIN current_inputs r
         USING (company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit)
         WHERE p.account_id = 'net_profit' AND r.account_id = 'revenue'

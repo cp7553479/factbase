@@ -1,0 +1,17 @@
+@prefix fin: <https://factbase.local/id/fin:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+fin:ObservationShape a sh:NodeShape ;
+    sh:targetClass fin:Observation ;
+    sh:property [ sh:path fin:amount ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path fin:unit ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ] ;
+    sh:property [ sh:path fin:periodStart ; sh:datatype xsd:date ; sh:minCount 1 ;
+                  sh:maxCount 1 ; sh:lessThanOrEquals fin:periodEnd ] ;
+    sh:property [ sh:path fin:periodEnd ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path fin:reportedIn ; sh:class fin:Report ; sh:minCount 1 ] ;
+    sh:property [ sh:path fin:locator ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ] .
+
+fin:ReportShape a sh:NodeShape ;
+    sh:targetClass fin:Report ;
+    sh:property [ sh:path fin:reportedBy ; sh:class fin:Company ; sh:minCount 1 ] .

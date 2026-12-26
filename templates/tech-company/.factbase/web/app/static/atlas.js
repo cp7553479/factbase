@@ -357,7 +357,7 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
   } else if (!key) {
     panel.append(title(mode === 'types' ? '类型' : '实例', site.name, '', 'network'))
     panel.append(note('单击节点查看详情，双击节点以它为中心。节点旁的 ＋ 展开它的全部直接关系，− 原地收起；拖动平移，滚轮或双指缩放。'), button('primary', search, icon('search'), '查找节点'))
-    if (site.root_type) panel.append(note(`图谱只显示 ${typeName(site.root_type)} 及其子类。`))
+    if (site.root_type && mode === 'instances') panel.append(note(`实例图只显示 ${typeName(site.root_type)} 及其子类。`))
     if (types.size) {
       const catalog = el('details', 'catalog', el('summary', '', `类型 · ${types.size}`, icon('down')))
       catalog.append(el('div', 'chips', ...[...types.values()].map(n => button('inline type', () => enter(n.id), icon('layers'), n['rdfs:label']))))

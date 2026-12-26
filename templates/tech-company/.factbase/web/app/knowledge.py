@@ -76,9 +76,8 @@ def _descendants(root, types):
 class Reader:
     """Read one library through the SDK on every call and keep nothing between calls.
 
-    A root type bounds the canvas scope to that type and the types extending it.
-    `types`, the automatic center, `neighbors` and `find` stay in the scope unless called with `scope=False`;
-    `detail`, `cite`, `addresses` and `relation_evidence` always read the whole library.
+    The root type limits instance search and neighborhoods. Declarations,
+    addressed details and references remain visible across the library.
     """
 
     def __init__(self, kb, root_type=None, focus=None):
@@ -86,13 +85,11 @@ class Reader:
         self.root_type = root_type
         self.focus = focus
 
-    def types(self, *, scope=True):
-        """List the classes in scope and the declared OWL properties."""
+    def types(self):
+        """List every declared class and property, including endpoints outside the instance scope."""
         terms = self.kb.schema()["ontology"].values()
-        classes = [term for term in terms if term["rdf:type"] == "owl:Class"]
-        inside = _descendants(self.root_type, classes) if scope and self.root_type else None
         return {
-            "types": [_node(term) for term in classes if inside is None or term["id"] in inside],
+            "types": [_node(term) for term in terms if term["rdf:type"] == "owl:Class"],
             "predicates": [_node(term) for term in terms if term["rdf:type"] != "owl:Class"],
         }
 
@@ -241,7 +238,7 @@ class Reader:
 
     def _scope(self):
         """The canvas scope, or None without a root type."""
-        return _descendants(self.root_type, self.types(scope=False)["types"]) if self.root_type else None
+        return _descendants(self.root_type, self.kb.schema()["ontology"].values()) if self.root_type else None
 
     def _scan(self, fetch, select, offset, limit):
         """Collect the values for which `select(item, page)` is not None from the pages of `fetch(offset, limit)`.

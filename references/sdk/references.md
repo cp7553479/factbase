@@ -60,6 +60,8 @@ Markdown 正文里的 `[[crite:ID]]` 是提及，由 [`cite`](api-reference.md#c
 "$PYTHON" "$FB_ROOT/scripts/migrate_references.py" "$PROJECT"
 ```
 
-迁移把每个修订写入新库，序列、修订号、时间和操作者不变。节点上的 `evidence` 列表和引用节点（`kind: evidence`）带修订的 `source` 变成整节点引用，其余属性原样保留，其他节点上名为 `source` 的业务字段不受影响。三元组、快照和提交记录原样复制，索引重建，内容有变化的修订不带走旧向量，项目文件不被改写。目标缺失、已有名为 `references` 的字段，或 `evidence` 不是旧引用列表时，迁移在替换前报错，原库不变。旧库保留为 `.factbase/facts.v8.sqlite`，用 `check` 确认后手动删除。库旁存在 `pending.json`、未完成的 `facts.sqlite.new` 或旧库备份时迁移拒绝运行。
+迁移把每个修订写入新库，序列、修订号、时间和操作者不变。节点上的 `evidence` 列表和引用节点（`kind: evidence`）带修订的 `source` 变成整节点引用，引用节点改以 `evidence` 为类型，其余属性原样保留，其他节点上名为 `source` 的业务字段不受影响。三元组、快照和提交记录原样复制，索引重建，内容有变化的修订不带走旧向量，项目文件不被改写。目标缺失、已有名为 `references` 的字段，或 `evidence` 不是旧引用列表时，迁移在替换前报错，原库不变。旧库保留为 `.factbase/facts.v8.sqlite`，用 `check` 确认后手动删除。库旁存在 `pending.json`、未完成的 `facts.sqlite.new` 或旧库备份时迁移拒绝运行。
+
+旧版本同样拒绝打开迁移后的库。仍在用旧版本读取该项目的实例要先更新再迁移。
 
 输出 `revisions`（迁移的修订数）、`references`（转换的引用数）和 `previous`（旧库路径）。

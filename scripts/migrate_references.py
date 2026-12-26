@@ -4,8 +4,8 @@ Usage: python scripts/migrate_references.py PROJECT_ROOT
 
 Every revision is written to a new database with its sequence, revision,
 timestamp, actor and file unchanged. A stored evidence list and the pinned
-source of a citation node become whole-node references; every other property
-stays. Vectors of a revised payload are dropped and are embedded again by the
+source of a citation node become whole-node references; the citation node
+takes evidence as its type; every other property stays. Vectors of a revised payload are dropped and are embedded again by the
 next index rebuild. A missing target, a field named references or an evidence
 field of another shape stops the migration before anything is replaced. The
 previous database stays beside the new one as facts.v8.sqlite until it is
@@ -45,7 +45,8 @@ def convert(row):
     if data.get("kind") == "evidence":
         if "source" in data:
             refs.append({"id": data.pop("source"), "rev": data.pop("source_rev")})
-        del data["kind"]
+        # The kind was the node's type unless it declared one.
+        data.setdefault("type", data.pop("kind"))
     if refs:
         data["references"] = [{k: v for k, v in ref.items() if v is not None} for ref in refs]
     return data, refs

@@ -26,7 +26,7 @@ def project(tmp_path):
         {"value": {"quote": "Rain fell.", "locator": {"line": 3, "quote": "Rain fell."}}},
         id="proof",
         name="Rain",
-        type="citation",
+        type="evidence",
         references=[{"id": "doc", "rev": 1}],
     )
     kb.write(
@@ -62,6 +62,8 @@ def schema8(kb, *evidence):
             row = json.loads(payload)
             data, refs = row["data"], row["data"].pop("references", [])
             if row["id"] in evidence:
+                # cite() stored the marker in place of a declared type.
+                del data["type"]
                 data.update(kind="evidence", source=refs[0]["id"], source_rev=refs[0].get("rev"))
                 refs = refs[1:]
             if refs:

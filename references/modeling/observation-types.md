@@ -34,18 +34,17 @@ cat types/Observation.md
 "$FB" register types/Observation.md --expected 0
 ```
 
-用一行原文演示如何保留小数位和证据。新库中来源和引文的首个修订都是 1。实际写入时按返回的 `entity.id` 和 `entity.rev` 填写。
+用一行原文演示如何保留小数位和来源。新库中来源的首个修订是 1。实际写入时按返回的 `entity.id` 和 `entity.rev` 填写。
 
 ```sh
 printf '%s\n' '甲站 2025-04 累计降水量 15.20 毫米' > rain.md
 "$FB" register rain.md --id rain_sheet
-"$FB" cite '@rain_sheet#1' --id rain_line --locator '{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.20 毫米"}'
-"$FB" put 四月降水 numeric_observation '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.20","unit":"毫米"}}' --id rain --evidence '[{"id":"rain_line","rev":1}]'
+"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.20","unit":"毫米"}}' --type numeric_observation --id rain --name 四月降水 --references '[{"id":"rain_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.20 毫米"}}]'
 "$FB" read '@rain#1' --field value --json
-"$FB" read '@rain#1' --trace --json
+"$FB" references '@rain#1' --json
 ```
 
-外层 `value` 是 `put` 的记录内容，内层 `value` 是数值字段。摘录的 `items` 为 `["15.20"]`。整条记录的 `provenance.citations` 指向原文修订，`verified=true` 只表示引文与指定位置匹配。
+外层 `value` 是 `write` 的记录内容，内层 `value` 是数值字段。摘录的 `items` 为 `["15.20"]`。`references` 返回固定到原文修订的引用及其定位。
 
 ## 登记金额子类型
 
@@ -54,8 +53,7 @@ cat types/MoneyObservation.md
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' '乙厂 2025 年合并营业收入 12.50 万元人民币' > income.md
 "$FB" register income.md --id income_sheet
-"$FB" cite '@income_sheet#1' --id income_line --locator '{"field":"body","line":1,"offset":0,"quote":"乙厂 2025 年合并营业收入 12.50 万元人民币"}'
-"$FB" put 营业收入 money_observation '{"value":{"subject":"乙厂","metric":"营业收入","period":"2025","value":"12.50","currency":"CNY","unit":"万元","accounting_basis":"合并"}}' --id income --evidence '[{"id":"income_line","rev":1}]'
+"$FB" write '{"value":{"subject":"乙厂","metric":"营业收入","period":"2025","value":"12.50","currency":"CNY","unit":"万元","accounting_basis":"合并"}}' --type money_observation --id income --name 营业收入 --references '[{"id":"income_sheet","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"乙厂 2025 年合并营业收入 12.50 万元人民币"}}]'
 "$FB" read income --view types --json
 "$FB" find --type money_observation --where '{"currency":"CNY"}' --json
 "$FB" read '@income#1' --field unit --json
@@ -67,16 +65,15 @@ printf '%s\n' '乙厂 2025 年合并营业收入 12.50 万元人民币' > income
 
 ## 更正一条记录
 
-来源更正时先更新来源、固定新引文，再用原记录 ID 和当前修订号写回完整内容。新期间的记录另选 ID。
+来源更正时先更新来源，再用原记录 ID 和当前修订号写回完整内容和指向新修订的引用。新期间的记录另选 ID。
 
 ```sh
-"$FB" edit rain_sheet 15.20 15.25 1 --field body --reason '修正原表'
-"$FB" cite '@rain_sheet#2' --id corrected_line --locator '{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.25 毫米"}'
-"$FB" put 四月降水 numeric_observation '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.25","unit":"毫米"}}' --id rain --expected 1 --evidence '[{"id":"corrected_line","rev":1}]'
+"$FB" write --old 15.20 --new 15.25 --id rain_sheet --expected 1 --field body --reason '修正原表'
+"$FB" write '{"value":{"subject":"甲站","metric":"累计降水量","period":"2025-04","value":"15.25","unit":"毫米"}}' --id rain --expected 1 --references '[{"id":"rain_sheet","rev":2,"locator":{"field":"body","line":1,"offset":0,"quote":"甲站 2025-04 累计降水量 15.25 毫米"}}]'
 "$FB" log rain --json
-"$FB" read '@rain#1' --trace --json
-"$FB" read '@rain#2' --trace --json
+"$FB" references '@rain#1' --json
+"$FB" references '@rain#2' --json
 "$FB" check --json
 ```
 
-两次读回分别指向 `rain_sheet#1` 和 `rain_sheet#2`。修改类型定义时，先重新登记有改动的父类型，再逐级修订子类型和记录。未变的文件沿用原修订，详见[类型继承](knowledge-modeling.md#define-and-inspect-constraints)。另见 [Python SDK 示例](../sdk/evidence.md)和[财报取数示例](research-workflow.md)。
+两次读回分别指向 `rain_sheet#1` 和 `rain_sheet#2`。修改类型定义时，先重新登记有改动的父类型，再逐级修订子类型和记录。未变的文件沿用原修订，详见[类型继承](knowledge-modeling.md#define-and-inspect-constraints)。另见 [Python SDK 示例](../sdk/references.md)和[财报取数示例](research-workflow.md)。

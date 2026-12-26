@@ -1,6 +1,6 @@
 # 引用、来源与核查
 
-[SDK 运行前提与任务导航](README_CN.md) · [观测类型选用指南](../modeling/observation-types.md) · [来源与证据](../../docs/source-evidence-guide_CN.md)
+[SDK 运行前提与任务导航](README_CN.md) · [观测类型选用指南](../modeling/observation-types.md) · [来源与引用](../../docs/source-evidence-guide_CN.md)
 
 整节点引用用 [`write`](api-reference.md#write) 的 `references` 写入，每条可以带批注和来源定位。写入时核对目标并固定修订。下面在临时库中用虚构的收入表演示如何沿引用读回原始金额。[`init`](api-reference.md#init) 只补齐模板文件。查看定义后，用 [`register`](api-reference.md#register) 依次登记父类型和子类型。
 
@@ -45,7 +45,7 @@ with TemporaryDirectory(prefix="Factbase references ") as root:
 - **保留或替换。** 重写记录时省略 `references` 会沿用已存的引用，传 `references=[]` 才清空。整节点引用随修订保存，改写不会改动旧修订。
 - **定位原句。** 读回的金额为 `12.50` 万元，币种摘录为 `['CNY']`。金额类型继承 `numeric_observation` 的字段。只写普通数值时，单独登记父类型即可，无需币种。
 - **核实修订。** [`log`](api-reference.md#log) 显示来源已到修订 2。引用仍指向 `sample 1`，沿固定的修订读到更名前的原句。来源可信度及口径仍需结合原始材料判断。
-- **查反向引用。** [`references`](api-reference.md#references) 默认列出节点引用的目标，`direction="in"` 列出引用它的节点。两项都分页返回 `items` 和 `next_offset`，传 `rev` 或 `as_of` 时按所选视图解析。
+- **查反向引用。** [`references`](api-reference.md#references) 默认列出节点引用的目标，`direction="in"` 列出引用它的节点。两项都分页返回 `items` 和 `next_offset`，传 `rev` 时按所选视图解析。
 - **核查项目。** [`check`](api-reference.md#check) 检查存储完整性、约束、引用和文件漂移等。本例得到 `{"ok": True, "errors": [], "warnings": []}`。
 
 ## 正文提及
@@ -54,12 +54,12 @@ Markdown 正文里的 `[[crite:ID]]` 是提及，由 [`cite`](api-reference.md#c
 
 ## 迁移旧版项目
 
-修订版本 8 的项目把整节点引用存为 `evidence`、`evidence_revs` 和 `source`。当前核心在打开、检查和写入时拒绝它，报 `unsupported project schema 8`。更新代码后关闭所有写入进程，在[安装](../../README_CN.md#安装)时建好的环境中运行一次性迁移：
+修订版本 8 的项目把整节点引用存为节点上的 `evidence`、`evidence_revs`，以及引用节点上的 `source`、`source_rev`。当前核心在打开、检查和写入时拒绝它，报 `unsupported project schema 8`。更新代码后关闭所有写入进程，在[安装](../../README_CN.md#安装)时建好的环境中运行一次性迁移：
 
 ```sh
 "$PYTHON" "$FB_ROOT/scripts/migrate_references.py" "$PROJECT"
 ```
 
-迁移把每个修订写入新库，序列、修订号、时间和操作者不变。每条 `evidence` 和带修订的 `source` 变成一条整节点引用，引用节点的其余属性保留。三元组、快照和提交记录原样复制，索引重建，项目文件不被改写。旧库保留为 `.factbase/facts.v8.sqlite`，用 `check` 确认后手动删除。库旁存在 `pending.json`、未完成的 `facts.sqlite.new` 或旧库备份时迁移拒绝运行。
+迁移把每个修订写入新库，序列、修订号、时间和操作者不变。节点上的 `evidence` 列表和引用节点（`kind: evidence`）带修订的 `source` 变成整节点引用，其余属性原样保留，其他节点上名为 `source` 的业务字段不受影响。三元组、快照和提交记录原样复制，索引重建，内容有变化的修订不带走旧向量，项目文件不被改写。目标缺失、已有名为 `references` 的字段，或 `evidence` 不是旧引用列表时，迁移在替换前报错，原库不变。旧库保留为 `.factbase/facts.v8.sqlite`，用 `check` 确认后手动删除。库旁存在 `pending.json`、未完成的 `facts.sqlite.new` 或旧库备份时迁移拒绝运行。
 
 输出 `revisions`（迁移的修订数）、`references`（转换的引用数）和 `previous`（旧库路径）。

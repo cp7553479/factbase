@@ -325,7 +325,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 此时 `report` 引用 `cost`（营业成本），`revenue` 的入向列表为空，`cost` 的入向列表包含 `report`。最后一条查询固定报告的首个修订，仍返回 `revenue`。
 
-每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/entities/markdown-entities.md#body-references)。
+每个 ID 只列一次。用 `--limit` 控制页大小，将非空的 `next_offset` 传给 `--offset` 续取。目标未解析时保留 ID，`name` 和 `rev` 为 `null`，页面不提供跳转。参见[正文引用与 SDK 示例](references/entities/markdown-entities.md#body-mentions)。
 
 ## 建立关系与追踪路径
 
@@ -434,7 +434,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 - **同类实体集中存放。** 将同类知识实体文件放在同一子文件夹，优先复用已有目录。在该目录下建立并维护 [README.md](references/entities/directory-readme.md)，写明收录范围、各实体摘要和写入维度。新建或修改 README 后及时登记，让 `ls` 显示最新目录摘要。
 - **凭依据认定对象和关系。** 确认是同一对象才复用 ID，不凭同名合并。只有来源支持关系及其方向时才[连边](#建立关系与追踪路径)，不能从共现推断。
 - **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源节点，紧贴所支持的陈述写 `[[crite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[crite:sales_policy]]（第 1 段）。`
-- **按需要附上来源。** 可在具体说法旁加[正文引用](#正文引用)，也可用 `write` 的 `--references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
+- **按需要附上来源。** 用 `write` 的 `--references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
 - **保留原意和适用范围。** 区分原始陈述、直接观测和派生结果，派生值写明输入和计算方法。区分披露日和数据所属期间，保留原文的不确定性。未披露不填零，冲突说法分别标明来源和范围，同源转载只算一份证据。
 
 ## 常见问题与解决办法（FAQ）
@@ -464,8 +464,8 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 - [筛选可入库的事实](references/modeling/knowledge-methodology.md)说明如何评估来源、拆分可独立举证的陈述、辨别同名实体和保留冲突说法。
 - [设计节点与关系](references/modeling/knowledge-modeling.md)帮助判断何时把主张单独建成节点，并示范如何定义必填字段、类型继承和关系两端的约束。
-- [固定引文与核对修订](references/modeling/provenance-and-integrity.md)示范如何把主张追溯到指定修订的原句，并说明字符偏移、行页编号和 `check` 能发现的问题。
-- [从财报提取观测](references/modeling/research-workflow.md)示范如何登记公司、定位原表中的销售额、记录期间与单位，再从观测回查证据。
+- [固定引用与核对修订](references/modeling/provenance-and-integrity.md)示范如何把主张追溯到指定修订的原句，并说明字符偏移、行页编号和 `check` 能发现的问题。
+- [从财报提取观测](references/modeling/research-workflow.md)示范如何登记公司、定位原表中的销售额、记录期间与单位，再从观测回查引用。
 
 ### 编写目录说明与实体文件
 

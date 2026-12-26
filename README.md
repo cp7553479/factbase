@@ -101,7 +101,7 @@ printf '%s\n' '# Project notes' 'Keep the original records; review after the aud
 
 `log` lists revisions 1 and 2. The fixed read with `@notes#1` returns the original sentence, and the ordinary read returns the current one. Nothing was overwritten.
 
-### Attach evidence to a statement
+### Reference a source from a statement
 
 A claim can reference the passage it came from. Register a source file and the subject it describes, then write the claim with a reference to the source revision and the quoted line.
 
@@ -200,7 +200,7 @@ Back up the project files **together with `.factbase/facts.sqlite`**. The files 
 **Handbooks**
 
 - [Markdown entries and front matter](references/entities/markdown-entities.md), and [search, filters and paging](references/retrieval/retrieval.md)
-- [Citations and integrity checks](references/modeling/provenance-and-integrity.md), with a shorter [source guide](docs/source-evidence-guide.md)
+- [References and integrity checks](references/modeling/provenance-and-integrity.md), with a shorter [source guide](docs/source-evidence-guide.md)
 - [Measurement types (Chinese)](references/modeling/observation-types.md) and [CLI guide (Chinese)](docs/cli-guide_CN.md)
 
 **Templates**

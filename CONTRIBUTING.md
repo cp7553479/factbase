@@ -5,7 +5,7 @@ Issues and pull requests are welcome. This guide states the requirements for fil
 ## Before filing
 
 1. Search existing open and closed issues. If a report covers the same command, page or behavior, add your details to that issue instead of opening a new one.
-2. Consult the relevant documentation page first. The [documentation index](docs/README.md) lists the guides for registration, retrieval, evidence and each template.
+2. Consult the relevant documentation page first. The [documentation index](docs/README.md) lists the guides for registration, retrieval, references and each template.
 3. File one problem per issue. Unrelated failures belong in separate issues.
 
 ## What belongs in an issue

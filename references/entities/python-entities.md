@@ -79,7 +79,7 @@ print(rows)
 
 ## Read
 
-A live `read` runs `get` once in a fresh child process. The result includes a separate page of direct `relations` and its `diagnostics`. Live reads accept `--format json` or `--format text`. Use `--view types` to inspect the pinned type chain without executing Python. Use `--raw` for other stored views, trace or storage diagnostics. `--relation` takes a predicate ID.
+A live `read` runs `get` once in a fresh child process and reports `refreshed_at` beside the value. Live reads accept `--format json` or `--format text`. Use `--view types` to inspect the pinned type chain without executing Python, and `--raw` for the stored registration.
 
 ```sh
 "$FB" read apple_china_revenue --params '{"year": "FY2024"}' --json
@@ -123,4 +123,4 @@ A result is a live representation, not a stored fact. `read ID --raw` returns th
 
 ## Execution permissions
 
-Review the entity and its imported helpers before a live read. They run with the permissions of the Factbase process. The options above limit waiting time and result size. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.
+Review the entity and its imported helpers before a live read. They run with the permissions of the Factbase process. The options above limit waiting time and result size. An arbitrary `.py` file is never executed: `register` answers `not a declared Python entity: PATH` unless the file carries a top-level `FACTBASE_ENTITY` dict literal (`FACTBASE_ENTITY must be a dict literal` when the literal is of another type), a registered Python entity that loses its declaration is refused the same way by `register` and by `write` with a `path`, and `--safe` refuses a live read with `python entity execution is skipped by --safe; add --raw for the stored registration`.

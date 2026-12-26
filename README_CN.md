@@ -25,11 +25,11 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 ## 可以审计的溯源
 
-每条判断都能附带自己的证据。`cite` 将原句及其位置固定在来源文件的某个修订上，`put --evidence` 将该引用挂到记录，`read --trace` 显示原文和一个 `verified` 标记，说明引文是否仍处于记录的位置。来源文件随后被改动时，`check` 会报告漂移，直到文件重新登记。
+每条判断都能附带自己的依据。Markdown 陈述在原处用 `[[crite:ID]]` 提及来源，`cite` 列出这些目标。记录则整体引用一个来源节点：`write --references` 固定来源修订，并可附上批注和它在来源中的位置。`references` 列出一个节点的引用，以及引用它的节点。来源文件随后被改动时，`check` 会报告漂移，直到文件重新登记。
 
 历史按条目保留，`@alder_founding#1` 这样的固定读取返回的，正是数月前备忘引用的那份内容，包括原句、字段和数值。来源随后被更正时，更正成为其旁边的修订 2。备忘与当前申报均可核对，两者的差异记录在 `log` 中。
 
-有一条边界需要强调。Factbase 核对文字与位置，不评判一句话是否为真，该判断仍属于作者。记录带来的变化是，任何读者都能检查当时读到的是什么、何时读的，以及来源现在是否仍是同样的表述。
+有一条边界需要强调。Factbase 保留对当时所读修订的引用，不评判一句话是否为真，也不评判来源是否支持它，该判断仍属于作者。记录带来的变化是，任何读者都能读到同一修订，并查看来源现在是否仍是同样的表述。
 
 记录"谁作出了陈述"是验证真伪之外最可行的替代。发行人的预期、对手方对同一安排的转述、法院文书和媒体的摘要，是四种不同的主张。字段由使用者定义，因此应在记录上标明披露性质。预期与已签合同并置阅读时，能够支撑两者单独都无法支撑的结论。
 
@@ -47,11 +47,11 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 ## 面向经受审视的研究工作
 
-保护结论的区分在记录阶段建立。将申报、纪要或规格书登记为来源。引用数字出自的原句，再将数字连同期间和单位存成观测记录，来源更正后原有引用保持完整，当时读到的内容与公司当前表述之间的差异在 `log` 中可见。以有向关系连接各方，例如公司到产品、投资方到公司、供应商到产能协议，方向是数据自身的属性，可随时核对。tech-company 模板提供一套约定，将每条关系绑定到支撑它的原文，并随记录保存披露性质，预期数据始终可与已签约义务区分。
+保护结论的区分在记录阶段建立。将申报、纪要或规格书登记为来源。把数字连同期间、单位和指向来源修订的引用存成观测记录。来源更正后原有引用保持完整，当时读到的内容与公司当前表述之间的差异在 `log` 中可见。以有向关系连接各方，例如公司到产品、投资方到公司、供应商到产能协议，方向是数据自身的属性，可随时核对。tech-company 模板提供一套约定，将每条关系绑定到支撑它的原文，并随记录保存披露性质，预期数据始终可与已签约义务区分。
 
-当备忘中的某个数字受到质疑时，`read --trace` 会将其追溯到原句，使用的是实际读到的那一版。这一步区分了为结论辩护与从头重做。
+当记录中的某个数字受到质疑时，`references` 给出实际读到的来源修订，固定读取把它取回。这一步区分了为结论辩护与从头重做。
 
-同样的实践可以扩展到自动化流水线。捕获 worker 交付原始摘录，统一写入者将记录连同证据入库，`check` 报告所有固定引文不再匹配的条目，回读验证在发布前完成。无论写入者是个人还是脚本，门禁都是同一个。
+同样的实践可以扩展到自动化流水线。捕获 worker 交付原始摘录，统一写入者将记录连同引用写入，`check` 报告所有文件已与登记不符的条目，发布前先做一次固定读取回读。无论写入者是个人还是脚本，门禁都是同一个。
 
 [回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)以毛利问题完整演示这条工作流。[公开申报文件练习](references/modeling/research-workflow.md)只登记申报网址和定位，不抓取内容，全程可离线完成。当问题变为某个决策是否仍然成立时，[复盘一次发布决策](docs/release-decision_CN.md)将记录证据与实时测试结果结合在一起。
 
@@ -101,22 +101,21 @@ printf '%s\n' '# Project notes' 'Keep the original records; review after the aud
 
 `log` 列出修订 1 和 2。带 `@notes#1` 的固定读取返回原句，普通读取返回当前内容。没有任何内容被覆盖。
 
-### 给陈述附上证据
+### 让陈述引用来源
 
-一条判断可以引用其依据的原文。先登记来源文件及其描述的主体，固定引文，再将判断连同引用写入。
+一条判断可以引用其依据的原文。先登记来源文件及其描述的主体，再写入判断，并附上指向来源修订和原句的引用。
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
 printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' > alder.md
 "$FB" register alder.md
-"$FB" cite '@founding#1' --id founding_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics was founded on 11 April 2019"}'
-"$FB" put 'Alder Optics was founded on 11 April 2019' claim '{"value":{"date":"2019-04-11"}}' --id alder_founding --evidence '[{"id":"founding_line","rev":1}]'
+"$FB" write '{"value":{"date":"2019-04-11"}}' --name 'Alder Optics founding date' --type claim --id alder_founding --references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
 "$FB" add alder_founding describes alder
-"$FB" read alder_founding --trace
+"$FB" references alder_founding
 ```
 
-`cite` 保存引文及位置，固定在 `founding` 的修订 1 上。`put` 将判断记录连同引用写入，`add` 登记一条有向关系，两端节点必须已存在。`read --trace` 列出引用并显示 `verified: true`，表示在该修订的对应位置找到了这句原文。
+`write` 写入判断记录，并把引用固定到 `founding` 的修订 1；`add` 登记一条有向关系，两端节点必须已存在。`references` 列出这条引用及其原句。
 
 ### 更正一条陈述
 
@@ -125,26 +124,24 @@ printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
-"$FB" cite '@founding#2' --id corrected_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics was founded on 18 April 2019"}'
-"$FB" put 'Alder Optics was founded on 18 April 2019' claim '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --evidence '[{"id":"corrected_line","rev":1}]'
+"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
 "$FB" log alder_founding
 "$FB" read '@alder_founding#1' --field date
 ```
 
-`--expected 1` 向 `put` 声明当前修订版本。若另一终端已先写入修订 2，本次写入将因修订冲突而失败，数据不会改变。`log` 列出两个修订，固定读取仍返回 `2019-04-11`。
+`--expected 1` 向 `write` 声明当前修订版本。若另一终端已先写入修订 2，本次写入将因修订冲突而失败，数据不会改变。`log` 列出两个修订，固定读取仍返回 `2019-04-11`，并带着指向 `founding#1` 的引用。
 
 ### 记录一个披露值
 
-为披露数值建立共同结构，筛选和比较才能在之后成立。将观测类型复制进项目并登记，然后连同引文写入一条数值。
+为披露数值建立共同结构，筛选和比较才能在之后成立。将观测类型复制进项目，登记其中一个，再连同引用写入一条数值。
 
 ```sh
 "$FB" init --template basic-project
 "$FB" register types/Observation.md
 printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
 "$FB" register revenue.md
-"$FB" cite '@revenue#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics reported second-quarter revenue of 42.0 million USD"}'
-"$FB" put 'Alder Q2 revenue' numeric_observation '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --id alder_q2_revenue --evidence '[{"id":"revenue_line","rev":1}]'
-"$FB" read alder_q2_revenue --trace
+"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --name 'Alder Q2 revenue' --type numeric_observation --id alder_q2_revenue --references '[{"id":"revenue","rev":1}]'
+"$FB" references alder_q2_revenue
 ```
 
 该类型要求主体、指标、期间、数值和单位，缺少任何一项都无法写入。金额保持十进制字符串，读回时 `"42.0"` 仍为 `"42.0"`。`money_observation` 类型继承 `numeric_observation`，并额外要求币种。
@@ -154,7 +151,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 - 一个项目等于它的文件加上 `.factbase/facts.sqlite`。两者要一起备份；重新登记文件无法重建关系、结构化记录和修订历史。
 - 关系没有历史。只保存当前集合，不带筛选的 `remove` 会清空全部关系。
 - `delete` 在文件自登记后未被修改时会连文件一起删除，包括你原位登记的文件。
-- 数据库 schema 带版本号，没有自动迁移。遇到不支持的 schema，Factbase 会拒绝打开这个库。
+- 数据库 schema 带版本号。Factbase 会拒绝由不支持的 schema 写入的数据库。上一次写入早于整节点引用的项目，用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换一次。
 - `find --type` 只匹配声明的类型本身，不包含子类型。
 - 在没有 `.factbase/` 的目录里运行命令，会在那里创建一个空项目。请先进入项目目录，或用 `--project DIR` 指定。
 - 项目代码以你的权限运行。大多数操作会先加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`；实时读取会执行对应的 Python 条目。给命令加 `--safe` 可以两项都跳过。
@@ -166,7 +163,9 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 | 浏览已登记的文件 | `ls` |
 | 按文字、字段或筛选条件找条目 | `find` |
 | 把名称或别名解析成 ID | `resolve` |
-| 匹配一条关系，或列出它的某一端 | `triples`、`subjects`、`predicates`、`objects` |
+| 写入记录、Markdown 正文或文件引用 | `write` |
+| 匹配一条关系，或列出它的某一端 | `triples`，配合 `distinct` |
+| 列出正文提及或整节点引用 | `cite`、`references` |
 | 跨多跳查找，或求两点之间的路径 | `trace`、`path` |
 | 读某个字段或某个历史版本 | `read`，用 `@ID#REV` 固定修订 |
 | 列出改动，检查整个项目 | `log`、`check` |

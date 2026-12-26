@@ -1,6 +1,6 @@
 # 有向关系与引用
 
-[SDK 运行前提与任务导航](README_CN.md) · [正文标记规则](../entities/markdown-entities.md#body-references) · [引用、来源与核查](references.md)
+[SDK 运行前提与任务导航](README_CN.md) · [正文标记规则](../entities/markdown-entities.md#body-mentions) · [引用、来源与核查](references.md)
 
 查“说明里提到了谁”用 [`cite`](api-reference.md#cite)，查“哪个节点整体引用了它”用 [`references`](api-reference.md#references)，查“柜里装了什么”用显式写入的有向三元组。三者分别记录，不能互相推断。
 
@@ -45,7 +45,7 @@ with TemporaryDirectory(prefix="Factbase graph ") as root:
 
 ## 选择查询范围
 
-- **正文提及。** [`cite`](api-reference.md#cite) 列出 Markdown 正文里 `[[crite:ID]]` 的目标，默认出向返回 `card`，`direction="in"` 反查返回 `case`。每项含 `id`、`name`、`rev`。目标按所选视图解析，未解析的目标仍可能有 ID，名称和修订为空。将非空 `next_offset` 传给 `offset` 续页，传 `rev` 或 `as_of` 查当时的视图。
+- **正文提及。** [`cite`](api-reference.md#cite) 列出 Markdown 正文里 `[[crite:ID]]` 的目标，默认出向返回 `card`，`direction="in"` 反查返回 `case`。每项含 `id`、`name`、`rev`。目标按所选视图解析，未解析的目标仍可能有 ID，名称和修订为空。将非空 `next_offset` 传给 `offset` 续页，传 `rev` 查当时的视图。
 - **整节点引用。** [`references`](api-reference.md#references) 列出 [`write`](api-reference.md#write) 写入的引用，每项含 `id`、`rev`、`name` 和写入时的 `note`、`locator`。它固定修订，不随目标改名而变。反查返回引用它的节点。正文提及不会出现在这里，整节点引用也不会出现在 `cite` 中。
 - **直接关系。** [`add`](api-reference.md#add) 按主语、谓词、宾语 ID 连边，新增时 `added=1`，重复时为 0。[`triples`](api-reference.md#triples) 的 `items` 只含命中的边，这里只有柜到盒。端点按 ID 放在 `nodes`。盒的 `edges` 同时涵盖入边和出边，本例第一页的 `next_offset=1`。保持查询条件，将它传给 `edge_offset` 续取。外层匹配另用 `offset` 翻页，并查看 `missing`。
 - **只取一端或统计。** 同一个 `triples` 加 `distinct`。`distinct="object"` 查柜中有什么，`distinct="subject"` 查谁装着色卡，两次都得到去重的 `["box"]`。`distinct="predicate"` 按谓词统计，本例 `counts["contains"]` 有两个不同主语和两个不同宾语。

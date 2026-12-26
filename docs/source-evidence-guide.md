@@ -1,8 +1,8 @@
-# Sources, evidence, revisions, and quality checks
+# Sources, references, revisions, and quality checks
 
 [中文版本 / Chinese version](source-evidence-guide_CN.md)
 
-Use this guide to attach a citation to a company record, update the record and inspect both revisions. You can create a node without evidence. Add citations when readers need to check a claim.
+Use this guide to attach a source to a company record, update the record and inspect both revisions. You can create a node without a reference. Add references when readers need to check a claim.
 
 ## Before writing
 
@@ -10,21 +10,20 @@ Set `FB` using the [installation guide](../README.md#install), then run the foll
 
 ```sh
 "$FB" schema --json
-"$FB" cite --help
+"$FB" write --help
 ```
 
 Before relying on a claim, check who it concerns, when it applies and what the source actually says. If two accounts conflict, keep their attributions separate.
 
-Use `cite` when the source is an independent URL or a pinned object:
+A URL source is a node that records the address together with the access details. Factbase does not fetch the page:
 
 ```sh
-"$FB" cite 'https://example.test/report' --id source --locator '{"page":3}' \
-    --metadata '{"publisher":"Example","accessed":"2026-12-22"}'
+"$FB" write '{"value":{"url":"https://example.test/report","publisher":"Example","accessed":"2026-12-22"}}' --id source --name 'Example report'
 ```
 
-## Citation and locator
+## Reference and locator
 
-A citation is a separate record that you can attach to a claim. A locator narrows the evidence to a source position, such as a page, line, quote, offset, or other supported locator value. Internal quote/offset references are checked when the referenced content is available; a URL locator cannot be content-checked by `cite` because URLs are not fetched.
+A reference belongs to the record it supports. It names the source node, pins its revision and may carry a `note` and a `locator`, such as a page, line, quote, offset, or other locator value. Factbase checks that the target and its revision exist when the reference is written. It records the locator as given and does not compare a quote or offset with the source content.
 
 
 ## Writing and read-back
@@ -32,13 +31,13 @@ A citation is a separate record that you can attach to a claim. A locator narrow
 Use the application write operations and retain the returned revision:
 
 ```sh
-"$FB" put 'Example Co' company '{"value":{"name":"Example Co"}}' --id COMPANY --evidence '["source"]'
-"$FB" put 'Example Co' company '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --evidence '["source"]' --expected 1
+"$FB" write '{"value":{"name":"Example Co"}}' --type company --id COMPANY --name 'Example Co' --references '[{"id":"source","rev":1,"locator":{"page":3}}]'
+"$FB" write '{"value":{"name":"Example Co","description":"Issuer"}}' --id COMPANY --expected 1
 "$FB" add source supports COMPANY
-"$FB" subjects --predicate supports --object COMPANY
+"$FB" triples --predicate supports --object COMPANY --distinct subject
 ```
 
-Use `register PATH` to bind an existing file in place. With `put`, `--expected 0` requires creation. Supply the latest revision for an update and inspect the competing revision on a conflict. A triple records the current link. The evidence stays on the claim node.
+Use `register PATH` to bind an existing file in place. With `write`, `--expected 0` requires creation. Supply the latest revision for an update and inspect the competing revision on a conflict. Omitted aspects keep their stored values, so the second write keeps the reference. A triple records the current link between two nodes. A reference belongs to the record that makes the claim.
 
 Read the exact object, field, or revision explicitly:
 
@@ -46,9 +45,10 @@ Read the exact object, field, or revision explicitly:
 "$FB" read COMPANY --rev 2 --json
 "$FB" read 'factbase://COMPANY#2' --json
 "$FB" read COMPANY --rev 2 --view types --json
+"$FB" references COMPANY --rev 2 --json
 ```
 
-`read` accepts an ID, path, or `@ID#REV` form; `--line`/`--page` are one-based excerpt selectors and `--count` bounds the excerpt. `--as-of` selects a fixed historical boundary. It does not refresh a resource or reinterpret dynamic metadata. Use `--expand` or `--trace` only when the deeper fields or dependency traversal are needed.
+`read` accepts an ID, path, or `@ID#REV` form; `--line`/`--page` are one-based excerpt selectors and `--count` bounds the excerpt. `--as-of` selects a fixed historical boundary. It does not refresh a resource or reinterpret dynamic metadata. Page direct neighbors with `triples`.
 
 ## Revisions, history, and conflicts
 
@@ -60,11 +60,11 @@ Use `read` with an explicit `--rev` to inspect a fixed historical revision. `log
 
 ## Trace and dependency inspection
 
-`trace` traverses dependencies or consumers; it does not invent provenance and does not write facts:
+`trace` traverses relations; it does not invent provenance and does not write facts:
 
 ```sh
 "$FB" trace COMPANY --direction in --depth 3 --limit 50 --budget 1000 --json
-"$FB" trace COMPANY --relation supports --kind evidence --json
+"$FB" trace COMPANY --relation supports --json
 ```
 
 ## Quality checks
@@ -76,12 +76,12 @@ Run the integrity audit after writing and before treating a record as ready:
 "$FB" check --as-of 2026-12-22 --json
 ```
 
-`check` audits integrity, references, citations, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, invalid internal locators, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.
+`check` audits integrity, references, and document drift. It is an audit result, not a fact to store in Factbase and not a substitute for deciding whether an external source is authoritative. Review reported broken references, hash/document drift, and bounded diagnostics; then repair through a new explicit revision or relation change and read back the result.
 
 ## What this surface does not do
 
 - It does not fetch or validate the contents of independent URLs.
-- It does not prove that a registered source or citation is externally true.
+- It does not prove that a registered source is externally true.
 - It does not automatically arbitrate conflicting sources, recompute dependents, or reinterpret historical revisions.
 - It does not turn search hits, vector candidates, or logical entailments into authored facts.
 - It does not provide full SHACL/PROV runtime behavior, unrestricted reasoning, or a second persistence system.

@@ -1,4 +1,4 @@
-# Record a filing and inspect its evidence
+# Record a filing and inspect its references
 
 Follow [Install](../../README.md#install) to set `FB` and `FB_ROOT`, then run these blocks in the same shell. This exercise uses an Apple filing as the source for a company profile and a net sales observation. The commands record a URL and its locators without fetching it. Review the source and its scope yourself before using the data in a real project.
 
@@ -35,30 +35,28 @@ Apple Inc. designs, manufactures and markets smartphones, personal computers, ta
 "$FB" --project "$D" register entities/apple.md
 ```
 
-2. Record separate locators for the company description and the net sales line.
+2. Write the filing as a source node and pin it on the company profile with a locator. The URL is recorded and never fetched.
 
 ```sh
-"$FB" --project "$D" cite "https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm" --locator '{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}' --id apple_10k_fy2024
-"$FB" --project "$D" cite "https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm" --locator '{"section":"Consolidated Statements of Operations","row":"Total net sales","period":"FY2024"}' --id sales_source
+"$FB" --project "$D" write '{"value":{"url":"https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm"}}' --id apple_10k_fy2024 --name 'Apple Form 10-K FY2024'
+"$FB" --project "$D" write --id apple --expected 1 --references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"document": "apple", "quote": "Apple Inc. designs, manufactures and markets smartphones"}}]'
 ```
 
-3. Record the reporting period, currency and scale. The original value is in millions of US dollars (`百万美元`). Pin the citation revision returned above.
+3. Record the reporting period, currency and scale. The original value is in millions of US dollars (`百万美元`). The reference locates the net sales line in the filing.
 
 ```sh
-"$FB" --project "$D" put "Apple net sales FY2024" money_observation '{"value":{"subject":"apple","metric":"net_sales","value":"391035","period":"FY2024 ended 2024-09-28","currency":"USD","unit":"百万美元"}}' --id apple_net_sales_fy2024 --evidence '[{"id":"sales_source","rev":1}]'
+"$FB" --project "$D" write '{"value":{"subject":"apple","metric":"net_sales","value":"391035","period":"FY2024 ended 2024-09-28","currency":"USD","unit":"百万美元"}}' --type money_observation --id apple_net_sales_fy2024 --name 'Apple net sales FY2024' --references '[{"id":"apple_10k_fy2024","rev":1,"locator":{"section":"Consolidated Statements of Operations","row":"Total net sales","period":"FY2024"}}]'
 ```
 
-4. Connect the profile and the observation to their respective evidence records.
+4. Connect the profile and the observation, then list what the filing supports.
 
 ```sh
-"$FB" --project "$D" add apple_10k_fy2024 supports apple
-"$FB" --project "$D" add sales_source supports apple_net_sales_fy2024
 "$FB" --project "$D" add apple reports apple_net_sales_fy2024
-"$FB" --project "$D" triples --subject apple_10k_fy2024 --predicate supports --object apple --json
-"$FB" --project "$D" subjects --predicate supports --object apple
+"$FB" --project "$D" triples --subject apple --predicate reports --json
+"$FB" --project "$D" references apple_10k_fy2024 --direction in
 ```
 
-For a live database query, use the separate [Python entity exercise](../entities/python-entities.md) or [one entity per metric](../entities/database-examples.md#one-entity-per-metric). Keep the filing observation pinned to its source.
+For a live database query, use the separate [Python entity exercise](../entities/python-entities.md) or [one entity per metric](../entities/database-examples.md#one-entity-per-metric). The profile and the observation each pin `apple_10k_fy2024#1` with their own locator.
 
 ## Read back and continue
 
@@ -66,14 +64,14 @@ For a live database query, use the separate [Python entity exercise](../entities
 "$FB" --project "$D" check
 "$FB" --project "$D" find apple --json
 "$FB" --project "$D" ls /files/entities --json
-"$FB" --project "$D" read apple --expand --json
+"$FB" --project "$D" read apple --view table --json
 "$FB" --project "$D" read '@apple_net_sales_fy2024#1' --field value --json
-"$FB" --project "$D" read '@apple_net_sales_fy2024#1' --trace --json
+"$FB" --project "$D" references '@apple_net_sales_fy2024#1' --json
 "$FB" --project "$D" log apple_net_sales_fy2024
 "$FB" --project "$D" log apple
 ```
 
-`check` audits integrity, references, citations and file drift. Use `ls` to browse files and `find` to locate nodes. `read --expand` includes direct neighbors. `read --trace` adds pinned evidence. The excerpt contains `391035`. The URL citation remains `verified=false`. To correct a record, use `put` with its ID, current `--expected` revision, complete fields and supporting evidence.
+`check` audits integrity, references and file drift. Use `ls` to browse files and `find` to locate nodes. `--view table` lists direct neighbors. The excerpt contains `391035`. The URL source is recorded, not fetched. To correct a record, use `write` with its ID, current `--expected` revision and complete fields. Omitted references are kept.
 
 ## What stays out
 

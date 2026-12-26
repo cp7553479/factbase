@@ -25,7 +25,7 @@ The team now has two notes and a link from `decision` to `incident`. Start the n
 
 ```sh
 "$FB" find duplicates --field body --json
-"$FB" objects --subject decision --predicate responds-to --json
+"$FB" triples --subject decision --predicate responds-to --distinct object --json
 "$FB" read incident --json
 ```
 

@@ -1,6 +1,6 @@
 # Factbase CLI 使用指南
 
-先按[安装指南](../README_CN.md#安装)设置环境变量。下面的命令按顺序在同一个临时项目运行。`--safe schema --json` 列出 24 个核心操作，`serve` 是独立入口，`--help` 说明单个操作的参数。
+先按[安装指南](../README_CN.md#安装)设置环境变量。下面的命令按顺序在同一个临时项目运行。`--safe schema --json` 列出 18 个公开操作，`serve` 是独立入口，`--help` 说明单个操作的参数。
 
 ```sh
 DEMO=$(mktemp -d)
@@ -33,9 +33,8 @@ mkdir -p notes
 printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 "$FB" register notes/rain.md --id note
 "$FB" register notes --recursive
-"$FB" cite '@note#1' --id proof --locator '{"field":"body","line":1,"offset":0,"quote":"Rain in April 2025 at station A measured 15 mm"}'
-"$FB" put rain numeric_observation '{"value":{"subject":"A","metric":"rainfall","period":"2025-04","value":"15","unit":"mm"}}' --id rain --evidence '[{"id":"proof","rev":1}]'
-"$FB" edit note Rain Rainfall 1
+"$FB" write '{"value":{"subject":"A","metric":"rainfall","period":"2025-04","value":"15","unit":"mm"}}' --type numeric_observation --id rain --references '[{"id":"note","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Rain in April 2025 at station A measured 15 mm"}}]'
+"$FB" write --old Rain --new Rainfall --id note --expected 1
 ```
 
 `register` 原位登记 Markdown 或声明了 `FACTBASE_ENTITY` 的 Python 文件。文件声明的 ID 和 `--id` 必须一致，未指定时优先沿用路径绑定，新文件默认采用文件名去掉扩展名后的部分。单文件支持 `--expected REV`，传零表示仅创建。
@@ -44,32 +43,32 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 
 目录使用 `--recursive`，跳过普通 Python 辅助脚本和符号链接。已登记的 Python 实体如果缺失有效声明，整批登记都会失败。
 
-`update` 按读取到的修订号替换指定的 `data`、`body` 或 `path` 字段。创建节点用 `put`，默认 `--expected 0`。
+`write` 是新建和改写节点的唯一入口。省略 `--id` 时生成 ID，默认 `--expected 0` 表示仅创建。改写时传原 ID 和当前修订号，省略的方面沿用已存值。只改一处文字用 `--old` 和 `--new`。
 
-## 关系与证据
+## 关系与引用
 
 ```sh
 "$FB" add note describes rain
 "$FB" triples --subject note --json
 "$FB" triples describes --json
-"$FB" subjects --predicate describes --object rain
-"$FB" predicates --subject note --object rain
-"$FB" objects --subject note --predicate describes
-"$FB" read '@rain#1' --trace --json
+"$FB" triples --predicate describes --object rain --distinct subject
+"$FB" triples --subject note --object rain --distinct predicate
+"$FB" triples --subject note --predicate describes --distinct object
+"$FB" references '@rain#1' --json
 "$FB" path note rain --depth 3 --budget 100
 "$FB" trace note --direction out --relation describes
 "$FB" find --where '{"id":"note"}' --edge-limit 1 --json
-"$FB" read note --limit 1 --json
+"$FB" read note --view table --json
 "$FB" remove --subject note --predicate describes --object rain
 ```
 
-`read --trace` 里引文仍指向 `note#1`，此时原文已改到修订 2。关系只存在 SQLite 当前图中。`add` 参数顺序为主语、谓词、宾语，重复添加返回 `added=0`。查询返回 `items`，后三种投影返回去重 ID。按 `truncated` 和 `next_offset` 翻页。省略的位置表示任意值，**不带过滤条件的 `remove` 会移除所有三元组**。证据和适用时间保存在主张节点上。历史读取不返回当前图。
+`references '@rain#1'` 里的引用仍指向 `note#1`，此时原文已改到修订 2。关系只存在 SQLite 当前图中。`add` 参数顺序为主语、谓词、宾语，重复添加返回 `added=0`。查询返回 `items`，`--distinct` 返回去重 ID。按 `truncated` 和 `next_offset` 翻页。省略的位置表示任意值，**不带过滤条件的 `remove` 会移除所有三元组**。引用保存在主张节点上。历史读取不返回当前图。
 
-`triples` 可按稳定 ID 组合过滤，或传一个位置参数，在三个位置匹配完整 ID、显示名或别名，保留所有同名命中。按名称查找可能扫描节点表。已知端点 ID 时，直接用 `--subject` 或 `--object` 缩小范围。关系分页会跳过前面已匹配的结果，偏移越深，读取成本越高。`items` 是命中的边，`nodes` 按 ID 显示端点，`predicates` 的 `counts` 给出去重后的主语与宾语数量。
+`triples` 可按稳定 ID 组合过滤，或传一个位置参数，在三个位置匹配完整 ID、显示名或别名，保留所有同名命中。按名称查找可能扫描节点表。已知端点 ID 时，直接用 `--subject` 或 `--object` 缩小范围。关系分页会跳过前面已匹配的结果，偏移越深，读取成本越高。`items` 是命中的边，`nodes` 按 ID 显示端点，`--distinct predicate` 的 `counts` 给出每个谓词去重后的主语与宾语数量。
 
 节点顶层的 `type` 是生效类型 ID。登记时若覆盖文件声明，`properties.type` 保留原类型 ID。
 
-节点的 `edges.items` 只列直接边，顺序为出边、入边。`direction` 以本节点为准，`out` 表示出边，`in` 表示入边，`both` 表示自环。三元组始终保留原始方向。背景边默认每页 20 条，独立于命中项分页。可用 `find --where '{"id":"note"}'` 指定节点，把 `edges.next_offset` 传给 `--edge-offset`，保持 `--edge-limit` 不变。
+节点的 `edges.items` 只列直接边，顺序为出边、入边。`direction` 以本节点为准，`out` 表示出边，`in` 表示入边，`both` 表示自环。三元组始终保留原始方向。背景边默认每页 20 条，独立于命中项分页。可用 `find --where '{"id":"note"}'` 指定节点，把 `edges.next_offset` 传给 `--edge-offset`，保持 `--edge-limit` 不变。`read --view table` 同样返回前 20 个直接邻居及其已存值。
 
 ## 搜索、读取与变更记录
 
@@ -88,9 +87,9 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 
 带检索词的 `find` 返回每个节点的最佳命中字段、片段、行号和适用的页码。用 `--field body` 只搜正文。配置向量提供方并建立索引后，`find` 自动按目标字段的向量分块召回。每页先看 `total`、`truncated`、`next_offset`，再检查 `missing`、`unindexed` 和 `warnings`。
 
-`read` 接受 ID、文件路径或固定引用。修订号是正整数，引用末尾不能留空的 `#`，也不能用查询参数指定修订。类型和字段按所选修订解析。话题成员依赖当前图，历史读取请直接用成员的固定引用。默认返回内容和最多 20 条直接关系，按 `diagnostics.next_offset` 用 `--offset` 继续读取。`--expand` 会附带直接邻居的已存值。多跳和最短路径分别用 `trace` 和 `path`。`log` 列出节点修订。
+`read` 接受 ID、文件路径或固定引用。修订号是正整数，引用末尾不能留空的 `#`，也不能用查询参数指定修订。类型和字段按所选修订解析。话题成员依赖当前图，历史读取请直接用成员的固定引用。默认返回内容，`--view table` 返回最多 20 个直接邻居及其已存值，直接边用 `triples` 分页。多跳和最短路径分别用 `trace` 和 `path`。`log` 列出节点修订。
 
-只有实时读取已登记的 Python 实体才会执行 `get(context, params)`。`--params` 必须传 JSON 对象，省略时传空对象，显式 `null` 会失败。`--max-rows` 允许零，`--max-bytes` 和 `--timeout` 必须是正整数。实时读取和摘录只支持 `--format json` 和 `--format text`。要查看登记时的视图、追溯信息或存储诊断，请加 `--raw` 读取完整节点。`--relation` 使用谓词 ID。参数无效时不会启动实体。字段摘录、`--raw`、`--rev` 和 `--as-of` 不执行。`--safe` 拒绝实时执行。
+只有实时读取已登记的 Python 实体才会执行 `get(context, params)`。`--params` 必须传 JSON 对象，省略时传空对象，显式 `null` 会失败。`--max-rows` 允许零，`--max-bytes` 和 `--timeout` 必须是正整数。实时读取和摘录只支持 `--format json` 和 `--format text`。要查看登记时的视图，请加 `--raw` 读取完整节点。参数无效时不会启动实体。字段摘录、`--raw`、`--rev` 和 `--as-of` 不执行。`--safe` 拒绝实时执行。
 
 ## 金额与类型继承
 
@@ -101,12 +100,11 @@ cat types/MoneyObservation.md
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 "$FB" register notes/report.md
-"$FB" cite '@report#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"Acme FY2024 revenue USD 1250.000000 million"}'
-"$FB" put 'Revenue FY2024' money_observation '{"value":{"subject":"Acme","metric":"revenue","value":"1250.000000","period":"FY2024","currency":"USD","unit":"百万美元"}}' --id revenue --evidence '[{"id":"revenue_line","rev":1}]'
+"$FB" write '{"value":{"subject":"Acme","metric":"revenue","value":"1250.000000","period":"FY2024","currency":"USD","unit":"百万美元"}}' --type money_observation --id revenue --references '[{"id":"report","rev":1,"locator":{"field":"body","line":1,"offset":0,"quote":"Acme FY2024 revenue USD 1250.000000 million"}}]'
 "$FB" read '@revenue#1' --field value --json
 "$FB" read '@revenue#1' --field currency --json
 "$FB" read '@revenue#1' --view types --json
-"$FB" read '@revenue#1' --trace --json
+"$FB" references '@revenue#1' --json
 ```
 
 两次字段摘录分别返回 `1250.000000` 和 `USD`。类型链从 `money_observation` 到 `numeric_observation`。项目负责核对币种、期间和单位，不自动换算。
@@ -114,11 +112,11 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 ## 谓词约束与继承
 
 ```sh
-"$FB" put Company type '{"value":{"fields":{"headcount":{"type":"integer","required":true}}}}' --id company
-"$FB" put Subsidiary type '{"value":{"extends":["company"]}}' --id subsidiary
-"$FB" put Owns predicate '{"value":{"domain":"company","range":"company"}}' --id owns
-"$FB" put Parent company '{"value":{"headcount":12}}' --id parent
-"$FB" put Child subsidiary '{"value":{"headcount":2}}' --id child
+"$FB" write '{"value":{"fields":{"headcount":{"type":"integer","required":true}}}}' --type type --id company --name Company
+"$FB" write '{"value":{"extends":["company"]}}' --type type --id subsidiary --name Subsidiary
+"$FB" write '{"value":{"domain":"company","range":"company"}}' --type predicate --id owns --name Owns
+"$FB" write '{"value":{"headcount":12}}' --type company --id parent --name Parent
+"$FB" write '{"value":{"headcount":2}}' --type subsidiary --id child --name Child
 "$FB" add parent owns child
 "$FB" read '@child#1' --view types --json
 "$FB" find --type type
@@ -126,7 +124,7 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 "$FB" check
 ```
 
-子公司继承 `company` 的必填整数字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `put --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。
+子公司继承 `company` 的必填整数字段，满足 `owns` 宾语的类型要求。`read --view types` 列出本次修订固定的类型及各级父类型，示例返回 `subsidiary#1` 和 `company#1`。父类型修改后，已有修订继续使用原定义。要采用新的约束，依次用 `write --expected` 修订子类型和实体。`ls /types` 也可查看自动创建的隐式类型。
 
 ## 页面服务
 

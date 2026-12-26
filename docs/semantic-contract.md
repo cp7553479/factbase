@@ -6,19 +6,19 @@ Use this contract to decide what a caller can store, what a result represents an
 
 ## Identity and history
 
-- **Entity/Relation**. An entity is the value of a revisioned node. A relation is a current directed triple of subject, predicate and object IDs. `add` and `remove` change membership. `triples`, `subjects`, `predicates` and `objects` select current matches. A historical node read omits current triples.
+- **Entity/Relation**. An entity is the value of a revisioned node. A relation is a current directed triple of subject, predicate and object IDs. `add` and `remove` change membership. `triples` selects current matches, and `distinct` lists the IDs at one position. A historical node read omits current triples.
 - **Resource**. `register` binds an existing Markdown or declared Python file in place. Paths, aliases and names resolve to IDs. An `ObjectRef` can pin a node as `factbase://ID#REV`. A locator identifies a page, line, character offset or quotation within a source.
 - **Store**. A write runs in one transaction. `expected` guards against a stale node revision. Deletion leaves a tombstone. Back up the project files and `.factbase/facts.sqlite` together. The database holds node revisions and the RDFLib graph.
 
-## Evidence and observations
+## References and observations
 
-Measurements are ordinary project records. Review and register the optional [type definitions](../templates/basic-project/types/README.md), then use `put` with a subject, metric, period, value and unit. Evidence is optional. The money subtype also requires currency. Preserve precision with decimal strings or `Decimal` and pin input revisions for reproducible calculations.
+Measurements are ordinary project records. Review and register the optional [type definitions](../templates/basic-project/types/README.md), then use `write` with a subject, metric, period, value and unit. A reference is optional and pins a source revision with an optional locator. The money subtype also requires currency. Preserve precision with decimal strings or `Decimal` and pin input revisions for reproducible calculations.
 
-`cite` records a location. It never fetches a URL. `check` can detect broken references, inconsistent internal quotations, file drift and invalid constraints. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its evidence](../references/modeling/research-workflow.md).
+A `[[crite:ID]]` mention in a Markdown body is listed by `cite` and resolved in the selected view. Factbase records a URL and never fetches it. `check` can detect broken references, file drift and invalid constraints. It does not compare a locator with the source. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its references](../references/modeling/research-workflow.md).
 
 ## Progressive disclosure (渐进式披露)
 
-`ls` browses registered directories. `find` and graph hits expose stored metadata, custom properties and one page of direct edges. Neighbors remain IDs. Follow `next_offset` separately for hits and edges. Phrase hits include snippets with locators. Use `read` for content and direct relations.
+`ls` browses registered directories. `find` and graph hits expose stored metadata, custom properties and one page of direct edges. Neighbors remain IDs. Follow `next_offset` separately for hits and edges. Phrase hits include snippets with locators. Use `read` for content and `triples` for direct relations.
 
 `read --view types` shows the definitions pinned to a revision. Respect each operation's depth, row, byte or time budget. Check `truncated`, `missing` and `unindexed` before treating results as complete.
 

@@ -25,7 +25,7 @@ printf '%s\n' 'Hold release until the retry suite has zero duplicates.' > decisi
 
 ```sh
 "$FB" find duplicates --field body --json
-"$FB" objects --subject decision --predicate responds-to --json
+"$FB" triples --subject decision --predicate responds-to --distinct object --json
 "$FB" read incident --json
 ```
 

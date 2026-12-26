@@ -9,7 +9,7 @@ Use the project from [Find a patent from a fragment of a note](../../docs/patent
 | Exact name or alias | `resolve` | Every matching ID and revision |
 | A passage | `find TERM --field body` | Nodes with snippets and locators |
 | A directed connection | `triples` | Matching edges and their endpoint nodes |
-| One end of an edge | `subjects`, `predicates`, `objects` | Distinct IDs in the requested position |
+| One end of an edge | `triples --distinct` | Distinct IDs in the requested position |
 | A chain of relations | `trace`, `path` | A bounded walk or shortest path |
 | A node ID or pinned reference | `read` | Content, a selected excerpt or a live Python result |
 
@@ -35,16 +35,16 @@ For automatic vector recall, see [retrieval projections](retrieval-projections.m
 "$FB" triples --limit 1 --json
 "$FB" triples Patents --json
 "$FB" triples --subject alder --predicate owns --object patents --json
-"$FB" predicates --subject alder --json
-"$FB" objects --subject patents --predicate contains --json
-"$FB" subjects --predicate contains --object lens --json
+"$FB" triples --subject alder --distinct predicate --json
+"$FB" triples --subject patents --predicate contains --distinct object --json
+"$FB" triples --predicate contains --object lens --distinct subject --json
 "$FB" trace alder --direction out --depth 2 --json
 "$FB" path alder lens --direction out --json
 ```
 
 A triple preserves `subject → predicate → object`. Omitted filters match any value. Named filters accept IDs and combine by intersection. A positional term is an exact ID, display name or alias in any position. It keeps every matching ID, including homonyms. A triple matching several positions appears once. Use `resolve` to choose an ID before modifying a graph.
 
-`triples.items` contains only matching triples. `objects.items` and `subjects.items` contain distinct endpoint IDs. These operations include the matching nodes in `nodes` keyed by ID. `predicates.items` lists distinct predicate IDs and `counts` gives distinct `subjects` and `objects` for each after filtering. A collection named “Patents” is an entity. Here `owns` and `contains` are predicate IDs.
+`triples.items` contains only matching triples. The matching nodes are in `nodes` keyed by ID, each with a first page of direct `edges`. With `--distinct subject`, `--distinct predicate` or `--distinct object`, `items` lists the distinct IDs at that position after filtering, and `--distinct predicate` adds `counts` with the distinct `subjects` and `objects` of each listed predicate. A collection named “Patents” is an entity. Here `owns` and `contains` are predicate IDs.
 
 `trace` follows multiple hops. `path` returns only the shortest route and its nodes and edges. Both use `--direction out|in|both` and accept `--relation` to restrict each hop. `--depth` bounds hops, `--limit` bounds discovered nodes and `--budget` bounds edges. Check `truncated` and `errors` before interpreting an empty path. Type references and file links are available to traversal. Only explicitly added triples belong to the current RDFLib graph.
 
@@ -68,10 +68,11 @@ For large graphs, bind the known IDs with `--subject`, `--predicate` or `--objec
 ```sh
 "$FB" read lens --json
 "$FB" read '@lens#1' --field body --line 1 --count 5 --json
-"$FB" read patents --limit 1 --offset 1 --json
-"$FB" read patents --expand --json
+"$FB" read patents --view table --json
+"$FB" cite patents --direction in --json
+"$FB" references patents --direction in --json
 ```
 
-`read` accepts an ID, registered path, `@ID#REV` or `factbase://ID#REV`. A normal read returns content and up to 20 direct relations. Use `diagnostics.next_offset` with `--offset` to continue. `--expand` includes stored values of direct neighbors. `--trace` adds citation provenance. A field or line request returns only the requested window. A fixed revision or `--as-of` timestamp omits the current graph. File paths, aliases, type membership and fields resolve at the selected revision. Historical reads cannot follow `/topics/TOPIC/MEMBER` because topic membership comes from the live graph. Use the member’s pinned ID. A reference may omit the revision or end in `#` followed by a positive integer. Empty fragments and URL queries are invalid.
+`read` accepts an ID, registered path, `@ID#REV` or `factbase://ID#REV`. A normal read returns the content. `--view table` returns up to 20 direct neighbors with their stored values; page direct edges with `triples`. `cite` lists `[[crite:ID]]` mentions in Markdown bodies and `references` lists whole-node references, each in both directions. A field or line request returns only the requested window. A fixed revision or `--as-of` timestamp omits the current graph. File paths, aliases, type membership and fields resolve at the selected revision. Historical reads cannot follow `/topics/TOPIC/MEMBER` because topic membership comes from the live graph. Use the member’s pinned ID. A reference may omit the revision or end in `#` followed by a positive integer. Empty fragments and URL queries are invalid.
 
-Only a live [Python entity](../entities/python-entities.md) read runs its `get` function. Local [extensions](../sdk/extensions-and-adapters.md) can load during any operation unless you use `--safe`. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view`, `--trace` or `--diagnostics` on a Python registration.
+Only a live [Python entity](../entities/python-entities.md) read runs its `get` function. Local [extensions](../sdk/extensions-and-adapters.md) can load during any operation unless you use `--safe`. `--params` accepts a JSON object. `--max-rows` may be zero. `--timeout` and `--max-bytes` must be positive. Raw, fixed, excerpt and safe reads never execute the entity. For live reads and excerpts use `json` or `text`. Request a stored node with `--raw` to use `--view` on a Python registration.

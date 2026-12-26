@@ -12,7 +12,7 @@ The `web` extra adds FastAPI, Uvicorn and Jinja2. You can initialize and export 
 
 ## Templates
 
-Choose one web application per project. Use the [ontology browser](../../templates/ontology-project/README.md) to explore directed relations and follow citations. Choose [`tech-company`](../../templates/tech-company/README.md) for the same browser with company, product and model definitions, or the [research project](../../templates/research-project/) for research pages and database examples. The following example creates two projects next to the Skill checkout.
+Choose one web application per project. Use the [ontology browser](../../templates/ontology-project/README.md) to explore directed relations and follow references. Choose [`tech-company`](../../templates/tech-company/README.md) for the same browser with company, product and model definitions, or the [research project](../../templates/research-project/) for research pages and database examples. The following example creates two projects next to the Skill checkout.
 
 ```sh
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template research-project

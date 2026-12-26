@@ -33,41 +33,41 @@ Company profile and supporting material.
 
 After an external edit, run `$FB register entities/apple.md` again. Use `--expected 1` to require revision 1, or `--expected 0` for a new binding only. The revision stays the same when both bytes and effective metadata are unchanged. A directory registration such as `$FB register entities --recursive` binds Markdown and declared Python files together. It skips ordinary Python helpers and symlinks.
 
-## Body references
+## Body mentions
 
-Write `[[crite:revenue]]` in the body of `entities/report.md` to mention the exact node ID `revenue`. Register the file again after edits. A page can display the target's current name without changing the Markdown. Ordinary links, images, escaped markers, code, headers, graph edges and evidence do not count as mentions. Mentions create no graph edges.
+Write `[[crite:revenue]]` in the body of `entities/report.md` to mention the exact node ID `revenue`. Register the file again after edits. A page can display the target's current name without changing the Markdown. Ordinary links, images, escaped markers, code, headers, graph edges and whole-node references do not count as mentions. Mentions create no graph edges and are not promoted to references.
 
 ```python
 from factbase_cli import Factbase
 
 kb = Factbase(".")
 kb.register("entities/report.md")
-print(kb.references("report"))
-print(kb.references("revenue", direction="in"))
+print(kb.cite("report"))
+print(kb.cite("revenue", direction="in"))
 ```
 
-The same queries are available as `"$FB" references report --json` and `"$FB" references revenue --direction in --json` when the target is registered.
+The same queries are available as `"$FB" cite report --json` and `"$FB" cite revenue --direction in --json` when the target is registered.
 
-The Python SDK method `kb.references(id, *, direction="out", limit=20, offset=0, rev=None)` returns `items` with `id`, `name` and `rev`. Outgoing targets follow first appearance. Incoming sources sort by ID. Each ID appears once. Pass `next_offset` as `offset` until it is `None`. An unresolved target retains its ID with `name` and `rev` set to `None`. Display it without a link. Set `rev` to resolve both endpoints as of that node revision.
+The Python SDK method `kb.cite(id, *, direction="out", limit=20, offset=0, rev=None)` returns `items` with `id`, `name` and `rev`. Outgoing targets follow first appearance. Incoming sources sort by ID. Each ID appears once. Pass `next_offset` as `offset` until it is `None`. An unresolved target retains its ID with `name` and `rev` set to `None`. Display it without a link. Set `rev` to resolve both endpoints as of that node revision.
 
 ## Add records and connect nodes
 
 ```sh
-"$FB" put "Sales" metric '{"value":{"description":"Reported sales","currency":"USD","unit":"millions of US dollars"}}' --id sales
+"$FB" write '{"value":{"description":"Reported sales","currency":"USD","unit":"millions of US dollars"}}' --type metric --id sales --name Sales
 "$FB" add apple reports sales
-"$FB" objects --subject apple --predicate reports
+"$FB" triples --subject apple --predicate reports --distinct object
 ```
 
-For a reported amount, [register the money type and pin the evidence](../modeling/research-workflow.md). Relations are stored only in SQLite. Place qualifications and evidence on the node that carries the claim. See the [SDK reference](../sdk/README.md) for all six graph operations.
+For a reported amount, [register the money type and pin the source](../modeling/research-workflow.md). Relations are stored only in SQLite. Place qualifications and references on the node that carries the claim. See the [SDK reference](../sdk/README.md) for `add`, `remove`, `triples`, `path` and `trace`.
 
 ## Write managed Markdown
 
-Use `put` when Factbase should create a file. The Store adds an ID to a new header, checks the expected revision and stages later edits for atomic replacement.
+Use `write` when Factbase should create a file. The Store adds an ID to a new header, checks the expected revision and stages later edits for atomic replacement.
 
 ```sh
-"$FB" put "Notes" note '{"path":"notes/summary.md","value":"Initial text"}' --id summary
-"$FB" update summary 1 '{"body":"Reviewed text"}'
-"$FB" edit summary 'Reviewed' 'Final' 2
+"$FB" write '{"path":"notes/summary.md","value":"Initial text"}' --id summary --name Notes
+"$FB" write '{"value":"Reviewed text"}' --id summary --expected 1
+"$FB" write --old Reviewed --new Final --id summary --expected 2
 ```
 
 A registered `README.md` directly inside a directory supplies the description used by `ls`. See [directory browsing](../../SKILL.md#按目录浏览) and [Python entities](python-entities.md).

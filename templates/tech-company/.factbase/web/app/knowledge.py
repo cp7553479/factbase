@@ -37,7 +37,8 @@ def _sources(value):
     if isinstance(value, dict):
         if value.get("source_rev") and isinstance(value.get("source"), str):
             yield value["source"]
-        if ref := REF.fullmatch(value.get("source_ref", "")):
+        source_ref = value.get("source_ref")
+        if isinstance(source_ref, str) and (ref := REF.fullmatch(source_ref)):
             yield ref[1]
         value = list(value.values())
     for item in value if isinstance(value, list) else ():

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{ center.name ~ ' · ' if center and not landing else '' }}{{ site.name }}</title>
+  <title>{{ center.name ~ ' · ' if center else '' }}{{ site.name }}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ assets["atlas.css"] }}">
   <script>const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t</script>
-  <script type="application/json" id="library">{"site":{{ site | tojson }},"center":{{ center | tojson }},"base":{{ base | tojson }},"missing":{{ missing | tojson }},"landing":{{ 'true' if landing else 'false' }}}</script>
+  <script type="application/json" id="library">{"site":{{ site | tojson }},"center":{{ center | tojson }},"home":{{ home | tojson }},"base":{{ base | tojson }},"missing":{{ missing | tojson }}}</script>
   <script type="importmap">{{ {'imports': imports} | tojson }}</script>
   <script type="module" src="{{ assets['atlas.js'] }}"></script>
 </head>

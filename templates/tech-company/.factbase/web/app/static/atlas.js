@@ -1,5 +1,5 @@
 import {canvas, edgeKey, otherEnd, graph} from 'graph'
-import {byId, site, origin, base, missing, landing, read, path, el, icon, button, note, section, row, without, paged, documents} from 'reader'
+import {byId, site, origin, base, missing, home, read, path, el, icon, button, note, section, row, without, paged, documents} from 'reader'
 
 for (const control of document.querySelectorAll('[data-icon]')) control.prepend(icon(control.dataset.icon))
 
@@ -31,6 +31,7 @@ const edgeLabel = e => e.predicate === null ? '继承' : predicates.get(e.predic
 const describe = edge => `${name(edge.subject)} → ${edgeLabel(edge)} → ${name(edge.object)}`
 const typeEdges = id => declarations.filter(e => e.subject === id || e.object === id)
 const edgesOf = id => view.mode === 'types' ? typeEdges(id) : edges.get(id) || []
+/** The state of one history entry; `at` is the address it opens at, that of its center or `''` for the home page, and `rev` pins the center alone. */
 const state = props => ({mode: 'instances', center: null, open: [], key: null, rev: null, predicate: null, note: null, trail: [], index: 0, camera: null, scroll: 0, full: false, opened: [], run, ...props})
 let view = state({})
 let request = new AbortController()
@@ -73,18 +74,21 @@ function setSheet(full) {
 sheet.onclick = () => setSheet(sheet.getAttribute('aria-expanded') !== 'true')
 setSheet(false)
 
-/** One history entry per star, expansion and collapse; the address names the star's center and `history.state` the rest of the view. */
+/** One history entry per star, expansion and collapse; the address names the selected star or the center, and `history.state` the rest of the view. */
 function snapshot() {
   Object.assign(view, {scroll: inspector.scrollTop, full: sheet.getAttribute('aria-expanded') === 'true', opened: Array.from(inspector.querySelectorAll('details'), d => d.open)})
 }
 function remember() {
   snapshot()
-  if (history.state) history.replaceState(view, '', location.href)
+  if (history.state) history.replaceState(view, '', url(view))
 }
 let timer
 function save() { clearTimeout(timer); timer = setTimeout(remember, 200) }
 inspector.onscroll = save
-const url = (next, at) => `${base}${at}${next.rev ? `?rev=${next.rev}` : ''}`
+/** The node a view's address names: the selected star when it is another node, else the center. */
+const subject = next => next.key !== next.center && href(next.key) ? next.key : next.center
+/** The address of a view: that node's own, else the address of its center with the revision that pins it. */
+const url = next => `${base}${subject(next) !== next.center ? href(subject(next)) : `${next.at}${next.rev ? `?rev=${next.rev}` : ''}`}`
 function go(step) {
   if (!step) return
   snapshot()
@@ -119,18 +123,19 @@ async function show(next, {restore = false, reveal = false, focusAction} = {}) {
     }
     if (signal.aborted) return
   }
-  document.title = next.center && !atLanding(next) || next.predicate ? `${name(next.center ?? next.predicate)} · ${site.name}` : site.name
+  const named = subject(next) ?? next.predicate
+  document.title = named && !atLanding(next) ? `${name(named)} · ${site.name}` : site.name
   map.draw(next, reveal && !restore)
   empty.hidden = !!next.center
   render(signal, {restore, reveal, focusAction})
 }
 
-/** Push a view; an expansion or a fold keeps the current address, a new center takes `at`. */
-function move(build, {at, ...options} = {}) {
+/** Push a view at the address it names. */
+function move(build, options) {
   remember()
   const next = build(view)
   next.index = view.index + 1
-  history.pushState(next, '', at === undefined ? location.href : url(next, at))
+  history.pushState(next, '', url(next))
   return show(next, options)
 }
 
@@ -167,7 +172,7 @@ function pageOf(id, rev) {
 /** Make a star the center, behind the current one in the trail of upper levels. */
 function arrive(page, at) {
   const trail = view.center ? [...view.trail, {id: view.center, name: name(view.center), index: view.index, mode: view.mode}] : []
-  return move(() => state({...page, trail}), {reveal: true, at})
+  return move(() => state({...page, trail, at}), {reveal: true})
 }
 
 function enter(id, rev = null, at = href(id)) {
@@ -177,11 +182,11 @@ function enter(id, rev = null, at = href(id)) {
 }
 function recenter(id) { return arrive(pageOf(id), href(id)) }
 
-/** The landing page: the star of the focus with nothing selected, so the reader starts with the introduction and the catalogue. */
-const landingView = () => origin ? {mode: 'instances', center: origin.id, open: [origin.id]} : {}
-const atLanding = next => next.mode === 'instances' && !next.trail.length && !next.key && !next.predicate && (origin ? next.center === origin.id : !next.center)
-function home() {
-  return atLanding(view) ? map.fit() : move(() => state(landingView()), {at: ''})
+/** The home page: the star of the home node with nothing selected, so the reader starts with the introduction and the catalogue. */
+const landingView = () => ({at: '', mode: 'instances', center: home?.id ?? null, open: home ? [home.id] : []})
+const atLanding = next => next.at === '' && next.mode === 'instances' && !next.trail.length && !next.key && !next.predicate && (home ? next.center === home.id : !next.center)
+function goHome() {
+  return atLanding(view) ? map.fit() : move(() => state(landingView()))
 }
 
 async function toggle(id, trigger, focusAction = false) {
@@ -209,7 +214,7 @@ function pickEdge(id, edge) {
 
 byId('back').onclick = () => history.back()
 byId('forward').onclick = () => history.forward()
-document.querySelector('.brand').onclick = e => { e.preventDefault(); home() }
+document.querySelector('.brand').onclick = e => { e.preventDefault(); goHome() }
 byId('types').onclick = () => {
   if (view.mode === 'types') return
   const current = nodes.get(view.key)?.type
@@ -219,7 +224,7 @@ byId('types').onclick = () => {
 byId('instances').onclick = () => {
   if (view.mode === 'instances') return
   const back = view.trail.findLast(step => step.mode === 'instances')
-  back ? go(back) : home()
+  back ? go(back) : goHome()
 }
 
 function layer(id) {
@@ -343,7 +348,8 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
   const panel = el('div', 'reader')
   inspector.replaceChildren(panel)
   inspector.scrollTop = 0
-  const {key, predicate, mode, rev} = view
+  const {key, predicate, mode} = view
+  const rev = key === view.center ? view.rev : null
   if (predicate) {
     panel.append(title('关系定义', predicates.get(predicate).name, predicate, 'link'))
     constraints(panel, predicate)
@@ -370,8 +376,8 @@ async function render(signal, {restore, reveal, focusAction} = {}) {
     const info = el('div')
     const relations = el('div')
     const head = title(rev ? `固定修订 #${rev}` : definition ? '类型' : typeName(n.type), n.name, n.id, definition ? 'layers' : 'cube')
-    if (!definition && types.has(n.type)) head.firstChild.replaceChildren(typeLink(n.type))
-    panel.append(head, actions, info, relations)
+    if (!definition && types.has(n.type)) head.firstChild.replaceChildren(...(rev ? [`固定修订 #${rev} · `] : []), typeLink(n.type))
+    panel.append(head, ...(rev ? [note('修订固定的是字段与正文；星图与“直接关系”是当前关系，不含修订当时的关系。')] : []), actions, info, relations)
     let loaded
     if (definition) {
       related(relations, key, [{items: typeEdges(key)}], actions)
@@ -463,7 +469,7 @@ theme.onclick = () => {
 paint(current())
 
 async function start() {
-  if (origin) nodes.set(origin.id, origin)
+  for (const n of [origin, home]) if (n) nodes.set(n.id, n)
   try {
     const catalogue = await read('types')
     for (const n of catalogue.types) {
@@ -482,9 +488,10 @@ async function start() {
   } catch { tell('类型信息暂时不可用') }
   const query = new URLSearchParams(location.search), kept = history.state
   const rev = /^\d+$/.test(query.get('rev')) ? Number(query.get('rev')) : null
-  const page = origin ? {...(landing ? landingView() : pageOf(origin.id, rev)), trail: Array.isArray(kept?.trail) ? kept.trail : []} : {note: missing ? `此地址没有对应的节点：${missing}` : null}
-  const next = state({index: Number.isInteger(kept?.index) ? kept.index : 0, ...page})
-  history.replaceState(next, '', url(next, origin && !landing ? origin.href : ''))
+  const at = missing ? location.pathname.slice(base.length) + location.search : origin?.href ?? ''
+  const page = origin ? pageOf(origin.id, rev) : missing ? {note: `此地址没有对应的节点：${missing}`} : landingView()
+  const next = state({index: Number.isInteger(kept?.index) ? kept.index : 0, trail: Array.isArray(kept?.trail) && kept.at === at ? kept.trail : [], ...page, at})
+  history.replaceState(next, '', url(next))
   show(next, {reveal: true})
 }
 start()

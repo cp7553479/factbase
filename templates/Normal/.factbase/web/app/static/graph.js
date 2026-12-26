@@ -255,7 +255,7 @@ export function canvas({star, tone, describe, edgesOf, select, toggle, up, recen
       item.root.style.setProperty('--light', `${tone(w.type).light}%`)
       item.text.replaceChildren(el('b', tone(w.type).name), el('small', w.ids.length))
     }
-    out.textContent = `${ids.size} 个节点 · ${edges.size} 条关系`
+    out.textContent = `${ids.size} 个节点 · ${edges.size} 条${view.rev ? '当前' : ''}关系`
     cancelAnimationFrame(flight)
     if (view.camera) {
       if (fits(view.camera)) settle({...view.camera})

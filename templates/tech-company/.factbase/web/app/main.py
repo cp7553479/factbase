@@ -130,14 +130,14 @@ def mount(request):
     return request.url_for("home").path
 
 
-def render(request, node, missing=None, landing=False):
-    """The page of one node, the landing page when `landing`, or at 404 the page that names the `missing` address."""
+def render(request, origin=None, missing=None):
+    """The home page, the page of the node at `origin`, or at 404 the page that names the `missing` address; each names the home node."""
     base = mount(request)
     assets = {name: f"{base}static/{name}?v={sha256((HERE / 'static' / name).read_bytes()).hexdigest()[:16]}" for name in ASSETS}
     return templates.TemplateResponse(
         request,
         "index.html",
-        {"site": site, "center": node, "base": base, "missing": missing, "landing": landing, "assets": assets, "imports": {name: assets[f"{name}.js"] for name in ("graph", "reader")}},
+        {"site": site, "center": origin, "home": reader.center(), "base": base, "missing": missing, "assets": assets, "imports": {name: assets[f"{name}.js"] for name in ("graph", "reader")}},
         status_code=404 if missing is not None else 200,
         headers={"Cache-Control": "no-cache"},
     )
@@ -145,7 +145,7 @@ def render(request, node, missing=None, landing=False):
 
 @app.get("/")
 def home(request: Request):
-    return render(request, reader.center(), landing=True)
+    return render(request)
 
 
 @app.get("/api/types")

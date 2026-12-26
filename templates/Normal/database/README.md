@@ -87,9 +87,9 @@ for calculation_id in record_margin(".", **selection):
     print(trace(".", calculation_id)["rows"])
 ```
 
-示例净利率为 `10.0000`%，按十进制计算，四舍六入五成双保留四位小数。仅配对同公司、期间、范围、分部、准则、可比口径、币种和单位的两条有报告的输入，各自保留核验状态。没有配对则无行，缺值或收入为零时结果为空。显式调用 `record_margin` 只保存本页有结果的计算，记录公式、公式版本、截止时刻和两条输入的 ID、修订号。以后 `trace` 按原版本联到报告和原页。
+示例净利率为 `10.0000`%，按精确比值计算，仅在最终百分数上按半偶规则保留四位小数。仅配对同公司、期间、范围、分部、准则、可比口径、币种和单位的两条有报告的输入，各自保留核验状态。没有配对则无行，缺值或收入为零时结果为空。显式调用 `record_margin` 只保存本页有结果的计算，记录公式、公式版本、截止时刻和两条输入的 ID、修订号。以后 `trace` 按原版本联到报告和原页。
 
-`params.as_of` 默认为当前 UTC 时刻。日期按 UTC 当日结束处理，精确时间用 `YYYY-MM-DDTHH:MM:SSZ`。报告披露和修订生效都不晚于截止时刻才参与选版，再取各观测最大修订号。报表可用 `history=True` 查全部可见版本。分页沿用返回的 `as_of` 和 `next_offset`，后者作为 `offset`，为空时结束。附注可直接用 `database.financial.read(".", statement="notes")`。
+`params.as_of` 默认为当前 UTC 时刻。日期按 UTC 当日结束处理，披露和修订时间统一按 `YYYY-MM-DDTHH:MM:SSZ` 入库。查询和存证将截止时刻规范为相同格式。报告披露和修订生效都不晚于截止时刻才参与选版，再取各观测最大修订号。报表可用 `history=True` 查全部可见版本。分页沿用返回的 `as_of` 和 `next_offset`，后者作为 `offset`，为空时结束。附注可直接用 `database.financial.read(".", statement="notes")`。
 
 ## 用 SHACL 检查需要独立引用的金额
 

@@ -3,7 +3,8 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
-from decimal import Decimal, localcontext
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 DATABASE = Path("database/financial.sqlite")
@@ -23,11 +24,12 @@ def query(project, sql, bindings, limit=20, offset=0):
 
 def cutoff(as_of):
     if as_of is None:
-        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    if len(as_of) == 10:
-        as_of += "T23:59:59Z"
-    datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ")
-    return as_of
+        instant = datetime.now(timezone.utc)
+    else:
+        if "T" not in as_of:
+            as_of += "T23:59:59Z"
+        instant = datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ")
+    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def visible(as_of, filters, history=False, caliber_id=None):
@@ -76,14 +78,13 @@ def margin(project, *, as_of=None, caliber_id=None, limit=20, offset=0, **filter
         ORDER BY end_date DESC, company_id, profit_id
     """
     result = query(project, sql, args, limit, offset)
-    with localcontext() as context:
-        context.prec = 50
-        for row in result["rows"]:
-            row["sources"] = [{"account": key, "source_ref": row.pop(key + "_source")} for key in ("profit", "revenue")]
-            profit, revenue = row["profit"], row["revenue"]
-            row["percent"] = None
-            if profit is not None and revenue is not None and Decimal(revenue):
-                row["percent"] = format(Decimal(profit) / Decimal(revenue) * 100, ".4f")
+    for row in result["rows"]:
+        row["sources"] = [{"account": key, "source_ref": row.pop(key + "_source")} for key in ("profit", "revenue")]
+        profit, revenue = row["profit"], row["revenue"]
+        row["percent"] = None
+        if profit is not None and revenue is not None and (denominator := Fraction(revenue)):
+            percent = Fraction(profit) * 100 / denominator
+            row["percent"] = format(Decimal(f"{round(percent * 10_000)}e-4"), "f")
     return {"formula": FORMULA, "formula_version": FORMULA_VERSION, "as_of": at, **result}
 
 

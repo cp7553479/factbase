@@ -6,10 +6,9 @@ from markdown_it import MarkdownIt
 
 from ..entity import Entity
 from ..integrations.okf import embedded_view, markdown_body
-from ..provenance import locate
 from ..reasoning import ontology
 from ..records import dump, require
-from .triples import direct
+from .triples import adjacent
 
 
 def public(entity):
@@ -22,8 +21,8 @@ def public(entity):
         "type": entity.type,
         "content": content,
         **(
-            {"evidence": [asdict(ref) for ref in entity.evidence]}
-            if entity.evidence
+            {"references": [{k: v for k, v in asdict(ref).items() if v is not None} for ref in entity.references]}
+            if entity.references
             else {}
         ),
     }
@@ -144,12 +143,6 @@ def project(store, result, view, format):
         rows = [summary(entity), *(summary(e) for e in result.entities)]
         if "rendered" in context:
             rows[0]["value"] = context["rendered"]
-        if view == "overview":
-            rows.extend(result.relations)
-            if "citations" in result.provenance:
-                rows.append(result.provenance)
-            if "storage" in result.diagnostics:
-                rows.append(result.diagnostics["storage"])
     elif view == "types":
         rules = ontology.definitions(store, entity.id, entity.rev) if entity.type == "type" else ontology.held(store, row)
         rows = []
@@ -176,10 +169,6 @@ def project(store, result, view, format):
             for r in store.history(entity.id)
             if r["seq"] <= store.cutoff
         ]
-    elif view == "dependencies":
-        rows = result.relations
-    elif view == "evidence":
-        rows = result.provenance["citations"]
     else:
         raise ValueError("unknown view: " + view)
     require(
@@ -225,16 +214,6 @@ def knowledge(
     *,
     rev=None,
     raw=False,
-    trace=False,
-    direction="both",
-    relation=None,
-    kind=None,
-    offset=0,
-    include_relations=False,
-    limit=20,
-    budget=100,
-    expand=False,
-    diagnostics=False,
     view=None,
     format="json",
     stack=(),
@@ -247,30 +226,15 @@ def knowledge(
         store.freeze(row)
     entity = Entity.from_row(row)
     data = row["data"]
-    details = trace or view == "evidence"
-    expand = expand or view == "table"
-    if include_relations or expand or view == "dependencies":
-        links, neighbors, diagnostics_data = direct(
-            store,
-            id,
-            direction,
-            relation,
-            kind,
-            offset,
-            limit,
-            budget,
-            expand,
-            dependencies=view == "dependencies",
-        )
+    if view == "table" or view in store.app.entries["view"]:
+        links, neighbors, diagnostics = adjacent(store, id)
     else:
-        links, neighbors, diagnostics_data = [], [], {"truncated": False, "missing": []}
+        links, neighbors, diagnostics = [], [], {}
     context = {
         "snapshot": max(store.cutoff, row["seq"]),
         "components": {},
         **{k: row.get(k) for k in ("at", "actor", "reason", "deleted")},
     }
-    if diagnostics:
-        diagnostics_data["storage"] = row
     if "extracted" in data:
         context["extracted"] = data["extracted"]
     origin = (
@@ -294,28 +258,9 @@ def knowledge(
             context["components"]["codec:" + row["value_type"]] = codec.version
             context["rendered"] = codec.fn.render(codec.fn.decode(entity.content.value))
     provenance = {"origin": origin}
-    if details:
-        citations = {}
-        for key in data.get("evidence", []):
-            proof = store.get(key, data.get("evidence_revs", {}).get(key))
-            citations[key, proof["rev"]] = dict(
-                id=key, rev=proof["rev"], **locate(store, proof["data"])
-            )
-        if data.get("kind") == "evidence":
-            citations[id, row["rev"]] = dict(
-                id=id, rev=row["rev"], **locate(store, data)
-            )
-        provenance["citations"] = list(citations.values())
     if raw and row["path"]:
         provenance.update(header=row["header"], meta=row["meta"])
-    result = KnowledgeResult(
-        entity,
-        links,
-        [Entity.from_row(r) for r in neighbors],
-        provenance,
-        context,
-        diagnostics_data,
-    )
+    result = KnowledgeResult(entity, links, [Entity.from_row(r) for r in neighbors], provenance, context, diagnostics)
     if parent_components is not None:
         parent_components.update(context["components"])
         for key in ("view:" + (view or "overview"), "renderer:" + format):

@@ -10,7 +10,7 @@ from factbase_cli import Factbase
 
 with TemporaryDirectory(prefix="Factbase demo ") as root:
     kb = Factbase(root)
-    note = kb.put("Swatch", "sample", {"value": {"color": "red"}}, id="card").entity
+    note = kb.write({"value": {"color": "red"}}, id="card", name="Swatch", type="sample").entity
     print(kb.read(note.id, rev=note.rev).entity.value["color"])
 ```
 
@@ -21,14 +21,14 @@ This prints `red`. Use `.entity` on the `KnowledgeResult` returned by a node wri
 The following guides are in Chinese, with standalone Python examples.
 
 - [Open a project and discover capabilities](project.md) covers initialization, schema inspection and loading trusted extensions.
-- [Write and revise entities](writing.md) covers registration, records, revision checks, targeted edits and deletion.
+- [Write and revise entities](writing.md) covers registration, the single `write` operation, revision checks, targeted edits and deletion.
 - [Find and read entities](reading.md) covers directories, aliases, field filters, paging, pinned types and live Python results.
-- [Query directed relations and body references](relations.md) covers triple patterns, projections, shortest paths, traversal and Markdown mentions.
-- [Record and audit evidence](evidence.md) covers source locators, registered measurement types, revision history and integrity checks.
+- [Query directed relations and references](relations.md) covers triple patterns, distinct endpoints, shortest paths, traversal, Markdown mentions and whole-node references.
+- [Reference sources and audit a project](references.md) covers reference notes, source locators, pinned revisions, revision history, integrity checks and the migration of a schema 8 project.
 
 ## Shared service and adapters
 
-The SDK and CLI share operation specifications, project files and `.factbase/facts.sqlite`. Back up both files and database to preserve revisions, structured records and the current graph.
+The SDK and CLI share operation specifications, project files and `.factbase/facts.sqlite`. Each public operation is one CLI command and one Python method of the same name with the same parameters, defaults, results and errors; see the [operation reference](api-reference.md). Back up both files and database to preserve revisions, structured records and the current graph.
 
 Extensions use `tx.call` on the same connection and transaction. Nested reads inherit the snapshot. A failed nested write aborts the transaction even if caught. Return the registration result directly to preserve post-callback revision checks for the full batch. A `CommittedError` means persistence succeeded. Inspect its `.result` and `.errors` before retrying. See [architecture](../../docs/architecture.md).
 

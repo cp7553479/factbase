@@ -1,4 +1,4 @@
-"""Text and page windows shared by search, navigation, and evidence."""
+"""Text and page windows shared by search, the semantic index and excerpts."""
 
 from ..integrations.okf import is_python, markdown_body
 from ..reasoning.ontology import names, properties

@@ -12,7 +12,7 @@ from ..store import Planned
 from .helpers import validate
 
 
-def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=None, batch=False, evidence=None):
+def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=None, batch=False):
     path = file.relative_to(store.root).as_posix()
     raw = file.read_bytes()
     owner = store.owner(path)
@@ -24,9 +24,11 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
     elif file.suffix == ".py":
         meta = okf.declaration(path, raw)
         if meta is None:
-            if batch and not (owner and okf.is_python(store.rows[owner])):
+            bound = owner and okf.is_python(store.rows[owner])
+            if batch and not bound:
                 return None
-            require(resource, "not a declared Python entity: " + path)
+            # A plain file resource binds without a declaration. A Python entity never degrades to one.
+            require(resource and not bound, "not a declared Python entity: " + path)
     else:
         require(resource, "expected .md or declared .py: " + path)
 
@@ -44,7 +46,7 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
     old = store.rows.get(key)
     if old:
         require(
-            not old["deleted"] and old["path"] and (old["body"] is None) == (body is None) and old["data"].get("kind") != "okf",
+            old["path"] and (old["body"] is None) == (body is None) and old["data"].get("kind") != "okf",
             "resource ID collision: " + key,
         )
         require(owner or not store.asset(old["path"]).exists(), "duplicate resource ID: " + key)
@@ -90,7 +92,7 @@ def _input(store, file, key, kind, expected, *, resource=False, data=None, fmt=N
         else:
             data["type"] = kind
         item["registration"] = True
-    validate(store, data, bind=True, evidence=evidence)
+    validate(store, data, bind=True)
     return item
 
 
@@ -109,9 +111,9 @@ def commit(store, resolved):
     return RegistrationBatch(store.commit_batch(resolved))
 
 
-def register_resource(store, path, key, data, expected, fmt, *, evidence=None):
-    """Ordinary put and update plan the resource inside their middleware."""
+def register_resource(store, path, key, data, expected, fmt):
+    """A write plans the resource inside its middleware."""
     file = store.local(path, binding=True)
     require(file.is_file(), "invalid resource path")
-    options = _input(store, file, key, None, expected, resource=True, data=data, fmt=fmt, evidence=evidence)
+    options = _input(store, file, key, None, expected, resource=True, data=data, fmt=fmt)
     return store.append(**options)

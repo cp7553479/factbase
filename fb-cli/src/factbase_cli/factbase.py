@@ -1,15 +1,9 @@
 import getpass
-from dataclasses import asdict
 from functools import cached_property
 from pathlib import Path
 
 from .application import OperationSpec, load
 from .contracts import PolicyHooks
-from .entity import (
-    Content,
-    Entity,
-    ObjectRef,
-)
 from .operations.extensions import ExtensionsOperations
 from .operations.inspection import InspectionOperations
 from .operations.knowledge import KnowledgeOperations
@@ -81,29 +75,3 @@ class Factbase(
         if spec.mode == "local":
             return spec.handler(store, **options)
         return dispatch(store, spec, options)
-
-    def encode(self, name, value):
-        """Convert a native project value to a portable content envelope."""
-        codec = self.application.resolve("codec", name)
-        require(codec, "unknown codec: " + name)
-        return Content(codec.fn.encode(value), value_type=name)
-
-    def decode(self, content):
-        codec = self.application.resolve("codec", content.value_type)
-        return codec.fn.decode(content.value) if codec else content.native
-
-    def save(self, entity: Entity):
-        """Persist a native entity using optimistic revision checks."""
-        evidence = [
-            asdict(ref if isinstance(ref, ObjectRef) else ObjectRef(ref))
-            for ref in entity.evidence
-        ]
-        return self.put(
-            entity.name,
-            entity.type,
-            asdict(entity.content),
-            id=entity.id,
-            expected=entity.rev,
-            evidence=evidence,
-            confidence=entity.confidence,
-        )

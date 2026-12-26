@@ -3,13 +3,16 @@
 import hashlib
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Generic, Protocol, TypeVar, cast, runtime_checkable
 from uuid import uuid4
 
-from .records import dump, number, require
+from .records import dump, is_id, number, require
 
 T = TypeVar("T")
+
+# Stored keys that describe a node instead of being part of its value.
+ENVELOPE = frozenset(("title", "type", "value_type", "content_format", "references", "confidence"))
 
 
 def validate_confidence(value):
@@ -17,7 +20,7 @@ def validate_confidence(value):
         return
     try:
         parsed = Decimal(str(value))
-    except (ValueError, TypeError):
+    except (InvalidOperation, ValueError, TypeError):
         raise ValueError("confidence must be a number from 0 to 1") from None
     require(
         Decimal(0) <= parsed <= Decimal(1) and parsed.is_finite(),
@@ -38,7 +41,7 @@ class KnowledgeObject(Protocol[T]):
     @property
     def content(self) -> "Content[T] | T | None": ...
     @property
-    def evidence(self) -> tuple: ...
+    def references(self) -> tuple: ...
     @property
     def deleted(self) -> bool: ...
     @property
@@ -56,6 +59,21 @@ class ObjectRef:
             and self.id
             and (self.rev is None or type(self.rev) is int and self.rev > 0),
             "invalid object reference",
+        )
+
+
+@dataclass(frozen=True)
+class Reference(ObjectRef):
+    """A reference to a whole node, optionally pinned, with a free note and source position."""
+
+    note: str | None = None
+    locator: dict | None = None
+
+    def __post_init__(self):
+        super().__post_init__()
+        require(
+            is_id(self.id) and (self.note is None or isinstance(self.note, str)) and (self.locator is None or isinstance(self.locator, dict)),
+            "invalid reference",
         )
 
 
@@ -170,12 +188,6 @@ class Content(Generic[T]):
             number(self.value)
 
 
-def file_locator(row):
-    """The project-file position bound to a node."""
-    data = row["data"]
-    return None if data.get("kind") == "evidence" else data.get("locator")
-
-
 @dataclass(frozen=True)
 class Entity(Generic[T]):
     name: str
@@ -184,10 +196,9 @@ class Entity(Generic[T]):
     id: str = field(default_factory=lambda: uuid4().hex)
     rev: int = 0
     type_rev: int = 0
-    evidence: tuple = ()
+    references: tuple = ()
     deleted: bool = False
     confidence: str | int | None = None
-    locator: dict | None = None
 
     @property
     def value(self):
@@ -208,26 +219,15 @@ class Entity(Generic[T]):
     @classmethod
     def from_row(cls, row):
         data = row["data"]
-        evidence = tuple(
-            ObjectRef(k, data.get("evidence_revs", {}).get(k))
-            for k in data.get("evidence", [])
+        references = tuple(
+            Reference(ref["id"], ref.get("rev"), ref.get("note"), ref.get("locator"))
+            for ref in data.get("references", [])
         )
         value = row["body"] if row["body"] is not None else data.get("value")
         value_type = row["value_type"]
         if value_type == "record" or (not row["path"] and "value" not in data):
             value_type = "record"
-            value = {k: v for k, v in data.items() if k not in ("title", "type", "value_type", "content_format") and not (k == "kind" and v == row["type"])}
-        if isinstance(value, dict) and data.get("kind") in ("document", "evidence"):
-            # Legacy PDF coordinates are JSON floats, not business quantities.
-            if value.get("boxes"):
-                value["boxes"] = [
-                    [str(n) if isinstance(n, float) else n for n in box]
-                    for box in value["boxes"]
-                ]
-            if value.get("region"):
-                value["region"] = [
-                    str(n) if isinstance(n, float) else n for n in value["region"]
-                ]
+            value = {k: v for k, v in data.items() if k not in ENVELOPE and not (k == "kind" and v == row["type"])}
         content = Content(value, row["format"], row["path"], value_type)
         return Entity(
             row["name"],
@@ -236,37 +236,7 @@ class Entity(Generic[T]):
             row["id"],
             row["rev"],
             row["type_rev"],
-            evidence,
+            references,
             row["deleted"],
             data.get("confidence"),
-            file_locator(row),
-        )
-
-
-class Fact(Entity):
-    def __init__(
-        self,
-        name,
-        subject=None,
-        value=None,
-        period=None,
-        unit=None,
-        evidence=None,
-        *,
-        qualifiers=None,
-        predicate=None,
-        **kwargs,
-    ):
-        data = {
-            "s": subject,
-            "value": value,
-            "period": period,
-            "unit": unit,
-            "evidence": evidence,
-            "q": qualifiers,
-        }
-        if predicate:
-            data["p"] = predicate
-        super().__init__(
-            name, "fact", {k: v for k, v in data.items() if v is not None}, **kwargs
         )

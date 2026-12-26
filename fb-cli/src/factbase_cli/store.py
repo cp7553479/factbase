@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import shutil
 import sqlite3
 import subprocess
@@ -23,13 +22,14 @@ from rdflib import Graph
 from .application import Application
 from .persistence import index, references, triples
 from .reasoning import ontology
-from .records import ID, dump, instant, integer_in, require
+from .records import dump, instant, integer_in, is_id, require
 from .skill import local_only
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 SCHEMA = (
     index.SCHEMA
     + triples.SCHEMA
+    + references.SCHEMA
     + """
 create table revisions(seq integer primary key, id text not null, rev integer not null, at text not null, payload text not null, path text, unique(id,rev));
 create view entities as
@@ -46,10 +46,6 @@ create table snapshots(name text primary key, cutoff integer not null);
 create table commits(token text primary key);
 """
 )
-
-
-def is_id(value):
-    return isinstance(value, str) and re.fullmatch(ID, value) is not None
 
 
 def _existing(path):
@@ -100,7 +96,6 @@ def replace(path, before, after):
         if after is None:
             path.unlink()
         else:
-            assert temp is not None
             if before is None:
                 os.link(temp, path)
             else:
@@ -170,23 +165,20 @@ class Store:
     def _check_schema(self):
         # Even a regular read-only connection can create WAL side files.
         with closing(sqlite3.connect(self.file.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            version = db.execute("pragma user_version").fetchone()[0]
             require(
-                db.execute("pragma user_version").fetchone() == (SCHEMA_VERSION,),
-                "unsupported project schema; preserve the database and use a separate project",
+                version == SCHEMA_VERSION,
+                f"unsupported project schema {version}; this Factbase reads {SCHEMA_VERSION}."
+                " Preserve the database and migrate the project with scripts/migrate_references.py",
             )
 
     def initialize(self):
         require(self.file.resolve() == self.file, "unsafe project database")
-        if self.file.exists():
-            self._check_schema()
-            with closing(sqlite3.connect(self.file, timeout=30)) as db:
-                references.backfill(self, db)
-        else:
+        if not self.file.exists():
             self.folder.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(self.file)) as db:
                 db.executescript(f"begin immediate;{SCHEMA}pragma user_version={SCHEMA_VERSION};")
                 index.create(db)
-                references.create(db)
                 db.commit()
         for relative in self.RUNTIME_DIRS:
             (self.folder / relative).mkdir(parents=True, exist_ok=True)

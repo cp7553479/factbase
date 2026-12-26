@@ -1,8 +1,7 @@
 import json
-from dataclasses import replace
 
 import pytest
-from factbase_cli import Entity, Factbase, KnowledgeResult
+from factbase_cli import Factbase, KnowledgeResult
 
 
 @pytest.fixture
@@ -11,8 +10,8 @@ def kb(tmp_path):
 
 
 def test_public_results_and_readback(kb):
-    first = kb.save(Entity("paper", "note", "hello", id="item"))
-    second = kb.save(replace(first.entity, content="world"))
+    first = kb.write({"value": "hello"}, id="item", name="paper", type="note")
+    second = kb.write({"value": "world"}, id="item", expected=1)
     assert second == Factbase(kb.root).read("item", raw=True) == kb.read("item")
     assert second.entity.content.value == "world"
     assert first.entity.rev == 1 and second.entity.rev == 2
@@ -36,10 +35,9 @@ def test_public_results_and_readback(kb):
     ):
         for field in ("sha256", "seq", "header", "parents", "data", "meta", "type_rev"):
             assert f'"{field}"' not in json.dumps(result)
-    assert kb.read("item", diagnostics=True).diagnostics["storage"]["seq"] > 0
     for op in (
-        lambda: kb.save(first.entity),
-        lambda: kb.update("item", 1, {"data": {"value": 3}}),
+        lambda: kb.write({"value": "late"}, id="item", expected=1),
+        lambda: kb.write(id="item", expected=1, name="again"),
     ):
         with pytest.raises(ValueError, match="conflict"):
             op()
@@ -51,13 +49,13 @@ def test_public_results_and_readback(kb):
     [{}, {"expected": 1}, {"expected": None}, {"expected": True}, {"expected": 2.0}],
 )
 def test_every_single_write_checks_revision(kb, options):
-    kb.put("a", "entity", {"value": "first", "path": "a.md"}, id="a")
-    result = kb.update("a", 1, {"body": "second"})
+    kb.write({"value": "first", "path": "a.md"}, id="a", name="a", type="entity")
+    result = kb.write({"value": "second"}, id="a", expected=1)
     assert result.entity.rev == 2
     original = (kb.root / "a.md").read_bytes()
     for op in (
-        lambda: kb.put("a", "entity", {"value": "bad", "path": "a.md"}, id="a", **options),
-        lambda: kb.put("bad", "note", {"value": "lost"}, id="a", **options),
+        lambda: kb.write({"value": "bad", "path": "a.md"}, id="a", name="a", **options),
+        lambda: kb.write({"value": "lost"}, id="a", name="bad", type="note", **options),
         lambda: kb.restore("a", 1, **options),
         lambda: kb.delete("a", **options),
     ):
@@ -84,7 +82,7 @@ def badge(result):
     return [{'label':transform(labels.LABEL)}]
 @app.command('overwrite',write=True)
 def overwrite(tx):
-    return tx.call('put',name='f',type='note',id='f',content={'value':'999'})
+    return tx.write({'value':'999'},id='f',name='f',type='note')
 """
 
 
@@ -97,7 +95,7 @@ def setup_app(p, label):
     helper = package / "impl.py"
     helper.write_text("def transform(x): return x.upper()")
     (p.root / "labels.py").write_text(f"LABEL={label!r}")
-    p.put("name", "note", {"value": 3}, id="f")
+    p.write({"value": 3}, id="f", name="name", type="note")
     p.snapshot("before")
 
 
@@ -123,14 +121,14 @@ def test_lazy_import_and_optional_command(kb):
     )
     helper = kb.root / "标题.py"
     helper.write_text("label = '标题'")
-    assert kb.schema()["greet"]["parameters"]["name"]["type"] == "str"
+    assert kb.schema()["operations"]["greet"]["parameters"]["name"]["type"] == "str"
     assert kb.call("greet") == "标题"
     helper.write_text("label = '更正'")
     assert Factbase(kb.root).call("greet") == "更正"
 
 
 def test_optional_fields_and_values(kb):
-    kb.put("调查", "type", {"value": {"fields": {"备注": {"type": "text"}, "金额": {"type": "decimal"}}, "required": ["金额"]}}, id="调查")
+    kb.write({"value": {"fields": {"备注": {"type": "text"}, "金额": {"type": "decimal"}}, "required": ["金额"]}}, id="调查", name="调查", type="type")
     data = {
         "备注": None,
         "金额": "0.10",
@@ -139,14 +137,14 @@ def test_optional_fields_and_values(kb):
         "unit": "部门",
         "value": "研发",
     }
-    kb.put("样本", "调查", {"value": data}, id="样本")
+    kb.write({"value": data}, id="样本", name="样本", type="调查")
     assert kb.resolve("现场 调查")[0]["id"] == "样本"
     assert kb.read("样本", raw=True).entity.value["备注"] is None
     for change in ({"备注": False}, {"金额": None}, {"金额": "无"}, {"aliases": [""]}):
         with pytest.raises(ValueError):
-            kb.put("样本", "调查", {"value": data | change}, id="样本", expected=1)
+            kb.write({"value": data | change}, id="样本", expected=1)
     assert kb.read("样本", raw=True).entity.rev == 1
     with pytest.raises(ValueError, match="float"):
-        kb.save(Entity("浮点", "数值", 0.1))
+        kb.write({"value": 0.1}, name="浮点", type="数值")
     with pytest.raises(ValueError, match="invalid object ID"):
-        kb.put("空", "记录", {"value": True}, id="")
+        kb.write({"value": True}, id="")

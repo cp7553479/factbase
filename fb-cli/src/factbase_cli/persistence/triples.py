@@ -80,6 +80,13 @@ class SQLite(Store):
         for anchor, edges in rows:
             yield key(anchor), json.loads(edges)
 
+    def positions(self, position, pattern):
+        """Distinct IDs at one position of the indexed matches, in index order."""
+        if self.historical:
+            return iter(())
+        clause, values = _match(pattern)
+        return (key(row[0]) for row in self.db.execute(f"select distinct {position} from triples" + clause + f" order by {position}", values))
+
     def counts(self, subject, predicate, object):
         """Count the distinct endpoints of one predicate within its index range."""
         if subject is not None and object is not None:

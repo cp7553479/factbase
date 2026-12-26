@@ -12,36 +12,11 @@ from ..reasoning import rules
 from ..records import dump, require
 
 OPERATION_THEMES = {
-    "knowledge_write_revision": {
-        "put",
-        "update",
-        "edit",
-        "delete",
-        "register",
-    },
-    "read_audit": {
-        "read",
-        "references",
-        "resolve",
-        "log",
-        "check",
-    },
-    "search_structured_query": {
-        "find",
-        "ls",
-    },
-    "relations_evidence": {
-        "add",
-        "remove",
-        "triples",
-        "subjects",
-        "predicates",
-        "objects",
-        "cite",
-        "path",
-        "trace",
-    },
-    "project_contract": {"init", "schema", "vocabulary"},
+    "knowledge_write_revision": {"write", "delete", "register"},
+    "read_audit": {"read", "cite", "references", "resolve", "log", "check"},
+    "search_structured_query": {"find", "ls"},
+    "relations_traversal": {"add", "remove", "triples", "path", "trace"},
+    "project_contract": {"init", "schema"},
 }
 
 
@@ -86,25 +61,25 @@ class Transaction:
 
     def __init__(self, store, write):
         self._store = store
-        self.write = write
+        self.writing = write
 
     def call(self, name, /, **params):
         store = self._store
         fn = store.operations[name]
         try:
             require(
-                fn.mode != "local" and (self.write or fn.mode == "read"),
+                fn.mode != "local" and (self.writing or fn.mode == "read"),
                 "read-only transaction",
             )
             require(params.get("as_of") is None, "transaction snapshot already selected")
             require(
-                not (self.write and params.get("rev") and name == "read"),
+                not (self.writing and params.get("rev") and name == "read"),
                 "historical read in write transaction",
             )
             # Core reads can freeze their view. Extension commands receive a
             # transaction whose own calls select the appropriate view.
             target = copy(store) if fn.mode == "read" and not fn.extension else store
-            if self.write and target is not store:
+            if self.writing and target is not store:
                 target.embedding_provider = None
             return deepcopy(invoke(target, fn, validate(fn, params)))
         except Exception:
@@ -115,16 +90,8 @@ class Transaction:
     def read(self, id, **options):
         return self.call("read", id=id, **options)
 
-    def put(self, name, type, content, *, id, expected, **options):
-        return self.call(
-            "put",
-            name=name,
-            type=type,
-            content=content,
-            id=id,
-            expected=expected,
-            **options,
-        )
+    def write(self, content=None, **options):
+        return self.call("write", content=content, **options)
 
     def parse(self, name, text):
         return self._store.app.entries["parser"][name].fn(text)

@@ -14,8 +14,8 @@ from factbase_cli import Factbase
 with TemporaryDirectory(prefix="Factbase reading ") as root:
     kb = Factbase(root)
     fields = {"color": {"type": "text", "required": True}}
-    kb.put("样品", "type", {"value": {"fields": fields}}, id="sample")
-    kb.put("色片", "type", {"value": {"extends": ["sample"]}}, id="tile")
+    kb.write({"value": {"fields": fields}}, id="sample", name="样品", type="type")
+    kb.write({"value": {"extends": ["sample"]}}, id="tile", name="色片", type="type")
     (Path(root) / "card.md").write_text(
         "---\nname: 圆片\naliases: [红片]\ntype: tile\ncolor: red\n---\n圆形样片。\n",
         encoding="utf-8",
@@ -55,4 +55,4 @@ def get(context, params):
 
 `find` 与 `ls` 在 `truncated` 为真时按 `next_offset` 续页。查漏时看 `find` 的 `missing`、`unindexed` 和可用的 `warnings`。向量检索还要看 `budget_reached`，必要时调整[检索预算或索引](../retrieval/retrieval-projections.md#vector-recall)。
 
-命中项的 [`edges` 独立分页](relations.md)。整条读取的直接关系看 `.relations`，有后续时将 `.diagnostics["next_offset"]` 传给 `offset`。固定修订不返回当前业务关系。
+命中项的 `edges` 独立分页，保持条件后将 `next_offset` 传给 `edge_offset`。节点的直接关系用 [`triples`](relations.md) 查询。固定修订不返回当前业务关系。

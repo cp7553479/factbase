@@ -21,7 +21,7 @@ def test_ls_direct_children_descriptions_pages_and_history(kb):
     register(kb, "report", path="资料/公司/README.md", body="---\ndescription: 财报\n---\n# 报告")
     register(kb, "blank", path="草稿/README.md", body="# 草稿")
     kb.snapshot("first")
-    kb.update("intro", 1, {"body": "修订说明。"})
+    kb.write({"value": "修订说明。"}, id="intro", expected=1)
     roots = kb.ls()["items"]
     assert all(item["depth"] == 1 and item["directory"] for item in roots)
     first = kb.ls("/files", limit=1)
@@ -54,7 +54,7 @@ def test_ls_direct_children_descriptions_pages_and_history(kb):
 
 
 def test_find_optional_fields_chinese_filters_and_body(kb):
-    kb.put("杭州", "note", {}, id="plain")
+    kb.write({}, id="plain", name="杭州", type="note")
     register(
         kb,
         "east",
@@ -77,16 +77,16 @@ def test_find_optional_fields_chinese_filters_and_body(kb):
     (hit,) = kb.find("降雨量")["items"]
     assert hit["line"] == 2 and hit["field"] == "body" and hit["snippet"] == "正文降雨量"
     assert kb.read(hit["ref"], line=hit["line"])["items"] == ["正文降雨量"]
-    kb.update("east", 1, {"body": "更新"})
+    kb.write({"value": "更新"}, id="east", expected=1)
     assert kb.find("降雨量", field="body", as_of=kb.log("east")[0]["at"])["total"] == 1
 
 
 def test_record_properties_follow_the_selected_revision(kb):
     first = {"value": "12.500000", "period": {"at": "2025-01-01"}}
     current = {"value": "3.250000", "period": {"at": "2025-02-01"}}
-    kb.put("North station", "reading", {"value": first}, id="north")
+    kb.write({"value": first}, id="north", name="North station", type="reading")
     kb.snapshot("before")
-    kb.put("North station", "reading", {"value": current}, id="north", expected=1)
+    kb.write({"value": current}, id="north", name="North station", type="reading", expected=1)
     assert kb.read("north", as_of="before").entity.content.value == first
     (hit,) = kb.find("North station")["items"]
     assert (hit["id"], hit["type"]) == ("north", "reading")
@@ -118,8 +118,8 @@ def test_find_filters_ranks_and_deduplicates_before_paging(kb):
 
 
 def test_implicit_property_does_not_hide_authored_nodes(kb):
-    kb.put("Statement", "type", {"value": {"implicit": True}}, id="statement")
-    kb.put("Memo", "statement", {"value": {"implicit": "false", "description": "plain record"}}, id="memo")
+    kb.write({"value": {"implicit": True}}, id="statement", name="Statement", type="type")
+    kb.write({"value": {"implicit": "false", "description": "plain record"}}, id="memo", name="Memo", type="statement")
     kb.snapshot("saved")
     assert [item["id"] for item in kb.find(type="type")["items"]] == ["statement"]
     assert kb.find("plain", field="description", where={"id": "memo"})["total"] == 1
@@ -157,9 +157,11 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
 
     configured = Factbase(kb.root, embedding_provider=Provider())
     for key in "abc":
-        configured.put(key, "note", {"value": {"region": key != "a", "implicit": True, "description": "阵雨\n\n小雨"}}, id=key)
+        configured.write(
+            {"value": {"region": key != "a", "implicit": True, "description": "阵雨\n\n小雨"}}, id=key, name=key, type="note"
+        )
     calls.clear()
-    for invalid in ({"limit": 0}, {"offset": -1}, {"limit": True}, {"edge_offset": False}, {"budget": 1.5}):
+    for invalid in ({"limit": 0}, {"offset": -1}, {"limit": True}, {"budget": 1.5}):
         with pytest.raises(ValueError):
             configured.find("rain", **invalid)
     assert not calls
@@ -171,7 +173,7 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
     assert calls == [["rain"], ["rain"]]
     assert not kb.find(**options)["items"]
     kb.snapshot("before")
-    kb.put("Late", "note", {"value": {"region": True, "description": "rain"}}, id="late")
+    kb.write({"value": {"region": True, "description": "rain"}}, id="late", name="Late", type="note")
     mixed = configured.find(**options)
     assert mixed["items"][0]["id"] == "late" and mixed["warnings"]
     assert not configured.find(**options, as_of="before")["items"]
@@ -183,30 +185,31 @@ def test_vector_recall_uses_current_filtered_refs_and_instance_configuration(kb)
 @pytest.fixture
 def graph(kb):
     for key in "abcdef":
-        kb.put(key, "note", {"value": "body " + key}, id=key)
+        kb.write({"value": "body " + key}, id=key, name=key, type="note")
     for pair in ("ab", "ac", "bd", "de", "ce", "ea"):
         kb.add(pair[0], "knows", pair[1])
     kb.add("a", "cites", "c")
     return kb
 
 
-def test_direct_edges_are_separate_from_matches_and_page_by_node(graph):
+def test_triples_page_matches_and_each_nodes_direct_edges(graph):
     match = graph.triples(subject="a", predicate="cites", edge_limit=1)
     assert match["items"] == [{"subject": "a", "predicate": "cites", "object": "c"}]
     assert set(match["nodes"]) == {"a", "c"}
     assert "body " not in json.dumps(match)
     edges = match["nodes"]["a"]["edges"]
     assert edges["truncated"] and edges["next_offset"] == 1
-    tail = graph.find(where={"id": "a"}, edge_offset=edges["next_offset"])["items"][0]["edges"]
+    tail = graph.triples(subject="a", predicate="cites", edge_offset=edges["next_offset"])
+    tail = tail["nodes"]["a"]["edges"]
     assert not tail["truncated"]
     assert [(t["subject"], t["predicate"], t["object"]) for t in tail["items"]] == [("a", "knows", "b"), ("a", "knows", "c"), ("e", "knows", "a")]
-    assert graph.predicates(subject="a")["counts"]["knows"] == {"subjects": 1, "objects": 2}
-    assert graph.objects(subject="a", limit=1, offset=1)["items"] == ["b"]
-    result = graph.read("a", limit=2)
-    assert result.entity.content.value == "body a" and not result.entities
-    assert len(result.relations) == 2 and result.diagnostics["truncated"]
-    assert graph.read("a", offset=result.diagnostics["next_offset"]).relations[-1]["direction"] == "in"
-    assert {e.id for e in graph.read("a", expand=True).entities} == {"b", "c", "e"}
+    assert graph.triples(subject="a", distinct="predicate")["counts"]["knows"] == {"subjects": 1, "objects": 2}
+    objects = graph.triples(subject="a", distinct="object", limit=1)
+    assert objects["items"] == ["b"] and objects["next_offset"] == 1
+    assert graph.triples(subject="a", distinct="object", limit=1, offset=1)["items"] == ["c"]
+    neighbors = graph.trace("a", depth=1)
+    assert {node["id"] for node in neighbors["nodes"]} == {"b", "c", "e"}
+    assert len(neighbors["edges"]) == 4
 
 
 def test_bounded_shortest_path_reverse_cycle_and_no_path(graph):
@@ -234,7 +237,7 @@ def test_bounded_shortest_path_reverse_cycle_and_no_path(graph):
 def test_registered_code_is_searchable_without_import(kb):
     path = kb.root / "source.py"
     path.write_text("raise RuntimeError('never import')\n# 目标位置\n")
-    kb.put("Source", "code", {"path": path.name}, id="source")
+    kb.write({"path": path.name}, id="source", name="Source", type="code")
     (hit,) = kb.find("目标位置", field="body")["items"]
     assert kb.read(hit["ref"], page=hit["page"], line=hit["line"])["items"] == ["# 目标位置"]
     path.write_text("changed")
@@ -259,7 +262,7 @@ def test_provider_metadata_only_until_explicit_current_read(kb):
     assert kb.read(key, view="types").rows[0]["id"] == "dataset"
     with pytest.raises(ValueError, match="safe"):
         Factbase(kb.root, safe=True).read(key)
-    for options in ({"max_rows": -1}, {"params": None}, {"view": "timeline"}, {"format": "bogus"}, {"relation": "invalid ID"}, {"limit": True}, {"raw": 0}):
+    for options in ({"max_rows": -1}, {"params": None}, {"view": "timeline"}, {"format": "bogus"}, {"raw": 0}):
         with pytest.raises(ValueError):
             kb.read(key, **options)
     for ref in ("factbase://p#", "factbase://p?rev=1", "/views/timeline/p"):
@@ -277,7 +280,7 @@ def test_pinned_file_and_alias_resolve_at_the_requested_revision(kb):
     source = kb.root / "first.py"
     body = "def get(context, params): return params\n"
     source.write_text("FACTBASE_ENTITY = {'id': 'x', 'aliases': ['old'], 'title': 'Declared', 'type': 'original'}\n" + body)
-    kb.put("Display", "info", {"path": "first.py"}, id="x")
+    kb.write({"path": "first.py"}, id="x", name="Display", type="info")
     hit = kb.find(where={"id": "x"})["items"][0]
     assert (hit["name"], hit["properties"]["title"]) == ("Display", "Declared")
     assert (hit["type"], hit["properties"]["type"]) == ("info", "original")
@@ -289,17 +292,17 @@ def test_pinned_file_and_alias_resolve_at_the_requested_revision(kb):
     for ref in ("second.py", "factbase://kb/new"):
         with pytest.raises(ValueError, match="missing"):
             kb.read(ref, rev=1, raw=True)
-    kb.schema()["read"]["parameters"]["params"]["default"]["year"] = 2026
+    kb.schema()["operations"]["read"]["parameters"]["params"]["default"]["year"] = 2026
     assert kb.read("x")["data"] == {}
 
 
 def test_virtual_paths_use_the_pinned_node_and_never_live_membership(kb):
-    kb.put("Archive", "topic", {}, id="archive")
-    kb.put("Draft", "draft", {"value": {"author": "Lin"}}, id="x")
+    kb.write({}, id="archive", name="Archive", type="topic")
+    kb.write({"value": {"author": "Lin"}}, id="x", name="Draft", type="draft")
     kb.add("x", "topic", "archive")
     with pytest.raises(ValueError, match="unknown virtual path"):
         kb.read("/topics/archive/x", rev=1)
-    kb.put("Paper", "paper", {"value": {"editor": "Kai"}}, id="x", expected=1)
+    kb.write({"value": {"editor": "Kai"}}, id="x", name="Paper", type="paper", expected=1)
     assert kb.read("/types/draft/x/author", rev=1)["items"] == ["Lin"]
     with pytest.raises(ValueError, match="unknown virtual path"):
         kb.read("/types/paper/x", rev=1)
@@ -321,7 +324,7 @@ def test_vector_excerpt_uses_the_winning_block_and_survives_rebuild(kb):
     hit, = configured.find("rain", field="body", where={"id": "report"})["items"]
     assert (hit["snippet"], hit["match_start"], hit["match_end"], hit["line"]) == ("阵雨", 1102, 1104, 3)
     assert configured.read(hit["ref"], field=hit["field"], line=hit["line"])["items"] == ["阵雨"]
-    configured.edit("report", "阵雨", "晴", 1)
+    configured.write(old="阵雨", new="晴", id="report", expected=1)
     assert configured.find("rain", field="body")["total"] == 0
     assert configured.find("rain", field="description")["items"][0]["rev"] == 2
     configured.delete("report", expected=2)
@@ -345,10 +348,10 @@ def test_vector_reuse_keeps_positions_and_replaces_unavailable_hits(kb):
     for key in "abc":
         path = kb.root / f"{key}.json"
         path.write_text("阵雨")
-        configured.put(key, "note", {"path": path.name}, id=key)
+        configured.write({"path": path.name}, id=key, name=key, type="note")
     provider.calls.clear()
     (kb.root / "b.json").write_text("新段落\n\n阵雨")
-    configured.put("b", "note", {"path": "b.json"}, id="b", expected=1)
+    configured.write({"path": "b.json"}, id="b", name="b", type="note", expected=1)
     (kb.root / "a.json").unlink()
     page = configured.find("rain", field="body", budget=1)
     hit, = page["items"]

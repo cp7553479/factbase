@@ -48,9 +48,9 @@ def test_register_in_place_and_query_across_processes(tmp_path):
     assert cli("register", "note.md")["entity"]["id"] == "n"
     assert project.register("report.py").entity.rev == 2
     assert project.read("n", raw=True).entity.name == "Published"
-    assert cli("subjects", "--predicate", "cites", "--object", "r")["items"] == ["n"]
-    assert cli("predicates", "--subject", "n", "--object", "r")["items"] == ["cites"]
-    assert cli("objects", "--subject", "n", "--predicate", "cites")["items"] == ["r"]
+    assert cli("triples", "--predicate", "cites", "--object", "r", "--distinct", "subject")["items"] == ["n"]
+    assert cli("triples", "--subject", "n", "--object", "r", "--distinct", "predicate")["items"] == ["cites"]
+    assert cli("triples", "--subject", "n", "--predicate", "cites", "--distinct", "object")["items"] == ["r"]
     assert cli("remove", "--predicate", "cites", "--object", "r") == {"removed": 1}
     assert project.triples()["items"] == []
 
@@ -58,7 +58,7 @@ def test_register_in_place_and_query_across_processes(tmp_path):
 def test_patterns_distinct_projections_and_non_targets(tmp_path):
     kb = Factbase(tmp_path)
     for node in ("a", "b", "c", "δ"):
-        kb.put(node, "item", {}, id=node)
+        kb.write({}, id=node, name=node, type="item")
     triples = {
         ("a", "p", "b"),
         ("a", "p", "c"),
@@ -69,9 +69,9 @@ def test_patterns_distinct_projections_and_non_targets(tmp_path):
     }
     for triple in triples:
         kb.add(*triple)
-    assert set(kb.objects(subject="a")["items"]) == {"b", "c"}
-    assert kb.subjects(object="b")["items"].count("a") == 1
-    assert kb.predicates(subject="a", object="b")["items"] == ["p", "q"]
+    assert set(kb.triples(subject="a", distinct="object")["items"]) == {"b", "c"}
+    assert kb.triples(object="b", distinct="subject")["items"].count("a") == 1
+    assert kb.triples(subject="a", object="b", distinct="predicate")["items"] == ["p", "q"]
     page = kb.triples(predicate="p", limit=2)
     tail = kb.triples(predicate="p", offset=page["next_offset"], limit=2)
     assert page["truncated"] and not tail["truncated"]
@@ -94,7 +94,7 @@ def test_patterns_distinct_projections_and_non_targets(tmp_path):
 def test_nested_graph_changes_share_the_node_transaction(tmp_path):
     kb = Factbase(tmp_path / "kb")
     for node in ("a", "b"):
-        kb.put(node, "item", {}, id=node)
+        kb.write({}, id=node, name=node, type="item")
     kb.add("a", "p", "b")
     (kb.root / "new.md").write_text("From disk")
     (kb.root / ".factbase/app.py").write_text(
@@ -106,17 +106,17 @@ def replace(tx, fail: bool = False):
     tx.call("register", path="new.md")
     tx.call("remove", subject="a", predicate="p")
     tx.call("add", subject="a", predicate="q", object="new")
-    visible = tx.call("objects", subject="a")["items"]
+    visible = tx.call("triples", subject="a", distinct="object")["items"]
     if fail:
         raise ValueError("aborted " + ",".join(visible))
     return visible
 
 @app.command("ignore", write=True)
-def ignore(tx, invalid_snapshot: bool = False):
+def ignore(tx, invalid_nested_write: bool = False):
     tx.call("remove", predicate="p")
     try:
-        if invalid_snapshot:
-            return tx.call("remove", subject="b", as_of="yesterday")
+        if invalid_nested_write:
+            return tx.call("add", subject="a", predicate="p", object=123)
         tx.call("add", subject="a", predicate="p", object="absent")
     except ValueError:
         return []
@@ -132,14 +132,14 @@ def notify(name, result):
         kb.call("replace", fail=True)
     with pytest.raises(ValueError, match="missing: new"):
         kb.read("new")
-    assert kb.objects(subject="a")["items"] == ["b"]
-    for invalid_snapshot in (False, True):
+    assert kb.triples(subject="a", distinct="object")["items"] == ["b"]
+    for invalid_nested_write in (False, True):
         with pytest.raises(ValueError, match="nested failure"):
-            kb.call("ignore", invalid_snapshot=invalid_snapshot)
-        assert kb.objects(subject="a")["items"] == ["b"]
+            kb.call("ignore", invalid_nested_write=invalid_nested_write)
+        assert kb.triples(subject="a", distinct="object")["items"] == ["b"]
     with pytest.raises(CommittedError, match="offline"):
         kb.call("replace")
-    assert kb.objects(subject="a")["items"] == ["new"]
+    assert kb.triples(subject="a", distinct="object")["items"] == ["new"]
     assert kb.read("new").entity.value == "From disk"
 
 
@@ -174,7 +174,7 @@ def test_recursive_registration_is_atomic_and_skips_helpers(tmp_path):
     with pytest.raises(ValueError, match="expected .md"):
         kb.register("entities/edges.yaml")
     with pytest.raises(ValueError, match="inline relations"):
-        kb.put("Bad", "item", {"value": {"relations": {"p": "a"}}}, id="bad")
+        kb.write({"value": {"relations": {"p": "a"}}}, id="bad", name="Bad", type="item")
     with sqlite3.connect(kb.root / ".factbase/facts.sqlite") as db:
         assert not db.execute("select name from sqlite_master where name='relations'").fetchall()
         assert db.execute("select count(*) from triples").fetchone() == (0,)
@@ -218,9 +218,9 @@ def test_incompatible_path_index_is_refused_before_recovery_or_writes(tmp_path):
 
     before = files()
     with pytest.raises(ValueError, match="unsupported project schema"):
-        Factbase(tmp_path)
-    with pytest.raises(ValueError, match="unsupported project schema"):
         kb.check()
+    with pytest.raises(ValueError, match="unsupported project schema"):
+        Factbase(tmp_path).ls()
     with pytest.raises(ValueError, match="unsupported project schema"):
         kb.register("A.md")
     assert files() == before
@@ -271,7 +271,7 @@ def test_type_override_applies_only_to_one_registration(tmp_path):
 @pytest.mark.parametrize("filename, source", [("b.md", "---\nkind: Memo\n---\nB"), ("b.py", "FACTBASE_ENTITY = {'kind': 'Memo'}")])
 def test_kind_cannot_declare_a_file_type(tmp_path, filename, source):
     kb = Factbase(tmp_path)
-    kb.put("Other", "Record", {}, id="Memo")
+    kb.write({}, id="Memo", name="Other", type="Record")
     (tmp_path / "a.md").write_text("A")
     (tmp_path / filename).write_text(source)
     with pytest.raises(ValueError, match="declare type, not kind"):
@@ -284,9 +284,9 @@ def test_kind_cannot_declare_a_file_type(tmp_path, filename, source):
 
 def test_predicate_requires_the_pinned_type_id_even_when_names_match(tmp_path):
     kb = Factbase(tmp_path)
-    kb.put("Memo", "type", {}, id="Other")
-    kb.put("Note", "Other", {}, id="a")
-    kb.put("belongs", "predicate", {"value": {"domain": "Memo"}}, id="belongs")
+    kb.write({}, id="Other", name="Memo", type="type")
+    kb.write({}, id="a", name="Note", type="Other")
+    kb.write({"value": {"domain": "Memo"}}, id="belongs", name="belongs", type="predicate")
     with pytest.raises(ValueError, match="belongs: domain expects Memo"):
         kb.add("a", "belongs", "Other")
 
@@ -305,7 +305,7 @@ def test_batch_resolves_the_default_against_another_file_in_the_same_directory(t
 def test_disambiguated_default_keeps_its_revision_and_type_pin(tmp_path, key, extension, source):
     kb = Factbase(tmp_path)
     if key != "entity":
-        kb.put("Other", "Record", {}, id="entity")
+        kb.write({}, id="entity", name="Other", type="Record")
     filename = f"{key}.{extension}"
     (tmp_path / filename).write_text(source)
     with pytest.raises(ValueError, match="expected type: entity"):
@@ -314,7 +314,7 @@ def test_disambiguated_default_keeps_its_revision_and_type_pin(tmp_path, key, ex
     assert first.type == "type:entity"
     with pytest.raises(ValueError, match="expected type: entity"):
         kb.register(filename, type="entity")
-    kb.put("Entity", "type", {"value": {"required": ["code"]}}, id=first.type, expected=1)
+    kb.write({"value": {"required": ["code"]}}, id=first.type, name="Entity", type="type", expected=1)
     assert kb.register(filename, type=first.type, expected=1).entity == first
     assert kb.register(filename, expected=1).entity == first
     assert kb.register(".", recursive=True)["nodes"] == [{"id": key, "rev": 1, "path": filename}]
@@ -325,11 +325,11 @@ def test_file_registration_drops_internal_kind_and_preserves_unchanged_pin(tmp_p
     kb = Factbase(tmp_path)
     if value is None:
         (tmp_path / filename).write_text("FACTBASE_ENTITY = {}")
-    kb.put("P", "predicate", {"path": filename, "value": value}, id="p")
+    kb.write({"path": filename, "value": value}, id="p", name="P", type="predicate")
     assert kb.register(filename, type="Memo").entity.type == "Memo"
     assert kb.register(filename).entity.type == "entity"
     assert kb.find(type="predicate")["items"] == []
-    kb.put("Entity", "type", {}, id="entity", expected=1)
+    kb.write({}, id="entity", name="Entity", type="type", expected=1)
     assert kb.register(filename, type="entity").entity.rev == 3
     assert kb.register(".", recursive=True)["nodes"] == [{"id": "p", "rev": 3, "path": filename}]
     assert kb.read("p", view="types").rows[0]["rev"] == 1

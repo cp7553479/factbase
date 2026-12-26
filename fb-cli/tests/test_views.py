@@ -6,24 +6,9 @@ from factbase_cli import Factbase
 def project(tmp_path):
     p = Factbase(tmp_path / "kb", actor="batch-f")
     p.init()
-    p.put(
-        "Alpha",
-        "note",
-        {
-            "value": {"summary": "first candidate", "secret": "hidden"},
-            "value_type": "record",
-        },
-        id="a",
-        expected=0,
-    )
-    p.put(
-        "Beta",
-        "asset",
-        {"value": {"summary": "second candidate"}, "value_type": "record"},
-        id="b",
-        expected=0,
-    )
-    p.put("long", "entity", {"value": "PRIVATE LONG BODY " * 100, "path": "long.md"}, id="long")
+    p.write({"value": {"summary": "first candidate", "secret": "hidden"}}, id="a", name="Alpha", type="note")
+    p.write({"value": {"summary": "second candidate"}}, id="b", name="Beta", type="asset")
+    p.write({"value": "PRIVATE LONG BODY " * 100, "path": "long.md"}, id="long", name="long", type="entity")
     p.add("a", "related", "b")
     return p
 

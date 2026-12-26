@@ -24,7 +24,7 @@ KINDS = {
     "after_commit",
 }
 BUILTINS = {
-    "view": ("overview", "table", "timeline", "dependencies", "evidence", "types"),
+    "view": ("overview", "table", "timeline", "types"),
     "renderer": {"text", "markdown"},
 }
 

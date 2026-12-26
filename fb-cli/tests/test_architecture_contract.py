@@ -7,48 +7,41 @@ from pathlib import Path
 import pytest
 from factbase_cli import store
 from factbase_cli.application import OperationSpec
+from factbase_cli.cli import TYPES, build_parser
 from factbase_cli.factbase import Factbase
 from ruamel.yaml import YAML
 
 ROOT = Path(__file__).parents[2]
-EXPECTED_COMMANDS = {
-    "put",
-    "vocabulary",
-    "init",
-    "schema",
-    "read",
-    "references",
-    "resolve",
-    "update",
-    "delete",
-    "log",
-    "add",
-    "remove",
-    "triples",
-    "subjects",
-    "predicates",
-    "objects",
-    "path",
-    "trace",
-    "cite",
-    "find",
-    "edit",
-    "check",
-    "register",
-    "ls",
-}
+SAMPLE = {"str": "x", "int": "3", "dict": '{"k": 1}', "list": "[1]", "float": "1.5"}
 
 
-def test_cli_registry_and_skill_inventory_stay_in_parity():
-    assert {
-        value.operation.name
-        for cls in Factbase.__mro__
-        for value in vars(cls).values()
-        if hasattr(value, "operation") and value.operation.public
-    } == EXPECTED_COMMANDS
+def test_skill_lists_each_public_operation(tmp_path):
     skill = (ROOT / "SKILL.md").read_text()
-    for command in EXPECTED_COMMANDS:
+    for command in Factbase(tmp_path / "skill").schema()["operations"]:
         assert f"`{command}`" in skill
+
+
+def test_cli_commands_mirror_public_operations(tmp_path):
+    """Each public operation is one CLI command that takes every SDK parameter under its dashed name."""
+    operations = Factbase(tmp_path / "cli").schema()["operations"]
+    parser = build_parser(operations)
+    for name, spec in operations.items():
+        argv, expected = ["--project", str(tmp_path / "cli"), name, "--json"], {"command": name, "json": True}
+        for key, param in spec["parameters"].items():
+            option = key if param["positional"] else "--" + key.replace("_", "-")
+            if param["type"] == "bool":
+                expected[key] = True
+                argv.append(option)
+            elif param["positional"]:
+                expected[key] = TYPES[param["type"]](SAMPLE[param["type"]])
+                argv.append(SAMPLE[param["type"]])
+            else:
+                expected[key] = TYPES[param["type"]](SAMPLE[param["type"]])
+                argv += [option, SAMPLE[param["type"]]]
+        args = vars(parser.parse_args(argv))
+        for own in ("project", "actor", "safe"):
+            del args[own]
+        assert args == expected, name
 
 
 def test_an_operation_is_a_write_when_its_mode_says_so():
@@ -71,14 +64,14 @@ def test_skill_frontmatter_meets_the_standard_skill_checks(skill):
     assert "<" not in meta["description"] and ">" not in meta["description"]
 
 
-def test_private_revision_helpers_are_not_application_commands(tmp_path):
+def test_private_helpers_are_not_application_commands(tmp_path):
     project = Factbase(tmp_path / "private-helpers")
-    for command in ("write", "link", "relate", "unlink", "list", "search"):
-        assert not hasattr(project, command)
-        assert command not in project._operations(project.application)
-    for command in ("diff", "present", "restore", "snapshot", "write", "link", "relate", "unlink"):
-        with pytest.raises(ValueError, match="unknown command"):
-            project.call(command)
+    public = project.schema()["operations"]
+    for spec in project._operations(project.application).values():
+        if not spec.public:
+            assert spec.name not in public
+            with pytest.raises(ValueError, match="unknown command"):
+                project.call(spec.name)
 
 
 def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
@@ -90,8 +83,8 @@ def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
     events = (project.root / ".factbase" / "activity.jsonl").read_text()
     assert '"operation":"git-init"' in events
 
-    project.put("item", "note", {"value": "kept"}, id="item")
-    assert project.read("item").entity.content.value == "kept"
+    project.write({"value": "kept"}, id="item", name="item", type="note")
+    assert project.read("item").entity.value == "kept"
 
     failed = Factbase(tmp_path / "failed-git")
     subprocess_result = subprocess.CompletedProcess(
@@ -100,7 +93,7 @@ def test_init_git_is_best_effort_and_logged(tmp_path, monkeypatch):
     monkeypatch.setattr(store.subprocess, "run", lambda *args, **kwargs: subprocess_result)
     result = failed.init(git=True)
     assert result["git"]["initialized"] is False
-    failed.put("item", "note", {"value": "kept"}, id="item")
+    failed.write({"value": "kept"}, id="item", name="item", type="note")
 
 
 def test_architecture_contract_names_all_adapters_and_boundaries():

@@ -31,7 +31,7 @@ def identity(row, attrs=None):
     }
     if attrs is None:
         attrs = attributes(row)
-    for key in ("summary", "description", "keywords", "author", "aliases"):
+    for key in ("summary", "description", "keywords", "author", "aliases", "references"):
         if attrs.get(key):
             result[key] = attrs[key]
     if row["path"]:
@@ -238,7 +238,7 @@ def browse_rows(store, kind, source_kind):
         yield dict(id=key, name=name, path=path, seq=seq), {"score": 1}
 
 
-def text_rows(store, narrow, kind, needle, field, diagnostics):
+def text_rows(store, narrow, kind, needle, field, diagnostics, unindexed):
     vector = diagnostics["index"] == "vector"
     if narrow is not None:
         if not vector:
@@ -259,12 +259,13 @@ def text_rows(store, narrow, kind, needle, field, diagnostics):
         sql += " and n.type=?"
         args.append(kind)
     if vector:
-        sql += " and not exists (select 1 from catalog_chunks c where c.seq=n.seq and c.model=? and c.version=?"
+        sql += " and (n.seq in (select value from json_each(?)) or not exists (select 1 from catalog_chunks c where c.seq=n.seq and c.model=? and c.version=?"
+        args.append(dump(unindexed))
         args.extend(semantic.model(store.embedding_provider))
         if field:
             sql += " and c.field=?"
             args.append(field)
-        sql += ")"
+        sql += "))"
     yield from map(revision, store.db.execute(sql, args))
 
 
@@ -348,7 +349,7 @@ def query(
     def eligible(row):
         return scope(row, where, source_kind, pattern, path, type)
 
-    ranked = []
+    ranked, unindexed = [], []
     needle = phrase.casefold()
     if needle:
         diagnostics["index"] = "scan"
@@ -362,7 +363,7 @@ def query(
         index_state(store)
         if store.has_chunks:
             predicate = eligible if where or source_kind or pattern != "**" or path is not None else None
-            hits = semantic.search(store, phrase, field, narrow and narrow["seq"], type, predicate, diagnostics)
+            hits = semantic.search(store, phrase, field, narrow and narrow["seq"], type, predicate, diagnostics, unindexed)
             # Only external pages can lose a slot during resource verification.
             ranked = list(hits) if field in (None, "body") else nsmallest(budget + 1, hits, key=relevance)
 
@@ -370,7 +371,7 @@ def query(
     if not needle and not store.historical and not where and path is None and pattern == "**":
         ranked.extend(browse_rows(store, type, source_kind))
     else:
-        for row in text_rows(store, narrow, type, needle, field, diagnostics):
+        for row in text_rows(store, narrow, type, needle, field, diagnostics, unindexed):
             if not eligible(row):
                 continue
             if not needle:

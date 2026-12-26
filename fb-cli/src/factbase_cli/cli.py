@@ -2,10 +2,10 @@ import argparse
 import getpass
 import json
 import sys
-from contextlib import suppress
 
 from .application import CommittedError, load
 from .factbase import OPERATION_THEMES, Factbase
+from .operations.extensions import public_operations
 from .persistence import references
 from .projections.navigation import directory_summary
 from .projections.views import KnowledgeResult, Projection, Renderer, describe, summary
@@ -71,7 +71,7 @@ def _reminders(store):
             directories.add(directory)
             yield from _directory_reminder(store, directory + "/README.md")
         if row["body"] is not None and row["body"] != old.get("body"):
-            for target, _, rev in references.neighbors(store, row, "out", -1, 0):
+            for target, _, rev in references.cites(store, row, "out", -1, 0):
                 if rev is None:
                     yield f"{path!r} 引用的 [[crite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
 
@@ -85,6 +85,53 @@ def main():
     except Exception as exc:  # noqa: BLE001 - CLI boundary for application errors
         print(dump({"error": str(exc)}), file=sys.stderr)
         return 2
+
+
+TYPES = {"int": int, "dict": json.loads, "list": json.loads, "float": float, "str": str}
+
+
+def build_parser(operations):
+    """Derive one command per public operation from its schema entry alone."""
+    parser = argparse.ArgumentParser(
+        prog="factbase",
+        allow_abbrev=False,
+        epilog="\n".join(
+            [
+                "Web server: serve [--port PORT] [--reload] [--registry FILE]",
+                "",
+                "Operation themes:",
+            ]
+            + [
+                f"  {theme}: {', '.join(sorted(names & operations.keys()))}"
+                for theme, names in OPERATION_THEMES.items()
+                if names & operations.keys()
+            ]
+        ),
+        description="Factbase 是一个管理实体、文件、引用与关系的项目知识库。",
+    )
+    parser.add_argument("--project", default=".")
+    parser.add_argument("--actor")
+    parser.add_argument("--safe", action="store_true")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, spec in operations.items():
+        cmd = commands.add_parser(
+            name,
+            allow_abbrev=False,
+            help=spec["description"],
+            description=_operation_help(spec),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
+        cmd.add_argument("--json", action="store_true", help="compact JSON")
+        for key, param in spec["parameters"].items():
+            if param["positional"]:
+                cmd.add_argument(key, nargs="?" if not param["required"] else None, type=TYPES[param["type"]], default=argparse.SUPPRESS, help=f"{param['type']} value (default: {param['default']!r})")
+                continue
+            option = "--" + key.replace("_", "-")
+            if param["type"] == "bool":
+                cmd.add_argument(option, action="store_true", help=f"enable {key}")
+            else:
+                cmd.add_argument(option, type=TYPES[param["type"]], default=argparse.SUPPRESS, help=f"{param['type']} value (default: {param['default']!r})")
+    return parser
 
 
 def run():
@@ -128,69 +175,7 @@ def run():
     if options.help or not core or (core.mode == "local" and command != "init"):
         store.app = load(store.root, options.safe)
         store.operations = Factbase._operations(store.app)
-    public_schema = store.operations["schema"].handler(store)
-    parser = argparse.ArgumentParser(
-        prog="factbase",
-        allow_abbrev=False,
-        epilog="\n".join(
-            [
-                "Web server: serve [--port PORT] [--reload] [--registry FILE]",
-                "",
-                "Operation themes:",
-            ]
-            + [
-                f"  {theme}: {', '.join(sorted(names & public_schema.keys()))}"
-                for theme, names in OPERATION_THEMES.items()
-                if names & public_schema.keys()
-            ]
-        ),
-        description="Factbase 是一个管理实体、文件、证据与关系的项目知识库。",
-    )
-    parser.add_argument("--project", default=".")
-    parser.add_argument("--actor")
-    parser.add_argument("--safe", action="store_true")
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name, spec in public_schema.items():
-        cmd = commands.add_parser(
-            name,
-            allow_abbrev=False,
-            help=spec["description"],
-            description=_operation_help(spec),
-            formatter_class=argparse.RawDescriptionHelpFormatter,
-        )
-        cmd.add_argument("--json", action="store_true", help="compact JSON")
-        for key, param in spec["parameters"].items():
-            if param["positional"] and not param["required"]:
-                cmd.add_argument(
-                    key,
-                    nargs="?",
-                    default=argparse.SUPPRESS,
-                    help=f"{param['type']} value (default: {param['default']!r})",
-                )
-                continue
-            option = key if param["required"] else "--" + key.replace("_", "-")
-            if param["type"] == "bool":
-                cmd.add_argument(option, action="store_true", help=f"enable {key}")
-            else:
-                cmd.add_argument(
-                    option,
-                    type={
-                        "int": int,
-                        "dict": json.loads,
-                        "list": json.loads,
-                        "float": float,
-                        "str": str,
-                    }[param["type"]],
-                    default=argparse.SUPPRESS,
-                    help=(
-                        f"{param['type']} value"
-                        + (
-                            f" (default: {param['default']!r})"
-                            if not param["required"]
-                            else ""
-                        )
-                    ),
-                )
+    parser = build_parser(public_operations(store.operations))
     args = vars(parser.parse_args())
     for key in ("project", "actor", "safe"):
         args.pop(key)
@@ -201,9 +186,7 @@ def run():
     reminders = []
 
     def collect(store):
-        # Optional CLI advice must never abort a write.
-        with suppress(Exception):
-            reminders.extend(_reminders(store))
+        reminders.extend(_reminders(store))
 
     spec = store.operations[command]
     if spec.mode == "local":
@@ -231,9 +214,8 @@ def run():
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     if command == "check" and not result["ok"]:
         return 1
-    with suppress(Exception):
-        for line in reminders:
-            print("[FACTBASE REMINDER]", line, file=sys.stderr)
+    for line in reminders:
+        print("[FACTBASE REMINDER]", line, file=sys.stderr)
     return 0
 
 

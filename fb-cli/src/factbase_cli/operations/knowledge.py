@@ -2,78 +2,117 @@
 
 from uuid import uuid4
 
-from ..entity import Content, validate_confidence
+from ..entity import ENVELOPE, Content, Reference, validate_confidence
 from ..projections import navigation
-from ..records import require
+from ..records import is_id, require
 from ..runtime.dispatch import operation
-from .helpers import evidence_ids, save
 from .helpers import restore as restore_revision
+from .helpers import save
 from .registration import commit, register_files, register_resource
 
+ASPECTS = ("value", "path", "format", "value_type")
+# Stored text fields a literal replacement must leave alone.
+UNEDITABLE = ("kind", "type", "value_type", "content_format")
 
-def _put_args(name, content, confidence, evidence, **_):
-    require(name.strip() and isinstance(content, dict), "invalid entity")
+
+def _write_args(content, name, confidence, references, **_):
+    require(name is None or isinstance(name, str), "invalid name")
     validate_confidence(confidence)
-    c = Content(**content)
-    data = dict(c.value) if c.value_type == "record" else {}
-    ids = evidence_ids(data, evidence)
-    require(
-        {"title", "type", "value_type", "content_format", "confidence"}.isdisjoint(data),
-        "reserved content field",
-    )
-    if c.path:
-        if c.path.endswith(".md"):
-            require(isinstance(c.value, str), "expected Markdown text")
-        else:
-            require(c.value is None, "use a file reference")
-    return {"content": {"envelope": c, "data": data}, "evidence": ids}
+    if content is not None:
+        require(isinstance(content, dict) and set(content) <= set(ASPECTS), "invalid content")
+        if content.get("value") is not None:
+            Content(content["value"], content.get("format"), content.get("path"), content.get("value_type"))
+    if references is None:
+        return
+    require(isinstance(references, list), "invalid references")
+    for ref in references:
+        require(isinstance(ref, (str, dict)), "invalid reference")
+        if isinstance(ref, dict):
+            require(set(ref) <= {"id", "rev", "note", "locator"} and isinstance(ref.get("id"), str), "invalid reference")
+            # The target may be a path or fixed reference until write resolves it.
+            Reference("target", ref.get("rev"), ref.get("note"), ref.get("locator"))
+    return {"references": [{"id": ref} if isinstance(ref, str) else dict(ref) for ref in references]}
+
+
+def _target(store, key):
+    """An ID names a node directly, also one not written yet. A path or fixed reference resolves as a read resolves it."""
+    if is_id(key):
+        return key, None
+    require(key.startswith(("@", "factbase://")) or "/" in key, "invalid object ID")
+    return navigation.resolve(store, key)
+
+
+def _reference(store, ref):
+    """Resolve a target and keep its fixed revision."""
+    key, pin = _target(store, ref["id"])
+    return {"id": key, "rev": ref.get("rev") or pin} | {k: v for k, v in ref.items() if k in ("note", "locator") and v is not None}
 
 
 class KnowledgeOperations:
-    @operation("write", entity_write=True, validate=_put_args)
-    def put(
+    @operation("write", entity_write=True, validate=_write_args)
+    def write(
         self,
-        name: str,
-        type: str,
-        content: dict,
+        content: dict | None = None,
         *,
         id: str | None = None,
         expected: int = 0,
-        evidence: list | None = None,
+        name: str | None = None,
+        type: str | None = None,
+        references: list | None = None,
         confidence: str | None = None,
+        old: str | None = None,
+        new: str | None = None,
+        field: str | None = None,
+        reason: str | None = None,
     ):
-        """Save a typed value or file reference. Use type for field definitions, predicate for endpoint constraints, and expected for revisions."""
-        key = uuid4().hex if id is None else id
-        c = content["envelope"]
-        data = content["data"]
-        data.update(
-            title=name,
-            type=type,
-            value_type=c.value_type,
-        )
-        if c.format and not c.path:
-            data["content_format"] = c.format
+        """Create or revise the node at id with a record value, Markdown body or file reference. Omitted aspects keep their stored values. Use expected for revisions and old/new for one literal replacement."""
+        key, pin = (uuid4().hex, None) if id is None else _target(self, id)
+        row = self.rows.get(key, {})
+        require(pin is None or pin == expected, "revision conflict")
+        require(row.get("data", {}).get("kind") != "okf", "okf bundle member")
+        data = dict(row.get("data", {}))
+        if name is not None:
+            data = {k: v for k, v in data.items() if k != "title"} | ({"title": name} if name else {})
+        if type is not None:
+            data["type"] = type
+        if references is not None:
+            data["references"] = [_reference(self, ref) for ref in references]
         if confidence is not None:
             data["confidence"] = str(confidence)
-        old = self.rows.get(key, {})
-        require(not old.get("deleted"), "restore first")
-        require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
-        if c.path and c.value is not None:
-            return save(
-                self,
-                key,
-                data,
-                c.value,
-                c.path,
-                expected,
-                header=old.get("header", ""),
-                evidence=evidence,
-            )
-        if c.path:
-            return register_resource(self, c.path, key, data, expected, c.format, evidence=evidence)
-        if c.value_type != "record":
-            data["value"] = c.value
-        return save(self, key, data, None, None, expected, evidence=evidence)
+        content = content or {}
+        path = content.get("path", row.get("path"))
+        body = row.get("body")
+        if content.get("value") is not None:
+            # A value replaces the whole stored value. The other aspects stay.
+            data = {k: v for k, v in data.items() if k in ENVELOPE}
+            if path is None:
+                value = Content(content["value"], None, None, content.get("value_type"))
+                require(value.value_type != "record" or ENVELOPE.isdisjoint(value.value), "reserved content field")
+                data = data | (value.value if value.value_type == "record" else {"value": value.value})
+                data["value_type"] = value.value_type
+            else:
+                require(path.endswith(".md"), "use a file reference")
+                require(isinstance(content["value"], str), "expected Markdown text")
+                body = content["value"]
+        if path is None and "format" in content:
+            data = {k: v for k, v in data.items() if k != "content_format"} | ({"content_format": content["format"]} if content["format"] else {})
+        if old is not None or new is not None:
+            require(isinstance(old, str) and old and isinstance(new, str), "expected unique text match")
+            field = field or ("body" if body is not None else "value")
+            value = body if field == "body" else data.get(field)
+            position = value.find(old) if isinstance(value, str) else -1
+            require(field not in UNEDITABLE and position >= 0 and position == value.rfind(old), "expected unique text match")
+            value = value[:position] + new + value[position + len(old) :]
+            if field == "body":
+                body = value
+            else:
+                data[field] = value
+        if path and body is None:
+            return register_resource(self, path, key, data, expected, content.get("format", row.get("format")))
+        if path:
+            data["value_type"] = "text"
+            return save(self, key, data, body, path, expected, header=row.get("header", ""))
+        return save(self, key, data, None, None, expected)
 
     @operation("write", commit=commit)
     def register(
@@ -87,21 +126,6 @@ class KnowledgeOperations:
     ):
         """Register Markdown or declared Python files in place, reusing path IDs. Files declare type and reject kind. Override type by ID for one call. Register a directory atomically with --recursive and no id, type or expected."""
         return register_files(self, path, recursive, id, type, expected)
-
-    @operation("write", entity_write=True)
-    def update(
-        self, id: str, expected: int, changes: dict, *, reason: str | None = None
-    ):
-        """Replace only named data/body/path fields and verify the stored revision."""
-        require(type(expected) is int and expected > 0, "expected revision required")
-        require(
-            isinstance(changes, dict)
-            and changes
-            and changes.keys() <= {"body", "data", "path"}
-            and None not in changes.values(),
-            "invalid update scope",
-        )
-        return _replace(self, id, expected, **changes)
 
     @operation("write", entity_write=True)
     def delete(self, id: str, *, expected: int = 0):
@@ -130,58 +154,3 @@ class KnowledgeOperations:
         else:
             r = self.get(id, rev)
         return restore_revision(self, r, expected)
-
-    @operation("write", entity_write=True)
-    def edit(
-        self,
-        id: str,
-        old: str,
-        new: str,
-        expected: int,
-        *,
-        field: str | None = None,
-        reason: str | None = None,
-    ):
-        """Replace one unique literal in an existing text field or Markdown body."""
-        key, pin = navigation.resolve(self, id)
-        row = self.get(key)
-        require(row["rev"] == expected and pin in (None, expected), "revision conflict")
-        field = field or ("body" if row["body"] is not None else "value")
-        value = row["body"] if field == "body" else row["data"].get(field)
-        position = value.find(old) if isinstance(value, str) and old else -1
-        require(
-            field not in ("kind", "type", "value_type", "content_format")
-            and position >= 0
-            and position == value.rfind(old),
-            "expected unique text match",
-        )
-        value = value[:position] + new + value[position + len(old) :]
-        changes = (
-            {"body": value}
-            if field == "body"
-            else {"data": dict(row["data"], **{field: value})}
-        )
-        return _replace(self, key, expected, **changes)
-
-
-def _replace(self, id, expected, *, data=None, path=None, body=None):
-    if id.startswith("@") or "/" in id or "." in id:
-        id, pin = navigation.resolve(self, id)
-        require(pin is None or pin == expected, "revision conflict")
-    old = self.rows.get(id, {})
-    require(not old.get("deleted"), "restore first")
-    require(old.get("data", {}).get("kind") != "okf", "okf bundle member")
-    if data is not None and old:
-        data = {"type": old["type"], **data}
-    if old.get("path") and old["body"] is None:
-        require(body is None, "binary resource")
-        return register_resource(self, path or old["path"], id, data, expected, old["format"])
-    return save(
-        self,
-        id,
-        old.get("data", {}) if data is None else data,
-        old.get("body") if body is None else body,
-        path or old.get("path"),
-        expected,
-        header=old.get("header", ""),
-    )

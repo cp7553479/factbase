@@ -168,7 +168,7 @@ def test_register_rejects_files_that_are_not_declared_entities(p):
     with pytest.raises(ValueError, match="entity url mismatch: entities/revenue.py"):
         p.register("entities/other.py")
     with pytest.raises(ValueError, match="entity name mismatch: Apple China Revenue"):
-        p.put("Other", "entity", {"path": "entities/revenue.py"}, id="revenue")
+        p.write({"path": "entities/revenue.py"}, id="revenue", name="Other", type="entity")
     write(p, "entities/kind.py", "FACTBASE_ENTITY = {'name': 'Kinded', 'kind': 'python'}\n")
     with pytest.raises(ValueError, match="declare type, not kind"):
         p.register("entities/kind.py")
@@ -365,11 +365,11 @@ def test_a_registration_settles_its_input_before_any_extension_runs(recorded, p,
     (tmp_path / "outside.py").write_text(entity("outside", ""))
     (p.root / "entities" / "linked.py").symlink_to(tmp_path / "outside.py")
     kb.register("entities/switch.py")
-    kb.put("Gone", "type", {"value": {}}, id="gone")
+    kb.write({"value": {}}, id="gone", name="Gone", type="type")
     kb.delete("gone", expected=1)
-    kb.put("Target", "entity", {"value": "1"}, id="target")
+    kb.write({"value": "1"}, id="target", name="Target", type="entity")
     kb.add("revenue", "supports", "target")
-    kb.put("needed", "type", {"value": {"required": ["amount"]}}, id="needed")
+    kb.write({"value": {"required": ["amount"]}}, id="needed", name="needed", type="type")
     notes(calls)
 
     # Each refusal is settled first: no middleware, handler, validator or commit hook runs.
@@ -431,36 +431,36 @@ def test_a_registration_settles_its_input_before_any_extension_runs(recorded, p,
     assert [kb.read(key, raw=True).entity.type for key in ("defn", "priced")] == ["type", "defn"]
     notes(calls)
 
-    # Ordinary put and update settle their input inside the middleware.
+    # An ordinary write settles its input inside the middleware.
     with pytest.raises(ValueError, match="short: missing amount"):
-        kb.put("Short", "needed", {"value": "1"}, id="short")
-    assert notes(calls) == [["middleware", "put"]]
-    kb.put("Tool", "script", {"path": "entities/plain.py"}, id="tool")
+        kb.write({"value": "1"}, id="short", name="Short", type="needed")
+    assert notes(calls) == [["middleware", "write"]]
+    kb.write({"path": "entities/plain.py"}, id="tool", name="Tool", type="script")
     assert notes(calls) == [
-        ["middleware", "put"],
+        ["middleware", "write"],
         ["extract"],
         ["validator", "type"],
         ["validator", "script"],
-        ["before_commit", "put"],
-        ["after_commit", "put"],
+        ["before_commit", "write"],
+        ["after_commit", "write"],
     ]
     write(p, "entities/switch.py", entity("switch", "") + "# revised\n")
-    kb.update("switch", 1, {"path": "entities/switch.py"})
+    kb.write({"path": "entities/switch.py"}, id="switch", expected=1)
     assert notes(calls) == [
-        ["middleware", "update"],
+        ["middleware", "write"],
         ["extract"],
         ["validator", "entity"],
-        ["before_commit", "update"],
-        ["after_commit", "update"],
+        ["before_commit", "write"],
+        ["after_commit", "write"],
     ]
     with pytest.raises(ValueError, match="revision conflict"):
-        kb.put("Tool", "script", {"path": "entities/plain.py"}, id="tool")
-    assert notes(calls) == [["middleware", "put"]]
+        kb.write({"path": "entities/plain.py"}, id="tool", name="Tool", type="script")
+    assert notes(calls) == [["middleware", "write"]]
     # An operation without a `commit` hook still runs the middleware before
     # it refuses a negative expected revision.
     with pytest.raises(ValueError, match="expected revision required"):
-        kb.put("Late", "entity", {"value": "1"}, id="late", expected=-1)
-    assert notes(calls) == [["middleware", "put"]]
+        kb.write({"value": "1"}, id="late", name="Late", type="entity", expected=-1)
+    assert notes(calls) == [["middleware", "write"]]
 
 
 def test_the_root_type_is_held_to_its_own_definition(recorded, p, tmp_path):
@@ -475,13 +475,13 @@ def test_the_root_type_is_held_to_its_own_definition(recorded, p, tmp_path):
 
     # A definition that would not satisfy itself is refused where it is written.
     with pytest.raises(ValueError, match="type: missing amount"):
-        kb.put("type", "type", {"value": {"required": ["amount"]}}, id="type")
+        kb.write({"value": {"required": ["amount"]}}, id="type", name="type", type="type")
     with pytest.raises(ValueError, match="type: missing amount"):
         kb.register("entities/type.py")
     # Only the operation without a `commit` hook reached the middleware.
-    assert notes(calls) == [["middleware", "put"]]
+    assert notes(calls) == [["middleware", "write"]]
 
-    kb.put("type", "type", {"value": {"required": ["amount"], "amount": 42}}, id="type")
+    kb.write({"value": {"required": ["amount"], "amount": 42}}, id="type", name="type", type="type")
     notes(calls)
     # An implicit type is held to the root as well, so it cannot satisfy such a root.
     write(p, "entities/acme.py", 'FACTBASE_ENTITY = {"name": "Acme", "type": "company"}\n' + body)
@@ -494,15 +494,15 @@ def test_the_root_type_is_held_to_its_own_definition(recorded, p, tmp_path):
 
 
 def test_check_reports_each_violation_while_a_write_stops_at_the_first(p):
-    p.put("Firm", "Issuer", {}, id="a")
-    p.put("Paper", "Report", {}, id="t")
-    p.put("files", "predicate", {"value": {"domain": "Issuer", "range": "Report"}}, id="files")
+    p.write({}, id="a", name="Firm", type="Issuer")
+    p.write({}, id="t", name="Paper", type="Report")
+    p.write({"value": {"domain": "Issuer", "range": "Report"}}, id="files", name="files", type="predicate")
     p.add("a", "files", "t")
     p.add("a", "related", "a")
 
     narrow = {"kind": "predicate", "domain": "Issuer", "range": "Issuer"}
     with pytest.raises(ValueError, match="files: range expects Issuer, got t"):
-        p.update("files", 1, {"data": narrow})
+        p.write({"value": {"domain": "Issuer", "range": "Issuer"}}, id="files", expected=1)
     assert p.check() == {"ok": True, "errors": [], "warnings": ["self related: a"]}
 
     # Exercise the full audit against inconsistent stored data, outside dispatch.
@@ -521,9 +521,9 @@ def test_check_reports_each_violation_while_a_write_stops_at_the_first(p):
 def test_a_refused_write_reads_no_relation_after_its_first_violation(p, monkeypatch):
     source = write(p, "entities/fiscal.py", 'FACTBASE_ENTITY = {"type": "Issuer"}\n')
     p.register("entities/fiscal.py")
-    p.put("files", "predicate", {"value": {"domain": "Issuer", "range": "Report"}}, id="files")
+    p.write({"value": {"domain": "Issuer", "range": "Report"}}, id="files", name="files", type="predicate")
     for n in range(5):
-        p.put("Document", "Report", {}, id=f"doc{n}")
+        p.write({}, id=f"doc{n}", name="Document", type="Report")
         p.add("fiscal", "files", f"doc{n}")
 
     source.write_text('FACTBASE_ENTITY = {"type": "Report"}\n')
@@ -551,7 +551,7 @@ def test_a_field_the_content_handler_supplies_is_held_to_its_type_when_it_exists
     write(p, "entities/thing.py", source)
 
     # A return value its type does not accept refuses the write and rolls it back.
-    kb.put("typed", "type", {"value": {"fields": {"extracted": {"type": "text"}}}}, id="typed")
+    kb.write({"value": {"fields": {"extracted": {"type": "text"}}}}, id="typed", name="typed", type="type")
     notes(calls)
     with pytest.raises(ValueError, match="thing: invalid extracted"):
         kb.register("entities/thing.py")
@@ -561,7 +561,9 @@ def test_a_field_the_content_handler_supplies_is_held_to_its_type_when_it_exists
     assert kb.check()["ok"]
 
     # A required field is present once the handler has produced a valid value.
-    kb.put("typed", "type", {"value": {"required": ["extracted"], "fields": {"extracted": {"type": "record"}}}}, id="typed", expected=1)
+    kb.write(
+        {"value": {"required": ["extracted"], "fields": {"extracted": {"type": "record"}}}}, id="typed", name="typed", type="type", expected=1
+    )
     notes(calls)
     kb.register("entities/thing.py")
     assert notes(calls) == [
@@ -592,7 +594,7 @@ def test_a_required_extracted_field_holds_the_value_the_handler_returns(recorded
             f'FACTBASE_ENTITY = {{"name": "{name.capitalize()}", "type": "strict"}}\n' + body,
         )
     spec = {"extracted": {"type": "text"}}
-    kb.put("strict", "type", {"value": {"required": ["extracted"], "fields": spec}}, id="strict")
+    kb.write({"value": {"required": ["extracted"], "fields": spec}}, id="strict", name="strict", type="type")
     notes(calls)
 
     # A top-level `required` holds the handler's value to the field's type and
@@ -609,7 +611,7 @@ def test_a_required_extracted_field_holds_the_value_the_handler_returns(recorded
     assert kb.check()["ok"]
 
     # The same without a field definition, and a valid value commits.
-    kb.put("strict", "type", {"value": {"required": ["extracted"]}}, id="strict", expected=1)
+    kb.write({"value": {"required": ["extracted"]}}, id="strict", name="strict", type="type", expected=1)
     with pytest.raises(ValueError, match="silent: missing extracted"):
         kb.register("entities/silent.py")
     returned.write_text('"steady"')
@@ -637,7 +639,7 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
     # A nested write and the planned registration are one transaction: each type
     # and the root are created once.
     write(p, "entities/sales.py", 'FACTBASE_ENTITY = {"name": "Sale", "type": "market"}\n' + body)
-    nest("put", name="Other", type="entity", content={"value": "1"}, id="other", expected=0)
+    nest("write", content={"value": "1"}, id="other", name="Other", type="entity", expected=0)
     kb.register("entities/sales.py")
     assert notes(calls) == [
         ["middleware", "register"],
@@ -656,21 +658,14 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
 
     # The path a planned registration holds belongs to it inside the transaction.
     write(p, "entities/deals.py", 'FACTBASE_ENTITY = {"name": "Deal"}\n' + body)
-    nest(
-        "put",
-        name="Taker",
-        type="entity",
-        content={"path": "entities/deals.py"},
-        id="taker",
-        expected=0,
-    )
+    nest("write", content={"path": "entities/deals.py"}, id="taker", name="Taker", type="entity", expected=0)
     with pytest.raises(ValueError, match="path collision: entities/deals.py"):
         kb.register("entities/deals.py")
     assert notes(calls) == [["middleware", "register"]]
     assert ids("entities") == {"other", "sales"}
 
     # A nested write that revises the planned object leaves the plan stale.
-    nest("put", name="Taken", type="entity", content={"value": "1"}, id="deals", expected=0)
+    nest("write", content={"value": "1"}, id="deals", name="Taken", type="entity", expected=0)
     with pytest.raises(ValueError, match="revision conflict"):
         kb.register("entities/deals.py")
     assert notes(calls) == [["middleware", "register"], ["validator", "entity"], ["extract"]]
@@ -678,21 +673,14 @@ def test_writes_nested_in_the_middleware_share_the_plan_of_the_outer_registratio
 
     # The value the handler supplies is held to a type a nested write creates.
     write(p, "entities/fair.py", 'FACTBASE_ENTITY = {"name": "Fair", "type": "bazaar"}\n' + body)
-    nest(
-        "put",
-        name="Bazaar",
-        type="type",
-        id="bazaar",
-        content={"value": {"fields": {"extracted": {"type": "text"}}}},
-        expected=0,
-    )
+    nest("write", id="bazaar", name="Bazaar", type="type", content={"value": {"fields": {"extracted": {"type": "text"}}}}, expected=0)
     with pytest.raises(ValueError, match="fair: invalid extracted"):
         kb.register("entities/fair.py")
     assert notes(calls) == [["middleware", "register"], ["validator", "type"], ["extract"]]
 
     # The type a nested write defines is the one the planned entity is held to.
     write(p, "entities/fair.py", 'FACTBASE_ENTITY = {"name": "Fair", "type": "bazaar"}\n' + body)
-    nest("put", name="Bazaar", type="type", id="bazaar", content={"value": {"required": ["amount"]}}, expected=0)
+    nest("write", id="bazaar", name="Bazaar", type="type", content={"value": {"required": ["amount"]}}, expected=0)
     with pytest.raises(ValueError, match="fair: missing amount"):
         kb.register("entities/fair.py")
     assert notes(calls) == [["middleware", "register"], ["validator", "type"], ["extract"]]
@@ -772,7 +760,7 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
     assert p.read("onlytitle", raw=True).entity.name == "onlytitle"
 
     # A name given while the file had none yields to the name the file declares later.
-    p.put("Chosen", "entity", {"path": "entities/given.py"}, id="given")
+    p.write({"path": "entities/given.py"}, id="given", name="Chosen", type="entity")
     assert p.read("given", raw=True).entity.name == "Chosen"
     write(p, "entities/given.py", 'FACTBASE_ENTITY = {"name": "DeclaredLater"}\n' + body)
     p.register("entities/given.py", expected=1)
@@ -783,27 +771,28 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
 
     # Explicit data may not name a declared entity differently from its file.
     with pytest.raises(ValueError, match="entity name mismatch: Correct"):
-        p.update("both", 1, {"data": {"name": "Other"}})
+        p.write({}, id="both", name="Other", expected=1)
 
     # A Markdown file keeps its rule: the name given to `put`, then a `name`
     # field, then the header's `name`. A `title` in the header never names it.
     header = "---\nid: {id}\nname: Header Name\ntitle: Header Title\n---\nBody.\n"
-    p.put(
-        "Command Name",
-        "company",
+    p.write(
         {"path": "entities/apple.md", "value": header.format(id="apple")},
         id="apple",
+        name="Command Name",
+        type="company",
     )
     write(p, "entities/field.md", header.format(id="field"))
     p.register("entities/field.md", id="field")
-    p.update("field", 1, {"data": {"name": "Field Name"}})
+    p.write({}, id="field", name="Field Name", expected=1)
     write(p, "entities/blank.md", header.format(id="blank"))
     p.register("entities/blank.md", id="blank")
-    p.update("blank", 1, {"data": {"name": ""}})
+    # Removing the name a write gave falls back to the header's.
+    p.write({}, id="blank", name="", expected=1)
     assert [p.read(key, raw=True).entity.name for key in ("apple", "field", "blank")] == [
         "Command Name",
         "Field Name",
-        "blank",
+        "Header Name",
     ]
 
     # A name that is not text with content is no name: the ID is used, whatever else the
@@ -817,8 +806,9 @@ def test_the_declared_name_is_the_display_name_and_the_id_is_the_fallback(p):
         write(p, f"entities/{name}.md", body)
         p.register(f"entities/{name}.md", id=name)
         assert p.read(name, raw=True).entity.name == name
-    p.put("Seven", "entity", {}, id="seven")
-    p.update("seven", 1, {"data": {"name": 7}})
+    p.write({}, id="seven", type="entity")
+    with pytest.raises(ValueError, match="invalid name"):
+        p.write({}, id="seven", name=7, expected=1)
     assert p.read("seven", raw=True).entity.name == "seven"
     assert {"numbered", "headtitle", "padded"} <= {item["id"] for item in p.find("Text", field="body")["items"]}
 
@@ -874,7 +864,8 @@ def test_missing_metadata_never_blocks_writing_reading_or_search(p):
 
     # A file without a declared name keeps the name it is written with.
     write(p, "entities/nameless.py", "FACTBASE_ENTITY = {}\n")
-    assert p.put("Given", "entity", {"path": "entities/nameless.py"}, id="nameless").entity.name == "Given"
+    written = p.write({"path": "entities/nameless.py"}, id="nameless", name="Given", type="entity")
+    assert written.entity.name == "Given"
     assert p.register("entities/nameless.py", expected=1).entity.name == "Given"
 
 
@@ -992,7 +983,7 @@ def test_undeclared_drifted_and_shadowing_files_never_execute(p, tmp_path):
     marker = tmp_path / "ran"
     script = "from pathlib import Path\nPath(%r).write_text('executed')\n" % str(marker)
     write(p, "entities/tool.py", script)
-    p.put("Tool", "script", {"path": "entities/tool.py"}, id="tool")
+    p.write({"path": "entities/tool.py"}, id="tool", name="Tool", type="script")
     assert p.read("tool").entity.content.path == "entities/tool.py"
     with pytest.raises(ValueError, match="entities/ghost.py"):
         p.read("entities/ghost.py")
@@ -1010,10 +1001,12 @@ def test_undeclared_drifted_and_shadowing_files_never_execute(p, tmp_path):
         write(p, name, script)
     assert p.read("revenue")["data"]["rows"] and not marker.exists()
 
+    # A bound Python entity is never rebound as a plain file, by either entry point.
     write(p, "entities/revenue.py", script)
-    assert p.update("revenue", 2, {"path": "entities/revenue.py"}).entity.rev == 3
-    assert p.read("revenue").entity.content.path == "entities/revenue.py"
-    assert p.read("revenue", raw=True).provenance["meta"] == {}
+    for bind in (lambda: p.register("entities/revenue.py", expected=2), lambda: p.write({"path": "entities/revenue.py"}, id="revenue", expected=2)):
+        with pytest.raises(ValueError, match="not a declared Python entity: entities/revenue.py"):
+            bind()
+    assert len(p.log("revenue")) == 2 and p.read("revenue", raw=True).provenance["meta"]
     assert not marker.exists()
 
 
@@ -1036,8 +1029,8 @@ def test_a_provider_field_in_user_data_never_marks_an_entity(p, tmp_path):
     marker = tmp_path / "ran"
     write(p, "entities/apple.md", APPLE)
     p.register("entities/apple.md", id="apple")
-    p.update("apple", 1, {"data": {"title": "Apple", "provider": "python"}})
-    p.put("Record", "entity", {"value": {"provider": "python"}}, id="record")
+    p.write({"value": APPLE.replace("---\n", "---\nprovider: python\n", 1)}, id="apple", expected=1, name="Apple")
+    p.write({"value": {"provider": "python"}}, id="record", name="Record", type="entity")
 
     assert p.read("apple").entity.content.value == "# Apple\n\nFacts stay in the file.\n"
     assert p.read("record").entity.content.value == {"provider": "python"}
@@ -1045,12 +1038,15 @@ def test_a_provider_field_in_user_data_never_marks_an_entity(p, tmp_path):
         with pytest.raises(ValueError, match="params applies only to a live read"):
             p.read(key, params={"touch": str(marker)})
     assert p.find("record", source_kind="python")["items"] == []
+    assert p.find("apple", source_kind="python")["items"] == []
     assert not marker.exists()
 
 
 def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
     p.register("entities/revenue.py")
-    p.put("price", "entity", {"value": {"value": "0.10", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price")
+    p.write(
+        {"value": {"value": "0.10", "aliases": ["net"], "period": "Q1", "unit": "USD"}}, id="price", name="price", type="entity"
+    )
     values = [
         ("None", "null"),
         ("'china-revenue'", "AAPL"),
@@ -1081,7 +1077,7 @@ def test_aliases_that_are_not_a_list_of_names_never_break_resolution(p):
     assert listed["revenue"]["aliases"] == ["china-revenue"]
 
     # A name that two entities really share stays ambiguous: neither is dropped or chosen.
-    p.put("other", "entity", {"value": {"value": "1", "aliases": ["china-revenue"]}}, id="other")
+    p.write({"value": {"value": "1", "aliases": ["china-revenue"]}}, id="other", name="other", type="entity")
     assert sorted(r["id"] for r in p.resolve("china-revenue")) == ["other", "revenue"]
     with pytest.raises(ValueError, match="china-revenue"):
         p.read("factbase://kb/china-revenue")

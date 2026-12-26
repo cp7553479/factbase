@@ -295,7 +295,7 @@ def test_init_fills_a_project_from_a_template_without_touching_what_exists(tmp_p
     assert not (project.root / ".venv").exists()
     assert not (project.root / ".factbase" / "web" / "app" / "__pycache__").exists()
 
-    project.put("item", "note", {"value": "kept"}, id="item")
+    project.write({"value": "kept"}, id="item", name="item", type="note")
     page = project.root / ".factbase" / "web" / "app" / "main.py"
     page.write_text("app = None\n")
     (page.parent / "routes.py").write_text("router = None\n")

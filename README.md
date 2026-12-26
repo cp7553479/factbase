@@ -25,11 +25,11 @@ A **type** is an editable Markdown file that declares its required fields, such 
 
 ## Auditable provenance
 
-Every claim can carry its evidence. `cite` records a quote and its position within a specific revision of a source file. `put --evidence` attaches the citation to the record, and `read --trace` displays the passage with a `verified` flag indicating whether the quote still appears at the recorded position. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
+Every claim can carry its basis. A Markdown statement mentions its source with `[[crite:ID]]` beside it, and `cite` lists those targets. A record references a source node as a whole: `write --references` pins the source revision and may carry a note and a position within the source. `references` lists the references of a node and the nodes that reference it. If a source file is edited afterwards, `check` reports the drift until the file is registered again.
 
 History is maintained per record, so a fixed read such as `@alder_founding#1` returns exactly what a memo cited months earlier, including the sentence, the fields and the value. When the source is later corrected, the correction becomes revision 2 beside it. Both the memo and the current filing remain checkable, and the difference between them is recorded in `log`.
 
-One boundary deserves emphasis. Factbase verifies wording and position; it does not evaluate whether a statement is true. That judgment remains with the author. What the record adds is that any reader can inspect what was read, when it was read, and whether the source still states the same thing.
+One boundary deserves emphasis. Factbase keeps the reference to the revision that was read; it does not evaluate whether a statement is true or whether the source supports it. That judgment remains with the author. What the record adds is that any reader can read the same revision and see whether the source still states the same thing.
 
 Recording who made a statement is the closest practicable substitute for verifying it. An issuer projection, a counterparty account of the same arrangement, a court filing and a journalist summary are four distinct claims. Fields are user-definable, so the disclosure nature should be recorded on the entry. A projection, read beside a signed contract, supports conclusions that neither document supports on its own.
 
@@ -39,7 +39,7 @@ Research projects contain two kinds of values, and they require different treatm
 
 A value reported once, such as quarterly revenue, a purchase commitment or a headcount, belongs in a **record**, an entry carrying its period, unit and currency, preserved as an exact decimal string. Units are stored as printed; Factbase does not convert currencies or units. A type may declare these fields required, in which case a record missing its period cannot be written.
 
-Totals require the same discipline. An issuer stated total and a sum computed from its line items are different facts with different scopes, since filing totals may include items that no line item names. Record each figure as printed, and where an aggregate is required, store it as a separate record with its own basis and citation.
+Totals require the same discipline. An issuer stated total and a sum computed from its line items are different facts with different scopes, since filing totals may include items that no line item names. Record each figure as printed, and where an aggregate is required, store it as a separate record with its own basis and reference.
 
 A value that changes continuously does not belong in a record. A small **Python entry** reads it from the database at the time it is requested, so the figure is current whenever it is viewed. The entry's file remains unchanged; the returned value follows the data.
 
@@ -47,11 +47,11 @@ The general principle is to record values as they were reported and to query val
 
 ## A workflow for research under scrutiny
 
-The distinctions that safeguard a conclusion are established at recording time. Register the filing, transcript or specification as a source. Cite the sentence a figure came from, and store the figure as an observation with its period and unit. A corrected filing then leaves the earlier citation intact, and the gap between what was read and what the company currently states remains visible in `log`. Connect the parties with directed relations, such as company to product, investor to company or supplier to capacity agreement, so that direction is a property of the data and can be verified at a glance. The tech-company template adds a convention for tying each relation to its supporting passage, with the disclosure nature recorded alongside, so that projected figures remain distinguishable from contracted obligations.
+The distinctions that safeguard a conclusion are established at recording time. Register the filing, transcript or specification as a source. Store the figure as an observation with its period, unit and a reference to the source revision. A corrected filing then leaves the earlier reference intact, and the gap between what was read and what the company currently states remains visible in `log`. Connect the parties with directed relations, such as company to product, investor to company or supplier to capacity agreement, so that direction is a property of the data and can be verified at a glance. The tech-company template adds a convention for tying each relation to its supporting passage, with the disclosure nature recorded alongside, so that projected figures remain distinguishable from contracted obligations.
 
-When a figure in a memo is questioned, `read --trace` traces it to the sentence, in the version that was actually read. This distinguishes defending the work from repeating it.
+When a figure in a record is questioned, `references` names the source revision that was actually read, and a fixed read returns it. This distinguishes defending the work from repeating it.
 
-The same practices scale to automated pipelines. Capture workers deliver raw extracts; a single writer stores records with evidence attached; `check` reports every entry whose pinned quote no longer matches; and a traced read-back precedes publication. The gate is identical whether the writer is a person or a script.
+The same practices scale to automated pipelines. Capture workers deliver raw extracts; a single writer stores records with references attached; `check` reports every entry whose file no longer matches its registration; and a fixed read-back precedes publication. The gate is identical whether the writer is a person or a script.
 
 [Trace a corrected financial figure](docs/financial-research-case-study.md) applies this workflow to a gross-profit question. [The public filing walkthrough](references/modeling/research-workflow.md) records a filing URL and its locators without fetching anything, so the exercise can be completed offline. When the question is whether a decision still holds, [revisit a release decision](docs/release-decision.md) combines recorded evidence with live test results.
 
@@ -103,20 +103,19 @@ printf '%s\n' '# Project notes' 'Keep the original records; review after the aud
 
 ### Attach evidence to a statement
 
-A claim can reference the passage it came from. Register a source file and the subject it describes, cite the sentence, and write the claim with the citation attached.
+A claim can reference the passage it came from. Register a source file and the subject it describes, then write the claim with a reference to the source revision and the quoted line.
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
 printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' > alder.md
 "$FB" register alder.md
-"$FB" cite '@founding#1' --id founding_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics was founded on 11 April 2019"}'
-"$FB" put 'Alder Optics was founded on 11 April 2019' claim '{"value":{"date":"2019-04-11"}}' --id alder_founding --evidence '[{"id":"founding_line","rev":1}]'
+"$FB" write '{"value":{"date":"2019-04-11"}}' --name 'Alder Optics founding date' --type claim --id alder_founding --references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
 "$FB" add alder_founding describes alder
-"$FB" read alder_founding --trace
+"$FB" references alder_founding
 ```
 
-`cite` stores the quote and its position, pinned to revision 1 of `founding`. `put` writes the claim record with the citation attached, and `add` records a directed relation; both endpoints must already exist. `read --trace` lists the citation with `verified: true`, indicating that the quote was found at the given position in that revision.
+`write` stores the claim record with a reference pinned to revision 1 of `founding`, and `add` records a directed relation; both endpoints must already exist. `references` lists the reference with its quoted line.
 
 ### Correct a statement
 
@@ -125,26 +124,24 @@ When the source changes, record the correction and keep the earlier wording read
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
-"$FB" cite '@founding#2' --id corrected_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics was founded on 18 April 2019"}'
-"$FB" put 'Alder Optics was founded on 18 April 2019' claim '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --evidence '[{"id":"corrected_line","rev":1}]'
+"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
 "$FB" log alder_founding
 "$FB" read '@alder_founding#1' --field date
 ```
 
-`--expected 1` tells `put` which revision is believed to be current. If another terminal has already written revision 2, the write fails with a revision conflict and no data changes. `log` lists both revisions, and the fixed read still returns `2019-04-11`.
+`--expected 1` tells `write` which revision is believed to be current. If another terminal has already written revision 2, the write fails with a revision conflict and no data changes. `log` lists both revisions, and the fixed read still returns `2019-04-11`, beside a reference to `founding#1`.
 
 ### Record a reported value
 
-Give reported figures a shared structure so that filters and comparisons remain possible later. Copy the observation types into the project, register one, then write a figure with its citation.
+Give reported figures a shared structure so that filters and comparisons remain possible later. Copy the observation types into the project, register one, then write a figure with its reference.
 
 ```sh
 "$FB" init --template basic-project
 "$FB" register types/Observation.md
 printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
 "$FB" register revenue.md
-"$FB" cite '@revenue#1' --id revenue_line --locator '{"field":"body","line":1,"offset":0,"quote":"Alder Optics reported second-quarter revenue of 42.0 million USD"}'
-"$FB" put 'Alder Q2 revenue' numeric_observation '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --id alder_q2_revenue --evidence '[{"id":"revenue_line","rev":1}]'
-"$FB" read alder_q2_revenue --trace
+"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --name 'Alder Q2 revenue' --type numeric_observation --id alder_q2_revenue --references '[{"id":"revenue","rev":1}]'
+"$FB" references alder_q2_revenue
 ```
 
 The type requires subject, metric, period, value and unit; a record missing any of them cannot be written. Amounts remain decimal strings; `"42.0"` reads back as `"42.0"`. The `money_observation` type extends `numeric_observation` and adds a required currency.
@@ -154,7 +151,7 @@ The type requires subject, metric, period, value and unit; a record missing any 
 - A project is its files plus `.factbase/facts.sqlite`. Back up both. Registering the files again cannot rebuild relations, structured records or history.
 - Relations have no history. Only the current set is stored, and `remove` without filters deletes all of it.
 - `delete` removes the node's file when the file is unchanged since it was registered. This includes files you registered in place.
-- The database schema is versioned and there is no automatic migration. Factbase refuses a database written by an unsupported schema.
+- The database schema is versioned. Factbase refuses a database written by an unsupported schema. A project last written before whole-node references is converted once with the [migration script](references/sdk/references.md#迁移旧版项目).
 - `find --type` matches the declared type exactly; subtypes are not included.
 - A command run in a directory without `.factbase/` creates an empty project there. Start in the project directory or pass `--project DIR`.
 - Project code runs with your permissions. Most operations load `.factbase/app.py` first, including top-level `--help` and `schema`, and a live read runs its Python entry. Pass `--safe` before a command to skip both.
@@ -166,7 +163,9 @@ The type requires subject, metric, period, value and unit; a record missing any 
 | Browse registered files | `ls` |
 | Find an item by text, field or filter | `find` |
 | Resolve a name or alias to IDs | `resolve` |
-| Match a relation, or list one end of one | `triples`, `subjects`, `predicates`, `objects` |
+| Write a record, a Markdown body or a file reference | `write` |
+| Match a relation, or list one end of one | `triples`, with `distinct` |
+| List body mentions or whole-node references | `cite`, `references` |
 | Walk several hops, or find a path | `trace`, `path` |
 | Read a field or an old revision | `read`, with `@ID#REV` to pin |
 | List changes, check the project | `log`, `check` |

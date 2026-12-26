@@ -1,9 +1,14 @@
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 ID = r"[\w:-]+"
+
+
+def is_id(value):
+    return isinstance(value, str) and re.fullmatch(ID, value) is not None
 
 
 def dump(x):
@@ -44,21 +49,3 @@ def number(v):
         raise ValueError("expected a decimal string or integer") from exc
     require(d.is_finite(), "nonfinite")
     return d
-
-
-def verify_binding(x, expected):
-    keys = (
-        "s",
-        "p",
-        "q",
-        "period",
-        "dimensions",
-        "unit",
-        "start",
-        "end",
-        "value",
-        "target",
-        "missing",
-    )
-    actual = {key: x[key] for key in set(keys).union(expected) if key in x}
-    require(dump(actual) == dump(expected), "evidence mismatch")

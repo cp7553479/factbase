@@ -14,7 +14,7 @@ from factbase_cli import Factbase
 with TemporaryDirectory(prefix="Factbase project ") as root:
     core = Factbase(root, safe=True)
     folder = Path(core.init())
-    spec = core.schema()["find"]
+    spec = core.schema()["operations"]["find"]
     print(folder.name, spec["mode"], spec["parameters"]["limit"]["default"])
 
     (folder / "app.py").write_text('''from factbase_cli import Application
@@ -25,18 +25,19 @@ def hello(tx):
     return "hello"
 ''', encoding="utf-8")
     kb = Factbase(root)
-    print(kb.schema()["hello"]["theme"], kb.call("hello"))
-    print(kb.vocabulary()["versions"])
+    schema = kb.schema()
+    print(schema["operations"]["hello"]["theme"], kb.call("hello"))
+    print(schema["versions"])
 ```
 
 第一行输出 `.factbase read 50`。无参数的 `init()` 返回存储目录的路径字符串。要从[研究项目模板](../../templates/research-project/README.md)补齐文件，按[安装指南](../../README_CN.md#安装)设置 `FB_ROOT` 指向 Skill 根目录，再调 `kb.init(template="research-project")`。结果字典的 `folder` 和 `added` 给出目录与新增文件。只有显式传入 `git=True` 才尝试初始化本地 Git，结果在 `git` 中。
 
-需要从图谱追溯证据时，用 `kb.init(template="ontology-project")` 补齐[本体浏览器](../../templates/ontology-project/README.md)。还需要公司、产品等定义时，选用[科技公司模板](../../templates/tech-company/README.md) `kb.init(template="tech-company")`，按指南登记定义。已有页面不会被覆盖。用 CLI [启动页面服务](../projects/web-server.md)。
+需要从图查到引用来源时，用 `kb.init(template="ontology-project")` 补齐[本体浏览器](../../templates/ontology-project/README.md)。还需要公司、产品等定义时，选用[科技公司模板](../../templates/tech-company/README.md) `kb.init(template="tech-company")`，按指南登记定义。已有页面不会被覆盖。用 CLI [启动页面服务](../projects/web-server.md)。
 
-要用[观测类型模板](../modeling/observation-types.md)，同样设置 `FB_ROOT` 后调用 `kb.init(template="basic-project")`。复制不会登记类型。见[按依赖登记并写入金额](evidence.md)。
+要用[观测类型模板](../modeling/observation-types.md)，同样设置 `FB_ROOT` 后调用 `kb.init(template="basic-project")`。复制不会登记类型。见[登记类型并写入带引用的金额](references.md)。
 
 ## 判断能调用什么
 
-[`schema`](api-reference.md#schema) 按操作名返回说明、模式、主题和参数。这里第二行输出 `extension hello`。调用项目命令用 `kb.call(命令名, **参数)`。即使只查能力，普通实例的首次操作也会按当前权限加载 `.factbase/app.py`。确认代码可信后再启用，每个实例只加载一次。更新扩展后重新构造实例。
+[`schema`](api-reference.md#schema) 返回 `operations`、`predicates`、`codecs` 和 `versions`。`operations` 按操作名给出说明、模式、主题和参数，这里第二行输出 `extension hello`。调用项目命令用 `kb.call(命令名, **参数)`。即使只查能力，普通实例的首次操作也会按当前权限加载 `.factbase/app.py`。确认代码可信后再启用，每个实例只加载一次。更新扩展后重新构造实例。
 
-[`vocabulary`](api-reference.md#vocabulary) 列出扩展的谓词策略 `predicates`、编解码器 `codecs` 和组件版本 `versions`。本例版本表中有 `command:hello`。要查图中实际使用的谓词，改用[关系查询](relations.md)。
+`predicates` 列出扩展的谓词策略，`codecs` 列出编解码器，`versions` 列出组件版本，本例版本表中有 `command:hello`。要查图中实际使用的谓词，改用[关系查询](relations.md)。

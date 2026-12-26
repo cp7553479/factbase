@@ -1,4 +1,4 @@
-from factbase_cli.entity import Content, Entity, ObjectRef
+from factbase_cli.entity import Content, Entity, Reference
 from factbase_cli.projections.views import public
 
 
@@ -10,7 +10,7 @@ def test_content_hash_excludes_metadata():
         Content("hello"),
         id="a",
         rev=9,
-        evidence=(ObjectRef("e"),),
+        references=(Reference("e"),),
     )
     assert first.content_hash == second.content_hash
     assert public(second)["content_hash"] == first.content_hash

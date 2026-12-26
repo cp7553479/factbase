@@ -1,16 +1,15 @@
-"""The six RDFLib graph operations, bounded traversal and evidence."""
+"""Directed relations, references and bounded traversal."""
 
-from uuid import uuid4
-
+from ..persistence.references import cites, sources, targets
 from ..persistence.triples import COLUMNS, key, uri
 from ..projections import catalog, navigation
 from ..projections.triples import background, backgrounds, bounds, page
 from ..reasoning import rules
 from ..reasoning.graph import walk
-from ..records import require
+from ..records import is_id, require
 from ..runtime.dispatch import operation
-from ..store import is_id
-from .helpers import save
+
+POSITIONS = ("subject", "predicate", "object")
 
 
 def _term(value):
@@ -40,13 +39,11 @@ def _matches(store, pattern, phrase):
                     yield match
 
 
-def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False):
+def _hits(store, items, offset, limit, edge_offset, edge_limit, position=None):
     bounds(offset, limit)
     bounds(edge_offset, edge_limit)
     result = page(items, offset, limit)
-    ids = result["items"]
-    if triples:
-        ids = dict.fromkeys(row[side] for row in ids for side in ("subject", "object"))
+    ids = result["items"] if position else dict.fromkeys(row[side] for row in result["items"] for side in ("subject", "object"))
     nodes = {}
     missing = []
     for id in ids:
@@ -58,6 +55,18 @@ def _hits(store, items, offset, limit, edge_offset, edge_limit, *, triples=False
     edges = backgrounds(store, nodes, edge_offset, edge_limit)
     result.update(nodes={id: catalog.node(row, edges[id]) for id, row in nodes.items()}, missing=missing)
     return result
+
+
+def _linked(store, id, direction, limit, offset, rev, listed):
+    """Page one direction of a node's mentions or references in the selected view."""
+    bounds(offset, limit)
+    require(direction in ("out", "in"), "expected out or in")
+    id, rev, _, _ = navigation.select(store, id, rev)
+    row = store.get(id, rev)
+    if rev is not None:
+        store.freeze(row)
+    items = list(listed(row, id))
+    return {"items": items[:limit], "next_offset": offset + limit if len(items) > limit else None}
 
 
 def _traverse(store, key, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit, goal=None):
@@ -101,62 +110,65 @@ class RelationsOperations:
         subject: str | None = None,
         predicate: str | None = None,
         object: str | None = None,
+        distinct: str | None = None,
         offset: int = 0,
         limit: int = 50,
         edge_offset: int = 0,
         edge_limit: int = 20,
     ):
-        """List directed triples and their endpoint nodes. Combine exact ID filters or omit all for the graph. A positional term matches an ID, name or alias in any position. Page node edges separately."""
+        """List directed triples and endpoint nodes. Filter by exact IDs or list the graph. distinct returns the unique IDs at one position with counts per predicate. A positional term matches an ID, name or alias anywhere."""
+        require(distinct in (None, *POSITIONS), "invalid distinct: use subject, predicate or object")
         pattern = tuple(map(_term, (subject, predicate, object)))
-        rows = (dict(zip(COLUMNS, map(key, triple))) for triple in _matches(self, pattern, phrase))
-        return _hits(self, rows, offset, limit, edge_offset, edge_limit, triples=True)
-
-    @operation()
-    def subjects(
-        self,
-        *,
-        predicate: str | None = None,
-        object: str | None = None,
-        offset: int = 0,
-        limit: int = 50,
-        edge_offset: int = 0,
-        edge_limit: int = 20,
-    ):
-        """List distinct source IDs and their nodes for a predicate and/or object. Page node edges separately."""
-        ids = self.graph.subjects(_term(predicate), _term(object), unique=True)
-        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
-
-    @operation()
-    def predicates(
-        self,
-        *,
-        subject: str | None = None,
-        object: str | None = None,
-        offset: int = 0,
-        limit: int = 50,
-    ):
-        """Group directed matches by predicate ID. Each count covers distinct subjects and objects matching the supplied filters."""
-        bounds(offset, limit)
-        s, o = _term(subject), _term(object)
-        ids = self.graph.predicates(s, o, unique=True)
-        result = page(map(key, ids), offset, limit)
-        result["counts"] = {predicate: self.graph.store.counts(s, uri(predicate), o) for predicate in result["items"]}
+        if distinct and not phrase:
+            items = self.graph.store.positions(distinct, pattern)
+        else:
+            items = (dict(zip(COLUMNS, map(key, triple))) for triple in _matches(self, pattern, phrase))
+            if distinct:
+                items = dict.fromkeys(row[distinct] for row in items)
+        result = _hits(self, items, offset, limit, edge_offset, edge_limit, distinct)
+        if distinct == "predicate":
+            result["counts"] = {predicate: self.graph.store.counts(pattern[0], uri(predicate), pattern[2]) for predicate in result["items"]}
         return result
 
     @operation()
-    def objects(
+    def cite(
         self,
+        id: str,
         *,
-        subject: str | None = None,
-        predicate: str | None = None,
+        direction: str = "out",
+        limit: int = 20,
         offset: int = 0,
-        limit: int = 50,
-        edge_offset: int = 0,
-        edge_limit: int = 20,
+        rev: int | None = None,
     ):
-        """List distinct target IDs and their nodes for a subject and/or predicate. Page node edges separately."""
-        ids = self.graph.objects(_term(subject), _term(predicate), unique=True)
-        return _hits(self, map(key, ids), offset, limit, edge_offset, edge_limit)
+        """List [[crite:ID]] targets (out) or sources (in) in Markdown bodies by node ID. Return items and next_offset. Use rev for a fixed revision."""
+        return _linked(
+            self,
+            id,
+            direction,
+            limit,
+            offset,
+            rev,
+            lambda row, _: (dict(id=key, name=name, rev=pin) for key, name, pin in cites(self, row, direction, limit + 1, offset)),
+        )
+
+    @operation()
+    def references(
+        self,
+        id: str,
+        *,
+        direction: str = "out",
+        limit: int = 20,
+        offset: int = 0,
+        rev: int | None = None,
+    ):
+        """List the whole-node references of a node (out) with their notes and locators, or the nodes referencing it (in). Return items and next_offset. Use rev for a fixed revision."""
+
+        def listed(row, id):
+            if direction == "in":
+                return (dict(id=key, name=name, rev=pin) for key, name, pin in sources(self, id, limit + 1, offset))
+            return targets(self, row["data"].get("references", []), limit + 1, offset)
+
+        return _linked(self, id, direction, limit, offset, rev, listed)
 
     @operation()
     def path(
@@ -194,31 +206,3 @@ class RelationsOperations:
     ):
         """Traverse triples and derived references breadth first. Bound the walk by depth, node limit and edge budget."""
         return _traverse(self, id, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit)
-
-    @operation("write", entity_write=True)
-    def cite(
-        self,
-        source: str,
-        *,
-        locator: dict | None = None,
-        metadata: dict | None = None,
-        id: str | None = None,
-    ):
-        """Capture an independent URL or pinned object citation with locator and collection metadata."""
-        require(
-            isinstance(locator if locator is not None else {}, dict) and isinstance(metadata if metadata is not None else {}, dict),
-            "invalid citation",
-        )
-        citation = {
-            "kind": "evidence",
-            "title": source,
-            "collected": self.timestamp,
-            "metadata": metadata or {},
-            "locator": locator or {},
-        }
-        if source.startswith("@"):
-            key, rev = navigation.resolve(self, source)
-            citation.update(source=key, source_rev=rev)
-        else:
-            citation.update(url=source)
-        return save(self, uuid4().hex if id is None else id, citation, None, None, 0)

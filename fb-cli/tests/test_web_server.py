@@ -94,7 +94,7 @@ def build(root, label):
         (app / name).parent.mkdir(parents=True, exist_ok=True)
         (app / name).write_text(text)
     (app / "static" / "logo.bin").write_bytes(LOGO)
-    Factbase(root).put("a", "note", {"value": label + " value"}, id="entry")
+    Factbase(root).write({"value": label + " value"}, id="entry", name="a", type="note")
     return root
 
 
@@ -191,26 +191,22 @@ def test_one_port_serves_each_registered_knowledge_base_under_its_name(tmp_path)
         assert get(base, "/alpha")[1] == base + "/alpha/"
         assert [get(base, path)[0] for path in ("/", "/docs", "/openapi.json", "/gamma/", "/alpha/static", "/alpha/docs")] == [404, 404, 404, 404, 307, 200]
 
-        Factbase(tmp_path / "alpha").edit("entry", "alpha value", "edited value", 1)
+        Factbase(tmp_path / "alpha").write(old="alpha value", new="edited value", id="entry", expected=1)
         assert get(base, "/alpha/") == (200, None, page(base, "alpha", "alpha", "edited value"))
     for label in ("alpha", "beta"):
         assert (tmp_path / label / ".factbase" / "lifecycle.log").read_text() == "start\nstop\n"
     assert not (elsewhere / ".factbase").exists()
 
 
-def test_research_graph_search_reads_stored_python_nodes(tmp_path, monkeypatch):
-    monkeypatch.setenv("FB_ROOT", str(ROOT))
+def test_research_graph_search_reads_stored_python_nodes(tmp_path):
     project = Factbase(tmp_path / "research")
     project.init(template="research-project")
     (project.root / "metric.py").write_text('FACTBASE_ENTITY = {"description": "periodic"}\nraise RuntimeError("live read")\n')
     project.register("metric.py")
-    project.put("Report", "note", {}, id="report")
+    project.write({}, id="report", name="Report", type="note")
     project.add("metric", "supports", "report")
-    names = registry(tmp_path / "repositories.json", research="research")
-    with serving(tmp_path, "--registry", str(names)) as (base, server):
-        ready(base, server)
-        status, _, body = get(base, "/research/graph?q=periodic&edge=metric%20supports%20report")
-        assert status == 200 and b"Report" in body and b"metric supports report" in body
+    assert [item["id"] for item in project.find("periodic")["items"]] == ["metric"]
+    assert project.triples(subject="metric")["items"] == [{"subject": "metric", "predicate": "supports", "object": "report"}]
 
 
 def test_reload_applies_code_template_and_data_changes(tmp_path):
@@ -232,7 +228,7 @@ def test_reload_applies_code_template_and_data_changes(tmp_path):
 
         (app / "templates" / "home.html").write_text("<h1>{{ label }}</h1>{{ value }}")
         assert get(base, "/alpha/") == (200, None, b"<h1>reloaded</h1>alpha value")
-        Factbase(tmp_path / "alpha").edit("entry", "alpha value", "live value", 1)
+        Factbase(tmp_path / "alpha").write(old="alpha value", new="live value", id="entry", expected=1)
         assert get(base, "/alpha/") == (200, None, b"<h1>reloaded</h1>live value")
         assert lifecycle.read_text() == "start\nstop\nstart\n"
 

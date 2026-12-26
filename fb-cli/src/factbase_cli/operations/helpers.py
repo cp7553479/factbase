@@ -1,74 +1,50 @@
 """Shared write helpers used by grouped Factbase operations."""
 
-from ..entity import ObjectRef
+from ..entity import Reference
 from ..integrations import okf
-from ..provenance import locate
 from ..reasoning.ontology import names
-from ..records import require, verify_binding
-from ..store import is_id
+from ..records import require
 
 
-def attach(data, evidence):
-    if evidence:
-        refs = [
-            ObjectRef(**ref) if isinstance(ref, dict) else ObjectRef(ref)
-            for ref in evidence
-        ]
-        data.update(
-            evidence=[ref.id for ref in refs],
-            evidence_revs={ref.id: ref.rev for ref in refs},
+def references(store, data, *, bind=False):
+    """Check each reference against the store. Binding pins it to the revision it reads."""
+    refs = data.get("references", [])
+    require(isinstance(refs, list), "invalid references")
+    checked = []
+    for ref in refs:
+        require(
+            isinstance(ref, dict) and isinstance(ref.get("id"), str) and set(ref) <= {"id", "rev", "note", "locator"},
+            "invalid reference",
         )
+        Reference(ref["id"], ref.get("rev"), ref.get("note"), ref.get("locator"))
+        target = store.get(ref["id"], ref.get("rev"))
+        checked.append(dict(ref, rev=target["rev"]) if bind else ref)
+    return checked
 
 
-def evidence_ids(data, evidence=None):
-    if evidence is not None:
-        require(isinstance(evidence, list), "invalid evidence")
-        attach(data, evidence)
-    ids = data.get("evidence", [])
-    require(isinstance(ids, list) and all(is_id(i) for i in ids), "invalid evidence")
-    return ids
-
-
-def validate(store, data, *, bind=False, evidence=None):
+def validate(store, data, *, bind=False):
     require(isinstance(data, dict), "expected object")
     require(names(data.get("aliases", [])), "expected aliases as a list of nonblank names")
-    if evidence is None:
-        evidence = evidence_ids(data)
-    for field in ("source", "target", "s"):
-        if field in data:
-            require(isinstance(data[field], str), "invalid " + field)
+    if "s" in data:
+        require(isinstance(data["s"], str), "invalid s")
     if data.get("kind") == "okf":
         require(
             isinstance(data.get("parsed"), dict)
             and all(isinstance(data.get(k), str) for k in ("bundle", "name")),
             "invalid OKF record",
         )
-    if evidence:
-        pins = data.get("evidence_revs", {})
-        require(isinstance(pins, dict), "invalid evidence pins")
-        revisions = {}
-        for key in evidence:
-            proof = store.get(key, pins.get(key))
-            citation = proof["data"]
-            require(citation.get("kind") == "evidence", "invalid evidence reference")
-            if "binding" in citation:
-                verify_binding(data, citation["binding"])
-            revisions[key] = proof["rev"]
-        if bind:
-            data["evidence_revs"] = revisions
-    if data.get("kind") == "evidence":
-        if bind and "source" in data:
-            source = store.get(data["source"], data.get("source_rev"))
-            data["source_rev"] = source["rev"]
-        locate(store, data)
+    if bind and "references" in data:
+        data["references"] = references(store, data, bind=True)
+    else:
+        references(store, data)
 
 
-def save(store, key, data, body, path, expected=None, *, header="", binding=None, evidence=None):
+def save(store, key, data, body, path, expected=None, *, header="", binding=None):
     require(isinstance(data, dict), "expected object")
     data = dict(data)
-    if data.get("type") in ("evidence", "type", "predicate"):
+    if data.get("type") in ("type", "predicate"):
         data["kind"] = data["type"]
-    validate(store, data, bind=True, evidence=evidence)
+    validate(store, data, bind=True)
     require((path is None) == (body is None), "Markdown needs path and body")
     meta = {}
     if body is not None:

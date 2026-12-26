@@ -9,6 +9,20 @@ from ..runtime.dispatch import operation, operation_theme
 from ..skill import skill_root
 
 
+def public_operations(operations):
+    """The public part of an operation registry, the one source of CLI commands and schema output."""
+    return {
+        name: {
+            "description": spec.description,
+            "mode": spec.mode,
+            "theme": operation_theme(name),
+            "parameters": deepcopy(spec.parameters),
+        }
+        for name, spec in operations.items()
+        if spec.public
+    }
+
+
 class ExtensionsOperations:
     @operation("local")
     def init(self, *, git: bool = False, template: str | None = None):
@@ -31,22 +45,9 @@ class ExtensionsOperations:
 
     @operation("local")
     def schema(self):
-        """Describe Python operations and CLI parameters."""
+        """Describe public operations, predicate policies and content codecs."""
         return {
-            name: {
-                "description": spec.description,
-                "mode": spec.mode,
-                "theme": operation_theme(name),
-                "parameters": deepcopy(spec.parameters),
-            }
-            for name, spec in self.operations.items()
-            if spec.public
-        }
-
-    @operation("local")
-    def vocabulary(self):
-        """Discover active predicate policies and content codecs."""
-        return {
+            "operations": public_operations(self.operations),
             "predicates": {
                 name: asdict(item.fn)
                 for name, item in self.app.entries["predicate"].items()

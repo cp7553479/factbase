@@ -1,4 +1,3 @@
-
 import pytest
 from factbase_cli import Factbase
 
@@ -10,29 +9,20 @@ def kb(tmp_path):
     return kb
 
 
-
-
 def test_topics_and_structured_search(kb):
     for name in ["science", "weather", "city"]:
-        kb.put(name, "topic", {}, id=name)
+        kb.write({}, id=name, name=name, type="topic")
     kb.add("weather", "broader", "science")
     kb.add("city", "narrower", "weather")
-    kb.put(
-        "天气",
-        "report",
-        {"value": {"station": "杭州北站", "method": "人工记录"}},
-        id="forecast",
-    )
-    kb.put("杭州北站", "station", {}, id="station1")
+    kb.write({"value": {"station": "杭州北站", "method": "人工记录"}}, id="forecast", name="天气", type="report")
+    kb.write({}, id="station1", name="杭州北站", type="station")
     kb.add("forecast", "topic", "weather")
     kb.add("forecast", "observed", "station1")
     assert kb.find("杭州北站")["items"][0]["id"] == "station1"
     hit = kb.find("人工记录")["items"][0]
     assert hit["source_kind"] == "entity"
     for name in ["science", "city"]:
-        assert (
-            kb.read(f"topics/{name}/weather/forecast/station")["ref"] == "@forecast#1"
-        )
+        assert kb.read(f"topics/{name}/weather/forecast/station")["ref"] == "@forecast#1"
     with pytest.raises(ValueError, match="cycle"):
         kb.add("science", "broader", "weather")
     kb.add("city", "related", "city")
@@ -42,24 +32,22 @@ def test_topics_and_structured_search(kb):
     assert kb.read("views/table/forecast").name == "table"
 
 
-
-
 def test_triple_uses_stable_ids_when_an_endpoint_is_renamed(kb):
-    kb.put("North", "place", {}, id="n")
-    kb.put("South", "place", {}, id="s")
+    kb.write({}, id="n", name="North", type="place")
+    kb.write({}, id="s", name="South", type="place")
     kb.add("n", "connects", "s")
-    kb.put("North station", "place", {}, id="n", expected=1)
-    assert kb.subjects(predicate="connects", object="s")["items"] == ["n"]
+    kb.write({}, id="n", name="North station", type="place", expected=1)
+    assert kb.triples(predicate="connects", object="s", distinct="subject")["items"] == ["n"]
 
 
 def test_templates(kb):
     templates = kb.root / ".factbase/templates"
     for channel in ("output", "context"):
         (templates / channel).mkdir(parents=True, exist_ok=True)
-    kb.put("Work", "type", {}, id="work")
-    kb.put("Article", "type", {"value": {"extends": ["work"]}}, id="article")
-    kb.put("A", "article", {"value": "draft"}, id="art")
-    kb.put("Report", "note", {"value": "summary"}, id="r")
+    kb.write({}, id="work", name="Work", type="type")
+    kb.write({"value": {"extends": ["work"]}}, id="article", name="Article", type="type")
+    kb.write({"value": "draft"}, id="art", name="A", type="article")
+    kb.write({"value": "summary"}, id="r", name="Report", type="note")
     kb.add("art", "derived_from", "work")
     (templates / "output/default.md").write_text("default")
     (templates / "output/work.md").write_text("{{name}} {{content.value}}")
@@ -79,9 +67,7 @@ def test_templates(kb):
 
 
 def test_investment_research_details_remain_visible_in_generic_views(kb):
-    kb.put(
-        "Anthropic investment conclusion",
-        "investment_conclusion",
+    kb.write(
         {
             "value": {
                 "conclusion": {"status": "uncertain", "text": "Monitor"},
@@ -96,6 +82,8 @@ def test_investment_research_details_remain_visible_in_generic_views(kb):
             }
         },
         id="anthropic-conclusion",
+        name="Anthropic investment conclusion",
+        type="investment_conclusion",
     )
 
     result = kb.read("anthropic-conclusion")
@@ -113,19 +101,18 @@ def test_resource_history(kb):
         doc.new_page().insert_text((20, 30), "Measured rainfall")
         doc.new_page()
         doc.save(path)
-    kb.put("Study", "paper", {"path": "study.pdf", "format": "pdf"}, id="paper1")
-    kb.put("transcript", "entity", {"value": "Extract", "path": "study.md"}, id="transcript")
+    kb.write({"path": "study.pdf", "format": "pdf"}, id="paper1", name="Study", type="paper")
+    kb.write({"value": "Extract", "path": "study.md"}, id="transcript", name="transcript", type="entity")
     kb.add("paper1", "has_representation", "transcript")
     kb.snapshot("original")
     result = kb.find("rainfall", field="body")
     hit = result["items"][0]
     assert "no text layer" in result["unindexed"][0]["reason"]
-    kb.cite(hit["ref"], locator={"page": 1, "quote": "rainfall", "offset": 9})
-    with pytest.raises(ValueError):
-        kb.cite(hit["ref"], locator={"page": 3})
-    assert kb.read(hit["ref"], page=hit["page"], line=hit["line"])["items"] == [
-        "Measured rainfall"
-    ]
+    assert kb.read(hit["ref"], page=hit["page"], line=hit["line"])["items"] == ["Measured rainfall"]
+    locator = {"page": hit["page"], "quote": "rainfall", "offset": 9}
+    kb.write({}, id="quote", name="quote", type="citation", references=[{"id": hit["ref"], "locator": locator}])
+    assert kb.references("quote")["items"] == [{"id": "paper1", "rev": 1, "name": "Study", "locator": locator}]
+    assert kb.references("paper1", direction="in")["items"] == [{"id": "quote", "rev": 1, "name": "quote"}]
     path.unlink()
     for snapshot in [None, "original"]:
         result = kb.find("rainfall", field="body", pattern="**/*.pdf")

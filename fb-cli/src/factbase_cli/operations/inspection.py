@@ -5,10 +5,9 @@ import hashlib
 import json
 from datetime import UTC, datetime
 
-from ..entity import Entity
 from ..integrations import okf, templates
-from ..projections import navigation, triples
-from ..projections.views import knowledge, project, public, revision_summary
+from ..projections import navigation
+from ..projections.views import knowledge, project, revision_summary
 from ..reasoning import ontology
 from ..reasoning.graph import active, edges
 from ..reasoning.rules import audit_graph
@@ -33,15 +32,6 @@ class InspectionOperations:
         rev: int | None = None,
         as_of: str | None = None,
         raw: bool = False,
-        trace: bool = False,
-        direction: str = "both",
-        relation: str | None = None,
-        kind: str | None = None,
-        offset: int = 0,
-        limit: int = 20,
-        budget: int = 100,
-        expand: bool = False,
-        diagnostics: bool = False,
         view: str | None = None,
         format: str = "json",
         params: dict = _NO_PARAMS,
@@ -49,12 +39,12 @@ class InspectionOperations:
         max_rows: int = 1000,
         max_bytes: int = 1_000_000,
     ):
-        """Read by ID, path or @ID#REV. Use line/page for excerpts, expand for neighbors, raw for stored content, view=types for pinned definitions or trace for evidence. Live Python reads run get(context, params)."""
+        """Read by ID, path or @ID#REV. Use line/page for excerpts, raw for stored content, view=types for pinned definitions or view=table for direct neighbors. Live Python reads run get(context, params)."""
         require(isinstance(params, dict), "params must be a JSON object")
         require(integer_in(max_rows, 0), "max_rows must be a nonnegative integer")
         require(integer_in(max_bytes, 1), "max_bytes must be a positive integer")
         require(integer_in(timeout, 1), "timeout must be a positive integer")
-        require(all(isinstance(flag, bool) for flag in (raw, trace, expand, diagnostics)), "expected boolean read flags")
+        require(type(raw) is bool, "expected boolean read flags")
         id, rev, selected_field, selected_view = navigation.select(self, id, rev)
         if selected_field is not None:
             require(field in (None, selected_field), "field mismatch")
@@ -71,23 +61,12 @@ class InspectionOperations:
             "params applies only to a live read of a Python entity",
         )
         if live or excerpt:
-            require(view is None and not trace and not diagnostics, "view, trace and diagnostics require a stored node read")
+            require(view is None, "view requires a stored node read")
             require(format in ("json", "text"), "invalid format for live read or excerpt: use json or text")
         if live:
             require(
                 not self.safe,
                 "python entity execution is skipped by --safe; add --raw for the stored registration",
-            )
-            links, neighbors, details = triples.direct(
-                self,
-                id,
-                direction,
-                relation,
-                kind,
-                offset,
-                limit,
-                budget,
-                expand,
             )
             result = okf.read_python(
                 self,
@@ -105,9 +84,6 @@ class InspectionOperations:
                 "url": row["path"],
                 "refreshed_at": datetime.now(UTC).isoformat(),
                 "data": result,
-                "relations": links,
-                "entities": [public(Entity.from_row(n)) for n in neighbors],
-                "diagnostics": details,
             }
         if excerpt:
             return navigation.excerpt(
@@ -118,24 +94,7 @@ class InspectionOperations:
                 1 if line is None else line,
                 50 if count is None else count,
             )
-        return knowledge(
-            self,
-            id,
-            rev=rev,
-            raw=raw,
-            trace=trace,
-            direction=direction,
-            relation=relation,
-            kind=kind,
-            offset=offset,
-            include_relations=view != "types",
-            limit=limit,
-            budget=budget,
-            expand=expand,
-            diagnostics=diagnostics,
-            view=view,
-            format=format,
-        )
+        return knowledge(self, id, rev=rev, raw=raw, view=view, format=format)
 
     @operation()
     def resolve(self, name: str, *, as_of: str | None = None):
@@ -184,19 +143,13 @@ class InspectionOperations:
     ):
         """Render a snapshot projection using output or context data templates."""
         key, rev = navigation.resolve(self, id)
-        result = knowledge(
-            self,
-            key,
-            rev=rev,
-            trace=channel == "context" or view == "evidence",
-            expand=view in ("table", "dependencies"),
-        )
+        result = knowledge(self, key, rev=rev)
         projection = project(self, result, view, "json")
         return templates.present(self, result, projection, channel, template)
 
     @operation()
     def check(self, *, as_of: str | None = None):
-        """Audit integrity, references, citations and document drift."""
+        """Audit integrity, relations, references and file drift."""
         errors = []
         if self.db.execute("pragma integrity_check").fetchone() != ("ok",):
             errors.append("database integrity")

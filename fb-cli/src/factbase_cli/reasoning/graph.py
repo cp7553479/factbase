@@ -8,8 +8,7 @@ from markdown_it import MarkdownIt
 from ..integrations.okf import embedded_view, markdown_body, resolve, resources
 from ..persistence.triples import key as term_id
 from ..persistence.triples import uri
-from ..records import integer_in, require
-from ..store import is_id
+from ..records import integer_in, is_id, require
 
 
 @dataclass(frozen=True, order=True)
@@ -52,22 +51,10 @@ def references(store, row, errors):
     results.add(Edge(key, row["type"], "type", row["type_rev"], "schema"))
     for parent, pin in row["parents"].items():
         results.add(Edge(key, parent, "extends", pin, "schema"))
-    for target in data.get("evidence", []):
-        results.add(Edge(key, target, "evidence", data.get("evidence_revs", {}).get(target, 0), "reference"))
-    args = data.get("args")
-    if isinstance(args, list) and all(is_id(target) for target in args):
-        results.update(Edge(key, target, "args", data.get("evidence_revs", {}).get(target, 0), "reference") for target in args)
-    for field in ("source", "s"):
-        if field in data:
-            results.add(
-                Edge(
-                    key,
-                    data[field],
-                    field,
-                    data.get("source_rev", 0) if field == "source" else 0,
-                    "reference",
-                )
-            )
+    for ref in data.get("references", []):
+        results.add(Edge(key, ref["id"], "reference", ref.get("rev") or 0, "reference"))
+    if "s" in data:
+        results.add(Edge(key, data["s"], "s", 0, "reference"))
     try:
         links = []
         body = markdown_body(row)
@@ -134,7 +121,7 @@ class Traversal:
         self.refs = {}
 
     def derived(self, store, key):
-        if self.relation and self.relation not in {"depends", "embed", "link", "type", "extends", "evidence", "args", "s", "source"}:
+        if self.relation and self.relation not in {"depends", "embed", "link", "type", "extends", "reference", "s"}:
             return
         if self.direction == "out":
             adjacent = references(store, store.get(key), self.errors)

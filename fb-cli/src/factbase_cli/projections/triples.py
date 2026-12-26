@@ -45,22 +45,17 @@ def backgrounds(store, ids, offset, limit):
     return result
 
 
-def direct(store, key, direction, relation, kind, offset, limit, budget, expand, *, dependencies=False):
-    """Page before expanding neighbors. Only an explicit read needs their values."""
-    bounds(offset, limit)
-    require(integer_in(budget, 0, 50000), "invalid relation budget")
-    traversal = Traversal(direction, relation, kind)
-    matches = traversal.matching(store, key, derived=expand or dependencies or relation is not None)
-    result = page(matches, offset, min(limit, budget))
-    rows = {}
-    links = []
+def adjacent(store, key, limit=20):
+    """The direct neighbors of a node for the table and project views."""
+
+    traversal = Traversal("both", None, None)
+    result = page(traversal.matching(store, key), 0, limit)
+    links, rows = [], {}
     for edge, row, revisions in traversal.neighbors(store, key, result.pop("items")):
         links.append(edge.triple(key, revisions) | {"neighbor_name": row["name"]})
-        if expand and row["id"] != key:
+        if row["id"] != key:
             rows[row["id"], row["rev"]] = row
-    if not budget:
-        result["next_offset"] = None
-    if not links and not offset and not result["truncated"]:
+    if not links:
         result = {"truncated": False}
     result["missing"] = sorted(set(traversal.errors))
     return links, list(rows.values()), result

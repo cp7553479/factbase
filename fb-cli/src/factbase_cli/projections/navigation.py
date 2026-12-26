@@ -8,8 +8,7 @@ from ..application import BUILTINS
 from ..integrations.okf import parse_ref
 from ..reasoning.graph import active, authored
 from ..reasoning.ontology import aliases, is_implicit_type, properties
-from ..records import integer_in, require
-from ..store import ID, is_id
+from ..records import ID, integer_in, is_id, require
 from .catalog import group, identity, paginate
 from .text import select_text
 from .triples import bounds
@@ -221,11 +220,7 @@ def virtual_item(store, key, rev):
     if not tail:
         return row["id"], rev, None, None
     require(len(tail) == 1 and tail[0], error)
-    field = tail[0]
-    if field.startswith("@") and field[1:] in row["data"].get("evidence", ()):
-        proof = field[1:]
-        return proof, row["data"]["evidence_revs"][proof], None, None
-    return row["id"], rev, field, None
+    return row["id"], rev, tail[0], None
 
 
 def select(store, key, rev=None):

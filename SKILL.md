@@ -1,13 +1,13 @@
 ---
 name: factbase
-description: "在项目中用 Factbase 管理和检索知识。原位登记 Markdown 和 Python 实体，按字段查找节点，建立有向关系，记录观测，追溯证据，按需计算动态指标，或启动多个知识库的页面服务。"
+description: "在项目中用 Factbase 管理和检索知识。原位登记 Markdown 和 Python 实体，按字段查找节点，建立有向关系，记录观测，追溯引用，按需计算动态指标，或启动多个知识库的页面服务。"
 ---
 
 # Factbase 使用流程
 
 Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实体类型、设置属性和建立关系。用 Markdown 记录知识，用 Python 从原始数据源取数并计算。
 
-用 `register` 原位登记文件，用 `find` 查找实体，用 `read` 查看详情，用 `references` 查询正文引用和被引用情况。
+用 `register` 原位登记文件，用 `write` 新建或改写节点，用 `find` 查找实体，用 `read` 查看详情，用 `cite` 和 `references` 查询引用。
 
 **FactBase CLI** `"<SKILL_DIR>/bin/factbase"`
 
@@ -17,7 +17,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 使用 Python 3.11 或更高版本。库内命令前可加 `--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
 
-`register`（含 `--recursive`）、`put`、`update`、`edit` 等命令成功新增或修订实体文件后，CLI 会在 stderr 逐行输出 `[FACTBASE REMINDER]`，提示子目录直属 `README.md` 缺失、未登记或没有可用摘要，以及新增或改动的 Markdown 正文中无法解析的 `[[crite:ID]]`。提醒不影响 stdout、`--json` 结果或退出码。
+`register`（含 `--recursive`）和 `write` 成功新增或修订实体文件后，CLI 会在 stderr 逐行输出 `[FACTBASE REMINDER]`，提示子目录直属 `README.md` 缺失、未登记或没有可用摘要，以及新增或改动的 Markdown 正文中无法解析的 `[[crite:ID]]`。提醒不影响 stdout、`--json` 结果或退出码。
 
 ## 初始化知识库
 
@@ -57,52 +57,51 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 ### 查看实体历史与备份项目
 
 - 用 Factbase 的 `log` 查看实体历史。修订随实体变更写入知识库，独立于 Git 提交。
-- 备份知识库时，一起保存项目文件和 `.factbase/facts.sqlite`。数据库保存结构化记录、实体修订和当前关系图，重新登记文件无法恢复这些数据。遇到[数据库结构](docs/architecture.md#state-and-identity)不兼容时，保留原库，在其他目录新建项目。
+- 备份知识库时，一起保存项目文件和 `.factbase/facts.sqlite`。数据库保存结构化记录、实体修订和当前关系图，重新登记文件无法恢复这些数据。修订版本 8 的旧库先按[迁移说明](references/sdk/references.md#迁移旧版项目)一次性转换。遇到其他[数据库结构](docs/architecture.md#state-and-identity)不兼容时，保留原库，在其他目录新建项目。
 
 ## 查看命令与扩展
 
-用 `--help` 查看总览，放在具体命令后查看该命令的参数。`schema` 列出操作和默认值，加 `--safe` 只看核心操作。`vocabulary` 查看当前项目的谓词策略、编解码器和扩展版本。项目扩展按当前权限运行。
+用 `--help` 查看总览，放在具体命令后查看该命令的参数。`schema` 列出操作、参数和默认值，以及项目的谓词策略、编解码器和扩展版本。加 `--safe` 只看核心操作。项目扩展按当前权限运行。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" --help
 "<SKILL_DIR>/bin/factbase" find --help
 "<SKILL_DIR>/bin/factbase" --safe schema --json
-"<SKILL_DIR>/bin/factbase" vocabulary --json
 ```
 
-核心有 24 个公开操作，按 `schema` 的主题选用。另用 [`serve`](#启动页面服务) 启动页面服务。
+核心有 18 个公开操作，按 `schema` 的主题选用。每个操作是一个 CLI 命令，也是同名的 Python 方法，参数、默认值、结果和错误一致，逐项说明见[操作参考](references/sdk/api-reference.md#public-operations)。另用 `serve` [启动页面服务](#启动页面服务)。
 
 | 要做什么 | 操作 |
 | --- | --- |
-| [建库与查看能力](#初始化知识库) | `init`、`schema`、`vocabulary` |
-| [登记、写入](#登记文件与写入节点)、[修订](#修订与检查)或[删除](#移除关系与删除节点) | `register`、`put`、`update`、`edit`、`delete` |
+| [建库与查看能力](#初始化知识库) | `init`、`schema` |
+| [登记、写入](#登记文件与写入节点)、[修订](#修订与检查)或[删除](#移除关系与删除节点) | `register`、`write`、`delete` |
 | [浏览目录与筛选节点](#检索与读取) | `ls`、`find` |
-| [读取](#定位与读取实体)、[查正文引用](#正文引用)与[核查历史](#修订与检查) | `resolve`、`read`、`references`、`log`、`check` |
-| [管理关系与路径](#建立关系与追踪路径)、[登记证据](#管理来源事实与判断) | `add`、`remove`、`triples`、`subjects`、`predicates`、`objects`、`trace`、`path`、`cite` |
+| [读取](#定位与读取实体)、[查引用](#正文引用)与[核查历史](#修订与检查) | `resolve`、`read`、`cite`、`references`、`log`、`check` |
+| [管理关系与路径](#建立关系与追踪路径) | `add`、`remove`、`triples`、`trace`、`path` |
 
 ## 登记文件与写入节点
 
 描述对象的简单值放在属性里。对象或陈述需要独立引用、单独举证或与其他对象建立关系时，将其建为节点。
 
-`register` 按项目相对路径原位登记 Markdown 或顶层声明了 `FACTBASE_ENTITY` 字典字面量的 Python 文件。`put` 依次接收名称、类型 ID 和内容 JSON，可保存结构化记录或创建受管 Markdown。
+`register` 按项目相对路径原位登记 Markdown 或顶层声明了 `FACTBASE_ENTITY` 字典字面量的 Python 文件。`write` 新建或改写节点，第一个参数是内容 JSON，名称、类型和引用用选项给出。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register '<FILE_PATH>' --id '<FILE_ID>' --json
 "<SKILL_DIR>/bin/factbase" register '<DIRECTORY>' --recursive --json
-"<SKILL_DIR>/bin/factbase" --actor '<ACTOR>' put '<NAME>' '<TYPE_ID>' '{"value":{"description":"<DESCRIPTION>"}}' --id '<RECORD_ID>' --json
+"<SKILL_DIR>/bin/factbase" --actor '<ACTOR>' write '{"value":{"description":"<DESCRIPTION>"}}' --name '<NAME>' --type '<TYPE_ID>' --id '<RECORD_ID>' --json
 ```
 
 - 已绑定的路径沿用原 ID，新文件默认用文件名去掉扩展名。声明的 `id` 必须与 `--id` 一致。
 - 两种文件都用 `type` 声明类型，拒绝顶层 `kind`。`--type` 只覆盖本次登记。显式指定的类型按 ID 精确匹配。未指定类型时默认用 `entity`，若该 ID 已被普通节点占用，则自动改用 `type:entity`。
 - `name` 缺省时显示 ID，`url` 来自文件路径。用 `description`、`keywords` 和 `aliases` 帮助检索。外部编辑后重新登记。文件字节、有效类型和元数据不变时沿用原修订。
 - 登记单个文件时，可用 `--expected` 指定当前修订号。要避免覆盖已有节点，传 `--expected 0`。递归登记整批提交，不传 `--id`、`--type` 或 `--expected`。普通辅助脚本、符号链接和运行时目录会跳过，已登记的 Python 声明损坏会导致整批失败。
-- `put` 默认新建节点。要修订已有节点，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
+- `write` 默认只新建节点，省略 `--id` 时生成 ID。改写已有节点时，用 `--id` 指定原 ID，用 `--expected` 指定当前修订号，省略的方面沿用已存值。用 `type` 节点定义字段和继承，用 `predicate` 节点约束关系两端，详见[知识建模](references/modeling/knowledge-modeling.md)。
 
 ### 登记 Markdown 文件
 
 项目内的 `.md` 文件只写正文即可登记。可选的 YAML 文件头以 `---` 开始和结束，`id`、`name` 和 `type` 均可省略。需要按属性筛选时，把属性放在文件头。
 
-在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。按原文替换占位符，把 `sales_policy` 换成[已登记的来源或引文 ID](#管理来源事实与判断)。
+在项目根目录按需创建 `notes/`，将下例保存为 `notes/sales.md`。按原文替换占位符，把 `sales_policy` 换成[已登记的来源节点](#管理来源事实与判断)。
 
 ```markdown
 ---
@@ -166,8 +165,8 @@ def get(context, params):
 下例分别定义要求填写单位的子类型和限制两端类型的谓词。新定义用新 ID。修改已有定义时，先读出完整定义，合并字段、继承和约束后按当前修订号写回。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" put 金额指标 type '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --id amount_metric --expected 0
-"<SKILL_DIR>/bin/factbase" put 查询指标 predicate '{"value":{"domain":"entity","range":"metric"}}' --id queries --expected 0
+"<SKILL_DIR>/bin/factbase" write '{"value":{"extends":["metric"],"fields":{"unit":{"type":"text","required":true}}}}' --name '金额指标' --type type --id amount_metric --expected 0
+"<SKILL_DIR>/bin/factbase" write '{"value":{"domain":"entity","range":"metric"}}' --name '查询指标' --type predicate --id queries --expected 0
 ```
 
 已有实体不会自动迁移。让 `sales` 采用新约束时，将文件头中的类型改为 `type: amount_metric`，重登后[核对类型链](#核对字段和关系)。父类型修订后，先逐级修订子类型，再更新文件并重登。仅重登未变的文件会保留原来的[类型修订](references/modeling/knowledge-modeling.md#define-and-inspect-constraints)。
@@ -224,12 +223,12 @@ def get(context, params):
 
 ### 核对字段和关系
 
-前两项查显式类型和谓词定义，`predicates` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。`schema` 列的是操作参数。
+前两项查显式类型和谓词定义，`triples --distinct predicate` 查当前关系中用到的谓词。用 `ls /types` 补查登记时自动创建的类型。`schema` 列的是操作参数。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" find --type type --json
 "<SKILL_DIR>/bin/factbase" find --type predicate --json
-"<SKILL_DIR>/bin/factbase" predicates --json
+"<SKILL_DIR>/bin/factbase" triples --distinct predicate --json
 "<SKILL_DIR>/bin/factbase" find --type '<TYPE_ID>' --limit 3 --json
 "<SKILL_DIR>/bin/factbase" read '<SAMPLE_ID>' --view types --json
 ```
@@ -240,10 +239,11 @@ def get(context, params):
 
 原始记录和数值由权威来源维护。知识库记录来源、稳定定位、输入字段和统计口径。分开保存观测事实、派生结果和研究判断，判断应能追溯到[支撑证据](references/modeling/provenance-and-integrity.md)。缺失值保持未知，不猜测、不复制整表，不把密钥写进文件、命令或返回值。
 
-用 `cite` 登记来源和定位信息。第一个参数可传 HTTP(S) 网址或 `@<ID>#<REV>`，网址只登记、不抓取。将返回的 `entity.rev` 填入 `<SOURCE_REV>`。
+来源先建为节点：登记来源文件，或用 `write` 写一个记录网址的节点，网址只记录、不抓取。整节点引用用 `--references` 写入，每条给出目标 `id`，可附 `note` 和 `locator`。省略 `rev` 时固定到目标的当前修订。将返回的 `entity.rev` 填入 `<SOURCE_REV>`。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" cite '<SOURCE_URL>' --id '<SOURCE_ID>' --locator '{"key_field":"<KEY_FIELD>","fields":["<LEFT_FIELD>","<RIGHT_FIELD>"]}' --metadata '{"basis":"<BASIS>"}' --json
+"<SKILL_DIR>/bin/factbase" write '{"value":{"url":"<SOURCE_URL>"}}' --name '<SOURCE_NAME>' --id '<SOURCE_ID>' --json
+"<SKILL_DIR>/bin/factbase" write '{}' --id '<NOTE_ID>' --name '<NOTE_NAME>' --references '[{"id":"<SOURCE_ID>","locator":{"key_field":"<KEY_FIELD>","fields":["<LEFT_FIELD>","<RIGHT_FIELD>"]},"note":"<BASIS>"}]' --json
 ```
 
 将下面的 [Python 实体](references/entities/python-entities.md)保存到项目相对路径 `<ENTITY_PATH>`，文件扩展名为 `.py`。将 `PROJECT_HELPER` 替换为[实例自有的只读取数模块](references/entities/database-examples.md)。由该模块实现 `read_inputs`，按期间或记录键只读取所需字段。此例按期间取出两个同口径的十进制字符串以及记录键、单位和来源版本，缺少输入时由取数模块报错。
@@ -266,60 +266,61 @@ def get(context, params):
     }
 ```
 
-登记实体并读取指定期间的结果，再按返回的 `data.source_ref` 追溯来源。
+登记实体并读取指定期间的结果，再按返回的 `data.source_ref` 读取来源的固定修订。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register '<ENTITY_PATH>'
 "<SKILL_DIR>/bin/factbase" read '<METRIC_ID>' --params '{"period":"<PERIOD>"}' --json
-"<SKILL_DIR>/bin/factbase" read '@<SOURCE_ID>#<SOURCE_REV>' --trace --json
+"<SKILL_DIR>/bin/factbase" read '@<SOURCE_ID>#<SOURCE_REV>' --raw --json
+"<SKILL_DIR>/bin/factbase" references '<SOURCE_ID>' --direction in --json
 ```
 
-用引文中的定位和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另存[原始观测](#保存原始观测)并固定证据修订。
+用引用的 `locator` 和口径，结合 `data.source_version`、`data.record_key` 和 `data.fields`，回到来源核对输入。外部数据会变化，实体修订固定登记文件的哈希和声明，不能充当数据快照。需要复算时，保留来源版本或采集时间，另存[原始观测](#保存原始观测)并在引用中固定来源的修订。
 
 ## 保存原始观测
 
-按项目已登记的类型用 `put` 写记录。采用[观测模板](#选择项目模板)时，先在项目根目录登记所需定义。下例首次登记父类型，金额记录再执行第二条。
+按项目已登记的类型用 `write` 写记录。采用[观测模板](#选择项目模板)时，先在项目根目录登记所需定义。下例首次登记父类型，金额记录再执行第二条。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" register types/Observation.md --expected 0
 "<SKILL_DIR>/bin/factbase" register types/MoneyObservation.md --expected 0
 ```
 
-普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文引文的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](templates/basic-project/types/MoneyObservation.md)。
+普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文来源节点的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](templates/basic-project/types/MoneyObservation.md)。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" put '<OBS_NAME>' numeric_observation '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --evidence '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
+"<SKILL_DIR>/bin/factbase" write '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --name '<OBS_NAME>' --type numeric_observation --references '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
 "<SKILL_DIR>/bin/factbase" read '@<OBS_ID>#<REV>' --field value --json
-"<SKILL_DIR>/bin/factbase" read '@<OBS_ID>#<REV>' --trace --json
+"<SKILL_DIR>/bin/factbase" references '<OBS_ID>' --json
 ```
 
 ## 正文引用
 
-引用可以附在正文的具体说法旁边，也可以附在整个节点上。两种引用都可以指向用来支撑说法的材料。原文是否支持该说法，需要结合上下文核对。
+引用有两种，都可以指向用来支撑说法的材料。原文是否支持该说法，需要结合上下文核对。
 
-在 Markdown 正文用 `[[crite:节点ID]]` 引用资料，`references` 可查正文引用的方向。普通链接、图片、代码和文件头不计入此索引。需要从整个节点回查特定版本的资料时，可以用 `cite` 登记资料位置，再用可选的 `--evidence` 字段绑定资料 ID 和修订号。用 `read --trace` 查看节点级引用，图谱将它们显示在详情底部的「批注」。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
+在 Markdown 正文的具体说法旁写 `[[crite:节点ID]]`，`cite` 按所选修订列出这些目标，不固定修订。整个节点的引用用 [`write`](#登记文件与写入节点) 的 `--references` 写入，固定修订，可带批注和来源定位，用 `references` 查询，见[管理来源、事实与判断](#管理来源事实与判断)。两者各自存取，不能互相推断。普通链接、图片、代码和文件头不计入正文引用。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
 
 下面的独立示例会写入并改写 `report.md`，只在空白临时目录中按顺序运行。先创建两个概念，再登记提及营业收入的报告。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" init
-"<SKILL_DIR>/bin/factbase" put "营业收入" entity '{}' --id revenue
-"<SKILL_DIR>/bin/factbase" put "营业成本" entity '{}' --id cost
+"<SKILL_DIR>/bin/factbase" write '{}' --name '营业收入' --type entity --id revenue
+"<SKILL_DIR>/bin/factbase" write '{}' --name '营业成本' --type entity --id cost
 printf '%s\n' '这份示例报告介绍 [[crite:revenue]] 的统计口径。' > report.md
 "<SKILL_DIR>/bin/factbase" register report.md
-"<SKILL_DIR>/bin/factbase" references report --json
-"<SKILL_DIR>/bin/factbase" references revenue --direction in --json
+"<SKILL_DIR>/bin/factbase" cite report --json
+"<SKILL_DIR>/bin/factbase" cite revenue --direction in --json
 ```
 
-`references` 默认按正文首次出现顺序列出引用目标，这里是 `revenue`（营业收入）。`--direction in` 按 ID 列出引用该目标的来源，这里是 `report`。修改正文后，重新登记同一文件。
+`cite` 默认按正文首次出现顺序列出引用目标，这里是 `revenue`（营业收入）。`--direction in` 按 ID 列出提及该目标的来源，这里是 `report`。修改正文后，重新登记同一文件。
 
 ```sh
 printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > report.md
 "<SKILL_DIR>/bin/factbase" register report.md
-"<SKILL_DIR>/bin/factbase" references report --json
-"<SKILL_DIR>/bin/factbase" references revenue --direction in --json
-"<SKILL_DIR>/bin/factbase" references cost --direction in --json
-"<SKILL_DIR>/bin/factbase" references report --rev 1 --json
+"<SKILL_DIR>/bin/factbase" cite report --json
+"<SKILL_DIR>/bin/factbase" cite revenue --direction in --json
+"<SKILL_DIR>/bin/factbase" cite cost --direction in --json
+"<SKILL_DIR>/bin/factbase" cite report --rev 1 --json
 ```
 
 此时 `report` 引用 `cost`（营业成本），`revenue` 的入向列表为空，`cost` 的入向列表包含 `report`。最后一条查询固定报告的首个修订，仍返回 `revenue`。
@@ -333,14 +334,14 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 ```sh
 "<SKILL_DIR>/bin/factbase" add '<SUBJECT_ID>' '<PREDICATE_ID>' '<OBJECT_ID>' --json
 "<SKILL_DIR>/bin/factbase" triples --subject '<SUBJECT_ID>' --json
-"<SKILL_DIR>/bin/factbase" subjects --predicate '<PREDICATE_ID>' --object '<OBJECT_ID>' --json
-"<SKILL_DIR>/bin/factbase" predicates --subject '<SUBJECT_ID>' --object '<OBJECT_ID>' --json
-"<SKILL_DIR>/bin/factbase" objects --subject '<SUBJECT_ID>' --predicate '<PREDICATE_ID>' --json
+"<SKILL_DIR>/bin/factbase" triples --subject '<SUBJECT_ID>' --predicate '<PREDICATE_ID>' --distinct object --json
+"<SKILL_DIR>/bin/factbase" triples --predicate '<PREDICATE_ID>' --object '<OBJECT_ID>' --distinct subject --json
+"<SKILL_DIR>/bin/factbase" triples --distinct predicate --json
 ```
 
-`triples` 返回匹配的边和端点，也可传一个位置参数，在三个位置匹配完整 ID、名称或别名。`subjects`、`predicates`、`objects` 分别列出去重后的主语、谓词和宾语 ID。
+`triples` 返回匹配的边和端点，也可传一个位置参数，在三个位置匹配完整 ID、名称或别名。加 `--distinct subject`、`--distinct predicate` 或 `--distinct object` 时，`items` 只列该位置去重后的 ID。列谓词时另给出每个谓词的不同主语数和宾语数。
 
-`trace` 从一个节点有界遍历，`path` 在起点与终点之间找一条最短路径。`--direction` 可选 `out`、`in` 或默认的 `both`。需要追溯引文时给 `read` 加 `--trace`。
+`trace` 从一个节点有界遍历，`path` 在起点与终点之间找一条最短路径。`--direction` 可选 `out`、`in` 或默认的 `both`。遍历也会经过整节点引用等派生边，按 `category` 区分。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" trace '<SUBJECT_ID>' --direction out --relation '<PREDICATE_ID>' --depth 2 --json
@@ -349,16 +350,16 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 
 ## 修订与检查
 
-`log` 列出修订历史。`update` 依次接收 ID、当前修订号和变更 JSON，整体替换指定的 `data`、`body` 或 `path`。`edit` 依次接收 ID、旧文本、新文本和当前修订号，只替换唯一匹配处。下面以已登记的 Markdown 文件为例，两种改法按需选用。每次写入后取返回的 `entity.rev` 作为下一次的 `<REV>`。发生冲突时重新读取并核对差异。
+`log` 列出修订历史。改写用 `write`：传原 ID 和当前修订号 `--expected`，用内容 JSON 整体替换正文或记录值。只换一处文字时用 `--old` 和 `--new`，Markdown 默认改正文，记录用 `--field` 指定文本字段。下面以已登记的 Markdown 文件为例，两种改法按需选用。每次写入后取返回的 `entity.rev` 作为下一次的 `<REV>`。发生冲突时重新读取并核对差异。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" log '<FILE_ID>' --json
-"<SKILL_DIR>/bin/factbase" update '<FILE_ID>' '<REV>' '{"body":"<NEW_BODY>"}' --reason '<REASON>' --json
-"<SKILL_DIR>/bin/factbase" edit '<FILE_ID>' '<OLD_TEXT>' '<NEW_TEXT>' '<REV>' --field body --json
+"<SKILL_DIR>/bin/factbase" write '{"path":"<FILE_PATH>","value":"<NEW_BODY>"}' --id '<FILE_ID>' --expected '<REV>' --reason '<REASON>' --json
+"<SKILL_DIR>/bin/factbase" write --old '<OLD_TEXT>' --new '<NEW_TEXT>' --id '<FILE_ID>' --expected '<REV>' --json
 "<SKILL_DIR>/bin/factbase" check --json
 ```
 
-用 `check` 检查库内一致性，包括引用、证据定位、约束和文件变化。退出码为 1 时查看 `errors`。核实事实还需查阅原始来源。
+用 `check` 检查库内一致性，包括引用、约束和文件变化。退出码为 1 时查看 `errors`。核实事实还需查阅原始来源。
 
 ## 移除关系与删除节点
 
@@ -399,7 +400,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 ### 查清一条知识和它的出处
 
 1. 有 ID 或路径就直接读对应条目。只有名称、关键词或字段值时，先[找出候选](#定位与读取实体)，按对象、期间和口径选定条目。
-2. 要解释对象之间的联系，查[关系和路径](#建立关系与追踪路径)。要找谁提过它，查[正文引用](#正文引用)。要核实说法，沿[证据](references/modeling/provenance-and-integrity.md)回到对应版本的原文。
+2. 要解释对象之间的联系，查[关系和路径](#建立关系与追踪路径)。要找谁提过它，查[正文引用](#正文引用)。要找哪个节点整体引用它，用 `references`。要核实说法，沿引用回到对应版本的原文，见[固定引用与核对修订](references/modeling/provenance-and-integrity.md)。
 3. 给出答案、适用范围和可复核的原文位置。查不到时说明查过的范围和缺少的依据，不据此断言事实不存在。
 
 ### 列出一份材料值得提取的维度
@@ -432,13 +433,15 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 - **按陈述拆分。** 需要独立引用、更新或举证的陈述单独成条。每条都应能脱离原文读懂，数值须带上主体、指标、期间、单位和口径。
 - **同类实体集中存放。** 将同类知识实体文件放在同一子文件夹，优先复用已有目录。在该目录下建立并维护 [README.md](references/entities/directory-readme.md)，写明收录范围、各实体摘要和写入维度。新建或修改 README 后及时登记，让 `ls` 显示最新目录摘要。
 - **凭依据认定对象和关系。** 确认是同一对象才复用 ID，不凭同名合并。只有来源支持关系及其方向时才[连边](#建立关系与追踪路径)，不能从共现推断。
-- **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源或引文节点，紧贴所支持的陈述写 `[[crite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[crite:sales_policy]]（第 1 段）。`
-- **按需要附上来源。** 可在具体说法旁加[正文引用](#正文引用)，也可为整个节点绑定资料及其修订。需要复查具体版本或原句的说法，建议保留固定修订及定位。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
+- **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源节点，紧贴所支持的陈述写 `[[crite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[crite:sales_policy]]（第 1 段）。`
+- **按需要附上来源。** 可在具体说法旁加[正文引用](#正文引用)，也可用 `write` 的 `--references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
 - **保留原意和适用范围。** 区分原始陈述、直接观测和派生结果，派生值写明输入和计算方法。区分披露日和数据所属期间，保留原文的不确定性。未披露不填零，冲突说法分别标明来源和范围，同源转载只算一份证据。
 
 ## 常见问题与解决办法（FAQ）
 
 **找不到命令，或参数和文档对不上？** 核对当前 Skill 的绝对路径，避免调用全局旧命令或知识库里的同名脚本。用开头的 `schema` 示例核对核心操作。缺少依赖时查[安装指南](README_CN.md#安装)或[英文指南](README.md#install)。
+
+**打开旧库报 `unsupported project schema 8`？** 旧库把整节点引用存为 `evidence`。关闭所有写入进程，按[迁移说明](references/sdk/references.md#迁移旧版项目)运行一次性脚本，再用 `check` 核对。旧库保留为 `.factbase/facts.v8.sqlite`。
 
 **已知节点查不到，目录也是空的？** 找到包含原库 `.factbase/facts.sqlite` 的项目根目录。按开头的示例把这个根目录传给 `--project`，别指向 `.factbase/` 本身。
 
@@ -467,7 +470,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 ### 编写目录说明与实体文件
 
 - [编写目录 README](references/entities/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
-- [登记 Markdown](references/entities/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `references` 查找引用目标和来源。
+- [登记 Markdown](references/entities/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `cite` 查找正文提及的目标和来源。
 - [编写 Python 实体](references/entities/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
 - [按指标接入数据库](references/entities/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](templates/research-project/entities/sqlite_example.py)和[取数模块](templates/research-project/helpers/db.py)。
 
@@ -483,8 +486,8 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 - [项目初始化与能力发现](references/sdk/project.md)示范如何打开已有库、新建项目、查询操作参数和按需加载可信扩展。
 - [实体写入与修订](references/sdk/writing.md)示范如何原位登记文件、写入记录、按修订号替换正文或修改一处文字，以及删除指定节点。
 - [检索与读取](references/sdk/reading.md)示范如何按目录、别名或字段定位实体，翻页回读原句、查看类型链并按需执行 Python 查询。
-- [有向关系与正文引用](references/sdk/relations.md)区分正文提及和业务关系，示范如何查询两端、统计谓词、追踪路径和移除指定三元组。
-- [来源、观测与核查](references/sdk/evidence.md)示范如何给观测绑定引文、回读固定修订的原文、查询历史并检查项目完整性。
+- [有向关系与引用](references/sdk/relations.md)区分正文提及、整节点引用和业务关系，示范如何查询两端、统计谓词、追踪路径和移除指定三元组。
+- [引用、来源与核查](references/sdk/references.md)示范如何给记录写入引用、沿固定修订回读原文、查询历史、检查项目完整性，以及迁移旧库。
 - [逐项核对操作参数](references/sdk/api-reference.md#public-operations)列出库内操作的用途、参数类型、必填项和默认值。
 - [选择扩展方式](references/sdk/extensions-and-adapters.md)区分 Python 实体、项目命令、页面应用和远程适配器，说明执行权限与嵌套写入失败的处理方式。
 

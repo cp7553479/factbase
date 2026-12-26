@@ -128,7 +128,8 @@ def unit(vector):
     return [v / norm for v in vector]
 
 
-def search(store, phrase, field, seq, kind, eligible, diagnostics):
+def search(store, phrase, field, seq, kind, eligible, diagnostics, unindexed):
+    """Rank current blocks by cosine. Blocks of another dimension than the query rank nothing, so their rows are left to the text scan."""
     query = None
     for row, blocks in candidates(store, field, seq, kind, eligible is not None):
         if eligible and not eligible(row):
@@ -141,11 +142,13 @@ def search(store, phrase, field, seq, kind, eligible, diagnostics):
                 return
             if query is None:
                 return
+        blocks = [block for block in json.loads(blocks) if len(block[5]) == len(query)]
+        if not blocks:
+            unindexed.append(row["seq"])
+            continue
+        diagnostics["index"] = "vector"
         best = None
-        for key, page, line, start, end, vector in json.loads(blocks):
-            if len(query) != len(vector):
-                continue
-            diagnostics["index"] = "vector"
+        for key, page, line, start, end, vector in blocks:
             cosine = sum(a * b for a, b in zip(query, vector))
             if cosine <= 0 or best and cosine <= best["score"]:
                 continue

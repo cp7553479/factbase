@@ -1,0 +1,90 @@
+"""Read disclosure slices from the project's financial database."""
+
+import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+from decimal import Decimal, localcontext
+from pathlib import Path
+
+DATABASE = Path("database/financial.sqlite")
+FORMULA = "net_profit / revenue * 100"
+FORMULA_VERSION = 1
+
+
+def query(project, sql, bindings, limit=20, offset=0):
+    uri = (Path(project) / DATABASE).resolve().as_uri()
+    with closing(sqlite3.connect(uri + "?mode=ro", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        rows = [dict(row) for row in db.execute(sql + " LIMIT ? OFFSET ?", (*bindings, limit + 1, offset))]
+    return {"rows": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+
+
+def cutoff(as_of):
+    if as_of is None:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if len(as_of) == 10:
+        as_of += "T23:59:59Z"
+    datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ")
+    return as_of
+
+
+def visible(as_of, filters, history=False):
+    at = cutoff(as_of)
+    conditions = ["effective_at <= ?", "(report_id IS NULL OR disclosed_at <= ?)"]
+    args = [at, at]
+    for key, value in filters.items():
+        if key not in {"statement", "company_id", "account_id", "observation_id", "start_date", "end_date",
+                       "scope", "segment", "basis", "currency", "normalized_unit"}:
+            raise ValueError(f"Unknown filter: {key}")
+        conditions.append(f"{key} = ?")
+        args.append(value)
+    sql = f"SELECT * FROM evidence WHERE {' AND '.join(conditions)}"
+    if not history:
+        sql = f"""
+            WITH eligible AS ({sql})
+            SELECT e.* FROM eligible e JOIN (
+                SELECT observation_id, max(revision) AS revision FROM eligible GROUP BY observation_id
+            ) USING (observation_id, revision)
+        """
+    return at, sql, args
+
+
+def read(project, *, as_of=None, history=False, limit=20, offset=0, **filters):
+    at, sql, args = visible(as_of, filters, history)
+    sql += " ORDER BY end_date DESC, company_id, observation_id, revision DESC"
+    return {"as_of": at, **query(project, sql, args, limit, offset)}
+
+
+def margin(project, *, as_of=None, limit=20, offset=0, **filters):
+    at, inputs, args = visible(as_of, dict(filters, statement="income"))
+    sql = f"""
+        WITH current_inputs AS ({inputs})
+        SELECT company_id, start_date, end_date, scope, segment, basis, currency, normalized_unit,
+               p.observation_id AS profit_id, p.revision AS profit_revision, p.value AS profit,
+               p.source_ref AS profit_source, p.status AS profit_status,
+               r.observation_id AS revenue_id, r.revision AS revenue_revision, r.value AS revenue,
+               r.source_ref AS revenue_source, r.status AS revenue_status
+        FROM current_inputs p JOIN current_inputs r
+        USING (company_id, start_date, end_date, scope, segment, basis, currency, normalized_unit)
+        WHERE p.account_id = 'net_profit' AND r.account_id = 'revenue'
+        ORDER BY end_date DESC, company_id, profit_id
+    """
+    result = query(project, sql, args, limit, offset)
+    with localcontext() as context:
+        context.prec = 50
+        for row in result["rows"]:
+            row["sources"] = [{"account": key, "source_ref": row.pop(key + "_source")} for key in ("profit", "revenue")]
+            profit, revenue = row["profit"], row["revenue"]
+            row["percent"] = None
+            if profit is not None and revenue is not None and Decimal(revenue):
+                row["percent"] = format(Decimal(profit) / Decimal(revenue) * 100, ".4f")
+    return {"formula": FORMULA, "formula_version": FORMULA_VERSION, "as_of": at, **result}
+
+
+def trace(project, calculation_id):
+    sql = """
+        SELECT m.*, e.* FROM net_margin m JOIN evidence e
+          ON (observation_id, revision) IN ((profit_id, profit_revision), (revenue_id, revenue_revision))
+        WHERE calculation_id = ? ORDER BY account_id
+    """
+    return query(project, sql, (calculation_id,))

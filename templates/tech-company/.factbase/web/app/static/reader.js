@@ -1,6 +1,6 @@
 export const byId = id => document.getElementById(id)
-const {site, base, missing, landing, center: origin} = JSON.parse(byId('library').textContent)
-export {site, base, missing, landing, origin}
+const {site, base, missing, home, center: origin} = JSON.parse(byId('library').textContent)
+export {site, base, missing, home, origin}
 export const path = id => `nodes/${encodeURIComponent(id)}`
 
 export async function read(resource, params = {}, signal) {

@@ -2,7 +2,7 @@
 
 [SDK 运行前提与任务导航](README_CN.md) · [观测类型选用指南](../modeling/observation-types.md) · [来源与引用](../../docs/source-evidence-guide_CN.md)
 
-整节点引用用 [`write`](api-reference.md#write) 的 `references` 写入，每条可以带批注和来源定位。写入时核对目标并固定修订。下面在临时库中用虚构的收入表演示如何沿引用读回原始金额。[`init`](api-reference.md#init) 只补齐模板文件。查看定义后，用 [`register`](api-reference.md#register) 依次登记父类型和子类型。
+整节点引用用 [`write`](api-reference.md#write) 的 `dcterms_references` 写入，每条可以带批注和来源定位。写入时核对目标并固定修订。下面在临时库中用虚构的收入表演示如何沿引用读回原始金额。[`init`](api-reference.md#init) 只补齐模板文件。查看定义后，用 [`register`](api-reference.md#register) 依次登记父类型和子类型。
 
 ```python
 from pathlib import Path

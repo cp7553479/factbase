@@ -17,7 +17,7 @@ with TemporaryDirectory(prefix="Factbase reading ") as root:
     kb.write({"value": {"fields": fields}}, id="sample", rdfs_label="样品", rdf_type="owl:Class")
     kb.write({"value": {"rdfs:subClassOf": ["sample"]}}, id="tile", rdfs_label="色片", rdf_type="owl:Class")
     (Path(root) / "card.md").write_text(
-        "---\nname: 圆片\naliases: [红片]\ntype: tile\ncolor: red\n---\n圆形样片。\n",
+        "---\nrdfs:label: 圆片\naliases: [红片]\nrdf:type: tile\ncolor: red\n---\n圆形样片。\n",
         encoding="utf-8",
     )
     (Path(root) / "echo.py").write_text('''FACTBASE_ENTITY = {"rdfs:label": "回显"}

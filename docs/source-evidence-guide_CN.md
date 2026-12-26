@@ -34,8 +34,8 @@
 使用应用层写入操作，并保留返回的 revision：
 
 ```sh
-"$FB" write '{"value":{"rdfs:label":"Example Co"}}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
-"$FB" write '{"value":{"rdfs:label":"Example Co","rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
+"$FB" write '{}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
+"$FB" write '{"value":{"rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
 "$FB" add source supports COMPANY
 "$FB" triples --predicate supports --object COMPANY --distinct subject
 ```
@@ -77,7 +77,7 @@
 "$FB" trace COMPANY --relation supports --json
 ```
 
-可用边界参数包括 `--direction`、`--relation`、`--kind`、`--depth`、`--limit`、`--budget` 和 `--as-of`。读操作和 trace 都是有界的；若输出包含 `truncated`、`missing` 或 `next_offset`，必须保留这些诊断。用 `references` 查看整节点引用。
+可用边界参数包括 `--direction`、`--relation`、`--rdf-type`、`--depth`、`--limit`、`--budget` 和 `--as-of`。读操作和 trace 都是有界的；若输出包含 `truncated`、`missing` 或 `next_offset`，必须保留这些诊断。用 `references` 查看整节点引用。
 
 ## 质量检查（check）
 

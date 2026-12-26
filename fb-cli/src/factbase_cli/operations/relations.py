@@ -197,7 +197,7 @@ class RelationsOperations:
         *,
         direction: str = "both",
         relation: str | None = None,
-        kind: str | None = None,
+        rdf_type: str | None = None,
         depth: int = 5,
         limit: int = 100,
         budget: int = 500,
@@ -206,4 +206,4 @@ class RelationsOperations:
         as_of: str | None = None,
     ):
         """Traverse triples and derived references breadth first. Bound the walk by depth, node limit and edge budget."""
-        return _traverse(self, id, direction, relation, kind, depth, limit, budget, edge_offset, edge_limit)
+        return _traverse(self, id, direction, relation, rdf_type, depth, limit, budget, edge_offset, edge_limit)

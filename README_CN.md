@@ -10,6 +10,8 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 ## 随领域生长的本体
 
+项目声明使用[标准 RDF 词汇](references/sdk/vocabulary.md)。`schema` 汇总已登记和 `ontology.ttl` 中声明的类与属性。`triples --semantic` 标明显式陈述和推断结论。在根目录放入 `shapes.ttl` 后，随 Factbase 安装的 pySHACL 会在提交前校验。
+
 项目可以从纯笔记开始，初期不要求词汇表。当同一区分在多条记录中反复出现时，应将其定义一次，避免在每条笔记中重复表述。
 
 **类型**是一份可编辑的 Markdown 文件，按领域需要声明必填字段，例如主体、期间或单位。对象属性给有向关系命名。定义域和值域用于推断端点所属的类。用 [SHACL 形状](references/sdk/vocabulary.md)拒绝不合规的连线。类型可以继承其他类型，例如 `money_observation` 继承 `numeric_observation` 的全部字段，并增加币种。定义登记之后，按其写入的记录共享同一套字段名和约束。缺少这一共同结构，自由文本会分叉，`revenue`、`Revenue` 和"总营收"作为不同字符串累积，任何筛选都无法将其合并。具备这一结构，筛选、比较或图谱查询在项目存续期间都保持原有含义。
@@ -21,7 +23,7 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 | `basic-project` | 数值与金额观测类型，带期间、单位和币种 |
 | `tech-company` | 公司、人物、产品、模型等类型，以及接好星图浏览器的来源与指标目录 |
 | `research-project` | 把投资判断和它依据的记录连起来的研究页面 |
-| `Normal` | 通用模板：只读的星图浏览器本身 |
+| `Normal` | 只读星图浏览器和可选的[财务披露库](templates/Normal/database/README.md) |
 
 ## 可以审计的溯源
 
@@ -151,7 +153,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 - 一个项目等于它的文件加上 `.factbase/facts.sqlite`。两者要一起备份；重新登记文件无法重建关系、结构化记录和修订历史。
 - 关系没有历史。只保存当前集合，不带筛选的 `remove` 会清空全部关系。
 - `delete` 在文件自登记后未被修改时会连文件一起删除，包括你原位登记的文件。
-- 数据库 schema 带版本号。Factbase 会拒绝由不支持的 schema 写入的数据库。上一次写入早于整节点引用的项目，用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换一次。
+- 数据库 schema 带版本号。Factbase 会拒绝由不支持的 schema 写入的数据库。结构 8 或 9 的项目用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换到新目录。
 - `find --rdf-type` 只匹配声明的类型本身，不包含子类型。
 - 在没有 `.factbase/` 的目录里运行命令，会在那里创建一个空项目。请先进入项目目录，或用 `--project DIR` 指定。
 - 项目代码以你的权限运行。大多数操作会先加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`；实时读取会执行对应的 Python 条目。给命令加 `--safe` 可以两项都跳过。
@@ -181,7 +183,7 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 "$FB" init --template Normal
 ```
 
-[通用模板 Normal（中文指南）](templates/Normal/README.md)会把页面文件放入 `.factbase/web/`。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
+[通用模板 Normal（中文指南）](templates/Normal/README.md)把页面装入 `.factbase/web/`，把可选的[财务披露库](templates/Normal/database/README.md)文件放入 `database/`。初始化不会建财务表或登记查询。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
 
 首页和每个节点网址都以该节点为中心打开星图，一次读入它双向分页的全部直接关系，按类型聚成径向星群。单击节点查看字段和正文，整节点引用以来源卡片显示在批注区，正文提及与关系一同列出；双击节点以它为中心；点 ＋ 和 − 原地展开、收起它的直接关系。选中连线显示主体、谓词、客体及支持它的关系依据记录及其引用，类型视图显示字段、上位类型和直接实例，并以虚线表示继承。每个节点有自己的网址，即其文件在项目内的相对路径，没有文件的节点用 `@ID`，刷新后回到同一节点，前进和后退恢复之前的视图。搜索、键盘导航和深浅主题均由模板提供。
 

@@ -10,6 +10,8 @@ The command line supports ad hoc lookups, the Python SDK supports scripted queri
 
 ## An ontology that grows with your domain
 
+Use [standard RDF terms](references/sdk/vocabulary.md) in project declarations. `schema` lists classes and properties from registered nodes and `ontology.ttl`. `triples --semantic` distinguishes explicit statements from inferred ones. Add `shapes.ttl` to validate writes with pySHACL, installed with Factbase.
+
 A project may begin with plain notes, and no vocabulary is required initially. When a distinction recurs across records, define it once rather than restating it in each note.
 
 A **type** is an editable Markdown file that declares its required fields, such as subject, period or unit, according to the needs of the domain. An object property names a directed relation. Its domain and range imply class membership. Use [SHACL shapes](references/sdk/vocabulary.md) to reject invalid connections. Types can extend other types, so `money_observation` inherits every field of `numeric_observation` and adds a currency. Once definitions are registered, records written against them share the same field names and constraints. Free text without this shared structure diverges; `revenue`, `Revenue` and `total revenue` accumulate as distinct strings that no filter can reconcile. With it, a filter, a comparison or a graph query retains its meaning for the life of the project.
@@ -21,7 +23,7 @@ A **type** is an editable Markdown file that declares its required fields, such 
 | `basic-project` | Numeric and money observation types, with period, unit and currency |
 | `tech-company` | Companies, people, products and models, plus source and metric directories wired to the star map browser |
 | `research-project` | Research pages that connect an investment judgment to the records it draws on |
-| `Normal` | The general-purpose template: the read-only star map browser on its own |
+| `Normal` | Read-only graph browser and an optional [financial disclosure database](templates/Normal/database/README.md) |
 
 ## Auditable provenance
 
@@ -151,7 +153,7 @@ The type requires subject, metric, period, value and unit; a record missing any 
 - A project is its files plus `.factbase/facts.sqlite`. Back up both. Registering the files again cannot rebuild relations, structured records or history.
 - Relations have no history. Only the current set is stored, and `remove` without filters deletes all of it.
 - `delete` removes the node's file when the file is unchanged since it was registered. This includes files you registered in place.
-- The database schema is versioned. Factbase refuses a database written by an unsupported schema. A project last written before whole-node references is converted once with the [migration script](references/sdk/references.md#迁移旧版项目).
+- The database schema is versioned. Factbase refuses a database written by an unsupported schema. Convert schema 8 or 9 into a new directory using the [migration script](references/sdk/references.md#迁移旧版项目).
 - `find --rdf-type` matches the declared type exactly; subtypes are not included.
 - A command run in a directory without `.factbase/` creates an empty project there. Start in the project directory or pass `--project DIR`.
 - Project code runs with your permissions. Most operations load `.factbase/app.py` first, including top-level `--help` and `schema`, and a live read runs its Python entry. Pass `--safe` before a command to skip both.
@@ -181,7 +183,7 @@ To open your project in a browser, install the web dependencies and copy the pag
 "$FB" init --template Normal
 ```
 
-The [Normal template (Chinese guide)](templates/Normal/README.md) adds files under `.factbase/web/`. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
+The [Normal template (Chinese guide)](templates/Normal/README.md) installs the browser under `.factbase/web/` and optional assets under `database/`. To enable financial queries, follow the [setup guide](templates/Normal/database/README.md). Initialization only copies files. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
 The home page and every node address open a star map: the node at the center with its whole first layer of relations, read in both directions and grouped by type in radial clusters. Click a node to read its fields and body, with its references shown as source cards in an annotations panel and its body mentions listed with its relations; double-click to make it the center; click ＋ and − to expand and collapse its direct relations in place. Clicking an edge names its subject, predicate and object and lists the relation records behind it with their references, and the type view displays fields, supertypes and direct instances with inheritance indicated. Each node has its own address, the project-relative path of its file or `@ID` for a node without one, so the page reloads on the same node and Back and Forward return to earlier views. Search, keyboard navigation and a light and dark theme are provided by the template.
 

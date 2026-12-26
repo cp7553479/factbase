@@ -31,8 +31,8 @@ A reference belongs to the record it supports. It names the source node, pins it
 Use the application write operations and retain the returned revision:
 
 ```sh
-"$FB" write '{"value":{"rdfs:label":"Example Co"}}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
-"$FB" write '{"value":{"rdfs:label":"Example Co","rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
+"$FB" write '{}' --rdf-type company --id COMPANY --rdfs-label 'Example Co' --dcterms-references '[{"id":"source","rev":1,"locator":{"page":3}}]'
+"$FB" write '{"value":{"rdfs:comment":"Issuer"}}' --id COMPANY --expected 1
 "$FB" add source supports COMPANY
 "$FB" triples --predicate supports --object COMPANY --distinct subject
 ```

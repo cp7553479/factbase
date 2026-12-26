@@ -35,7 +35,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 普通 `init` 不复制模板。`init --template NAME` 只补缺失文件，保留已有定制，`added` 列出新增文件。复制不会登记类型、执行模板代码或写入样例。
 
-- 从实体和连线查到来源，选[通用模板 Normal](templates/Normal/README.md) `Normal`。需要同一浏览器和公司、产品、模型等定义，选[科技公司模板](templates/tech-company/README.md) `tech-company`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
+- 从实体和连线查到来源，选[通用模板 Normal](templates/Normal/README.md) `Normal`。需要财报时按[财务披露库教程](templates/Normal/database/README.md)单独建表、启用词汇和形状、登记五个动态查询。其他项目跳过 `database/`。需要同一浏览器和公司、产品、模型等定义，选[科技公司模板](templates/tech-company/README.md) `tech-company`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
 - 需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套观测文件，在项目根目录执行下列命令。
 
 ```sh

@@ -172,8 +172,8 @@ Parameters
 - `edge_limit` (int, default `20`)
 - `edge_offset` (int, default `0`)
 - `id` (str, required)
-- `kind` (str, default `None`)
 - `limit` (int, default `100`)
+- `rdf_type` (str, default `None`)
 - `relation` (str, default `None`)
 
 ### `ls`

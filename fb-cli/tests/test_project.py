@@ -103,7 +103,7 @@ def test_graph(p):
     assert p.trace("a", budget=0)["truncated"]
     assert p.path("b", "c")["path"] == ["b", "a", "c"]
     assert not p.path("b", "a", direction="out")["path"]
-    assert len(p.trace("a", direction="out", relation="member", kind="person")["nodes"]) == 2
+    assert len(p.trace("a", direction="out", relation="member", rdf_type="person")["nodes"]) == 2
     p.remove(subject="a", predicate="member", object="b")
     assert not p.path("a", "b")["path"]
     assert not p.path("a", "b", as_of="before")["path"]

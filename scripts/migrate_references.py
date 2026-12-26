@@ -82,14 +82,15 @@ def convert(row, version):
     return row
 
 
-def python_file(raw):
+def python_file(raw, kind):
     node = assignment(ast.parse(raw))
     require(node and isinstance(node.value, ast.Dict), "expected literal Python declaration")
+    mapping = KEYS | ({"domain": "rdfs:domain", "range": "rdfs:range"} if kind == "owl:ObjectProperty" else {})
     lines = raw.splitlines(keepends=True)
     for name, value in reversed(list(zip(node.value.keys, node.value.values))):
-        if name.value not in KEYS:
+        if name.value not in mapping:
             continue
-        parts = [(name, KEYS[name.value])]
+        parts = [(name, mapping[name.value])]
         if name.value == "type" and value.value in TYPES:
             parts.append((value, TYPES[value.value]))
         for part, target in reversed(parts):
@@ -131,7 +132,9 @@ def rebuild(old, root):
     store.app = Application()
     store.initialize()
     with store.session(True):
-        for table in COPIED:
+        # Preserve historical mentions verbatim, including syntax absent from the current parser.
+        tables = COPIED + (("body_references", "node_references") if version == 9 else ())
+        for table in tables:
             definition = old.execute("select sql from sqlite_master where name=?", (table,)).fetchone()
             if definition:
                 if not store.db.execute("select 1 from sqlite_master where name=?", (table,)).fetchone():
@@ -152,30 +155,29 @@ def rebuild(old, root):
         for row in heads.values():
             if row["deleted"] or not row["path"]:
                 continue
+            if row["body"] is None and row["data"].get("provider") != "python":
+                continue
             path = store.local(row["path"])
             raw = path.read_bytes()
+            require(hashlib.sha256(raw).hexdigest() == row["sha256"], "file drift: " + row["path"])
             if row["body"] is not None:
-                require(hashlib.sha256(raw).hexdigest() == row["sha256"], "document drift: " + row["path"])
                 raw = (row["header"] + row["body"]).encode()
-                path.write_bytes(raw)
-            elif row["data"].get("provider") == "python":
-                require(hashlib.sha256(raw).hexdigest() == row["sha256"], "file drift: " + row["path"])
-                raw = python_file(raw)
-                path.write_bytes(raw)
+            else:
+                raw = python_file(raw, row["rdf:type"])
                 row["sha256"] = hashlib.sha256(raw).hexdigest()
+            path.write_bytes(raw)
         for row in bootstrap + rows:
             if row["body"] is not None:
                 row["sha256"] = hashlib.sha256((row["header"] + row["body"]).encode()).hexdigest()
             store.db.execute("insert into revisions(seq,id,rev,at,payload,path) values(?,?,?,?,?,?)", (row["seq"], row["id"], row["rev"], row["at"], dump(row), row["path"]))
             path_key = store._path_key(row["path"]) if row["path"] else None
-            references.project(store.db, row, path_key)
+            if version == 9:
+                store.db.execute("insert into revision_paths values(?,?)", (row["seq"], path_key))
+            else:
+                references.project(store.db, row, path_key)
             if row["seq"] < 0 or heads[row["id"]] is row:
                 store.rows.project(row, path_key)
                 catalog.refresh(store, row)
-        if version == 9:
-            # Historical bodies may use mention syntax no longer parsed by the current editor.
-            store.db.execute("delete from body_references")
-            store.db.executemany("insert into body_references values(?,?,?,?)", old.execute("select * from body_references"))
         return {"revisions": len(rows), "classes": len(bootstrap), "references": len(refs), "triples": len(store.graph)}
 
 

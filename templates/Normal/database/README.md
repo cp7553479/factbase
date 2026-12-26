@@ -4,7 +4,7 @@
 
 ## 启用空库
 
-先完成 Normal 初始化。以下命令在新项目根目录运行，使用安装了 Factbase 的 Python 和支持 STRICT 表的 SQLite。已有财务库时跳过建表。已有 Turtle 文件时把需要的声明合入现有文件，保留原有前缀和约束。
+先完成 Normal 初始化。以下命令在新项目根目录运行，使用安装了 Factbase（包含 RDFLib 和 pySHACL）的 Python 和支持 STRICT 表的 SQLite。已有财务库时跳过建表。已有 Turtle 文件时把需要的声明合入现有文件，保留原有前缀和约束。
 
 ```sh
 cd "$KB"
@@ -93,7 +93,7 @@ for calculation_id in record_margin(".", **selection):
 
 ## 用 SHACL 检查需要独立引用的金额
 
-[OWL 词汇](ontology.ttl)定义共享术语，[SHACL 形状](shapes.ttl)只约束显式发布到图中的报告和金额。普通数据库行保持原位。需要独立引用或建立关系时才发布节点。用同一写事务创建节点和必需的边。SDK 记录中的 `fin:amount` 传十进制字符串，由核心按词汇声明投影为 `xsd:decimal`。用 `fb.triples(subject="obs1", semantic=True)` 查看类型和推导关系。
+[OWL 词汇](ontology.ttl)定义共享术语，[SHACL 形状](shapes.ttl)只约束显式发布到图中的报告和金额。普通数据库行保持原位。需要独立引用或建立关系时才发布节点。用同一个项目写命令中的 `tx.write` 和 `tx.call("add", ...)` 创建节点及必需的边。所有操作成功后才校验整个事务，见[写入示例](../../../references/sdk/vocabulary.md#validate-a-transaction)。SDK 记录中的 `fin:amount` 传十进制字符串，由核心按词汇声明投影为 `xsd:decimal`。用 `fb.triples(subject="obs1", semantic=True)` 查看类型和推导关系。
 
 以下是供标准工具单独验证的数据图。共享词汇使用绝对前缀，项目内的相对 IRI 由核心按项目标识解析。不要把样例写进项目词汇文件。
 

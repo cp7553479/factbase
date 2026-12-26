@@ -77,7 +77,9 @@ def live_detail(tx, id: str):
     try:
         detail["data"] = tx.read(id, params=params)["data"]
         detail["links"] |= reader.sources(detail["data"])
-    except (OSError, RuntimeError, ValueError):
+    except (RuntimeError, TimeoutError) as exc:
+        detail["error"] = str(exc)
+    except (OSError, ValueError):
         detail["error"] = "Live data unavailable"
     return detail
 

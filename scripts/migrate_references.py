@@ -5,11 +5,11 @@ Usage: python scripts/migrate_references.py PROJECT_ROOT
 Every revision is written to a new database with its sequence, revision,
 timestamp, actor and file unchanged. A stored evidence list and the pinned
 source of a citation node become whole-node references; the citation node
-takes evidence as its type; every other property stays. Vectors of a revised payload are dropped and are embedded again by the
-next index rebuild. A missing target, a field named references or an evidence
-field of another shape stops the migration before anything is replaced. The
-previous database stays beside the new one as facts.v8.sqlite until it is
-deleted by hand.
+takes evidence as its type; every other property stays. Vectors of a revised
+payload are dropped and are embedded again by the next index rebuild. A
+missing target or a field named references stops the migration before
+anything is replaced. The previous database stays beside the new one as
+facts.v8.sqlite until it is deleted by hand.
 """
 
 import json
@@ -23,7 +23,7 @@ from factbase_cli.application import Application
 from factbase_cli.persistence import index, references
 from factbase_cli.persistence.index import revision
 from factbase_cli.projections import catalog
-from factbase_cli.records import dump, is_id, require
+from factbase_cli.records import dump, require
 from factbase_cli.store import SCHEMA, SCHEMA_VERSION, Store
 
 OLD_VERSION = 8
@@ -40,7 +40,6 @@ def convert(row):
     refs = []
     if "evidence" in data:
         ids, pins = data.pop("evidence"), data.pop("evidence_revs", {})
-        require(isinstance(ids, list) and all(is_id(key) for key in ids) and isinstance(pins, dict), f"{where}: evidence is not a stored reference list; rename the property before migrating")
         refs += [{"id": key, "rev": pins.get(key)} for key in ids]
     if data.get("kind") == "evidence":
         if "source" in data:

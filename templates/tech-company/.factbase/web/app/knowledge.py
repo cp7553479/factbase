@@ -88,11 +88,12 @@ class Reader:
 
     def types(self, *, scope=True):
         """List the classes in scope and the declared OWL properties."""
-        definitions = self._types()
-        inside = _descendants(self.root_type, definitions) if scope and self.root_type else None
+        terms = self.kb.schema()["ontology"].values()
+        classes = [term for term in terms if term["rdf:type"] == "owl:Class"]
+        inside = _descendants(self.root_type, classes) if scope and self.root_type else None
         return {
-            "types": [node for node in definitions if inside is None or node["id"] in inside],
-            "predicates": [item for kind in ("owl:ObjectProperty", "owl:DatatypeProperty", "owl:AnnotationProperty") for item in self._hits(rdf_type=kind)],
+            "types": [_node(term) for term in classes if inside is None or term["id"] in inside],
+            "predicates": [_node(term) for term in terms if term["rdf:type"] != "owl:Class"],
         }
 
     def center(self, id=None):
@@ -119,7 +120,10 @@ class Reader:
         """The current node at a page address, or None; only registered nodes resolve, never files on disk."""
         if key.startswith("@"):
             id = key[1:]
-            return self._lookup(id) if re.fullmatch(ID, id) else None
+            if not re.fullmatch(ID, id):
+                return None
+            term = self.kb.schema()["ontology"].get(id)
+            return _node(term) if term else self._lookup(id)
         if not local(key):
             return None
         hits = self.kb.find("", path=key[len(ESCAPE):] if key.startswith(ESCAPE) else key, limit=1, edge_limit=1)["items"]
@@ -209,9 +213,6 @@ class Reader:
         records = [(hit, self.detail(hit["id"])) for hit in page["items"]]
         return page | {"items": [_node(hit) | {"dcterms:references": detail["dcterms:references"], "links": detail["links"]} for hit, detail in records]}
 
-    def _types(self):
-        return list(self._hits(rdf_type="owl:Class"))
-
     def _pages(self, fetch, **query):
         """Yield every page of `fetch`, asked for at most `SCAN_ROWS` rows at a time."""
         offset = 0
@@ -221,13 +222,6 @@ class Reader:
             if page["next_offset"] is None:
                 return
             offset = page["next_offset"]
-
-    def _hits(self, **query):
-        """Yield the nodes found by `query`, across every page."""
-        for page in self._pages(self.kb.find, edge_limit=1, **query):
-            for node in map(_node, page["items"]):
-                node.setdefault("properties", {})
-                yield node
 
     def _references(self, id, rev=None):
         """Yield the whole-node references of the node at `rev`, across every page; `call` is the entry point that a `Factbase` shares with the transaction of a live read."""
@@ -247,7 +241,7 @@ class Reader:
 
     def _scope(self):
         """The canvas scope, or None without a root type."""
-        return _descendants(self.root_type, self._types()) if self.root_type else None
+        return _descendants(self.root_type, self.types(scope=False)["types"]) if self.root_type else None
 
     def _scan(self, fetch, select, offset, limit):
         """Collect the values for which `select(item, page)` is not None from the pages of `fetch(offset, limit)`.

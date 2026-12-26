@@ -251,7 +251,7 @@ function title(kind, text, id, symbol) {
   if (!reduced.matches) head.animate([{opacity: .35, transform: 'translateY(5px)'}, {opacity: 1, transform: 'none'}], {duration: 170, easing: 'ease-out'})
   return head
 }
-const typeLink = id => button('inline type', () => enter(id), icon('layers'), typeName(id))
+const typeLink = id => !types.has(id) ? el('span', '', id) : button('inline type', () => enter(id), icon('layers'), typeName(id))
 function endpoints(e, definition) {
   const end = id => button('list-row', () => definition ? enter(id) : choose(id, true),
     icon(definition ? 'layers' : 'cube'), row(name(id), `${definition ? '类型' : typeName(node(id)['rdf:type'])} · ${id}`), icon('right'))
@@ -261,9 +261,9 @@ function constraints(panel, id) {
   const p = predicates.get(id)
   if (!p) { panel.append(note('没有关系定义')); return }
   const {'rdfs:domain': domain, 'rdfs:range': range, ...fields} = p.properties
-  const data = section('类型约束')
+  const data = section('属性声明')
   for (const [key, type] of [['定义域', domain], ['值域', range]]) {
-    data.append(el('div', 'constraint', el('span', '', key), type ? typeLink(type) : '未声明'))
+    data.append(el('div', 'constraint', el('span', '', key), ...(type ? [type].flat().map(typeLink) : ['未声明'])))
   }
   panel.append(data)
   if (p['rdfs:comment']) data.append(note(p['rdfs:comment']))
@@ -483,7 +483,9 @@ async function start() {
       nodes.set(p.id, p)
       predicates.set(p.id, p)
       const {'rdfs:domain': domain, 'rdfs:range': range} = p.properties
-      if (types.has(domain) && types.has(range)) declarations.push({subject: domain, predicate: p.id, object: range})
+      for (const subject of [domain].flat()) for (const object of [range].flat()) {
+        if (types.has(subject) && types.has(object)) declarations.push({subject, predicate: p.id, object})
+      }
     }
     order = [...types.keys()].sort()
   } catch { tell('类型信息暂时不可用') }

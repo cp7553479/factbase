@@ -6,7 +6,7 @@ from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, XSD
 
 from ..records import require
 from ..vocabulary import PROPERTIES, PROVENANCE
-from .ontology import held, properties
+from .ontology import held, is_implicit_type, properties
 
 
 def declarations(store):
@@ -14,19 +14,14 @@ def declarations(store):
     graph = Graph()
     if not store.historical:
         graph += store.terms.graph
-    for name, (parents, domain, target) in PROVENANCE.items():
-        prop = store.terms.uri(name)
-        graph.add((prop, RDF.type, OWL.ObjectProperty))
-        graph.add((prop, RDFS.domain, store.terms.uri(domain)))
-        graph.add((prop, RDFS.range, store.terms.uri(target)))
-        for parent in parents:
-            graph.add((prop, RDFS.subPropertyOf, store.terms.uri(parent)))
     kinds = (*sorted(PROPERTIES), "owl:Class")
     if store.historical:
         rows = (row for row in store.rows.values() if not row["deleted"] and row["rdf:type"] in kinds)
     else:
         rows = (store.rows[id] for (id,) in store.db.execute("select id from nodes where type in (?,?,?,?) and not deleted", kinds))
     for row in rows:
+        if is_implicit_type(row["data"]):
+            continue
         subject, kind = store.terms.uri(row["id"]), row["rdf:type"]
         graph.add((subject, RDF.type, store.terms.uri(kind)))
         fields = properties(row)
@@ -40,6 +35,37 @@ def declarations(store):
                 if target := fields.get(store.terms.key(attr)):
                     graph.add((subject, attr, store.terms.uri(target)))
     return graph
+
+
+def catalogue(store):
+    """Expose explicit declarations from the same graph used for entailment."""
+    graph = declarations(store)
+    result = {}
+    for kind in ("owl:Class", *sorted(PROPERTIES)):
+        for subject in sorted(graph.subjects(RDF.type, store.terms.uri(kind))):
+            if not isinstance(subject, URIRef):
+                continue
+            id = store.terms.key(subject)
+            row = store.rows.live(id)
+            fields = {}
+            item = {"id": id, "rdf:type": kind, "properties": fields}
+            if row and not is_implicit_type(row["data"]):
+                attrs = properties(row)
+                fields.update({k: attrs[k] for k in ("fields", "required") if k in attrs})
+                item["rev"] = row["rev"]
+                if row["path"]:
+                    item["url"] = row["path"]
+                if "rdfs:comment" in attrs:
+                    item["rdfs:comment"] = attrs["rdfs:comment"]
+            item["rdfs:label"] = str(graph.value(subject, RDFS.label) or (row["rdfs:label"] if row else id))
+            if comment := graph.value(subject, RDFS.comment):
+                item["rdfs:comment"] = str(comment)
+            for attr in (RDFS.subClassOf, RDFS.subPropertyOf, RDFS.domain, RDFS.range):
+                ids = sorted(store.terms.key(value) for value in graph.objects(subject, attr))
+                if ids:
+                    fields[store.terms.key(attr)] = ids[0] if attr in (RDFS.domain, RDFS.range) and len(ids) == 1 else ids
+            result[id] = item
+    return result
 
 
 def resource_property(store, graph, predicate):
@@ -134,6 +160,13 @@ def term(store, value):
 
 def query(store, subject, predicate, object):
     schema = declarations(store)
+    for name, (parents, domain, target) in PROVENANCE.items():
+        prop = store.terms.uri(name)
+        schema.add((prop, RDF.type, OWL.ObjectProperty))
+        schema.add((prop, RDFS.domain, store.terms.uri(domain)))
+        schema.add((prop, RDFS.range, store.terms.uri(target)))
+        for parent in parents:
+            schema.add((prop, RDFS.subPropertyOf, store.terms.uri(parent)))
     subjects = [store.terms.uri(subject)] if subject else sorted({store.terms.uri(row["id"]) for row in store.rows.values() if not row["deleted"]} | {s for s in schema.subjects() if isinstance(s, URIRef)})
     for source in subjects:
         for prop, target, inferred in statements(store, schema, source):

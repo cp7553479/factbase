@@ -11,7 +11,7 @@ def properties(row):
 
 
 def is_implicit_type(data):
-    return data.get("implicit") is True and data.get("rdf:type") == "owl:Class"
+    return "value_type" not in data and data.get("implicit") is True and data.get("rdf:type") == "owl:Class"
 
 
 def names(value):

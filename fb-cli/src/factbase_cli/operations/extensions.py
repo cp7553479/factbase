@@ -3,6 +3,7 @@
 from copy import deepcopy
 from pathlib import Path
 
+from ..reasoning.entailment import catalogue
 from ..records import require
 from ..runtime.dispatch import operation, operation_theme
 from ..skill import skill_root
@@ -44,9 +45,14 @@ class ExtensionsOperations:
 
     @operation("local")
     def schema(self):
-        """Describe public operations and content codecs."""
+        """Describe public operations, codecs and the project ontology."""
+        ontology = {}
+        if self.file.exists():
+            with self.session(False):
+                ontology = catalogue(self)
         return {
             "operations": public_operations(self.operations),
+            "ontology": ontology,
             "codecs": sorted(self.app.entries["codec"]),
             "versions": self.app.versions(),
         }

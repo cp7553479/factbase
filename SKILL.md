@@ -17,7 +17,7 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 使用 Python 3.11 或更高版本。库内命令前可加 `--actor` 指定写入者、`--safe` 跳过项目扩展并禁止实时执行 Python 实体。命令后加 `--json` 取结构化结果。`serve` 是独立的全局入口，不接受这些选项。
 
-`register`（含 `--recursive`）和 `write` 成功新增或修订实体文件后，CLI 会在 stderr 逐行输出 `[FACTBASE REMINDER]`，提示子目录直属 `README.md` 缺失、未登记或没有可用摘要，以及新增或改动的 Markdown 正文中无法解析的 `[[crite:ID]]`。提醒不影响 stdout、`--json` 结果或退出码。
+`register`（含 `--recursive`）和 `write` 成功新增或修订实体文件后，CLI 会在 stderr 逐行输出 `[FACTBASE REMINDER]`，提示子目录直属 `README.md` 缺失、未登记或没有可用摘要，以及新增或改动的 Markdown 正文中无法解析的 `[[cite:ID]]`。提醒不影响 stdout、`--json` 结果或退出码。
 
 ## 初始化知识库
 
@@ -110,7 +110,7 @@ type: metric
 source_table: "<TABLE>"
 ---
 # 销售额
-按 <PERIOD_COLUMN> 定位 <VALUE_COLUMN>，采用<统计口径> [[crite:sales_policy]]（<来源版本及章节>）。
+按 <PERIOD_COLUMN> 定位 <VALUE_COLUMN>，采用<统计口径> [[cite:sales_policy]]（<来源版本及章节>）。
 ```
 
 先查路径绑定。新文件按下例登记，已有文件沿用原 ID 和当前修订号。读回时看 `provenance.meta` 和 `entity.content.value`。
@@ -298,7 +298,7 @@ def get(context, params):
 
 引用有两种，都可以指向用来支撑说法的材料。原文是否支持该说法，需要结合上下文核对。
 
-在 Markdown 正文的具体说法旁写 `[[crite:节点ID]]`，`cite` 按所选修订列出这些目标，不固定修订。整个节点的引用用 [`write`](#登记文件与写入节点) 的 `--references` 写入，固定修订，可带批注和来源定位，用 `references` 查询，见[管理来源、事实与判断](#管理来源事实与判断)。两者各自存取，不能互相推断。普通链接、图片、代码和文件头不计入正文引用。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
+在 Markdown 正文的具体说法旁写 `[[cite:节点ID]]`，`cite` 按所选修订列出这些目标，不固定修订。整个节点的引用用 [`write`](#登记文件与写入节点) 的 `--references` 写入，固定修订，可带批注和来源定位，用 `references` 查询，见[管理来源、事实与判断](#管理来源事实与判断)。两者各自存取，不能互相推断。普通链接、图片、代码和文件头不计入正文引用。节点可以不附来源直接保存。要建立有向业务关系，使用 `add`。
 
 下面的独立示例会写入并改写 `report.md`，只在空白临时目录中按顺序运行。先创建两个概念，再登记提及营业收入的报告。
 
@@ -306,7 +306,7 @@ def get(context, params):
 "<SKILL_DIR>/bin/factbase" init
 "<SKILL_DIR>/bin/factbase" write '{}' --name '营业收入' --type entity --id revenue
 "<SKILL_DIR>/bin/factbase" write '{}' --name '营业成本' --type entity --id cost
-printf '%s\n' '这份示例报告介绍 [[crite:revenue]] 的统计口径。' > report.md
+printf '%s\n' '这份示例报告介绍 [[cite:revenue]] 的统计口径。' > report.md
 "<SKILL_DIR>/bin/factbase" register report.md
 "<SKILL_DIR>/bin/factbase" cite report --json
 "<SKILL_DIR>/bin/factbase" cite revenue --direction in --json
@@ -315,7 +315,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:revenue]] 的统计口径。' > 
 `cite` 默认按正文首次出现顺序列出引用目标，这里是 `revenue`（营业收入）。`--direction in` 按 ID 列出提及该目标的来源，这里是 `report`。修改正文后，重新登记同一文件。
 
 ```sh
-printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > report.md
+printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > report.md
 "<SKILL_DIR>/bin/factbase" register report.md
 "<SKILL_DIR>/bin/factbase" cite report --json
 "<SKILL_DIR>/bin/factbase" cite revenue --direction in --json
@@ -433,7 +433,7 @@ printf '%s\n' '这份示例报告介绍 [[crite:cost]] 的统计口径。' > rep
 - **按陈述拆分。** 需要独立引用、更新或举证的陈述单独成条。每条都应能脱离原文读懂，数值须带上主体、指标、期间、单位和口径。
 - **同类实体集中存放。** 将同类知识实体文件放在同一子文件夹，优先复用已有目录。在该目录下建立并维护 [README.md](references/entities/directory-readme.md)，写明收录范围、各实体摘要和写入维度。新建或修改 README 后及时登记，让 `ls` 显示最新目录摘要。
 - **凭依据认定对象和关系。** 确认是同一对象才复用 ID，不凭同名合并。只有来源支持关系及其方向时才[连边](#建立关系与追踪路径)，不能从共现推断。
-- **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源节点，紧贴所支持的陈述写 `[[crite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[crite:sales_policy]]（第 1 段）。`
+- **逐条标注来源。** Markdown 正文凡有来源，必须先登记或复用可追溯的来源节点，紧贴所支持的陈述写 `[[cite:来源ID]]`，确保 ID 可解析，并注明页、段、表行或记录键。不能只在文末列网址。例如 `销售额按扣除退货款后的净额统计 [[cite:sales_policy]]（第 1 段）。`
 - **按需要附上来源。** 用 `write` 的 `--references` 让整个节点引用资料及其修订。需要复查具体版本或原句的说法，在引用中保留 `rev` 和 `locator`。纯 Python 动态值可直接返回[来源定位和口径](#管理来源事实与判断)。
 - **保留原意和适用范围。** 区分原始陈述、直接观测和派生结果，派生值写明输入和计算方法。区分披露日和数据所属期间，保留原文的不确定性。未披露不填零，冲突说法分别标明来源和范围，同源转载只算一份证据。
 

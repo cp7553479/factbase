@@ -51,7 +51,7 @@ name: "<名称>"
 type: <TYPE_ID>
 description: "<对象和适用范围>"
 ---
-<原文支持的陈述> [[crite:<SOURCE_ID>]]（<原文章节或段落>）。
+<原文支持的陈述> [[cite:<SOURCE_ID>]]（<原文章节或段落>）。
 ```
 
 正文引用可以把具体说法链接到来源。只有原文明示公司提供该产品时才用 `offers` 连边。[开发](predicates/develops.md)关系另用 `develops`。

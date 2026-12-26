@@ -74,7 +74,7 @@ def test_conflict_and_rollback(p, monkeypatch):
 
     monkeypatch.setattr(store, "replace", fail)
     with pytest.raises(OSError):
-        p.write({"value": "[[crite:a]]", "path": "b.md"}, id="a", expected=1)
+        p.write({"value": "[[cite:a]]", "path": "b.md"}, id="a", expected=1)
     assert a.read_bytes() == original and len(p.log("a")) == 1
     assert not (p.root / ".factbase/pending.json").exists()
     with pytest.raises(ValueError):
@@ -233,7 +233,7 @@ def test_schema_and_read_only(p):
 def test_cites_follow_visible_revisions(p):
     p.write({}, id="revenue", name="营业收入", type="entity")
     source = p.root / "a.md"
-    source.write_text("[[crite:revenue]] [[crite:revenue]] [[crite:cost]]")
+    source.write_text("[[cite:revenue]] [[cite:revenue]] [[cite:cost]]")
     p.register("a.md")
     revenue = {"id": "revenue", "name": "营业收入", "rev": 1}
     assert p.cite("a", limit=1) == {"items": [revenue], "next_offset": 1}
@@ -245,7 +245,7 @@ def test_cites_follow_visible_revisions(p):
         {"id": "revenue", "name": "收入", "rev": 2},
         {"id": "cost", "name": "成本", "rev": 1},
     ]
-    source.write_text("[[crite:cost]]")
+    source.write_text("[[cite:cost]]")
     p.register("a.md")
     kb = Factbase(p.root)
     assert not kb.cite("revenue", direction="in")["items"]
@@ -260,9 +260,9 @@ def test_cites_are_separate_from_links_and_triples(p):
     for key in "bc":
         p.write({"path": key + ".md", "value": key}, id=key, name=key, type="entity")
     (p.root / "a.md").write_text(
-        "---\nresource: fb:c\ndescription: '[[crite:c]]'\n---\n"
-        "[[crite:b]] [C](fb:c) [C](c.md) [see [[crite:c]]](c.md) ![[[crite:c]]](c.md) "
-        "\\[[crite:c]] `[[crite:c]]` [[cite:c]]\n```\n[[crite:c]]\n```"
+        "---\nresource: fb:c\ndescription: '[[cite:c]]'\n---\n"
+        "[[cite:b]] [C](fb:c) [C](c.md) [see [[cite:c]]](c.md) ![[[cite:c]]](c.md) "
+        "\\[[cite:c]] `[[cite:c]]`\n```\n[[cite:c]]\n```"
     )
     p.register("a.md")
     p.add("a", "link", "c")
@@ -279,10 +279,10 @@ def test_cites_follow_table_cells(p):
     p.write({}, id="t", name="Target", type="entity")
     source = p.root / "report.md"
     header = "| Symbol | Metric |\n|---|---|\n"
-    source.write_text(header + "| ` | [[crite:t]] |\n| ` | same |")
+    source.write_text(header + "| ` | [[cite:t]] |\n| ` | same |")
     p.register("report.md")
     assert p.cite("t", direction="in")["items"][0]["id"] == "report"
-    source.write_text(header + "| a | b | [[crite:t]] |")
+    source.write_text(header + "| a | b | [[cite:t]] |")
     p.register("report.md")
     assert not p.cite("report")["items"]
     assert p.cite("report", rev=1)["items"][0]["id"] == "t"

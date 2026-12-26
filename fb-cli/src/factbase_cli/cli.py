@@ -73,7 +73,7 @@ def _reminders(store):
         if row["body"] is not None and row["body"] != old.get("body"):
             for target, _, rev in references.cites(store, row, "out", -1, 0):
                 if rev is None:
-                    yield f"{path!r} 引用的 [[crite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
+                    yield f"{path!r} 引用的 [[cite:{target}]] 目标不存在，请更正 ID 或登记目标节点。"
 
 
 def main():

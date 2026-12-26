@@ -140,7 +140,7 @@ class RelationsOperations:
         offset: int = 0,
         rev: int | None = None,
     ):
-        """List [[crite:ID]] targets (out) or sources (in) in Markdown bodies by node ID. Return items and next_offset. Use rev for a fixed revision."""
+        """List [[cite:ID]] targets (out) or sources (in) in Markdown bodies by node ID. Return items and next_offset. Use rev for a fixed revision."""
         return _linked(
             self,
             id,

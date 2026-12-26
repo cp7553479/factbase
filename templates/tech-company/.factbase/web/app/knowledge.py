@@ -5,7 +5,7 @@ from functools import partial
 from itertools import chain
 from urllib.parse import quote
 
-from factbase_cli.integrations.okf import CRITE
+from factbase_cli.integrations.okf import CITE
 from factbase_cli.records import ID
 
 SCAN_ROWS = 1000
@@ -172,12 +172,12 @@ class Reader:
         """Return `{entity, provenance, properties, context, references, links}` from the stored content; `rev` reads that revision.
 
         `references` holds one card per whole-node reference: the reference, the stored fields of the record it names and the references of that record.
-        `links` holds the page address of every card and record that a card names, of every source that the content names and of every `[[crite:ID]]` of a Markdown body. Edges come from `neighbors`.
+        `links` holds the page address of every card and record that a card names, of every source that the content names and of every `[[cite:ID]]` of a Markdown body. Edges come from `neighbors`.
         """
         result = self.kb.read(id, rev=rev, raw=True).to_dict()
         body = result["entity"]["content"].get("value")
         references = [self._card(reference) for reference in self._references(id, rev)]
-        ids = {source["id"] for card in references for source in (card, *card["references"])} | set(_sources(result)) | set(CRITE.findall(body) if isinstance(body, str) else [])
+        ids = {source["id"] for card in references for source in (card, *card["references"])} | set(_sources(result)) | set(CITE.findall(body) if isinstance(body, str) else [])
         return {key: result[key] for key in ("entity", "context")} | {
             "entity": result["entity"] | {"ref": f"@{result['entity']['id']}#{result['entity']['rev']}"},
             "provenance": result["provenance"],
@@ -187,7 +187,7 @@ class Reader:
         }
 
     def cite(self, id, direction="out", *, offset=0, limit=20):
-        """Return one page of the `[[crite:ID]]` targets in the Markdown body of a node, or of the bodies naming it, each at a page address; mentions are no authored edges."""
+        """Return one page of the `[[cite:ID]]` targets in the Markdown body of a node, or of the bodies naming it, each at a page address; mentions are no authored edges."""
         page = self.kb.cite(id, direction=direction, offset=offset, limit=limit)
         links = self.addresses(item["id"] for item in page["items"])
         return page | {"items": [item | {"href": links[item["id"]]} for item in page["items"]]}

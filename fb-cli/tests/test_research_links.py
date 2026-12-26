@@ -15,7 +15,7 @@ def test_research_mentions(tmp_path, monkeypatch):
         (kb.root / f"{key}.md").write_text(f"---\nname: Node {key}\n---\nText")
         kb.register(f"{key}.md")
     source = kb.root / "a.md"
-    source.write_text("[[crite:b]] and [[crite:b]] [[crite:missing]] [regular](fb:c) [file](./c.md) ![image](fb:c) `[[crite:c]]` [site](https://example.org/a.md)")
+    source.write_text("[[cite:b]] and [[cite:b]] [[cite:missing]] [regular](fb:c) [file](./c.md) ![image](fb:c) `[[cite:c]]` [site](https://example.org/a.md)")
     kb.register("a.md")
     kb.add("a", "link", "c")
     names = registry(tmp_path / "repositories.json", research="research")
@@ -32,9 +32,9 @@ def test_research_mentions(tmp_path, monkeypatch):
         html = get(base, detail)[2].decode()
         assert html.count('href="/research/graph?center=b" title="b#1">Node b</a>') == 3
         assert "missing（未解析）" in html and 'href="fb:c"' in html and 'href="./c.md"' in html
-        assert '<img src="fb:c"' in html and "<code>[[crite:c]]</code>" in html and 'href="https://example.org/a.md"' in html
+        assert '<img src="fb:c"' in html and "<code>[[cite:c]]</code>" in html and 'href="https://example.org/a.md"' in html
         assert cites("b", "?direction=in")["items"][0]["id"] == "a"
-        source.write_text("[[crite:c]]")
+        source.write_text("[[cite:c]]")
         kb.register("a.md")
         assert cites("b", "?direction=in")["items"] == []
         assert cites("c", "?direction=in")["items"][0]["id"] == "a"

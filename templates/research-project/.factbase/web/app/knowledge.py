@@ -37,7 +37,7 @@ def references(kb, key, rev=None):
 
 
 def mention_page(kb, key, url, *, direction="out", offset=0, limit=20, rev=None):
-    """One page of the `[[crite:ID]]` targets in the Markdown body of a node, or of the bodies naming it, each at the address of the target it names."""
+    """One page of the `[[cite:ID]]` targets in the Markdown body of a node, or of the bodies naming it, each at the address of the target it names."""
     page = kb.cite(key, direction=direction, offset=offset, limit=limit, rev=rev)
     for node in page["items"]:
         if node["rev"] is not None:

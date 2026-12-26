@@ -9,7 +9,7 @@ from sys import maxsize
 from typing import Annotated, Literal
 
 from factbase_cli import Application, Factbase
-from factbase_cli.integrations.okf import crite
+from factbase_cli.integrations.okf import cite
 from factbase_cli.records import ID
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as PathParam
@@ -52,9 +52,9 @@ def mention(tokens, index, options, env):
 
 
 # Parse exactly what the reference index parses, but never embed HTML or load images.
-markdown = MarkdownIt().use(crite)
+markdown = MarkdownIt().use(cite)
 rules = markdown.renderer.rules
-rules.update(crite=mention, html_block=rules["text"], html_inline=rules["text"], image=rules["text"])
+rules.update(cite=mention, html_block=rules["text"], html_inline=rules["text"], image=rules["text"])
 
 
 @cache

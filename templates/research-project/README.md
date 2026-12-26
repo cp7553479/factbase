@@ -35,7 +35,7 @@ Edit `.factbase/web/site.json` to choose `kpis`, the total and signed steps of t
 
 ## 正文引用与被引用
 
-在 Markdown 正文中写 `[[crite:revenue]]`，其中 `revenue` 是本库的节点 ID。保存后在项目根目录运行 `"$FB" register notes.md`，将 `notes.md` 换成刚修改的文件。打开或刷新 `/graph?center=notes`，将 `notes` 换成该文件的节点 ID。
+在 Markdown 正文中写 `[[cite:revenue]]`，其中 `revenue` 是本库的节点 ID。保存后在项目根目录运行 `"$FB" register notes.md`，将 `notes.md` 换成刚修改的文件。打开或刷新 `/graph?center=notes`，将 `notes` 换成该文件的节点 ID。
 
 每处标记都显示目标名称，点击可打开详情。“本文引用”按首次出现顺序列出目标，每个目标只列一次。“被引用”按来源 ID 排序，点击“加载更多被引用”可继续浏览。目标未登记时显示 ID 和“未解析”。固定修订只展示当时的出向引用。
 

@@ -59,7 +59,7 @@ The general principle is to record values as they were reported and to query val
 flowchart TD
     A["Select evidence and register the source"] --> B["Write a claim and pin the source revision"]
     B --> C["Link related entities"]
-    C --> D["Query and reuse the records"]
+    C --> D["Query and reuse records"]
     D --> E["Weigh the evidence and draw a conclusion"]
 ```
 
@@ -151,8 +151,8 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 
 ```mermaid
 flowchart LR
-    C1["alder_founding#1<br/>2019-04-11"] -->|references| S1["founding#1"]
-    C2["alder_founding#2<br/>2019-04-18"] -->|references| S2["founding#2"]
+    C1["alder_founding#1<br/>2019-04-11"] --> S1["founding#1"]
+    C2["alder_founding#2<br/>2019-04-18"] --> S2["founding#2"]
 ```
 
 *Each arrow represents a whole-node reference pinned when that revision of the claim was written.*

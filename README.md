@@ -57,10 +57,11 @@ The general principle is to record values as they were reported and to query val
 
 ```mermaid
 flowchart TD
-    A["Select evidence and register the source"] --> B["Write a claim and pin the source revision"]
-    B --> C["Link related entities"]
-    C --> D["Query and reuse records"]
-    D --> E["Weigh the evidence and draw a conclusion"]
+    A["Select evidence and<br/>register the source"]:::source --> B["Write a claim and pin<br/>the source revision.<br/>Link entities and<br/>reuse records in queries."]:::record
+    B --> C["Weigh the evidence and<br/>draw a conclusion"]:::judgment
+    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
+    classDef record fill:#d6efe6,stroke:#287868,color:#193631
+    classDef judgment fill:#ffe2a3,stroke:#b47616,color:#193631
 ```
 
 *You decide which evidence supports each claim and what conclusions it warrants.*
@@ -151,11 +152,13 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 
 ```mermaid
 flowchart LR
-    C1["alder_founding#1<br/>2019-04-11"] --> S1["founding#1"]
-    C2["alder_founding#2<br/>2019-04-18"] --> S2["founding#2"]
+    C1["alder_founding#1<br/>2019-04-11"]:::record --> S1["founding#1"]:::source
+    C2["alder_founding#2<br/>2019-04-18"]:::record --> S2["founding#2"]:::source
+    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
+    classDef record fill:#d6efe6,stroke:#287868,color:#193631
 ```
 
-*Each arrow represents a whole-node reference pinned when that revision of the claim was written.*
+*Each claim revision on the left points to its pinned source revision on the right. After reviewing the corrected source, the author changed the founding date from 2019-04-11 to 2019-04-18.*
 
 ### Record a reported value
 

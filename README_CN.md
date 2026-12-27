@@ -57,10 +57,11 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 ```mermaid
 flowchart TD
-    A["选取证据，登记来源"] --> B["写下陈述，固定来源版本"]
-    B --> C["建立实体间的关系"]
-    C --> D["查询并复用记录"]
-    D --> E["权衡证据，形成新的判断"]
+    A["选取证据，登记来源"]:::source --> B["写下陈述，固定来源版本<br/>关联实体，查询并复用记录"]:::record
+    B --> C["权衡证据，形成新判断"]:::judgment
+    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
+    classDef record fill:#d6efe6,stroke:#287868,color:#193631
+    classDef judgment fill:#ffe2a3,stroke:#b47616,color:#193631
 ```
 
 *哪些证据支持陈述、能据此得出什么结论，都由研究者判断。*
@@ -151,11 +152,13 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 
 ```mermaid
 flowchart LR
-    C1["alder_founding#1<br/>2019-04-11"] --> S1["founding#1"]
-    C2["alder_founding#2<br/>2019-04-18"] --> S2["founding#2"]
+    C1["alder_founding#1<br/>2019-04-11"]:::record --> S1["founding#1"]:::source
+    C2["alder_founding#2<br/>2019-04-18"]:::record --> S2["founding#2"]:::source
+    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
+    classDef record fill:#d6efe6,stroke:#287868,color:#193631
 ```
 
-*箭头表示整节点引用。每次写入陈述时，引用都固定到当时选定的来源修订。*
+*左侧是陈述的两次修订，箭头指向右侧各自固定引用的来源修订。作者查阅更正后的来源，将成立日期从 2019-04-11 改为 2019-04-18。*
 
 ### 记录一个披露值
 

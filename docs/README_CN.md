@@ -18,5 +18,5 @@
 ## 开发与 API
 
 - [Python SDK](../references/sdk/README_CN.md) · [操作参考](../references/sdk/api-reference.md) · [Agent 工作流](../SKILL.md)
-- [架构](architecture_CN.md) · [数据模型](../references/modeling/knowledge-modeling.md) · [语义契约](semantic-contract_CN.md) · [模型对比](ontology-comparisons.md)
+- [架构](architecture_CN.md) · [数据模型](../references/modeling/knowledge-modeling.md) · [语义契约](semantic-contract_CN.md) · [与 Wiki、Wikibase、Neo4j 和 RDF 系统的对比](ontology-comparisons_CN.md)
 - [导出模板](../references/projects/template-export.md) · [参与贡献和运行测试](../README_CN.md#开发验证)

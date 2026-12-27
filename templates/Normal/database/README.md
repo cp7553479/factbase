@@ -77,6 +77,14 @@ db.close()
 | 核验 | 按实际覆盖填人工、待核验、机检、已互证或待补，`verification` 留核验依据或检索缺口。真零填 `"0"`，原表横杠保留在 `raw_value`，缺值填 `None`。旧数据仅有年份、值和单位时保留已知信息，未知来源留空、标待核验，用实际可确认时间生效，不按财年末倒填。 |
 | 文字 | `narrative` 用独立条目标识，`quote` 逐字摘录，`note` 单放自评，`value` 留空。政策、研发、文化可用 `tag` 区分。 |
 
+## 保留原值和计算依据
+
+以稳定的 `company_id` 关联报告和观测。封面证券代码、交易所及适用日期随来源留存，不用代码覆盖主体 ID。报告的 `disclosed_at` 取该版本的确切公开时刻，缺时刻的原件保留在来源节点，暂不进入按时点取数的报告。修订的 `effective_at` 表示该版数据何时生效，`recorded_at` 由库在写入时记录。迁移时保留原登记时间的证据，不把迁移日当作重述日。`as_of` 按公开和生效时间回看，不复原当时的物理库。
+
+- `evidence_ref` 固定对应证据节点的修订。`assurance` 记录原报表审计范围，与摘录核验状态分开。约数设 `approximate=1`。上下界将比较符和统一单位的界值分别写入 `comparison`、`bound_value`，`value` 留空。保留原文星号及其脚注。百万美元的 4,585 记为 `raw_value="4,585"`、`raw_unit="USD million"`、`value="4585000000"`、`normalized_unit="USD"`。
+- 同一止日的季度、累计、年度和滚动期按起止日期区分。人数分期末和平均，薪酬分董事履职、全体董事、董监高及员工，逐项说明覆盖范围。净利润和税前利润用不同科目。范围不明时保留待核验状态。
+- 除下文专用净利率外，研究结果写入 `financial_calculation`，与 `financial_calculation_input` 在同一事务追加。每个公式角色固定一条披露或上游计算的 ID 和修订，按输入的统一单位计算。记录公式、版本、口径、舍入和核验依据，传递约数。输入缺失时结果留空，阈值判断可将结论写入 `note`。未知计算时间留空。重算另增修订。节点和 JSON 交付引用固定键，不另维护数值。
+
 ## 取数和复算
 
 ```python
@@ -93,7 +101,7 @@ for calculation_id in record_margin(".", **selection):
 
 ## 用 SHACL 检查需要独立引用的金额
 
-[OWL 词汇](ontology.ttl)定义共享术语，[SHACL 形状](shapes.ttl)只约束显式发布到图中的报告和金额。普通数据库行保持原位。需要独立引用或建立关系时才发布节点。用同一个项目写命令中的 `tx.write` 和 `tx.call("add", ...)` 创建节点及必需的边。所有操作成功后才校验整个事务，见[写入示例](../../../references/sdk/vocabulary.md#validate-a-transaction)。SDK 记录中的 `fin:amount` 传十进制字符串，由核心按词汇声明投影为 `xsd:decimal`。用 `fb.triples(subject="obs1", semantic=True)` 查看类型和推导关系。
+[OWL 词汇](ontology.ttl)定义共享术语，[SHACL 形状](shapes.ttl)只约束显式发布到图中的报告和金额。普通数据库行保持原位。需要独立引用或建立关系时才发布节点。用同一个项目写命令中的 `tx.write` 和 `tx.call("add", ...)` 创建节点及必需的边。所有操作成功后才校验整个事务，写入示例见 Factbase 根目录下的 `$FB_ROOT/references/sdk/vocabulary.md` 中的 “Validate a transaction”。SDK 记录中的 `fin:amount` 传十进制字符串，由核心按词汇声明投影为 `xsd:decimal`。用 `fb.triples(subject="obs1", semantic=True)` 查看类型和推导关系。
 
 以下是供标准工具单独验证的数据图。共享词汇使用绝对前缀，项目内的相对 IRI 由核心按项目标识解析。不要把样例写进项目词汇文件。
 

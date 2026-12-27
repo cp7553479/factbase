@@ -8,7 +8,7 @@ Factbase 是面向需要经受审视的研究工作的本地知识库，适用�
 
 命令行适合临时查询，Python SDK 适合脚本化检索，本地星图以可视化方式呈现本体，可以从公司走到产品、客户和背后的申报文件。[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)完整演示了这条工作流。
 
-[English guide](README.md) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
+[English guide](README.md) · [安装](#安装) · [快速开始](#快速开始) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
 
 ## 随领域生长的本体
 
@@ -210,25 +210,24 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 "$FB" init --template Normal
 ```
 
-[通用模板 Normal（中文指南）](templates/Normal/README.md)把页面装入 `.factbase/web/`，把可选的[财务披露库](templates/Normal/database/README.md)文件放入 `database/`。初始化不会建财务表或登记查询。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
+[通用模板 Normal（中文指南）](templates/Normal/README.md)把页面装入 `.factbase/web/`，把可选的[财务披露库](templates/Normal/database/README.md)文件放入 `database/`。初始化只复制文件，不会载入示例数据、创建财务表或登记查询。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
 
 首页和各节点页面都以星图打开。与中心节点直接相连的节点按类型聚成星群。
 
 ![星图全景，中心节点周围的关联节点按类型分组。](docs/images/factbase/graph.png)
 
-*星图展示中心节点的入向和出向关系。*
+*用 Normal 模板搭建的虚构示例，展示 Alder Optics 与产品、设施和资料的关系。*
 
 单击节点查看字段和正文，整节点引用以来源卡片显示在批注区，正文提及与关系一同列出。双击节点将它移到星图中心。点击 ＋ 或 − 可原地展开或收起直接关系。选中连线显示主体、谓词、客体及支持它的关系依据记录及其引用，类型视图显示字段、上位类型和直接实例，并以虚线表示继承。
 
-![陈述详情及批注区中的引用来源。](docs/images/factbase/evidence.png)
+<p align="center">
+  <a href="docs/images/factbase/evidence.png"><img src="docs/images/factbase/evidence.png" width="47%" alt="成立日期陈述 alder_founding#1 及其引用的 founding#1 原句"></a>
+  <a href="docs/images/factbase/metric.png"><img src="docs/images/factbase/metric.png" width="47%" alt="Alder Optics 四个季度的合成收入与利润数据，单位为百万美元"></a>
+</p>
 
-*对照来源卡片核查陈述的出处。*
+*左图显示更正前的成立日期 `2019-04-11` 和引用的来源 `founding#1`。右图显示动态节点通过只读查询返回的四个季度的收入和利润，均为合成数据。*
 
 每个节点有自己的网址，即其文件在项目内的相对路径，没有文件的节点用 `@ID`，刷新后回到同一节点，前进和后退恢复之前的视图。搜索、键盘导航和深浅主题均由模板提供。
-
-![动态指标查询结果表格。](docs/images/factbase/metric.png)
-
-*Python 条目在查询时从数据库读取表中的数值。*
 
 ## 保存项目
 

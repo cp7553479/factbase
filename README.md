@@ -8,7 +8,7 @@ Four ideas shape the tool. A user-defined **ontology** gives entries, fields and
 
 The command line supports ad hoc lookups, the Python SDK supports scripted queries, and a local star map renders the ontology for interactive exploration, from a company to its products, customers and the filings behind them. The [financial research case study](docs/financial-research-case-study.md) demonstrates the complete workflow.
 
-[中文指南](README_CN.md) · [Documentation](docs/README.md) · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
+[中文指南](README_CN.md) · [Install](#install) · [Quick start](#quick-start) · [Documentation](docs/README.md) · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
 
 ## An ontology that grows with your domain
 
@@ -210,25 +210,24 @@ To open your project in a browser, install the web dependencies and copy the pag
 "$FB" init --template Normal
 ```
 
-The [Normal template (Chinese guide)](templates/Normal/README.md) installs the browser under `.factbase/web/` and optional assets under `database/`. To enable financial queries, follow the [setup guide](templates/Normal/database/README.md). Initialization only copies files. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
+The [Normal template (Chinese guide)](templates/Normal/README.md) installs the browser under `.factbase/web/` and optional assets under `database/`. To enable financial queries, follow the [setup guide](templates/Normal/database/README.md). Initialization only copies files. It does not load demo data, create financial tables or register queries. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
 The home page and each node’s page open a star map. It groups the central node’s immediate neighbors by type.
 
 ![Star map with related nodes grouped by type around the central node.](docs/images/factbase/graph.png)
 
-*The star map shows incoming and outgoing relations for the selected node.*
+*This demo uses the Normal template to show the fictional company Alder Optics and its connections.*
 
 Click a node to read its fields and body, with its references shown as source cards in an annotations panel and its body mentions listed with its relations. Double-click a node to center it. Use ＋ and − to expand and collapse its direct relations in place. Clicking an edge names its subject, predicate and object and lists the relation records behind it with their references, and the type view displays fields, supertypes and direct instances with inheritance indicated.
 
-![Claim details with the cited source in the annotations panel.](docs/images/factbase/evidence.png)
+<p align="center">
+  <a href="docs/images/factbase/evidence.png"><img src="docs/images/factbase/evidence.png" width="47%" alt="The original founding date in alder_founding#1 and the passage it quotes from founding#1."></a>
+  <a href="docs/images/factbase/metric.png"><img src="docs/images/factbase/metric.png" width="47%" alt="Synthetic quarterly revenue and profit for Alder Optics in millions of US dollars."></a>
+</p>
 
-*Read the claim alongside its source card.*
+*The left panel shows the founding date before correction (`2019-04-11`) and its source (`founding#1`). On the right, a dynamic node runs a read-only query for four quarters of synthetic revenue and profit figures.*
 
 Each node has its own address, the project-relative path of its file or `@ID` for a node without one, so the page reloads on the same node and Back and Forward return to earlier views. Search, keyboard navigation and a light and dark theme are provided by the template.
-
-![Table of values returned by a dynamic metric query.](docs/images/factbase/metric.png)
-
-*A Python entry reads these values from the database at query time.*
 
 ## Keep a project
 

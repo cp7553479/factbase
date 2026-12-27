@@ -1,20 +1,24 @@
 # Factbase
 
-Factbase is a local knowledge base for researchers and AI assistants. When you record a claim, cite the passage and the version you used so you can recover the exact wording even after the source changes.
+Factbase is a local knowledge management system for researchers and AI agents. It models research data, tracks sources and revisions, and supports relationship queries. A claim can cite a specific revision of a source, so the original passage remains available after the source changes.
 
-Suppose you write in a report that Alder Optics was founded on April 11, 2019, citing the company profile. The company later corrects the date to April 18. **What did the profile say at the time? Should you amend the report?**
+Use the CLI or Python API to register Markdown files, write structured records and query the graph. The optional `Normal` template adds a web interface for exploring the graph.
 
-- **First time using Factbase?** [Install Factbase](#install) and follow the [quick start](#quick-start) to search a plain Markdown note and recover its earlier wording. You can start without defining any types.
-- **Already have a project or a folder of notes?** [Work with your own files](#work-with-your-own-files) or [explore connections in a browser](#serve-pages).
-- **Working with an AI assistant?** [Give it a source to check](#ask-an-ai-assistant-to-check-a-source).
-
-[中文指南](README_CN.md) · [Documentation](docs/README.md) · [Python SDK](references/sdk/README.md) · [API reference](references/sdk/api-reference.md)
+[Install](#install) · [Quick start](#quick-start) · [Work with your own files](#work-with-your-own-files) · [Documentation](docs/README.md) · [中文](README_CN.md)
 
 ![A highlighted passage in a source document leads to a record linked to other entries.](docs/images/factbase/overview.png)
 
+## Core features
+
+- **Search notes in place.** `find` returns a snippet and line number for a text match. Pass the ID to `read` for the full Markdown note.
+- **Audit a citation.** SQLite keeps separate revision histories for claims and sources. For a given claim revision, `references` returns the source revision and any recorded location and quotation.
+- **Define a project vocabulary.** Declare classes and properties with RDF and OWL terms. Field definitions and SHACL constraints validate writes. Researchers assess whether the evidence supports a claim.
+- **Follow relationships.** Match directed edges with `triples`, explore several hops with `trace` or find a shortest path between nodes with `path`.
+- **Query live data.** Register a Python file to run a parameterized query against an external database when the entry is read.
+
 ## Install
 
-You’ll need Git, a shell such as Bash or Zsh and Python 3.11 or later. Run `python3 --version`. If it reports 3.11 or later, you can use `python3` in place of `python3.11` below. If you already have a checkout, start in its root and skip the first two lines.
+Use Git, Bash or Zsh, and Python 3.11 or later. Substitute `python3` for `python3.11` if `python3 --version` meets that requirement. With an existing checkout, start at its root and skip the first two lines. For PDF text search, install `'./fb-cli[pdf]'` in place of `'./fb-cli'`.
 
 ```sh
 git clone https://github.com/cp7553479/factbase.git
@@ -26,11 +30,11 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-Keep this terminal open. `FB` points to the installed command, `FB_ROOT` locates the checkout with the templates and `PYTHON` runs scripts in the same environment. For PDF text search, install `'./fb-cli[pdf]'` in place of `'./fb-cli'`.
+Keep this shell open for the examples. `FB_ROOT` locates the checkout and its templates. `PYTHON` and `FB` point to the interpreter and CLI in the virtual environment.
 
 ## Quick start
 
-Run the blocks in order in the same terminal. The system may clear the temporary directory `$PROJECT`, so use it only for this exercise. The `>` operator overwrites an existing file of the same name. For lasting storage, see [Work with your own files](#work-with-your-own-files).
+Run the examples in order through [Serve pages](#serve-pages) in one temporary project, `$PROJECT`. They use records for a fictional company, Alder Optics. **`>` overwrites files and the system may clear the temporary directory.** Keep [your own files](#work-with-your-own-files) in a separate, permanent project.
 
 ```sh
 PROJECT=$(mktemp -d)
@@ -40,27 +44,25 @@ cd "$PROJECT"
 
 ### Find a note
 
-Save a sentence about a fictional company in a Markdown file. Registering it leaves the file in place and saves a revision of its text.
+Save the company profile as Markdown and register it in place. Plain notes need no type declaration.
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
 ```
 
-Look for `[founding#1]` in the output. That’s revision 1 of the entry with ID `founding`. Search the body by company name, then use the ID to read the note.
+`[founding#1]` identifies the first revision of `founding`. Search the body by company name, then read the note by ID.
 
 ```sh
 "$FB" find 'Alder Optics' --field body
 "$FB" read founding
 ```
 
-You should see this sentence in the search result’s `snippet` and again in the note.
-
-> Alder Optics was founded on 11 April 2019.
+Both the search `snippet` and the note contain `11 April 2019`.
 
 ### Cite the source as you write
 
-Suppose you’re drafting a report. You’ll save one claim from it here, leaving the full report in your own files. A Markdown mention such as `[[cite:founding]]` appears in `cite` results but doesn’t pin a version. Use `--dcterms-references` to record the source revision, line and quotation for the claim.
+Store the founding date in the `value` of a claim called `alder_founding`. Use `--dcterms-references` to cite `founding#1` and quote the first line of its body.
 
 ```sh
 "$FB" write '{"value":{"date":"2019-04-11"}}' \
@@ -68,18 +70,18 @@ Suppose you’re drafting a report. You’ll save one claim from it here, leavin
   --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019."}}]'
 ```
 
-The claim has ID `alder_founding` and stores the date in `value`. We chose the type name `claim` for this example. Factbase creates it implicitly on first use, with no required fields.
+`claim` is a type name chosen for this example. Factbase creates it on first use with no required fields.
 
 ### Keep the earlier wording
 
-The company now gives April 18 as its founding date. Factbase doesn’t watch your editor, so register the file again after making the correction.
+Change the date in the profile to April 18 and register it again. Registration captures the file at that point. Edits overwritten between registrations are lost.
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
 ```
 
-Which version does the claim still cite? Check its reference, then compare the original text with the current wording.
+Inspect the claim’s reference and the source history, then compare the original and current text.
 
 ```sh
 "$FB" references alder_founding
@@ -88,7 +90,7 @@ Which version does the claim still cite? Check its reference, then compare the o
 "$FB" read founding
 ```
 
-The reference still points to `founding`, revision 1, with the quotation from line 1. The log lists both source revisions. The last two commands print the following text.
+`references` still points to `founding#1`. The log lists both revisions, though only the latest text remains in `founding.md`.
 
 ```text
 founding · entity [founding#1]
@@ -98,11 +100,9 @@ founding · entity [founding#2]
 Alder Optics was founded on 18 April 2019.
 ```
 
-Only the April 18 wording remains on disk in `founding.md`. SQLite keeps both registered versions. Edits made and discarded between registrations never enter the history.
-
 ### Correct a statement
 
-Once you’ve reviewed the correction, you can adopt it by updating both the date and its supporting reference.
+To adopt the correction, update the date and citation together. `--expected 1` checks the current revision of the **claim**. A concurrent change to the claim causes a write conflict.
 
 ```sh
 "$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 \
@@ -111,7 +111,7 @@ Once you’ve reviewed the correction, you can adopt it by updating both the dat
 "$FB" read alder_founding --field date
 ```
 
-`--expected 1` refers to the **claim’s** current revision. If someone else has changed it, the write fails with a conflict. This write keeps the type and label and replaces the entire `value` and reference list. The reads return `2019-04-11` and `2019-04-18`, respectively.
+This write preserves the label and type and replaces the entire `value` and reference list. The reads return `2019-04-11` and `2019-04-18`, respectively.
 
 ```mermaid
 flowchart LR
@@ -123,20 +123,26 @@ flowchart LR
 
 ### Recover the original citation
 
-The claim and the source have independent revision histories. Their numbers happen to match here. Select revision 1 of the **claim** with `--rev 1`, then use the source ID and revision returned by that lookup.
+Claim and source revisions are numbered independently. Select the claim with `--rev 1`, then read the source using the ID and revision returned by `references`.
 
 ```sh
 "$FB" references alder_founding --rev 1
 "$FB" read '@founding#1'
 ```
 
-The old citation still leads to `founding#1` and April 11. A citation added today cannot establish which source the author used at the time.
-
-Run the company, revenue and web examples in the same temporary directory you used for the quick start. Keep them out of your own notes directory. If you’ve opened a new terminal and `PROJECT` is unset, restore the environment variables from Install and repeat the quick start first.
+`founding#1` still says April 11. A citation added later cannot establish which source the author consulted at the time.
 
 ## Link the claim to the company
 
-Register the company, then link the claim to it. Both nodes must exist, but you can choose a name like `describes` without declaring it first. A pinned citation doesn’t create this link.
+Stay in the temporary project. If `PROJECT` is unset in a new shell, restore the variables from [Install](#install) in the checkout and repeat the quick start first.
+
+| Link | What it records | Query |
+| --- | --- | --- |
+| Inline mention `[[cite:founding]]` | A link in the body with no revision specified | `cite` |
+| Whole-node reference `dcterms:references` | A fixed source revision with an optional location and quotation | `references` |
+| Directed edge written with `add` | A current relationship between two live nodes | `triples` |
+
+Each link is independent. Register the company before connecting the claim to it. The predicate `describes` needs no prior declaration here.
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
@@ -149,14 +155,14 @@ The query returns `alder_founding → describes → alder` in `items`.
 
 ## Record a reported value
 
-To compare quarterly revenue across filings, require the same five fields on each record. The `basic-project` template copies missing files and leaves registration to you.
+Use the `basic-project` template to require consistent fields across quarterly revenue records. `init --template` copies missing files. Register the type separately.
 
 ```sh
 "$FB" init --template basic-project
 "$FB" register types/Observation.md
 ```
 
-The [type file](templates/basic-project/types/Observation.md) declares a class with `rdf:type: owl:Class`. Its header gives the ID to use below, `id: numeric_observation`. A reminder about the directory’s unregistered README doesn’t prevent registration of the type.
+[Observation.md](templates/basic-project/types/Observation.md) declares `numeric_observation` as an `owl:Class` with five required fields — subject, metric, period, value and unit. A notice about the unregistered `types/README.md` does not affect the type.
 
 ```sh
 printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' > revenue.md
@@ -167,20 +173,20 @@ printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' >
 "$FB" read alder_q2_revenue --field value
 ```
 
-This fictional observation requires a subject, metric, period, value and unit. The decimal string preserves `"42.0"` as printed. Factbase doesn’t convert units or currencies. To require a currency too, register `types/MoneyObservation.md` next. Its `money_observation` type inherits the five fields and adds `currency`.
+The decimal string `"42.0"` preserves the trailing zero. Factbase performs no unit or currency conversions. To require a currency, register [MoneyObservation.md](templates/basic-project/types/MoneyObservation.md) next. Its `money_observation` type inherits all five fields and adds `currency`.
 
 ## Reported values and dynamic values
 
-A pinned revision tells you what the filing said. To see what a database returns today, register a [Python entry](references/entities/python-entities.md) in the project. On a live read, your code connects to a source you choose, such as a separate financial database. The result is only as current as that source. Use `"$FB" --safe read ID --raw` to inspect the stored registration without loading extensions or running the query.
+A live read of a [Python entry](references/entities/python-entities.md) calls `get(context, params)`. The result is as current as the underlying data source. Historical reads never run the query. Use `"$FB" --safe read ID --raw` to inspect the registration without loading project extensions or executing the query.
 
 <p align="center">
   <a href="docs/images/factbase/evidence.png"><img src="docs/images/factbase/evidence.png" width="47%" alt="The original founding date in alder_founding#1 and the passage it quotes from founding#1."></a>
   <a href="docs/images/factbase/metric.png"><img src="docs/images/factbase/metric.png" width="47%" alt="Four quarters of synthetic revenue and profit for Alder Optics in millions of US dollars."></a>
 </p>
 
-*On the left, you can retrieve the quoted passage by revision. The synthetic figures on the right came from a live query. Factbase doesn’t automatically archive query results.*
+*The left panel shows a passage retrieved by revision. The right panel shows synthetic financial data from a live query.*
 
-To cite a query result, save a copy with the time, source and scope, then register and reference it. Keep a company’s reported total separate from a sum you calculate from the line items. You decide whether the evidence supports the conclusion.
+Factbase does not archive query results automatically. To cite a result, save it with the query time, source and scope, then register and cite that copy. Record reported totals separately from sums calculated from individual items.
 
 ```mermaid
 flowchart LR
@@ -193,7 +199,7 @@ flowchart LR
 
 ## Serve pages
 
-Complete the [quick start](#quick-start), then use the same terminal to open the example with the `Normal` template. Serve only trusted projects. `serve` imports every registered web app with your permissions and doesn’t accept `--safe`.
+Install the web dependencies and apply the `Normal` template in the [quick start](#quick-start) project. **Serve only trusted projects.** `serve` imports every web app in the registry with your permissions and rejects `--safe`.
 
 ```sh
 cd "$PROJECT"
@@ -201,7 +207,7 @@ cd "$PROJECT"
 "$FB" init --template Normal
 ```
 
-Running `init` again fills in only missing files. Use a temporary registry to leave your existing `repositories.json` untouched. The key `library` sets the URL path to `/library/`.
+This temporary registry mounts only the example project and leaves `repositories.json` untouched. The key `library` sets the URL prefix `/library/`.
 
 ```sh
 REGISTRY=$(mktemp)
@@ -209,107 +215,81 @@ REGISTRY=$(mktemp)
 "$FB" serve --registry "$REGISTRY"
 ```
 
-Open the [star map](http://127.0.0.1:8000/library/) or go straight to the [original claim](http://127.0.0.1:8000/library/@alder_founding?rev=1). Expand the annotations and click **查看引用记录** (View referenced record). The source page `founding.md?rev=1` shows `11 April 2019`. Historical pages show the earlier fields and body alongside the current graph.
+Open the [original claim](http://127.0.0.1:8000/library/@alder_founding?rev=1), expand its annotations and click **查看引用记录** (View referenced record). The source page `founding.md?rev=1` shows `11 April 2019`. **Historical pages show the selected revision’s fields and body alongside the current graph.**
 
-Click a node for details, double-click to center it and use ＋ and − to expand or collapse neighbors. Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to the launch command and use 8001 in the URL.
+On the [star map](http://127.0.0.1:8000/library/), click a node for details, double-click to center it and use ＋ and − to expand or collapse its neighbors.
 
-![Star map with related nodes grouped by type around Alder Optics.](docs/images/factbase/graph.png)
+![The star map groups nodes connected to Alder Optics by type.](docs/images/factbase/graph.png)
 
-*This larger fictional project illustrates the star map. The template copies the web app and optional [financial database files](templates/Normal/database/README.md) without loading demo data. See the [server guide](references/projects/web-server.md) for multi-project setup.*
+*This map shows a larger fictional project. The template includes the web app and optional [financial database files](templates/Normal/database/README.md) without the illustrated data.*
+
+Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to the launch command and change the URL accordingly. See the [server guide](references/projects/web-server.md) to host several projects.
 
 ## Work with your own files
 
-For an existing knowledge base, [back up the whole project](#keep-a-project), including the hidden `.factbase/` directory. For a new collection, choose a permanent directory outside the checkout and copy your notes there. The `notes/` subdirectory is just an example. Keep the originals because `delete` can remove a registered Markdown file.
+[Back up an existing project](#keep-a-project), including the hidden `.factbase/` directory. For a new project, copy notes into a permanent directory outside the checkout. Keep the originals because `delete` can remove a registered Markdown file.
 
-**Project code runs with your permissions.** Most commands load `.factbase/app.py`, including top-level `--help` and `schema`. To browse an unfamiliar project, use `"$FB" --safe ls`. Safe mode skips extensions and blocks live Python entries. It still permits writes.
+**Project code runs with your permissions.** Most commands load `.factbase/app.py`, including top-level `--help` and `schema`. Browse unfamiliar projects with `"$FB" --safe ls`. Safe mode skips extensions and blocks live Python execution. It still allows writes.
 
-Work from the project root or pass `--project DIR` before the command. The wrong directory can leave you with an empty project. In a new directory, run `"$FB" init`.
-
-On first registration, `--id` and the note’s front matter `id` take precedence over the filename and must agree if both are present. Without either, the ID defaults to the filename without its extension. Give same-named notes distinct IDs first, for example `"$FB" register notes/east/visit.md --id east_visit`.
-
-Run `"$FB" register notes --recursive` to register notes and declared Python entries. After edits, use `check` to spot changes and repeat the command. Each registered path keeps its ID. Unchanged files with the same effective metadata keep their revision. If you move and rename a note, [register the new path](references/entities/markdown-entities.md) with the original ID.
+1. Work from the project root or pass `--project DIR` before the command. Choosing the wrong directory can create an empty project. Run `"$FB" init` for a new project.
+2. On first registration, `--id` and the front matter `id` must agree if both are present. Omit both to use the filename without its extension. Assign distinct IDs to same-named notes first, as in `"$FB" register notes/east/visit.md --id east_visit`.
+3. Run `"$FB" register notes --recursive` for Markdown and declared Python files under `notes/`. After edits, run `check` to locate changes and register again. Each path keeps its ID. Unchanged files with the same effective metadata keep their revision. After moving and renaming a file, [register the new path with the original ID](references/entities/markdown-entities.md).
 
 ## Ask an AI assistant to check a source
 
-For the example, finish the [quick start](#quick-start) through the correction of `alder_founding`. For your own research, go to the project root and substitute your claim ID and revision number in the request below.
-
-From the project root, print the absolute paths to the project and CLI and give them to an assistant with local access. In a fresh terminal, first rerun the `export FB=...` line from [Install](#install) in the Factbase checkout, then return to the project root.
+From the target project root, print both absolute paths and give them to an assistant with local access. In a new shell, first rerun `export FB=...` from [Install](#install) in the checkout, then return to the project.
 
 ```sh
 printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
 ```
 
-> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and use `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, give the claim and source IDs, both revision numbers, the passage location and the exact quotation. Flag missing evidence and leave it missing.
+This request uses the corrected claim from the [quick start](#quick-start). Substitute the claim ID and revision for another project.
 
-See the [agent workflow (Chinese)](SKILL.md) and [Python SDK](references/sdk/README.md).
+> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and include `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, report both the claim and source IDs and revisions, the passage location and the exact quotation. Flag missing evidence and leave it missing.
 
 ## Keep a project
 
-**Back up the project files together with Factbase’s internal database, `.factbase/facts.sqlite`.** Registering files again cannot restore structured records, history or relations. Manage Git yourself if you use it. Only `init --git` attempts to initialize a repository, and Factbase never commits for you.
+**Back up project files and `.factbase/facts.sqlite` together.** Registering the files again cannot recover structured records, revision history or relationships. Manage Git separately. Only `init --git` attempts to initialize a repository, and Factbase never commits changes.
 
-Factbase rejects unsupported database schemas. Use the [migration script](references/sdk/references.md#迁移旧版项目) for schemas 8 and 9 to convert into a new directory. See [recovery notes](docs/architecture.md#state-and-identity).
+Factbase rejects unsupported database schemas. For schemas 8 and 9, use the [migration script](references/sdk/references.md#迁移旧版项目) to create a project in a new directory. See [storage and recovery](docs/architecture.md#state-and-identity).
 
 ### Project files and ontology
 
-If you need shared definitions for relations, declare properties in `ontology.ttl` at the project root. Domain and range let Factbase infer which classes the endpoints belong to. To reject invalid connections on write, put [SHACL constraints](references/sdk/vocabulary.md) in `shapes.ttl` alongside it.
+Declare properties in `ontology.ttl` at the project root. RDFS domain and range support class inference for the two ends of a relationship. To reject invalid edges on write, put [SHACL constraints](references/sdk/vocabulary.md#validate-a-transaction) in `shapes.ttl` alongside it.
 
-![How project files, internal SQLite storage and query interfaces fit together.](docs/images/factbase/architecture.en.svg)
+![Project files, internal SQLite storage and query interfaces.](docs/images/factbase/architecture.en.svg)
 
 ### Remove relations and delete entries
 
-- Relations have no history. To remove only the example link, use `remove --subject alder_founding --predicate describes --object alder`. **Unfiltered `remove` clears every explicit relation in the project.** Nodes, body mentions and pinned references remain.
-- Before `delete ID --expected REV`, remove incoming and outgoing relations. Deletion records a revision and removes the registered Markdown file itself if unchanged. A modified file blocks deletion.
+- To remove just the example edge, use `remove --subject alder_founding --predicate describes --object alder`. **Unfiltered `remove` clears every explicit relationship in the project.** Nodes, mentions and pinned references remain.
+- Remove incoming and outgoing edges before running `delete ID --expected REV`. Deletion records a revision and removes the registered Markdown file itself. Changes to the file since registration block deletion.
 
 ## Everyday commands
 
-| You want to | Use |
+| Task | Commands |
 | --- | --- |
-| Browse registered files | `ls` |
-| Find an item by text, field or filter | `find` |
-| Resolve a name or alias to IDs | `resolve` |
-| Write a record, a Markdown body or a file reference | `write` |
-| Match a relation, or list one end of one | `triples`, with `--distinct` |
-| List body mentions or whole-node references | `cite`, `references` |
-| Walk several hops, or find a path | `trace`, `path` |
-| Read a field or an old revision | `read`, with `@ID#REV` to pin |
-| List changes, check the project | `log`, `check` |
+| Browse files, search content or resolve aliases | `ls`, `find`, `resolve` |
+| Register files or write records and Markdown | `register`, `write` |
+| Read a field or a specific revision | `read ID --field FIELD`, `read '@ID#REV'` |
+| Inspect mentions, references and edges | `cite`, `references`, `triples` |
+| Explore several hops or find a shortest path | `trace`, `path` |
+| Inspect revisions, project integrity or operation definitions | `log`, `check`, `schema` |
 
-`find --rdf-type` matches only the specified type, excluding subtypes. Use `schema` to inspect declarations and `triples --semantic` to distinguish explicit relations from inferred ones.
+`find --rdf-type` excludes subtypes. Use `triples --distinct` to list unique IDs in one position and `triples --semantic` to distinguish explicit statements from inferred ones.
 
 ## Where to go next
 
-**Worked examples**
-
-- [Find a patent and follow its relationships](docs/patent-lookup.md)
-- [Trace a corrected financial figure](docs/financial-research-case-study.md), then the [public filing walkthrough](references/modeling/research-workflow.md)
-- [Revisit a release decision](docs/release-decision.md) with live test results
-
-**Handbooks**
-
-- [Markdown entries and front matter](references/entities/markdown-entities.md), and [search, filters and paging](references/retrieval/retrieval.md)
-- [References and integrity checks](references/modeling/provenance-and-integrity.md), with a shorter [source guide](docs/source-evidence-guide.md)
-- [Measurement types (Chinese)](references/modeling/observation-types.md) and [CLI guide (Chinese)](docs/cli-guide_CN.md)
-
-**Templates**
-
-- `basic-project` defines numeric and monetary observations. [`research-project`](templates/research-project/) provides pages for investment decisions and their evidence.
-- [Normal template (Chinese guide)](templates/Normal/README.md), [tech company ontology (Chinese guide)](templates/tech-company/README.md) and the [measurement types it builds on (Chinese)](templates/basic-project/types/README.md)
-
-**Comparisons and design**
-
-- [Where Factbase fits](docs/product-overview.md), [how it compares with graph databases and wikis](docs/ontology-comparisons.md), and the [architecture](docs/architecture.md) behind it
-
-**For agents and scripts**
-
-- [Agent workflow (Chinese)](SKILL.md) and the [Python SDK](references/sdk/README.md) with its [operation reference](references/sdk/api-reference.md)
+- **Examples** · [Patent lookup](docs/patent-lookup.md) · [Corrected financial figures](docs/financial-research-case-study.md) · [Public filings](references/modeling/research-workflow.md) · [Release decisions](docs/release-decision.md)
+- **Guides** · [CLI (Chinese)](docs/cli-guide_CN.md) · [Markdown front matter](references/entities/markdown-entities.md) · [Search and paging](references/retrieval/retrieval.md) · [Source evidence](docs/source-evidence-guide.md) · [Reference integrity](references/modeling/provenance-and-integrity.md) · [Measurement types (Chinese)](references/modeling/observation-types.md)
+- **Templates** · [Numeric and monetary values](templates/basic-project/types/README.md) · [Investment research](templates/research-project/) · [Tech company ontology](templates/tech-company/README.md) · [Star map](templates/Normal/README.md)
+- **Design** · [Product overview](docs/product-overview.md) · [Graph database and wiki comparisons](docs/ontology-comparisons.md) · [Architecture](docs/architecture.md)
+- **Automation** · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [Operation reference](references/sdk/api-reference.md)
 
 ## Development
 
-Contribute through [issues](https://github.com/cp7553479/factbase/issues) and [pull requests](https://github.com/cp7553479/factbase/pulls). The [contribution guide](CONTRIBUTING.md) states what a bug report, a documentation issue and a feature request must include.
+Follow the [contribution guide](CONTRIBUTING.md) for [issues](https://github.com/cp7553479/factbase/issues) and [pull requests](https://github.com/cp7553479/factbase/pulls). Work on a branch, follow the [engineering rules](AGENTS.md) and update affected examples and docs. Keep the operation reference in sync with the public schema.
 
-Create a branch in your fork or checkout. Follow the [engineering rules](AGENTS.md), keep the change focused and update affected examples and docs. If a public operation changes, update the [API reference](references/sdk/api-reference.md) to match the schema, and check whether a test pins the wording of a page you touched.
-
-The tests live in `fb-cli/tests`. Use the environment from [Install](#install) to run the test suite and check code style.
+Run the tests and style checks in the environment from [Install](#install).
 
 ```sh
 cd "$FB_ROOT"
@@ -319,9 +299,7 @@ cd "$FB_ROOT"
 git diff --check
 ```
 
-A passing run shows the pytest count and `All checks passed!` from Ruff. `git diff --check` is silent on success.
-
-Push your branch and open the PR against `cp7553479/factbase:main`. Explain what changed and include the checks you ran and their results.
+Open the PR against `cp7553479/factbase:main` and include a summary of the change and the results of the checks.
 
 ## License
 

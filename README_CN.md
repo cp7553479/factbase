@@ -10,9 +10,11 @@ Factbase 是一个本地知识库。整理访谈、做尽调或复盘工程决�
 
 [English guide](README.md) · [文档目录](docs/README_CN.md) · [Python SDK](references/sdk/README_CN.md) · [操作参考](references/sdk/api-reference.md)
 
+![从资料中选取原文，写成记录，再关联到其他条目。](docs/images/factbase/overview.png)
+
 ## 安装
 
-准备好 Git、兼容 POSIX 的 shell（如 Bash 或 Zsh） 和 Python 3.11 或更高版本。按本机情况替换 `python3.11`。已有源码时，进入仓库根目录，跳过前两行。
+需要 Git、Bash 或 Zsh，以及 Python 3.11 或更高版本。运行 `python3 --version` 查看版本。若为 3.11 或更高，可用 `python3` 替换下方的 `python3.11`。已有源码时，进入仓库根目录，跳过前两行。
 
 ```sh
 git clone https://github.com/cp7553479/factbase.git
@@ -28,7 +30,7 @@ export FB="$PWD/.venv/bin/factbase"
 
 ## 快速开始
 
-以下命令会在源码目录外新建一个临时项目。按顺序运行，保留 `$PROJECT` 供后续示例使用。处理已有资料前，请先看[目录和权限](#接入自己的资料)。
+在同一终端按顺序运行。临时目录 `$PROJECT` 可能被系统清理，只用来练习。下面的 `>` 会覆盖同名文件。要长期保存笔记，请看[接入自己的资料](#接入自己的资料)。
 
 ```sh
 PROJECT=$(mktemp -d)
@@ -56,22 +58,37 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 
 > Alder Optics was founded on 11 April 2019.
 
+### 写报告时记下依据
+
+假设你正撰写报告。这里只保存其中一条陈述，整份报告仍由你保管。在 Markdown 里写 `[[cite:founding]]` 可以提及资料，`cite` 能列出这些提及，但不会固定版本。要留下这条陈述的依据，用 `--dcterms-references` 指明来源修订、行号和原句。
+
+```sh
+"$FB" write '{"value":{"date":"2019-04-11"}}' \
+  --id alder_founding --rdfs-label 'Alder Optics founding date' --rdf-type claim \
+  --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019."}}]'
+```
+
+这条陈述的 ID 是 `alder_founding`，日期存放在 `value` 里。`claim` 是本例自取的类型名，首次使用时隐式创建，没有必填字段。
+
 ### 保留当时的原文
 
-下面的 `>` 会覆盖临时项目中的示例文件。Factbase 不监听编辑过程，更正后要重新登记。
+公司把成立日期更正为 4 月 18 日。Factbase 不监听编辑过程，改完文件要重新登记。
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
 ```
 
-用 `log` 查看修订列表，再分别读取第 1 次修订和当前版本。
+来源已更新，先查陈述引用的是哪一版，再对照两版原文。
 
 ```sh
+"$FB" references alder_founding
 "$FB" log founding
 "$FB" read '@founding#1'
 "$FB" read founding
 ```
+
+`references` 仍返回 `id: founding`、`rev: 1` 和第 1 行的引文。`log` 列出两次来源修订。最后两次读取显示以下内容。
 
 ```text
 founding · entity [founding#1]
@@ -81,51 +98,7 @@ founding · entity [founding#2]
 Alder Optics was founded on 18 April 2019.
 ```
 
-磁盘上只留下 4 月 18 日的说法。SQLite 保留了两次登记的正文。未登记就被覆盖的内容无法回查。
-
-## 接入自己的资料
-
-知识库放在源码目录之外。进入项目根目录运行命令，或在子命令前加 `--project DIR`。选错目录可能创建空库。请先[备份已有项目](#保存项目)。
-
-**项目代码以你的权限运行。** 大多数命令会加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`。查看不熟悉的项目时，用 `"$FB" --safe ls` 跳过扩展。`--safe` 也禁止实时执行 Python 条目，但仍允许写入。
-
-- **一批笔记**。按快速开始另建临时项目，把笔记副本放进其中的 `notes/`，在项目根目录运行 `"$FB" register notes --recursive`。它也会登记带声明的 Python 条目。原位登记后，`delete` 可能连 Markdown 原件一起删除。
-- **已有条目**。用 `check` 找出与登记内容不符的文件，编辑后再次 `register`。文件和有效元数据都没变时沿用原修订。
-- **同名或改名**。首次登记的 `founding.md` 没有指定 ID，默认取去掉扩展名的文件名。不同目录里的同名笔记可在[文件头](references/entities/markdown-entities.md)写不同的 `id`。手动移走并改名后，按新路径登记并指定原 ID，如 `"$FB" register archive/profile.md --id founding`。旧路径不会自动跳转。
-
-## 让 AI 助手核对资料
-
-让能访问项目的助手按 [Agent 工作流](SKILL.md)使用命令行或 [Python SDK](references/sdk/README_CN.md)。告诉它项目目录，再给出具体任务。
-
-> 查一下 Alder Optics 的成立日期。请列出更正前后的原句和修订号，指出报告引用了哪一版。如果找不到引用就说明，先别改报告。
-
-助手可以用 `find` 找资料、用 `references` 查报告的引用，再用 `read` 读指定修订。下面演示怎样把报告的依据记下来。
-
-## 让判断有据可查
-
-![从资料中选取原文，写成记录，再关联到其他条目。](docs/images/factbase/overview.png)
-
-回到快速开始的临时项目。假设要补录旧报告里的成立日期，先区分三个问题。
-
-| 想知道什么 | 怎样记录 |
-| --- | --- |
-| 哪句话提到了资料？ | 在 Markdown 正文写“成立日期见公司介绍 `[[cite:founding]]`”。`cite` 列出提及，不固定来源版本。 |
-| 报告依据哪一版？ | 用 `write --dcterms-references` 为整条记录固定来源修订，可附行号和引文。 |
-| 这条记录描述哪家公司？ | 用 `add` 从记录连向公司。正文提及和固定引用都不会自动建立这条关系。 |
-
-### 让陈述引用来源
-
-把旧报告中的日期写入 `value`，给记录取 ID `alder_founding`，明确引用更正前的 `founding#1`。`claim` 是这里自取的类型名，首次使用时隐式创建，没有必填字段。
-
-```sh
-cd "$PROJECT"
-"$FB" write '{"value":{"date":"2019-04-11"}}' \
-  --id alder_founding --rdfs-label 'Alder Optics founding date' --rdf-type claim \
-  --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019."}}]'
-"$FB" references alder_founding
-```
-
-`references` 显示来源修订 1 和所引原句。即使来源已有修订 2，旧报告的日期和依据也不会自动改变。
+`founding.md` 里只留下 4 月 18 日的说法。SQLite 保留了两次登记的正文。未登记就被覆盖的内容无法回查。
 
 ### 更正一条陈述
 
@@ -148,9 +121,32 @@ flowchart LR
     classDef record fill:#d6efe6,stroke:#287868,color:#193631
 ```
 
-### 关联公司
+### 追查旧陈述的出处
 
-笔记和记录在图中都是节点。先登记公司，再用自选的关系名 `describes` 从成立日期记录指向公司。两端节点都要存在，这个关系名无需预先登记。
+陈述和来源各自编号，修订号恰好相同。查旧陈述时，先用 `--rev 1` 指定**陈述**的修订，再按返回的来源 ID 和修订号读原文。
+
+```sh
+"$FB" references alder_founding --rev 1
+"$FB" read '@founding#1'
+```
+
+旧引用仍指向 `founding#1`，读到的是 4 月 11 日。若当时没有保存引用，事后补录只能说明今天选择了哪份依据。
+
+## 让 AI 助手核对资料
+
+在练习终端打印项目和命令行程序的绝对路径。把两行输出连同下面的要求交给能访问本机的助手，它可能在另一个终端运行。
+
+```sh
+printf 'PROJECT=%s\nFB=%s\n' "$PROJECT" "$FB"
+```
+
+> 请用上面 FB 指向的程序，只读查询 PROJECT 指向的项目。用 `--project` 指定目录，在子命令前加 `--safe`。用 `references` 和 `read` 核对 `alder_founding` 的修订 1 和当前修订。分别列出陈述和来源的 ID、修订号、原文位置及引文。缺少依据时请明确说明，不要补写。
+
+另见 [Agent 工作流](SKILL.md) 和 [Python SDK](references/sdk/README_CN.md)。
+
+## 关联公司
+
+笔记和记录在图中都是节点。先登记公司，再用自选的关系名 `describes` 从成立日期记录指向公司。两端节点都要存在，这个关系名无需预先登记。这条有向关系需要单独添加，固定引用不会自动生成它。
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
@@ -179,8 +175,6 @@ printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' >
 ```
 
 用十进制字符串保留原文的 `"42.0"`。Factbase 不换算单位或币种。若要单独要求币种，接着登记 `types/MoneyObservation.md`。`money_observation` 继承上面的五个字段，另要求 `currency`。
-
-要统一关系的含义，可在项目根目录的 `ontology.ttl` 中声明属性。定义域和值域用于推断两端所属的类。要在写入时拒绝不合规的连接，在同一目录的 `shapes.ttl` 里写 [SHACL 约束](references/sdk/vocabulary.md)。
 
 ## 报告值与动态值
 
@@ -214,7 +208,7 @@ cd "$PROJECT"
 "$FB" init --template Normal
 ```
 
-新建临时注册表，只把当前项目映射到 `library`，保留原有的 `repositories.json`。
+重复执行 `init` 只补齐缺失文件。下面用临时注册表启动服务，保留已有的 `repositories.json`。键名 `library` 决定访问路径 `/library/`。
 
 ```sh
 REGISTRY=$(mktemp)
@@ -228,15 +222,34 @@ REGISTRY=$(mktemp)
 
 *图中是更完整的虚构项目。模板只复制网页和可选的[财务披露库](templates/Normal/database/README.md)相关文件，不会载入图中的数据。多项目配置见[服务指南](references/projects/web-server.md)。*
 
+## 接入自己的资料
+
+已有知识库时，先[备份整个项目](#保存项目)，包括隐藏目录 `.factbase/`。从一批笔记起步时，在源码目录外选一个长期保留的独立目录，把笔记副本放到它的 `notes/` 下。请保留原件，`delete` 可能删除原位登记的 Markdown 文件。
+
+**项目代码以你的权限运行。** 大多数命令会加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`。查看不熟悉的项目时，用 `"$FB" --safe ls` 跳过扩展。`--safe` 也禁止实时执行 Python 条目，但仍允许写入。
+
+进入项目根目录，或在子命令前加 `--project DIR`。选错目录可能创建空库。在新目录运行 `"$FB" init`。
+
+首次登记默认用去掉扩展名的文件名作 ID。批量登记前，先为同名笔记分别指定不同 ID，例如 `"$FB" register notes/east/visit.md --id east_visit`。手动移动并改名后，按新路径登记并指定原 ID，旧路径不会自动跳转。详见 [Markdown 登记规则](references/entities/markdown-entities.md)。
+
+运行 `"$FB" register notes --recursive` 登记目录里的笔记和带声明的 Python 条目。用 `check` 找出与登记内容不符的文件，编辑后再次 `register`。文件和有效元数据都没变时沿用原修订。
+
 ## 保存项目
 
 **一起备份项目文件和内部数据库 `.factbase/facts.sqlite`。** 重新登记文件无法重建结构化记录、修订历史和关系。Git 由你自行管理。只有显式运行 `init --git` 才会尝试初始化仓库，Factbase 不会自动提交。
 
+不支持的数据库结构会被拒绝。结构 8 或 9 的项目可用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换到新目录。另见[数据归属与恢复](docs/architecture_CN.md#数据归属与身份)。
+
+### 项目文件与本体
+
+要统一关系的含义，可在项目根目录的 `ontology.ttl` 中声明属性。定义域和值域用于推断两端所属的类。要在写入时拒绝不合规的连接，在同一目录的 `shapes.ttl` 里写 [SHACL 约束](references/sdk/vocabulary.md)。
+
 ![项目文件、内部 SQLite 数据库和查询接口的分工。](docs/images/factbase/architecture.zh.svg)
+
+### 移除关系与删除条目
 
 - 关系只保存当前状态。若只移除示例中的一条关系，用 `remove --subject alder_founding --predicate describes --object alder`。**不带条件的 `remove` 会清空整个项目的显式关系**，保留节点、正文提及和固定引用。
 - `delete ID --expected REV` 要求先移除以该节点为起点或终点的关系。它会写入删除修订，并删除登记后未改动的 Markdown 原件。文件已改动时删除会失败。
-- 不支持的数据库结构会被拒绝。结构 8 或 9 的项目可用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换到新目录。另见[数据归属与恢复](docs/architecture_CN.md#数据归属与身份)。
 
 ## 常用命令
 

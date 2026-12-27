@@ -19,13 +19,13 @@ def disclose(db, *, value=None, **fields):
     fields["value"] = value
     columns = ", ".join('"' + key.replace('"', '""') + '"' for key in fields)
     params = ", ".join("?" for _ in fields)
-    db.execute(f"INSERT INTO disclosure ({columns}) VALUES ({params})", tuple(fields.values()))
+    db.execute(f"INSERT INTO financial_disclosure ({columns}) VALUES ({params})", tuple(fields.values()))
 
 
 def record_margin(project, **selection):
     result = margin(project, **selection)
     sql = """
-        INSERT INTO net_margin (company_id, as_of, formula, formula_version, percent,
+        INSERT INTO net_profit_margin (company_id, as_of, formula, formula_version, percent,
                                 profit_id, profit_revision, revenue_id, revenue_revision)
         VALUES (:company_id, :as_of, :formula, :formula_version, :percent,
                 :profit_id, :profit_revision, :revenue_id, :revenue_revision)

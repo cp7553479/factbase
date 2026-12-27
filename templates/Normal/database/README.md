@@ -49,13 +49,13 @@ db.execute("PRAGMA foreign_keys = ON")
 when = "2025-03-01T08:00:00Z"
 with db:
     db.execute("INSERT INTO company VALUES ('DEMO', '示例公司')")
-    db.execute("INSERT INTO report VALUES (?,?,?,?,?,?,?,?,?)", (
+    db.execute("INSERT INTO financial_report VALUES (?,?,?,?,?,?,?,?,?)", (
         "DEMO", "annual", "示例年报", "2024-01-01", "2024-12-31", when,
         source.resolve().as_uri(), sha256(source.read_bytes()).hexdigest(), "factbase://sample#1",
     ))
     for key, label, amount in [("revenue", "营业收入", "100.00"), ("net_profit", "净利润", "10.00")]:
-        db.execute("INSERT INTO account VALUES (?, 'income', ?)", (key, label))
-        db.execute("INSERT INTO observation VALUES (?,?,?,?,?,?,?,?,?,?)", (
+        db.execute("INSERT INTO financial_statement_item VALUES (?, 'income', ?)", (key, label))
+        db.execute("INSERT INTO financial_observation VALUES (?,?,?,?,?,?,?,?,?,?)", (
             key + "-24", "DEMO", key, "2024-01-01", "2024-12-31", "合并", "", "IFRS", "CNY", "元",
         ))
         disclose(db, company_id="DEMO", observation_id=key + "-24", revision=1,
@@ -70,7 +70,7 @@ db.close()
 
 | 内容 | 录入规则 |
 | --- | --- |
-| 科目和期间 | `account` 每科目定义一次。资产负债表用 `balance`，起止日同为余额日。利润表用 `income`，现金流量表用 `cash_flow`，附注用 `notes`。观测起止日按表内列填写，比较期可以早于报告期。 |
+| 科目和期间 | `financial_statement_item` 每科目定义一次。资产负债表用 `balance`，起止日同为余额日。利润表用 `income`，现金流量表用 `cash_flow`，附注用 `notes`。观测起止日按表内列填写，比较期可以早于报告期。 |
 | 维度 | 各公司分别编号。每期、科目、范围、分部、准则、币种、统一单位各建一条观测。分部用如 `产品/设备` 的维度和值，整体用空串。不同锚点并列时分开定义科目。 |
 | 原文与精度 | 每次用 `disclose` 追加修订。保留原符号、单位、单位证据、原文小数位和引语。统一值用有限十进制字符串。PDF 填从 1 开始的物理页 `pdf_page`，印刷页另填 `printed_page`，定位写表名、行列或正文段落。 |
 | 口径和更正 | 同一观测的 `revision` 按生效先后递增，保留旧行，记录原因。重述指向新报告。可比条件变更时换 `comparability_basis_id`，说明写 `comparability_basis_note`，口径登记册编号填 `k_id`。单项更正沿用相同口径代码。 |
@@ -81,7 +81,7 @@ db.close()
 
 ```python
 selection = {"company_id": "DEMO", "as_of": "2025-03-01"}
-print(fb.read("income", params={**selection, "account_id": "revenue", "history": True})["data"])
+print(fb.read("income", params={**selection, "financial_statement_item_id": "revenue", "history": True})["data"])
 print(fb.read("net_margin", params=selection)["data"])
 for calculation_id in record_margin(".", **selection):
     print(trace(".", calculation_id)["rows"])

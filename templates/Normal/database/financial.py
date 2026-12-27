@@ -37,12 +37,12 @@ def visible(as_of, filters, history=False, comparability_basis_id=None):
     conditions = ["effective_at <= ?", "(report_id IS NULL OR disclosed_at <= ?)"]
     args = [at, at]
     for key, value in filters.items():
-        if key not in {"statement", "company_id", "account_id", "observation_id", "period_start", "period_end",
+        if key not in {"statement", "company_id", "financial_statement_item_id", "observation_id", "period_start", "period_end",
                        "scope", "segment", "basis", "currency", "normalized_unit"}:
             raise ValueError(f"Unknown filter: {key}")
         conditions.append(f"{key} = ?")
         args.append(value)
-    sql = f"SELECT * FROM evidence WHERE {' AND '.join(conditions)}"
+    sql = f"SELECT * FROM disclosure_evidence WHERE {' AND '.join(conditions)}"
     if not history:
         sql = f"""
             WITH eligible AS ({sql})
@@ -73,7 +73,7 @@ def margin(project, *, as_of=None, comparability_basis_id=None, limit=20, offset
                r.report_id AS revenue_report, r.source_ref AS revenue_source, r.status AS revenue_status
         FROM current_inputs p JOIN current_inputs r
         USING (company_id, period_start, period_end, scope, segment, basis, comparability_basis_id, currency, normalized_unit)
-        WHERE p.account_id = 'net_profit' AND r.account_id = 'revenue'
+        WHERE p.financial_statement_item_id = 'net_profit' AND r.financial_statement_item_id = 'revenue'
           AND p.report_id IS NOT NULL AND r.report_id IS NOT NULL
         ORDER BY period_end DESC, company_id, profit_id
     """
@@ -90,8 +90,8 @@ def margin(project, *, as_of=None, comparability_basis_id=None, limit=20, offset
 
 def trace(project, calculation_id):
     sql = """
-        SELECT m.*, e.* FROM net_margin m JOIN evidence e
+        SELECT m.*, e.* FROM net_profit_margin m JOIN disclosure_evidence e
           ON e.company_id = m.company_id AND (observation_id, revision) IN ((profit_id, profit_revision), (revenue_id, revenue_revision))
-        WHERE calculation_id = ? ORDER BY account_id
+        WHERE calculation_id = ? ORDER BY financial_statement_item_id
     """
     return query(project, sql, (calculation_id,))

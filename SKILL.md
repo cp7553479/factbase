@@ -35,14 +35,11 @@ Factbase 基于本体（Ontology）和本地文件管理知识，支持定义实
 
 普通 `init` 不复制模板。`init --template NAME` 只补缺失文件，保留已有定制，`added` 列出新增文件。复制不会登记类型、执行模板代码或写入样例。
 
-- 从实体和连线查到来源，选[通用模板 Normal](templates/Normal/README.md) `Normal`。需要财报时按[财务披露库教程](templates/Normal/database/README.md)单独建表、启用词汇和形状、登记五个动态查询。其他项目跳过 `database/`。需要同一浏览器和公司、产品、模型等定义，选[科技公司模板](templates/tech-company/README.md) `tech-company`。需要研究页和数据库取数示例，选[研究项目](templates/research-project/README.md) `research-project`。每个库选一套页面，再[启动页面服务](#启动页面服务)。
-- 需要[数值观测](templates/basic-project/types/Observation.md)时，可单独复制文件到项目的 `types/`。需要[金额观测](templates/basic-project/types/MoneyObservation.md)时也要保留父类型。要补齐整套观测文件，在项目根目录执行下列命令。
+[Normal](templates/Normal/README.md) 用于公司金融研究。复制后可[启动页面服务](#启动页面服务)，从实体和连线查到来源。需要财报时按[财务披露库教程](templates/Normal/database/README.md)单独建表、启用词汇和形状、登记五个动态查询。其他项目可跳过 `database/`。
 
 ```sh
-"<SKILL_DIR>/bin/factbase" init --template basic-project --json
+"<SKILL_DIR>/bin/factbase" init --template Normal --json
 ```
-
-查看[目录说明](templates/basic-project/types/README.md)，按需修改文件，再按[选用指南](references/modeling/observation-types.md)先登记父类型，后登记子类型。
 
 ### 用 Git 追踪知识文件的变更（可选，推荐长期维护的知识库使用）
 
@@ -121,17 +118,16 @@ source_table: "<TABLE>"
 "<SKILL_DIR>/bin/factbase" read sales --raw --json
 ```
 
-### 从模板创建 Python 实体
+### 创建 Python 查询实体
 
-在项目根目录复制[研究项目模板](templates/research-project/README.md)中的 SQLite 实体和共用取数模块，保留已有文件。默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 [`SQLITE_PATH`](references/entities/database-examples.md#connection-settings) 指定。
+在项目根目录复制[共用取数模块](references/entities/db.py)，保留已有文件。默认只读项目根目录的 `knowledge.sqlite`，其他路径用环境变量或项目 `.env` 中的 [`SQLITE_PATH`](references/entities/database-examples.md#connection-settings) 指定。
 
 ```sh
 mkdir -p entities helpers
-cp -n "<SKILL_DIR>/templates/research-project/entities/sqlite_example.py" entities/sales_by_period.py
-cp -n "<SKILL_DIR>/templates/research-project/helpers/db.py" helpers/db.py
+cp -n "<SKILL_DIR>/references/entities/db.py" helpers/
 ```
 
-将新建的 `entities/sales_by_period.py` 改为下例。登记时只静态解析顶层 `FACTBASE_ENTITY` 字典字面量。实时读取才需要 `get(context, params)`，返回值应能用 JSON 表示。
+将下例保存为 `entities/sales_by_period.py`。登记时只静态解析顶层 `FACTBASE_ENTITY` 字典字面量。实时读取才需要 `get(context, params)`，返回值应能用 JSON 表示。
 
 ```python
 from helpers import db
@@ -281,14 +277,16 @@ def get(context, params):
 
 ## 保存原始观测
 
-按项目已登记的类型用 `write` 写记录。采用[观测模板](#选择项目模板)时，先在项目根目录登记所需定义。下例首次登记父类型，金额记录再执行第二条。
+按项目已登记的类型用 `write` 写记录。使用[观测类型示例](references/modeling/observation-types.md)时，先在项目根目录复制并审阅所需声明。普通数值只需登记父类型，金额还需登记子类型。
 
 ```sh
+mkdir -p types
+cp -n "<SKILL_DIR>/references/modeling/Observation.md" "<SKILL_DIR>/references/modeling/MoneyObservation.md" types/
 "<SKILL_DIR>/bin/factbase" register types/Observation.md --expected 0
 "<SKILL_DIR>/bin/factbase" register types/MoneyObservation.md --expected 0
 ```
 
-普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文来源节点的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](templates/basic-project/types/MoneyObservation.md)。
+普通数值使用 `numeric_observation`。将 `<SOURCE_REV>` 换成上文来源节点的整数修订号，按原文填写其他占位符。写金额时改用 `money_observation`，在记录内补 `"currency":"<CURRENCY>"`，按披露情况填写 `accounting_basis`。保留原单位，参见[币种与计量单位示例](references/modeling/MoneyObservation.md)。
 
 ```sh
 "<SKILL_DIR>/bin/factbase" write '{"value":{"subject":"<SUBJECT_ID>","metric":"<INPUT_METRIC>","value":"<DECIMAL>","period":"<PERIOD>","unit":"<UNIT>"}}' --id '<OBS_ID>' --rdfs-label '<OBS_NAME>' --rdf-type numeric_observation --dcterms-references '[{"id":"<SOURCE_ID>","rev":<SOURCE_REV>}]' --json
@@ -420,7 +418,7 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 ### 把经常变化的值做成可查询的知识
 
 1. 明确查询对象、输入条件、单位和计算口径。要最新值就实时取数，要复算历史值还需保留来源版本和原始观测。
-2. [从模板创建 Python 实体](#从模板创建-python-实体)，按记录键只取必要字段。返回结果时保留[输入和来源定位](#管理来源事实与判断)。
+2. [创建 Python 查询实体](#创建-python-查询实体)，按记录键只取必要字段。返回结果时保留[输入和来源定位](#管理来源事实与判断)。
 3. 用已知样本核对结果。交回实体 ID、查询条件、结果和源记录的位置。
 
 ### 用新材料更新已有知识
@@ -475,7 +473,7 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 - [编写目录 README](references/entities/directory-readme.md)提供可复制的模板，示范怎样写目录摘要、引导读者选实体，并约定写入时要从来源提取哪些维度。
 - [登记 Markdown](references/entities/markdown-entities.md)说明如何填写文件头、绑定 ID、修改后重新登记，以及如何用 `cite` 查找正文提及的目标和来源。
 - [编写 Python 实体](references/entities/python-entities.md)说明如何声明元数据、向 `get` 传参，以及如何排查执行超时、返回行数和字节数超限。
-- [按指标接入数据库](references/entities/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体模板](templates/research-project/entities/sqlite_example.py)和[取数模块](templates/research-project/helpers/db.py)。
+- [按指标接入数据库](references/entities/database-examples.md#one-entity-per-metric)示范如何让多个实体共用取数函数、按期间绑定查询参数，并列出 SQLite、PostgreSQL 和 MySQL 的连接设置。可复制 [SQLite 实体示例](references/entities/sqlite_example.py)和[取数模块](references/entities/db.py)。
 
 ### 定位实体与追踪关系
 
@@ -496,9 +494,7 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 
 ### 复用模板与启动服务
 
-- [选用观测类型](references/modeling/observation-types.md)示范如何单独复制、按依赖登记、写入并更正记录。按[目录](templates/basic-project/types/README.md)选择[数值观测](templates/basic-project/types/Observation.md)或[金额观测](templates/basic-project/types/MoneyObservation.md)。
-- [搭建研究项目](templates/research-project/README.md)说明如何配置首页指标、分期查询和可下载原件，以及如何在图谱页查看正文引用与被引用。
+- [选用观测类型](references/modeling/observation-types.md)示范如何单独复制、按依赖登记、写入并更正记录。
 - [用本体浏览器追溯来源](templates/Normal/README.md#从图查到来源)说明如何展开邻居、查看实体与连线的依据、沿正文引用跳转、读取固定修订和用节点网址直达。
-- [搭建科技公司知识库](templates/tech-company/README.md)示范如何登记类型和谓词、连接公司与产品，并从连线查到原文。
 - [从已有项目导出模板](references/projects/template-export.md)列出会清空的字段、原样保留的代码和页面、跳过的本地文件，以及导出前的敏感信息检查。
 - [在同一端口托管多个库](references/projects/web-server.md)说明如何登记库路径、挂载 FastAPI 应用、生成带前缀的链接，以及哪些改动需要重启服务。

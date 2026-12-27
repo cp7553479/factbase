@@ -8,12 +8,14 @@ Follow [Install](../README.md#install) and run the blocks in order in one shell.
 
 ## Give the figures a common scale
 
-The extracts use millions of US dollars. Inspect the [measurement definitions](../templates/basic-project/types/README.md) that the template copies. Register the numeric type before the money type that extends it.
+The extracts use millions of US dollars. Review the [measurement definitions](../references/modeling/observation-types.md) and register the numeric type before the money type that extends it.
 
 ```sh
 DEMO=$(mktemp -d)
 cd "$DEMO"
-"$FB" init --template basic-project
+"$FB" init
+mkdir types
+cp "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 cat types/Observation.md types/MoneyObservation.md
 "$FB" register types/Observation.md --expected 0
 "$FB" register types/MoneyObservation.md --expected 0

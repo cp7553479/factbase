@@ -8,12 +8,14 @@
 
 ## 先看金额的单位
 
-摘录以百万美元为单位。查看模板复制的[计量类型定义](../templates/basic-project/types/README.md)，先登记数值类型，再登记继承它的金额类型。
+摘录以百万美元为单位。查看[计量类型定义](../references/modeling/observation-types.md)，先登记数值类型，再登记继承它的金额类型。
 
 ```sh
 DEMO=$(mktemp -d)
 cd "$DEMO"
-"$FB" init --template basic-project
+"$FB" init
+mkdir types
+cp "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 cat types/Observation.md types/MoneyObservation.md
 "$FB" register types/Observation.md --expected 0
 "$FB" register types/MoneyObservation.md --expected 0

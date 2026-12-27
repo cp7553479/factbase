@@ -12,7 +12,7 @@ Use this contract to decide what a caller can store, what a result represents an
 
 ## References and observations
 
-Measurements are ordinary project records. Review and register the optional [type definitions](../templates/basic-project/types/README.md), then use `write` with a subject, metric, period, value and unit. A reference is optional and pins a source revision with an optional locator. The money subtype also requires currency. Preserve precision with decimal strings or `Decimal` and pin input revisions for reproducible calculations.
+Measurements are ordinary project records. Review and register the optional [type definitions](../references/modeling/observation-types.md), then use `write` with a subject, metric, period, value and unit. A reference is optional and pins a source revision with an optional locator. The money subtype also requires currency. Preserve precision with decimal strings or `Decimal` and pin input revisions for reproducible calculations.
 
 A `[[cite:ID]]` mention in a Markdown body is listed by `cite` and resolved in the selected view. Factbase records a URL and never fetches it. `check` can detect broken references, file drift and invalid constraints. It does not compare a locator with the source. The consuming project evaluates sources, resolves conflicts and handles conversions. Follow [a filing back to its references](../references/modeling/research-workflow.md).
 

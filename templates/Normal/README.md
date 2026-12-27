@@ -6,6 +6,28 @@ Normal 是用于公司金融研究的通用知识库。
 
 需要管理财报时，按[财务披露库教程](database/README.md)启用独立的 SQLite 库和金融词汇。其他项目可跳过整个 `database/` 目录。
 
+## 研究目录
+
+| 从问题出发 | 入口 |
+| --- | --- |
+| 谁签约，谁担保，产品由谁提供？ | [实体](entities/README.md) |
+| 公司披露了什么，适用什么期间？ | [主题事实](facts/README.md) · [财务口径](facts/finance/README.md) · [供应合同](facts/supply/README.md) |
+| 某期金额是多少，怎样计算？ | [动态指标](metrics/README.md) |
+| 原文在哪一页，引用的是哪一份文件？ | [来源与原件](sources/README.md) |
+| 哪些问题待核，差异怎样解释？ | [研究过程](research/README.md) |
+
+下文和各入口中的路径示例相对项目根目录。按资料需要创建子目录。已有内容沿用稳定 ID，跨主题用正文 `[[cite:ID]]` 导航，证据用固定修订的 `dcterms:references`。移动已登记文件时先移走原文件，同步修改显式声明的 `url`，再执行 `register 新路径 --id 原ID --expected 当前修订号`。
+
+只想在文件系统里浏览时无需登记指南。需要在 `ls` 中看到目录摘要时，在新库中选取所需入口逐个登记，例如：
+
+```sh
+"$FB_ROOT/bin/factbase" --project "$KB" register facts/README.md
+"$FB_ROOT/bin/factbase" --project "$KB" register facts/finance/README.md
+"$FB_ROOT/bin/factbase" --project "$KB" ls /files/facts
+```
+
+运行文件按调用路径保留。财务查询在 `database/views/`，项目共用代码放在 `helpers/`，页面在 `.factbase/web/`。备份整个项目，包括隐藏目录、原件、`.factbase/facts.sqlite` 和已启用的财务库。
+
 ## 启动
 
 用安装了 Factbase `web` 依赖的 Python，设置 `FB_ROOT` 为 Skill 根目录，`PYTHON` 为该解释器路径，`KB` 为知识库目录。
@@ -35,7 +57,7 @@ Normal 是用于公司金融研究的通用知识库。
 | 网址 | 内容 |
 | --- | --- |
 | `/library/` | 首页：起点节点的星图，不选中节点。点左上角的站名随时回到这里。起点取 `focus`，未指定或不可用时取范围内连线最多的节点。 |
-| `/library/PATH` | 文件绑定节点的页面，`PATH` 是它在库内的相对路径，保留扩展名和层级，例如 `/library/entities/capital/liquidity.md`。 |
+| `/library/PATH` | 文件绑定节点的页面，`PATH` 是它在库内的相对路径，保留扩展名和层级，例如 `/library/facts/finance/notes/revenue/recognition.md`。 |
 | `/library/@ID` | 以 ID 打开任意节点，用于没有文件的来源记录、关系依据、类型和谓词。打开有文件的节点后，页面改用它的路径。 |
 | `/library/files/PATH` | 路径以 `api/`、`static/` 或 `files/` 开头的文件绑定节点。 |
 

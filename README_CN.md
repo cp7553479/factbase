@@ -402,6 +402,7 @@ Factbase 拒绝打开不支持的数据库结构。结构为 8 或 9 的项目�
 
 - **案例**　[专利检索](docs/patent-lookup_CN.md) · [财务数字更正](docs/financial-research-case-study_CN.md) · [公开申报文件](references/modeling/research-workflow.md) · [发布决策复盘](docs/release-decision_CN.md)
 - **操作**　[CLI 指南](docs/cli-guide_CN.md) · [Markdown 文件头](references/entities/markdown-entities.md) · [检索与分页](references/retrieval/retrieval.md) · [来源指南](docs/source-evidence-guide_CN.md) · [引用与完整性](references/modeling/provenance-and-integrity.md) · [指标类型](references/modeling/observation-types.md)
+- **时间查询**　[Time 模板](templates/Time/temporal/README.md)按时点或区间筛选事实，可分别指定公开截止时刻和本库历史视图。
 - **模板**　[Normal](templates/Normal/README.md) 用于公司金融研究。`init --template Normal` 只补齐缺失文件，所需声明要单独登记。
 - **设计**　[产品概览](docs/product-overview_CN.md) · [与 Wiki、Wikibase、Neo4j 和 RDF 系统的对比](docs/ontology-comparisons_CN.md) · [架构](docs/architecture_CN.md)
 - **自动化**　[Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [操作参考](references/sdk/api-reference.md)

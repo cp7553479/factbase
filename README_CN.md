@@ -1,82 +1,18 @@
 # Factbase 中文指南
 
-Factbase 是面向需要经受审视的研究工作的本地知识库，适用于财务分析、尽职调查、工程复盘等场景。在这类工作中，结论可能在写下很久之后被重新检验，每条判断的依据都应保持可查。
+Factbase 是一个本地知识库。整理访谈、做尽调或复盘工程决策时，你可以把判断和它依据的原文版本一起保存，以后再逐条核对。
 
-![原始资料中标出的内容被写入一条记录，再与其他条目关联。](docs/images/factbase/overview.png)
+假设你在报告里写道，Alder Optics 成立于 2019 年 4 月 11 日。公司后来把日期更正为 4 月 18 日。**当时的原文是怎么写的？报告该不该改？** 你可以调出两版原文，对照报告引用的那一版，再决定如何修改。
 
-工具的设计围绕四个想法。由使用者定义的**本体**使条目、字段和关系拥有共同的含义。**溯源**把每条判断绑定到它出自的段落和版本。两类知识并存：报告值按披露原样记录，动态值在请求时从数据库读取。全部数据保持**本地**，仅由纯 Markdown 文件和旁边的一个 SQLite 文件组成，不依赖账号和云服务。
+- **初次使用**，先[安装](#安装)，再跟着[快速开始](#快速开始)在命令行试一遍。用一份普通 Markdown 笔记就能搜索原文、回看更正前的内容，无需先定义类型。
+- **已有项目或一批笔记**，先看[怎样接入自己的资料](#接入自己的资料)，也可以[在浏览器里看关系](#页面服务)。
+- **用 AI 助手**，可以直接给它[一条查证任务](#让-ai-助手核对资料)。
 
-命令行适合临时查询，Python SDK 适合脚本化检索，本地星图以可视化方式呈现本体，可以从公司走到产品、客户和背后的申报文件。[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)完整演示了这条工作流。
-
-[English guide](README.md) · [安装](#安装) · [快速开始](#快速开始) · [文档目录](docs/README_CN.md) · [Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [API 参考](references/sdk/api-reference.md)
-
-## 随领域生长的本体
-
-项目声明使用[标准 RDF 词汇](references/sdk/vocabulary.md)。`schema` 汇总已登记和 `ontology.ttl` 中声明的类与属性。`triples --semantic` 标明显式陈述和推断结论。在根目录放入 `shapes.ttl` 后，随 Factbase 安装的 pySHACL 会在提交前校验。
-
-项目可以从纯笔记开始，初期不要求词汇表。当同一区分在多条记录中反复出现时，应将其定义一次，避免在每条笔记中重复表述。
-
-**类型**是一份可编辑的 Markdown 文件，按领域需要声明必填字段，例如主体、期间或单位。对象属性给有向关系命名。定义域和值域用于推断端点所属的类。用 [SHACL 形状](references/sdk/vocabulary.md)拒绝不合规的连线。类型可以继承其他类型，例如 `money_observation` 继承 `numeric_observation` 的全部字段，并增加币种。定义登记之后，按其写入的记录共享同一套字段名和约束。缺少这一共同结构，自由文本会分叉，`revenue`、`Revenue` 和"总营收"作为不同字符串累积，任何筛选都无法将其合并。具备这一结构，筛选、比较或图谱查询在项目存续期间都保持原有含义。
-
-`init --template` 会把起步本体复制进项目。模板只补齐缺失文件，不执行登记；应先阅读定义，调整不合适的部分，再登记需要使用的定义。
-
-| 模板 | 提供什么 |
-| --- | --- |
-| `basic-project` | 数值与金额观测类型，带期间、单位和币种 |
-| `tech-company` | 公司、人物、产品、模型等类型，以及接好星图浏览器的来源与指标目录 |
-| `research-project` | 把投资判断和它依据的记录连起来的研究页面 |
-| `Normal` | 只读星图浏览器和可选的[财务披露库](templates/Normal/database/README.md) |
-
-## 可以审计的溯源
-
-每条判断都能附带自己的依据。Markdown 陈述在原处用 `[[cite:ID]]` 提及来源，`cite` 列出这些目标。记录则整体引用一个来源节点：`write --dcterms-references` 固定来源修订，并可附上批注和它在来源中的位置。`references` 列出一个节点的引用，以及引用它的节点。来源文件随后被改动时，`check` 会报告漂移，直到文件重新登记。
-
-历史按条目保留，`@alder_founding#1` 这样的固定读取返回的，正是数月前备忘引用的那份内容，包括原句、字段和数值。来源随后被更正时，更正成为其旁边的修订 2。备忘与当前申报均可核对，两者的差异记录在 `log` 中。
-
-有一条边界需要强调。Factbase 保留对当时所读修订的引用，不评判一句话是否为真，也不评判来源是否支持它，该判断仍属于作者。记录带来的变化是，任何读者都能读到同一修订，并查看来源现在是否仍是同样的表述。
-
-记录"谁作出了陈述"是验证真伪之外最可行的替代。发行人的预期、对手方对同一安排的转述、法院文书和媒体的摘要，是四种不同的主张。字段由使用者定义，因此应在记录上标明披露性质。预期与已签合同并置阅读时，能够支撑两者单独都无法支撑的结论。
-
-## 报告值与动态值
-
-研究项目包含两类数值，需要不同的处理方式。
-
-披露过一次的数值，如季度收入、采购承诺或员工人数，适合存成**记录**，即一个带期间、单位和币种的条目，数值按十进制字符串原样保留。单位照录原文，Factbase 不做币种或单位换算。类型可将这些字段设为必填，此时缺少期间的记录无法写入。
-
-合计需要同样的纪律。公司披露的总额与按分项计算的加总，是口径不同的两个事实，申报总额可能包含分项中未列出的项目。每个数字按披露原样记录；需要合计时，将其写成独立的记录，写明口径并附上引用。
-
-持续变化的数值不必抄进记录。一小段 **Python 条目**在请求时从数据库读取，因此任何时候查看都是当前值。条目文件保持不变，返回值随数据变化。
-
-一般原则是披露值照实记录，当前值实时查询。要复现一份旧备忘，读取其引用的记录修订，实时读取只服务于现在。实时读取以使用者权限执行代码，`--raw` 显示已登记的声明，`--safe` 跳过所有扩展。
-
-![Factbase 架构图，展示本地项目如何存储知识并提供查询。](docs/images/factbase/architecture.zh.svg)
-
-*项目文件和 SQLite 数据库共同构成知识库。*
-
-## 面向经受审视的研究工作
-
-```mermaid
-flowchart TD
-    A["选取证据，登记来源"]:::source --> B["写下陈述，固定来源版本<br/>关联实体，查询并复用记录"]:::record
-    B --> C["权衡证据，形成新判断"]:::judgment
-    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
-    classDef record fill:#d6efe6,stroke:#287868,color:#193631
-    classDef judgment fill:#ffe2a3,stroke:#b47616,color:#193631
-```
-
-*哪些证据支持陈述、能据此得出什么结论，都由研究者判断。*
-
-保护结论的区分在记录阶段建立。将申报、纪要或规格书登记为来源。把数字连同期间、单位和指向来源修订的引用存成观测记录。来源更正后原有引用保持完整，当时读到的内容与公司当前表述之间的差异在 `log` 中可见。以有向关系连接各方，例如公司到产品、投资方到公司、供应商到产能协议，方向是数据自身的属性，可随时核对。tech-company 模板提供一套约定，将每条关系绑定到支撑它的原文，并随记录保存披露性质，预期数据始终可与已签约义务区分。
-
-当记录中的某个数字受到质疑时，`references` 给出实际读到的来源修订，固定读取把它取回。这一步区分了为结论辩护与从头重做。
-
-同样的实践可以扩展到自动化流水线。捕获 worker 交付原始摘录，统一写入者将记录连同引用写入，`check` 报告所有文件已与登记不符的条目，发布前先做一次固定读取回读。无论写入者是个人还是脚本，门禁都是同一个。
-
-[回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)以毛利问题完整演示这条工作流。[公开申报文件练习](references/modeling/research-workflow.md)只登记申报网址和定位，不抓取内容，全程可离线完成。当问题变为某个决策是否仍然成立时，[复盘一次发布决策](docs/release-decision_CN.md)将记录证据与实时测试结果结合在一起。
+[English guide](README.md) · [文档目录](docs/README_CN.md) · [Python SDK](references/sdk/README_CN.md) · [操作参考](references/sdk/api-reference.md)
 
 ## 安装
 
-准备好 Git、兼容 POSIX 的 shell 和 Python 3.11 或更高版本。按需替换下面的 Python 命令名。如果已有源码，进入仓库根目录，跳过前两行。
+准备好 Git、兼容 POSIX 的 shell（如 Bash 或 Zsh） 和 Python 3.11 或更高版本。按本机情况替换 `python3.11`。已有源码时，进入仓库根目录，跳过前两行。
 
 ```sh
 git clone https://github.com/cp7553479/factbase.git
@@ -88,67 +24,121 @@ export PYTHON="$PWD/.venv/bin/python"
 export FB="$PWD/.venv/bin/factbase"
 ```
 
-后续示例都在这个终端运行。`FB` 指向安装好的命令，`FB_ROOT` 是示例用于查找模板的仓库目录，`PYTHON` 在同一环境中运行脚本。实际使用的知识库应放在仓库之外的独立目录，下面的示例会在临时目录中创建一个。需要检索 PDF 文本时，安装时将 `'./fb-cli'` 换成 `'./fb-cli[pdf]'`。
+保持这个终端打开。`FB` 指向安装好的命令，`FB_ROOT` 指向提供模板的源码目录，`PYTHON` 用于运行同一环境里的脚本。需要检索 PDF 正文时，安装包选 `'./fb-cli[pdf]'`。
 
 ## 快速开始
 
-在临时目录中创建项目，登记一份 Markdown 文件，然后搜索并读取。要用自己的文件练习，请在项目目录中运行命令，并替换为实际路径。
+以下命令会在源码目录外新建一个临时项目。按顺序运行，保留 `$PROJECT` 供后续示例使用。处理已有资料前，请先看[目录和权限](#接入自己的资料)。
 
 ```sh
 PROJECT=$(mktemp -d)
 cd "$PROJECT"
 "$FB" init
-printf '%s\n' '# Project notes' 'Keep the original records.' > notes.md
-"$FB" register notes.md
-"$FB" find 'original records' --field body --json
-"$FB" read notes --field body --json
 ```
 
-`find` 返回笔记及命中的片段，`read` 显示正文。文件名即该笔记的 ID `notes`。后续四个小节沿用同一项目。
+### 找回一份笔记
 
-### 保留当时的原文
-
-历史按条目保留。更正笔记并重新登记后，两个版本均可读取。
-
-```sh
-printf '%s\n' '# Project notes' 'Keep the original records; review after the audit.' > notes.md
-"$FB" register notes.md
-"$FB" log notes --json
-"$FB" read '@notes#1' --field body --json
-"$FB" read notes --field body --json
-```
-
-`log` 列出修订 1 和 2。带 `@notes#1` 的固定读取返回原句，普通读取返回当前内容。没有任何内容被覆盖。
-
-### 让陈述引用来源
-
-一条判断可以引用其依据的原文。先登记来源文件及其描述的主体，再写入判断，并附上指向来源修订和原句的引用。
+把虚构公司 Alder Optics 的介绍存成 Markdown 文件，原位登记。文件留在原处，Factbase 保存这次登记的正文。
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 "$FB" register founding.md
-printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' > alder.md
-"$FB" register alder.md
-"$FB" write '{"value":{"date":"2019-04-11"}}' --rdfs-label 'Alder Optics founding date' --rdf-type claim --id alder_founding --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019"}}]'
-"$FB" add alder_founding describes alder
-"$FB" references alder_founding
 ```
 
-`write` 将陈述的 `dcterms:references` 固定到 `founding` 的修订 1。`references` 列出该修订及所引原句。`add` 另行写入有向关系 `alder_founding → describes → alder`，两端节点必须已存在。
+输出中的 `[founding#1]` 表示条目 `founding` 的第 1 次修订。用公司名检索正文，再按 ID 读回整篇笔记。
 
-### 更正一条陈述
+```sh
+"$FB" find 'Alder Optics' --field body
+"$FB" read founding
+```
 
-登记更正后的来源，再判断是否需要修改陈述。本例中，来源更正了公司的成立日期，因此我们也要更新陈述。
+搜索结果的 `snippet` 和读回的正文里都有这句话。
+
+> Alder Optics was founded on 11 April 2019.
+
+### 保留当时的原文
+
+下面的 `>` 会覆盖临时项目中的示例文件。Factbase 不监听编辑过程，更正后要重新登记。
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" register founding.md
-"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 --dcterms-references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019"}}]'
-"$FB" log alder_founding
-"$FB" read '@alder_founding#1' --field date
 ```
 
-`--expected 1` 向 `write` 声明当前修订版本。若另一终端已先写入修订 2，本次写入将因修订冲突而失败，数据不会改变。`log` 列出两个修订。固定读取仍返回 `2019-04-11`。
+用 `log` 查看修订列表，再分别读取第 1 次修订和当前版本。
+
+```sh
+"$FB" log founding
+"$FB" read '@founding#1'
+"$FB" read founding
+```
+
+```text
+founding · entity [founding#1]
+Alder Optics was founded on 11 April 2019.
+
+founding · entity [founding#2]
+Alder Optics was founded on 18 April 2019.
+```
+
+磁盘上只留下 4 月 18 日的说法。SQLite 保留了两次登记的正文。未登记就被覆盖的内容无法回查。
+
+## 接入自己的资料
+
+知识库放在源码目录之外。进入项目根目录运行命令，或在子命令前加 `--project DIR`。选错目录可能创建空库。请先[备份已有项目](#保存项目)。
+
+**项目代码以你的权限运行。** 大多数命令会加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`。查看不熟悉的项目时，用 `"$FB" --safe ls` 跳过扩展。`--safe` 也禁止实时执行 Python 条目，但仍允许写入。
+
+- **一批笔记**。按快速开始另建临时项目，把笔记副本放进其中的 `notes/`，在项目根目录运行 `"$FB" register notes --recursive`。它也会登记带声明的 Python 条目。原位登记后，`delete` 可能连 Markdown 原件一起删除。
+- **已有条目**。用 `check` 找出与登记内容不符的文件，编辑后再次 `register`。文件和有效元数据都没变时沿用原修订。
+- **同名或改名**。首次登记的 `founding.md` 没有指定 ID，默认取去掉扩展名的文件名。不同目录里的同名笔记可在[文件头](references/entities/markdown-entities.md)写不同的 `id`。手动移走并改名后，按新路径登记并指定原 ID，如 `"$FB" register archive/profile.md --id founding`。旧路径不会自动跳转。
+
+## 让 AI 助手核对资料
+
+让能访问项目的助手按 [Agent 工作流](SKILL.md)使用命令行或 [Python SDK](references/sdk/README_CN.md)。告诉它项目目录，再给出具体任务。
+
+> 查一下 Alder Optics 的成立日期。请列出更正前后的原句和修订号，指出报告引用了哪一版。如果找不到引用就说明，先别改报告。
+
+助手可以用 `find` 找资料、用 `references` 查报告的引用，再用 `read` 读指定修订。下面演示怎样把报告的依据记下来。
+
+## 让判断有据可查
+
+![从资料中选取原文，写成记录，再关联到其他条目。](docs/images/factbase/overview.png)
+
+回到快速开始的临时项目。假设要补录旧报告里的成立日期，先区分三个问题。
+
+| 想知道什么 | 怎样记录 |
+| --- | --- |
+| 哪句话提到了资料？ | 在 Markdown 正文写“成立日期见公司介绍 `[[cite:founding]]`”。`cite` 列出提及，不固定来源版本。 |
+| 报告依据哪一版？ | 用 `write --dcterms-references` 为整条记录固定来源修订，可附行号和引文。 |
+| 这条记录描述哪家公司？ | 用 `add` 从记录连向公司。正文提及和固定引用都不会自动建立这条关系。 |
+
+### 让陈述引用来源
+
+把旧报告中的日期写入 `value`，给记录取 ID `alder_founding`，明确引用更正前的 `founding#1`。`claim` 是这里自取的类型名，首次使用时隐式创建，没有必填字段。
+
+```sh
+cd "$PROJECT"
+"$FB" write '{"value":{"date":"2019-04-11"}}' \
+  --id alder_founding --rdfs-label 'Alder Optics founding date' --rdf-type claim \
+  --dcterms-references '[{"id":"founding","rev":1,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 11 April 2019."}}]'
+"$FB" references alder_founding
+```
+
+`references` 显示来源修订 1 和所引原句。即使来源已有修订 2，旧报告的日期和依据也不会自动改变。
+
+### 更正一条陈述
+
+核对原文后，如果决定采纳更正，就同时更新日期和引用。
+
+```sh
+"$FB" write '{"value":{"date":"2019-04-18"}}' --id alder_founding --expected 1 \
+  --dcterms-references '[{"id":"founding","rev":2,"locator":{"field":"body","line":1,"quote":"Alder Optics was founded on 18 April 2019."}}]'
+"$FB" read '@alder_founding#1' --field date
+"$FB" read alder_founding --field date
+```
+
+`--expected 1` 指陈述当前应为修订 1。有人先改过它，写入就会因冲突失败。本次写入保留类型和名称，整体替换 `value` 和引用列表。两次读取分别得到 `2019-04-11` 和 `2019-04-18`。
 
 ```mermaid
 flowchart LR
@@ -158,32 +148,95 @@ flowchart LR
     classDef record fill:#d6efe6,stroke:#287868,color:#193631
 ```
 
-*左侧是陈述的两次修订，箭头指向右侧各自固定引用的来源修订。作者查阅更正后的来源，将成立日期从 2019-04-11 改为 2019-04-18。*
+### 关联公司
 
-### 记录一个披露值
+笔记和记录在图中都是节点。先登记公司，再用自选的关系名 `describes` 从成立日期记录指向公司。两端节点都要存在，这个关系名无需预先登记。
 
-为披露数值建立共同结构，筛选和比较才能在之后成立。将观测类型复制进项目，登记其中一个，再连同引用写入一条数值。
+```sh
+printf '%s\n' '# Alder Optics' > alder.md
+"$FB" register alder.md
+"$FB" add alder_founding describes alder
+```
+
+## 记录一个披露值
+
+要比较多季收入，可以把主体、指标、期间、数值和单位设为必填字段。模板只补齐缺失文件，不自动登记。先复制，再登记需要的类型。
 
 ```sh
 "$FB" init --template basic-project
 "$FB" register types/Observation.md
-printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.' > revenue.md
-"$FB" register revenue.md
-"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' --rdfs-label 'Alder Q2 revenue' --rdf-type numeric_observation --id alder_q2_revenue --dcterms-references '[{"id":"revenue","rev":1}]'
-"$FB" references alder_q2_revenue
 ```
 
-该类型要求主体、指标、期间、数值和单位，缺少任何一项都无法写入。金额保持十进制字符串，读回时 `"42.0"` 仍为 `"42.0"`。`money_observation` 类型继承 `numeric_observation`，并额外要求币种。
+[类型文件](templates/basic-project/types/Observation.md)头部的 `rdf:type: owl:Class` 声明这是一个类，`id: numeric_observation` 给出了写入时使用的类型名。即使提示目录说明 `types/README.md` 尚未登记，类型也已可用。以下数字为虚构示例。
 
-## 写之前需要知道的
+```sh
+printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' > revenue.md
+"$FB" register revenue.md
+"$FB" write '{"value":{"subject":"alder","metric":"revenue","period":"2027Q2","value":"42.0","unit":"million USD"}}' \
+  --id alder_q2_revenue --rdf-type numeric_observation \
+  --dcterms-references '[{"id":"revenue","rev":1}]'
+"$FB" read alder_q2_revenue --field value
+```
 
-- 一个项目等于它的文件加上 `.factbase/facts.sqlite`。两者要一起备份；重新登记文件无法重建关系、结构化记录和修订历史。
-- 关系没有历史。只保存当前集合，不带筛选的 `remove` 会清空全部关系。
-- `delete` 在文件自登记后未被修改时会连文件一起删除，包括你原位登记的文件。
-- 数据库 schema 带版本号。Factbase 会拒绝由不支持的 schema 写入的数据库。结构 8 或 9 的项目用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换到新目录。
-- `find --rdf-type` 只匹配声明的类型本身，不包含子类型。
-- 在没有 `.factbase/` 的目录里运行命令，会在那里创建一个空项目。请先进入项目目录，或用 `--project DIR` 指定。
-- 项目代码以你的权限运行。大多数操作会先加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`；实时读取会执行对应的 Python 条目。给命令加 `--safe` 可以两项都跳过。
+用十进制字符串保留原文的 `"42.0"`。Factbase 不换算单位或币种。若要单独要求币种，接着登记 `types/MoneyObservation.md`。`money_observation` 继承上面的五个字段，另要求 `currency`。
+
+要统一关系的含义，可在项目根目录的 `ontology.ttl` 中声明属性。定义域和值域用于推断两端所属的类。要在写入时拒绝不合规的连接，在同一目录的 `shapes.ttl` 里写 [SHACL 约束](references/sdk/vocabulary.md)。
+
+## 报告值与动态值
+
+报告中的收入可以按修订回查。要看数据库此刻能查到的收入，可在项目里登记 [Python 条目](references/entities/python-entities.md)。实时读取时，项目代码连接自己指定的数据源，例如另一套财务数据库。结果取决于数据源的更新进度。用 `"$FB" --safe read ID --raw` 可查看登记内容，跳过项目扩展和实时查询。
+
+<p align="center">
+  <a href="docs/images/factbase/evidence.png"><img src="docs/images/factbase/evidence.png" width="47%" alt="成立日期陈述 alder_founding#1 及所引的 founding#1 原句"></a>
+  <a href="docs/images/factbase/metric.png"><img src="docs/images/factbase/metric.png" width="47%" alt="Alder Optics 四个季度的模拟收入与利润，单位为百万美元"></a>
+</p>
+
+*左图的原句可以按修订取回。右图是一次查询得到的模拟数据，Factbase 不会自动存档查询结果。*
+
+如果要把查询结果作为判断依据，请另存当时的结果，写明时间、来源和口径，再登记并引用。公司披露的总额和自己按明细算出的合计也应分开记录。证据能否支持结论，由你判断。
+
+```mermaid
+flowchart LR
+    A["登记原始资料"]:::source --> B["记录陈述并引用原文版本"]:::record
+    B --> C["核对证据，作出判断"]:::judgment
+    classDef source fill:#fff9ec,stroke:#a37c44,color:#193631
+    classDef record fill:#d6efe6,stroke:#287868,color:#193631
+    classDef judgment fill:#ffe2a3,stroke:#b47616,color:#193631
+```
+
+## 页面服务
+
+用 `Normal` 模板在浏览器中查看快速开始的项目。只启动可信项目，`serve` 会以你的权限导入注册表中的所有网页应用，不接受 `--safe`。
+
+```sh
+cd "$PROJECT"
+"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
+"$FB" init --template Normal
+```
+
+新建临时注册表，只把当前项目映射到 `library`，保留原有的 `repositories.json`。
+
+```sh
+REGISTRY=$(mktemp)
+"$PYTHON" -c 'import json, pathlib; print(json.dumps({"library": str(pathlib.Path.cwd())}))' > "$REGISTRY"
+"$FB" serve --registry "$REGISTRY"
+```
+
+打开 [http://127.0.0.1:8000/library/](http://127.0.0.1:8000/library/)。单击节点查看字段、正文和引用，双击将它移到中心。用 ＋ 和 − 展开或收起相邻节点，点击连线查看方向。按 Ctrl+C 停止服务。端口被占用时，在启动命令后加 `--port 8001`，网址也改用 8001。
+
+![星图按类型分组显示与 Alder Optics 直接相连的节点。](docs/images/factbase/graph.png)
+
+*图中是更完整的虚构项目。模板只复制网页和可选的[财务披露库](templates/Normal/database/README.md)相关文件，不会载入图中的数据。多项目配置见[服务指南](references/projects/web-server.md)。*
+
+## 保存项目
+
+**一起备份项目文件和内部数据库 `.factbase/facts.sqlite`。** 重新登记文件无法重建结构化记录、修订历史和关系。Git 由你自行管理。只有显式运行 `init --git` 才会尝试初始化仓库，Factbase 不会自动提交。
+
+![项目文件、内部 SQLite 数据库和查询接口的分工。](docs/images/factbase/architecture.zh.svg)
+
+- 关系只保存当前状态。若只移除示例中的一条关系，用 `remove --subject alder_founding --predicate describes --object alder`。**不带条件的 `remove` 会清空整个项目的显式关系**，保留节点、正文提及和固定引用。
+- `delete ID --expected REV` 要求先移除以该节点为起点或终点的关系。它会写入删除修订，并删除登记后未改动的 Markdown 原件。文件已改动时删除会失败。
+- 不支持的数据库结构会被拒绝。结构 8 或 9 的项目可用[迁移脚本](references/sdk/references.md#迁移旧版项目)转换到新目录。另见[数据归属与恢复](docs/architecture_CN.md#数据归属与身份)。
 
 ## 常用命令
 
@@ -193,69 +246,38 @@ printf '%s\n' 'Alder Optics reported second-quarter revenue of 42.0 million USD.
 | 按文字、字段或筛选条件找条目 | `find` |
 | 把名称或别名解析成 ID | `resolve` |
 | 写入记录、Markdown 正文或文件引用 | `write` |
-| 匹配一条关系，或列出它的某一端 | `triples`，配合 `distinct` |
+| 匹配一条关系，或列出它的某一端 | `triples`，配合 `--distinct` |
 | 列出正文提及或整节点引用 | `cite`、`references` |
 | 跨多跳查找，或求两点之间的路径 | `trace`、`path` |
 | 读某个字段或某个历史版本 | `read`，用 `@ID#REV` 固定修订 |
 | 列出改动，检查整个项目 | `log`、`check` |
 
-[检索指南](references/retrieval/retrieval.md)用可运行的示例解释筛选、翻页和片段。
-
-## 页面服务
-
-要在浏览器里打开项目，先安装网页依赖，再把页面模板复制到项目中。
-
-```sh
-"$PYTHON" -m pip install "$FB_ROOT/fb-cli[web]"
-"$FB" init --template Normal
-```
-
-[通用模板 Normal（中文指南）](templates/Normal/README.md)把页面装入 `.factbase/web/`，把可选的[财务披露库](templates/Normal/database/README.md)文件放入 `database/`。初始化只复制文件，不会载入示例数据、创建财务表或登记查询。按[服务指南](references/projects/web-server.md)把项目加入 `repositories.json` 并启动服务，访问 `http://127.0.0.1:8000/NAME/`，将 `NAME` 换成登记的名称。服务启动时会导入所有已登记的网页应用，请只添加可信项目。
-
-首页和各节点页面都以星图打开。与中心节点直接相连的节点按类型聚成星群。
-
-![星图全景，中心节点周围的关联节点按类型分组。](docs/images/factbase/graph.png)
-
-*用 Normal 模板搭建的虚构示例，展示 Alder Optics 与产品、设施和资料的关系。*
-
-单击节点查看字段和正文，整节点引用以来源卡片显示在批注区，正文提及与关系一同列出。双击节点将它移到星图中心。点击 ＋ 或 − 可原地展开或收起直接关系。选中连线显示主体、谓词、客体及支持它的关系依据记录及其引用，类型视图显示字段、上位类型和直接实例，并以虚线表示继承。
-
-<p align="center">
-  <a href="docs/images/factbase/evidence.png"><img src="docs/images/factbase/evidence.png" width="47%" alt="成立日期陈述 alder_founding#1 及其引用的 founding#1 原句"></a>
-  <a href="docs/images/factbase/metric.png"><img src="docs/images/factbase/metric.png" width="47%" alt="Alder Optics 四个季度的合成收入与利润数据，单位为百万美元"></a>
-</p>
-
-*左图显示更正前的成立日期 `2019-04-11` 和引用的来源 `founding#1`。右图显示动态节点通过只读查询返回的四个季度的收入和利润，均为合成数据。*
-
-每个节点有自己的网址，即其文件在项目内的相对路径，没有文件的节点用 `@ID`，刷新后回到同一节点，前进和后退恢复之前的视图。搜索、键盘导航和深浅主题均由模板提供。
-
-## 保存项目
-
-**项目文件和 `.factbase/facts.sqlite` 要一起备份。** 只靠文件无法恢复关系、结构化记录和修订历史。[数据归属与恢复说明](docs/architecture_CN.md#数据归属与身份)列出了需要保留的内容。请自行用 Git 管理文件历史。只有 `init --git` 会尝试初始化本地 Git 仓库。
+`find --rdf-type` 只匹配指定类型，不含子类型。`schema` 列出声明，`triples --semantic` 区分显式关系和推断结果。
 
 ## 接下来读什么
 
-完整案例：
+**完整案例**
 
 - [查找专利并沿关系探索](docs/patent-lookup_CN.md)
 - [回查一次被更正的财务数字](docs/financial-research-case-study_CN.md)，接着读[公开申报文件练习](references/modeling/research-workflow.md)
 - [复盘一次发布决策](docs/release-decision_CN.md)，包含实时测试结果
 
-手册：
+**手册**
 
 - [Markdown 条目与 front matter](references/entities/markdown-entities.md)、[搜索、筛选与翻页](references/retrieval/retrieval.md)
 - [引用与完整性检查](references/modeling/provenance-and-integrity.md)，以及更短的[来源指南](docs/source-evidence-guide_CN.md)
 - [指标类型](references/modeling/observation-types.md)、[CLI 指南](docs/cli-guide_CN.md)
 
-模板：
+**模板**
 
-- [通用模板 Normal（中文指南）](templates/Normal/README.md)、[科技公司本体（中文指南）](templates/tech-company/README.md)，以及它依赖的[观测类型（中文）](templates/basic-project/types/README.md)
+- [数值和金额类型](templates/basic-project/types/README.md)、[科技公司本体](templates/tech-company/README.md)
+- [投资研究页面](templates/research-project/)、[通用星图浏览器](templates/Normal/README.md)
 
-对比与设计：
+**对比与设计**
 
 - [Factbase 适合什么](docs/product-overview_CN.md)、[与图数据库和 Wiki 的对比](docs/ontology-comparisons.md)，以及背后的[架构](docs/architecture_CN.md)
 
-面向 Agent 与脚本：
+**面向 Agent 与脚本**
 
 - [Agent 工作流](SKILL.md)、[Python SDK](references/sdk/README_CN.md) 和[操作参考](references/sdk/api-reference.md)
 

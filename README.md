@@ -1,8 +1,8 @@
 # Factbase
 
-Factbase is a local knowledge management system for researchers and AI agents. It models research data, tracks sources and revisions, and supports relationship queries. A claim can cite a specific revision of a source, so the original passage remains available after the source changes.
+Factbase is a local knowledge management system for researchers and AI agents. It lets you link a claim to a specific passage in a source document. When the document changes, the pinned reference still points to the version you used.
 
-Use the CLI or Python API to register Markdown files, write structured records and query the graph. The optional `Normal` template adds a web interface for exploring the graph.
+Use the CLI or Python API to define types, register sources and query the graph. The optional `Normal` template lets you explore the graph in a browser.
 
 [Install](#install) · [Quick start](#quick-start) · [Work with your own files](#work-with-your-own-files) · [Documentation](docs/README.md) · [中文](README_CN.md)
 
@@ -10,11 +10,11 @@ Use the CLI or Python API to register Markdown files, write structured records a
 
 ## Core features
 
-- **Search notes in place.** `find` returns a snippet and line number for a text match. Pass the ID to `read` for the full Markdown note.
-- **Audit a citation.** SQLite keeps separate revision histories for claims and sources. For a given claim revision, `references` returns the source revision and any recorded location and quotation.
-- **Define a project vocabulary.** Declare classes and properties with RDF and OWL terms. Field definitions and SHACL constraints validate writes. Researchers assess whether the evidence supports a claim.
-- **Follow relationships.** Match directed edges with `triples`, explore several hops with `trace` or find a shortest path between nodes with `path`.
-- **Query live data.** Register a Python file to run a parameterized query against an external database when the entry is read.
+- **Search Markdown in place.** Text matches include a snippet and line number so you can check the surrounding passage in the original file.
+- **Trace a claim to its source.** SQLite preserves separate histories for claims and sources. Follow a reference from an earlier claim to the cited revision and any recorded location and quotation.
+- **Model research data.** Define classes and properties with RDF and OWL terms. Factbase checks writes against field definitions and SHACL constraints.
+- **Explore relationships.** Follow directed edges across several nodes or find a shortest path between two records.
+- **Run live queries.** Reading a Python entry can run a query defined by the project, such as fetching the latest report from an external database.
 
 ## Install
 
@@ -42,7 +42,7 @@ cd "$PROJECT"
 "$FB" init
 ```
 
-### Find a note
+### Register and search a note
 
 Save the company profile as Markdown and register it in place. Plain notes need no type declaration.
 
@@ -60,7 +60,7 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 
 Both the search `snippet` and the note contain `11 April 2019`.
 
-### Cite the source as you write
+### Cite a source
 
 Store the founding date in the `value` of a claim called `alder_founding`. Use `--dcterms-references` to cite `founding#1` and quote the first line of its body.
 
@@ -72,7 +72,7 @@ Store the founding date in the `value` of a claim called `alder_founding`. Use `
 
 `claim` is a type name chosen for this example. Factbase creates it on first use with no required fields.
 
-### Keep the earlier wording
+### Update the source
 
 Change the date in the profile to April 18 and register it again. Registration captures the file at that point. Edits overwritten between registrations are lost.
 
@@ -100,7 +100,7 @@ founding · entity [founding#2]
 Alder Optics was founded on 18 April 2019.
 ```
 
-### Correct a statement
+### Update the claim
 
 To adopt the correction, update the date and citation together. `--expected 1` checks the current revision of the **claim**. A concurrent change to the claim causes a write conflict.
 
@@ -111,7 +111,7 @@ To adopt the correction, update the date and citation together. `--expected 1` c
 "$FB" read alder_founding --field date
 ```
 
-This write preserves the label and type and replaces the entire `value` and reference list. The reads return `2019-04-11` and `2019-04-18`, respectively.
+This write preserves the label and type and replaces the entire `value` and reference list. Revision 1 still shows `2019-04-11`. The current revision shows `2019-04-18`.
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ Claim and source revisions are numbered independently. Select the claim with `--
 "$FB" read '@founding#1'
 ```
 
-`founding#1` still says April 11. A citation added later cannot establish which source the author consulted at the time.
+`founding#1` still says April 11. A citation added later cannot establish which source the author consulted at the time. Researchers still need to assess whether the passage supports the claim.
 
 ## Link the claim to the company
 
@@ -142,7 +142,7 @@ Stay in the temporary project. If `PROJECT` is unset in a new shell, restore the
 | Whole-node reference `dcterms:references` | A fixed source revision with an optional location and quotation | `references` |
 | Directed edge written with `add` | A current relationship between two live nodes | `triples` |
 
-Each link is independent. Register the company before connecting the claim to it. The predicate `describes` needs no prior declaration here.
+Neither a mention nor a pinned reference creates a graph edge. Register the company before connecting the claim to it. The predicate `describes` needs no prior declaration here.
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
@@ -231,6 +231,8 @@ Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to th
 
 **Project code runs with your permissions.** Most commands load `.factbase/app.py`, including top-level `--help` and `schema`. Browse unfamiliar projects with `"$FB" --safe ls`. Safe mode skips extensions and blocks live Python execution. It still allows writes.
 
+The examples use `notes/` as a subdirectory of the project. Replace it with the path to your own notes.
+
 1. Work from the project root or pass `--project DIR` before the command. Choosing the wrong directory can create an empty project. Run `"$FB" init` for a new project.
 2. On first registration, `--id` and the front matter `id` must agree if both are present. Omit both to use the filename without its extension. Assign distinct IDs to same-named notes first, as in `"$FB" register notes/east/visit.md --id east_visit`.
 3. Run `"$FB" register notes --recursive` for Markdown and declared Python files under `notes/`. After edits, run `check` to locate changes and register again. Each path keeps its ID. Unchanged files with the same effective metadata keep their revision. After moving and renaming a file, [register the new path with the original ID](references/entities/markdown-entities.md).
@@ -245,9 +247,13 @@ printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
 
 This request uses the corrected claim from the [quick start](#quick-start). Substitute the claim ID and revision for another project.
 
-> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and include `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, report both the claim and source IDs and revisions, the passage location and the exact quotation. Flag missing evidence and leave it missing.
+> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and include `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, report both the claim and source IDs and revisions, the passage location and the exact quotation. Report any missing references without adding them.
 
-## Keep a project
+## Project maintenance
+
+<a name="keep-a-project"></a>
+
+### Backups and migration
 
 **Back up project files and `.factbase/facts.sqlite` together.** Registering the files again cannot recover structured records, revision history or relationships. Manage Git separately. Only `init --git` attempts to initialize a repository, and Factbase never commits changes.
 

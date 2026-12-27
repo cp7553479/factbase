@@ -1,8 +1,8 @@
 # Factbase 中文指南
 
-Factbase 是面向研究人员和 AI Agent 的本地知识管理系统，支持知识建模、来源追溯、版本管理和关系查询。陈述可以引用原文的指定修订，来源更新后仍能查回当时的依据。
+Factbase 是面向研究人员和 AI Agent 的本地知识管理系统，支持知识建模、来源追溯、版本管理和关系查询。研究记录可以引用某一版资料中的具体段落。资料更新后，记录中的固定引用仍指向原来的版本。
 
-通过命令行（CLI）或 Python API 登记 Markdown 文件、写入结构化记录、查询关系。可选的 `Normal` 模板提供 Web 图谱。
+通过命令行（CLI）或 Python API 登记资料、定义类型和查询关系。可选的 `Normal` 模板提供 Web 图谱。
 
 [安装](#安装) · [快速开始](#快速开始) · [接入自己的资料](#接入自己的资料) · [文档目录](docs/README_CN.md) · [English](README.md)
 
@@ -10,11 +10,11 @@ Factbase 是面向研究人员和 AI Agent 的本地知识管理系统，支持�
 
 ## 核心特性
 
-- **原文检索**　Markdown 文件留在原处。`find` 返回匹配片段和行号，`read` 可按 ID 读取全文。
-- **修订历史**　SQLite 分别保存来源和陈述的修订。`references` 可按陈述修订查到来源修订号，以及记录时附上的位置和引文。
-- **项目建模**　用 RDF 和 OWL 词汇声明类和属性，用字段定义和 SHACL 约束在写入时检查数据。证据是否支持陈述由研究者判断。
-- **关系查询**　`triples` 按方向查找直接关系，`trace` 展开多跳关联，`path` 查找两点间的最短路径。
-- **实时查询**　登记 Python 条目后，可在读取时运行项目代码，按参数查询外部数据库。
+- **原文检索**　Markdown 文件留在原处。按关键词检索正文时，结果会显示匹配片段和行号，便于回到原文核对上下文。
+- **来源追溯**　SQLite 分别保存陈述和来源的修订历史。查阅旧陈述时，可以沿固定引用找到当时的来源版本、标注的位置和引文。
+- **知识建模**　用 RDF 和 OWL 词汇声明类和属性。写入时，Factbase 按字段定义和 SHACL 约束检查数据。
+- **关系查询**　按方向查询节点间的关系，沿多条关系追踪关联，或查找两个节点之间的最短路径。
+- **实时查询**　读取 Python 条目时可以运行项目定义的查询，例如从外部数据库获取最新报表。
 
 ## 安装
 
@@ -42,7 +42,7 @@ cd "$PROJECT"
 "$FB" init
 ```
 
-### 找回一份笔记
+### 登记与检索
 
 将公司介绍保存为 Markdown，运行 `register` 登记原文。普通笔记无需预先定义类型。
 
@@ -60,7 +60,7 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 
 搜索结果的 `snippet` 和正文都包含 `11 April 2019`。
 
-### 写报告时记下依据
+### 引用来源
 
 将成立日期写入陈述 `alder_founding` 的 `value`，用 `--dcterms-references` 引用 `founding#1` 正文第 1 行并保存原句。
 
@@ -72,7 +72,7 @@ printf '%s\n' 'Alder Optics was founded on 11 April 2019.' > founding.md
 
 `claim` 是示例自定义的类型名。首次写入时，Factbase 隐式创建这个类型，不设必填字段。
 
-### 保留当时的原文
+### 更新原文
 
 将来源中的日期改为 4 月 18 日，再次登记。Factbase 只保存登记时的文件内容，无法恢复两次登记之间被覆盖的文字。
 
@@ -100,7 +100,7 @@ founding · entity [founding#2]
 Alder Optics was founded on 18 April 2019.
 ```
 
-### 更正一条陈述
+### 更正陈述
 
 核对后采纳更正，同时更新日期和引用。`--expected 1` 要求**陈述**的当前修订为 1，若已变更，写入会因冲突失败。
 
@@ -111,7 +111,7 @@ Alder Optics was founded on 18 April 2019.
 "$FB" read alder_founding --field date
 ```
 
-本次写入保留类型和名称，整体替换 `value` 和引用列表。两次读取分别返回 `2019-04-11` 和 `2019-04-18`。
+本次写入保留类型和名称，整体替换 `value` 和引用列表。修订 1 的日期仍为 `2019-04-11`，当前修订的日期为 `2019-04-18`。
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ flowchart LR
 "$FB" read '@founding#1'
 ```
 
-`founding#1` 中的日期仍是 4 月 11 日。事后补录的引用无法证明原作者当时使用了哪份资料。
+`founding#1` 中的日期仍是 4 月 11 日。事后补录的引用无法证明原作者当时使用了哪份资料。原文是否支持陈述，仍需研究者判断。
 
 ## 关联公司
 
@@ -142,7 +142,7 @@ flowchart LR
 | 整条记录的 `dcterms:references` | 固定来源修订，可附位置和引文 | `references` |
 | `add` 写入的有向关系 | 连接两个现存节点，只保存当前状态 | `triples` |
 
-三者分别记录。先登记公司，再用 `describes` 关联陈述与公司。本例无需预先声明这个关系名。
+正文提及和固定引用都不会自动建立图中的关系。先登记公司，再用 `describes` 将陈述指向公司。本例无需预先声明这个关系名。
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
@@ -231,6 +231,8 @@ REGISTRY=$(mktemp)
 
 **项目代码以当前用户的权限运行。** 多数命令会加载 `.factbase/app.py`，包括顶层 `--help` 和 `schema`。浏览陌生项目时用 `"$FB" --safe ls`。`--safe` 跳过扩展并禁止实时执行 Python 条目，仍允许写入。
 
+以下命令以项目内的 `notes/` 子目录为例，使用时请替换为实际路径。
+
 1. 进入项目根目录，或在子命令前指定 `--project DIR`。选错目录可能创建空库。新项目先运行 `"$FB" init`。
 2. 首次登记时，若同时指定 `--id` 和文件头的 `id`，两者必须一致。均未指定时，默认用去掉扩展名的文件名。先为同名笔记分别指定 ID，例如 `"$FB" register notes/east/visit.md --id east_visit`。
 3. 用 `"$FB" register notes --recursive` 登记 `notes/` 下的 Markdown 和带声明的 Python 文件。编辑后用 `check` 查找变动，再次登记。原路径沿用原 ID，文件和有效元数据均未变时沿用原修订。移动并改名后，按[新路径和原 ID 登记](references/entities/markdown-entities.md)。
@@ -245,9 +247,13 @@ printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
 
 以下请求适用于已完成更正的[示例项目](#快速开始)。查实际资料时替换陈述 ID 和修订号。
 
-> 请用 FB 指向的程序只读核对 PROJECT 中的资料。每次都在子命令前加 `--project` 和项目路径，并指定 `--safe`。用 `references` 和 `read` 核对 `alder_founding` 的修订 1 和当前修订。分别列出陈述与来源的 ID、修订号、原文位置及逐字引文。注明缺失的依据，不要补写。
+> 请用 FB 指向的程序只读核对 PROJECT 中的资料。每次都在子命令前加 `--project` 和项目路径，并指定 `--safe`。用 `references` 和 `read` 核对 `alder_founding` 的修订 1 和当前修订。分别列出陈述与来源的 ID、修订号、原文位置及逐字引文。如有引用缺失，请指出缺失项，不要补写。
 
-## 保存项目
+## 项目维护
+
+<a name="保存项目"></a>
+
+### 备份与迁移
 
 **将项目文件与 `.factbase/facts.sqlite` 一起备份。** 仅靠重新登记文件无法恢复结构化记录、修订历史和关系。Git 由项目维护者管理。只有 `init --git` 会尝试初始化仓库，Factbase 不会自动提交。
 

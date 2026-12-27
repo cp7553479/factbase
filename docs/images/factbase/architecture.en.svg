@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="458" viewBox="0 0 820 458" lang="en" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="458" viewBox="0 0 820 458" lang="en" role="img" aria-labelledby="title" aria-describedby="desc">
 <title id="title">Factbase knowledge architecture</title>
+<desc id="desc">Agents use the CLI or SDK. Projects can add a web app. Directed relations connect entities, and references pin source revisions. Projects can define RDF and OWL terms and apply SHACL constraints to writes. Files use Markdown or Python. SQLite stores revisions and graph edges. Sources include filings, transcripts and specifications.</desc>
 <defs>
 <linearGradient id="paper" x2=".85" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f5f1e6"/></linearGradient>
 <linearGradient id="jade" x2=".8" y2="1"><stop stop-color="#f5fcf7"/><stop offset="1" stop-color="#cde5d9"/></linearGradient>
@@ -40,7 +41,7 @@
 </g></g>
 <g transform="translate(583 307)" stroke="none" fill="#213e51" font-family="Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15">
 <text y="-14" font-size="20" font-weight="bold" fill="#0c6656">Local storage</text>
-<text y="12">Markdown and Python files</text><text y="34">One SQLite database</text>
+<text y="12">Markdown and Python files</text><text y="34">Revisions and edges in SQLite</text>
 </g>
 <g transform="translate(410 229)">
 <path d="M-130 13L0 64 130 13 0 -38Z" fill="#243a47" opacity=".08" stroke="none"/>
@@ -90,7 +91,7 @@
 </g></g>
 <g transform="translate(32 73)" stroke="none" fill="#213e51" font-family="Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15">
 <text y="-14" font-size="20" font-weight="bold" fill="#0c6656">Access</text>
-<text y="12">Agents use CLI or Python API</text><text y="34">Optional project web app</text>
+<text y="12">Agents use the CLI or SDK</text><text y="34">Optional project web app</text>
 </g>
 </g>
 </svg>

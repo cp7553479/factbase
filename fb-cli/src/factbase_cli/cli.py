@@ -88,6 +88,7 @@ def main():
 
 
 TYPES = {"int": int, "dict": json.loads, "list": json.loads, "float": float, "str": str}
+_OMITTED = object()
 
 
 def build_parser(operations):
@@ -124,7 +125,7 @@ def build_parser(operations):
         cmd.add_argument("--json", action="store_true", help="compact JSON")
         for key, param in spec["parameters"].items():
             if param["positional"]:
-                cmd.add_argument(key, nargs="?" if not param["required"] else None, type=TYPES[param["type"]], default=argparse.SUPPRESS, help=f"{param['type']} value (default: {param['default']!r})")
+                cmd.add_argument(key, nargs="?" if not param["required"] else None, type=TYPES[param["type"]], default=_OMITTED, help=f"{param['type']} value (default: {param['default']!r})")
                 continue
             option = "--" + key.replace("_", "-")
             if param["type"] == "bool":
@@ -176,9 +177,7 @@ def run():
         store.app = load(store.root, options.safe)
         store.operations = Factbase._operations(store.app)
     parser = build_parser(public_operations(store.operations))
-    args = vars(parser.parse_args())
-    for key in ("project", "actor", "safe"):
-        args.pop(key)
+    args = {key: value for key, value in vars(parser.parse_args()).items() if value is not _OMITTED and key not in ("project", "actor", "safe")}
     command = args.pop("command")
     compact = args.pop("json")
     if command == "read" and not compact:

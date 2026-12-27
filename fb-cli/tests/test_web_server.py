@@ -200,7 +200,7 @@ def test_one_port_serves_each_registered_knowledge_base_under_its_name(tmp_path)
 
 def test_research_graph_search_reads_stored_python_nodes(tmp_path):
     project = Factbase(tmp_path / "research")
-    project.init(template="research-project")
+    project.init(template="Normal")
     (project.root / "metric.py").write_text('FACTBASE_ENTITY = {"rdfs:comment": "periodic"}\nraise RuntimeError("live read")\n')
     project.register("metric.py")
     project.write({}, id="report", rdfs_label="Report", rdf_type="note")
@@ -270,17 +270,18 @@ def test_a_broken_registry_stops_the_server_before_it_listens(tmp_path, text, er
     assert not (elsewhere / ".factbase").exists()
 
 
-def test_the_registry_defaults_to_the_skill_root(tmp_path, monkeypatch):
+def test_the_registry_defaults_to_the_skill_cli_directory(tmp_path, monkeypatch):
     monkeypatch.delenv("FB_ROOT", raising=False)
     assert skill_root() == ROOT
     build(tmp_path / "alpha", "alpha")
     build(tmp_path / "beta", "beta")
-    (tmp_path / "skill").mkdir()
-    registry(tmp_path / "skill" / "repositories.json", alpha="../alpha")
+    cli = tmp_path / "skill" / "fb-cli"
+    cli.mkdir(parents=True)
+    registry(cli / "repositories.json", alpha="../../alpha")
     names = registry(tmp_path / "elsewhere.json", beta="beta")
     with serving(tmp_path, env={"FB_ROOT": str(tmp_path / "skill")}) as (base, server):
         ready(base, server)
         assert [get(base, path)[0] for path in ("/alpha/", "/beta/")] == [200, 404]
-    with serving(tmp_path, "--registry", str(names), env={"FB_ROOT": str(tmp_path / "skill")}) as (base, server):
+    with serving(tmp_path, "--registry", names.name, env={"FB_ROOT": str(tmp_path / "skill")}) as (base, server):
         ready(base, server)
         assert [get(base, path)[0] for path in ("/alpha/", "/beta/")] == [404, 200]

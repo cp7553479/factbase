@@ -1,4 +1,4 @@
-"""Template export, and the reference template of database entities."""
+"""Template export and independent database examples."""
 
 import ast
 import json
@@ -13,7 +13,8 @@ from factbase_cli import Factbase
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPORT = ROOT / "scripts" / "export_template.py"
-TEMPLATE = ROOT / "templates" / "research-project"
+EXAMPLES = ROOT / "references" / "entities"
+HELPER = EXAMPLES / "db.py"
 README = """\
 ---
 rdfs:label: Company research
@@ -175,7 +176,7 @@ def project(tmp_path):
             "README.md": README,
             "entities/apple.md": APPLE,
             "entities/revenue.py": REVENUE,
-            "helpers/db.py": (TEMPLATE / "helpers" / "db.py").read_text(),
+            "helpers/db.py": HELPER.read_text(),
             ".env": ENV,
             ".env.example": "PGHOST=\nPGUSER=\n",
             ".env.local": "PGPASSWORD=other\n",
@@ -232,7 +233,7 @@ def test_export_keeps_structure_field_names_and_code_without_instance_values(pro
     assert (out / "entities" / "apple.md").read_text() == ("---\nrdfs:label: ''\nrdfs:comment: ''\nkeywords: []\naliases: []\nlisted: ''\n---\n")
     assert (out / ".env.example").read_text() == "PGHOST=\nPGPASSWORD=\nSQLITE_PATH=\nPGUSER=\n"
     assert (out / "data" / "activity.jsonl").read_text() == "log"
-    assert (out / "helpers" / "db.py").read_bytes() == (TEMPLATE / "helpers" / "db.py").read_bytes()
+    assert (out / "helpers" / "db.py").read_bytes() == HELPER.read_bytes()
     exported = (out / "entities" / "revenue.py").read_text()
     node = next(n for n in ast.parse(exported).body if isinstance(n, ast.Assign) and n.targets[0].id == "FACTBASE_ENTITY")
     assert ast.literal_eval(node.value) == {
@@ -309,10 +310,11 @@ def test_init_fills_a_project_from_a_template_without_touching_what_exists(tmp_p
             project.init(template=name)
 
 
-def test_reference_template_registers_and_serves_each_engine(tmp_path, monkeypatch):
+def test_database_examples_register_and_serve_each_engine(tmp_path, monkeypatch):
     names = {"postgres": "PostgreSQL tables", "mysql": "MySQL tables", "sqlite": "SQLite tables"}
     root = tmp_path / "research"
-    shutil.copytree(TEMPLATE, root)
+    build(root, {"helpers/db.py": HELPER.read_text()})
+    build(root, {f"entities/{engine}_example.py": (EXAMPLES / f"{engine}_example.py").read_text() for engine in names})
     project = Factbase(root)
     project.init()
     for engine, name in names.items():
@@ -385,7 +387,7 @@ def test_an_exported_template_registers_again(tmp_path):
     build(
         source,
         {
-            "helpers/db.py": (TEMPLATE / "helpers" / "db.py").read_text(),
+            "helpers/db.py": HELPER.read_text(),
             "entities/revenue.py": typed,
             "entities/bom.py": "\ufeff" + BOM,
             "entities/apple.md": APPLE,
@@ -431,7 +433,7 @@ def test_helper_runs_a_query_with_or_without_parameters(tmp_path, monkeypatch):
     root = tmp_path / "research"
     project = Factbase(root)
     project.init()
-    shutil.copytree(TEMPLATE / "helpers", root / "helpers")
+    build(root, {"helpers/db.py": HELPER.read_text()})
     monkeypatch.delenv("SQLITE_PATH", raising=False)
     database = sqlite3.connect(root / "knowledge.sqlite")
     database.execute("CREATE TABLE revenue(fiscal_year TEXT, amount TEXT)")
@@ -477,7 +479,7 @@ def test_one_entity_per_metric_shares_a_fetch_function_and_reads_several_periods
     root = tmp_path / "research"
     project = Factbase(root)
     project.init()
-    shutil.copytree(TEMPLATE / "helpers", root / "helpers")
+    build(root, {"helpers/db.py": HELPER.read_text()})
     monkeypatch.delenv("SQLITE_PATH", raising=False)
     amounts = {
         "net_sales": [

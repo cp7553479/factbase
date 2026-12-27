@@ -2,7 +2,7 @@
 
 Factbase is a local knowledge management system for researchers and AI agents. It lets you link a claim to a specific passage in a source document. When the document changes, the pinned reference still points to the version you used.
 
-Use the CLI or Python API to define types, register sources and query the graph. The optional `Normal` template lets you explore the graph in a browser.
+Use the CLI or Python API to define types, register sources and query the graph. With [Normal](templates/Normal/README.md), you can explore the graph in a browser.
 
 [Install](#install) · [Quick start](#quick-start) · [Work with your own files](#work-with-your-own-files) · [Documentation](docs/README.md) · [中文](README_CN.md)
 
@@ -155,14 +155,15 @@ The query returns `alder_founding → describes → alder` in `items`.
 
 ## Record a reported value
 
-Use the `basic-project` template to require consistent fields across quarterly revenue records. `init --template` copies missing files. Register the type separately.
+Copy the [measurement examples](references/modeling/observation-types.md) into your project and register the numeric type to require consistent fields across quarterly revenue records.
 
 ```sh
-"$FB" init --template basic-project
+mkdir -p types
+cp -n "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 "$FB" register types/Observation.md
 ```
 
-[Observation.md](templates/basic-project/types/Observation.md) declares `numeric_observation` as an `owl:Class` with five required fields — subject, metric, period, value and unit. A notice about the unregistered `types/README.md` does not affect the type.
+[Observation.md](references/modeling/Observation.md) declares `numeric_observation` as an `owl:Class` with five required fields — subject, metric, period, value and unit. A reminder about a missing `types/README.md` does not affect registration.
 
 ```sh
 printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' > revenue.md
@@ -173,7 +174,7 @@ printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' >
 "$FB" read alder_q2_revenue --field value
 ```
 
-The decimal string `"42.0"` preserves the trailing zero. Factbase performs no unit or currency conversions. To require a currency, register [MoneyObservation.md](templates/basic-project/types/MoneyObservation.md) next. Its `money_observation` type inherits all five fields and adds `currency`.
+The decimal string `"42.0"` preserves the trailing zero. Factbase performs no unit or currency conversions. To require a currency, register [MoneyObservation.md](references/modeling/MoneyObservation.md) next. Its `money_observation` type inherits all five fields and adds `currency`.
 
 ## Reported values and dynamic values
 
@@ -207,7 +208,7 @@ cd "$PROJECT"
 "$FB" init --template Normal
 ```
 
-This temporary registry mounts only the example project and leaves `repositories.json` untouched. The key `library` sets the URL prefix `/library/`.
+This temporary registry mounts only the example project and leaves `$FB_ROOT/fb-cli/repositories.json` untouched. The key `library` sets the URL prefix `/library/`.
 
 ```sh
 REGISTRY=$(mktemp)
@@ -287,7 +288,7 @@ Declare properties in `ontology.ttl` at the project root. RDFS domain and range 
 
 - **Examples** · [Patent lookup](docs/patent-lookup.md) · [Corrected financial figures](docs/financial-research-case-study.md) · [Public filings](references/modeling/research-workflow.md) · [Release decisions](docs/release-decision.md)
 - **Guides** · [CLI (Chinese)](docs/cli-guide_CN.md) · [Markdown front matter](references/entities/markdown-entities.md) · [Search and paging](references/retrieval/retrieval.md) · [Source evidence](docs/source-evidence-guide.md) · [Reference integrity](references/modeling/provenance-and-integrity.md) · [Measurement types (Chinese)](references/modeling/observation-types.md)
-- **Templates** · [Numeric and monetary values](templates/basic-project/types/README.md) · [Investment research](templates/research-project/) · [Tech company ontology](templates/tech-company/README.md) · [Star map](templates/Normal/README.md)
+- **Template** · [Normal](templates/Normal/README.md) is for financial research on companies. `init --template Normal` copies missing files. Register declarations separately.
 - **Design** · [Product overview](docs/product-overview.md) · [Factbase, wikis, Wikibase, Neo4j and RDF systems](docs/ontology-comparisons.md) · [Architecture](docs/architecture.md)
 - **Automation** · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [Operation reference](references/sdk/api-reference.md)
 

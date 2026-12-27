@@ -12,10 +12,10 @@ The `web` extra adds FastAPI, Uvicorn and Jinja2. You can initialize and export 
 
 ## Templates
 
-Choose one web application per project. Use the [Normal template](../../templates/Normal/README.md) to explore directed relations and follow references. Its [financial queries](../../templates/Normal/database/README.md) require separate setup. Choose [`tech-company`](../../templates/tech-company/README.md) for the same browser with company, product and model definitions, or the [research project](../../templates/research-project/) for research pages and database examples. The following example creates two projects next to the Skill checkout.
+[Normal](../../templates/Normal/README.md) supports company financial research. Its browser lets you explore directed relations and follow references. The [financial queries](../../templates/Normal/database/README.md) require separate setup. The following example creates two independent projects next to the Skill checkout.
 
 ```sh
-"$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template research-project
+"$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/research" init --template Normal
 "$FB_ROOT/bin/factbase" --project "$FB_ROOT/../knowledge/metrics" init --template Normal
 ```
 
@@ -25,22 +25,22 @@ Running the command again preserves existing files and the database. To try a di
 
 ## Register
 
-Edit `$FB_ROOT/repositories.json` by hand. If you already have a registry, merge the entries you need. To create a file only when it is missing, use the [example](../../repositories.example.json).
+Edit `$FB_ROOT/fb-cli/repositories.json` by hand. If you already have a registry, merge the entries you need. To create a file only when it is missing, use the [example](../../fb-cli/repositories.example.json).
 
 ```sh
-cp -n "$FB_ROOT/repositories.example.json" "$FB_ROOT/repositories.json"
+cp -n "$FB_ROOT/fb-cli/repositories.example.json" "$FB_ROOT/fb-cli/repositories.json"
 ```
 
 ```json
 {
-  "research": "../knowledge/research",
-  "metrics": "../knowledge/metrics"
+  "research": "../../knowledge/research",
+  "metrics": "../../knowledge/metrics"
 }
 ```
 
 - Use one literal URL segment per name. Letters, digits, `_`, `-`, `.` and `~` work. The names `.` and `..` are reserved.
-- Each value points to a knowledge base root containing `.factbase/`. Use an absolute path or a path relative to the registry file’s directory. Shell variables and `~` are literal in JSON.
-- Git ignores the Skill’s local `repositories.json`. `init` and `serve` leave it untouched. The CLI’s `register` operation only binds knowledge files to nodes.
+- Each value points to a knowledge base root containing `.factbase/`. Use an absolute path or a path relative to the registry file’s directory. From `$FB_ROOT/fb-cli/`, `../../knowledge/research` reaches `$FB_ROOT/../knowledge/research`. Shell variables and `~` are literal in JSON.
+- Git ignores `fb-cli/repositories.json`. `init` and `serve` leave it untouched. The CLI’s `register` operation only binds knowledge files to nodes.
 - Review each application before adding it. Startup imports all registered applications with the server user’s permissions. They share a Python process and installed dependencies.
 
 ## Start

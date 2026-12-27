@@ -2,6 +2,8 @@
 
 Factbase is a local knowledge base for research that must withstand scrutiny. It is intended for work such as financial analysis, due diligence and engineering postmortems, where conclusions are revisited long after they are written and the basis for each claim should remain inspectable.
 
+![A highlighted passage in a source document leads to a record linked to other entries.](docs/images/factbase/overview.png)
+
 Four ideas shape the tool. A user-defined **ontology** gives entries, fields and relations a shared meaning. **Provenance** binds each claim to the passage and revision it came from. Two kinds of knowledge coexist. Reported values are recorded exactly as disclosed; dynamic values are read from a database at the time they are requested. All data remains **local**, consisting of plain Markdown files and a single SQLite file beside them, with no account and no cloud service.
 
 The command line supports ad hoc lookups, the Python SDK supports scripted queries, and a local star map renders the ontology for interactive exploration, from a company to its products, customers and the filings behind them. The [financial research case study](docs/financial-research-case-study.md) demonstrates the complete workflow.
@@ -47,7 +49,21 @@ A value that changes continuously does not belong in a record. A small **Python 
 
 The general principle is to record values as they were reported and to query values that must remain current. To reproduce an earlier memo, read the record revision the memo cited; live reads serve only the present. Live reads execute with the user's permissions, `--raw` displays the stored registration instead, and `--safe` skips all extensions.
 
+![Factbase architecture showing how a local project stores and serves knowledge.](docs/images/factbase/architecture.en.svg)
+
+*The project files and SQLite database together form the knowledge base.*
+
 ## A workflow for research under scrutiny
+
+```mermaid
+flowchart TD
+    A["Select evidence and register the source"] --> B["Write a claim and pin the source revision"]
+    B --> C["Link related entities"]
+    C --> D["Query and reuse the records"]
+    D --> E["Weigh the evidence and draw a conclusion"]
+```
+
+*You decide which evidence supports each claim and what conclusions it warrants.*
 
 The distinctions that safeguard a conclusion are established at recording time. Register the filing, transcript or specification as a source. Store the figure as an observation with its period, unit and a reference to the source revision. A corrected filing then leaves the earlier reference intact, and the gap between what was read and what the company currently states remains visible in `log`. Connect the parties with directed relations, such as company to product, investor to company or supplier to capacity agreement, so that direction is a property of the data and can be verified at a glance. The tech-company template adds a convention for tying each relation to its supporting passage, with the disclosure nature recorded alongside, so that projected figures remain distinguishable from contracted obligations.
 
@@ -117,11 +133,11 @@ printf '%s\n' '# Alder Optics' 'An optics company kept as the example subject.' 
 "$FB" references alder_founding
 ```
 
-`write` stores the claim record with a reference pinned to revision 1 of `founding`, and `add` records a directed relation; both endpoints must already exist. `references` lists the reference with its quoted line.
+`write` pins the claim’s `dcterms:references` to revision 1 of `founding`. `references` shows the pinned revision and the quoted line. Separately, `add` records the directed relation `alder_founding → describes → alder`. Both nodes must already exist.
 
 ### Correct a statement
 
-When the source changes, record the correction and keep the earlier wording readable.
+After registering the corrected source, decide whether the claim needs to change. Here the new date warrants a second revision of the claim.
 
 ```sh
 printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
@@ -131,7 +147,15 @@ printf '%s\n' 'Alder Optics was founded on 18 April 2019.' > founding.md
 "$FB" read '@alder_founding#1' --field date
 ```
 
-`--expected 1` tells `write` which revision is believed to be current. If another terminal has already written revision 2, the write fails with a revision conflict and no data changes. `log` lists both revisions, and the fixed read still returns `2019-04-11`, beside a reference to `founding#1`.
+`--expected 1` tells `write` which revision is believed to be current. If another terminal has already written revision 2, the write fails with a revision conflict and no data changes. `log` lists both revisions. The fixed read still returns `2019-04-11`.
+
+```mermaid
+flowchart LR
+    C1["alder_founding#1<br/>2019-04-11"] -->|references| S1["founding#1"]
+    C2["alder_founding#2<br/>2019-04-18"] -->|references| S2["founding#2"]
+```
+
+*Each arrow represents a whole-node reference pinned when that revision of the claim was written.*
 
 ### Record a reported value
 
@@ -185,7 +209,23 @@ To open your project in a browser, install the web dependencies and copy the pag
 
 The [Normal template (Chinese guide)](templates/Normal/README.md) installs the browser under `.factbase/web/` and optional assets under `database/`. To enable financial queries, follow the [setup guide](templates/Normal/database/README.md). Initialization only copies files. Follow the [server guide](references/projects/web-server.md) to add the project to `repositories.json` and start the server at `http://127.0.0.1:8000/NAME/` (replace `NAME` with your registry key). Only serve projects you trust. Startup imports each registered web app.
 
-The home page and every node address open a star map: the node at the center with its whole first layer of relations, read in both directions and grouped by type in radial clusters. Click a node to read its fields and body, with its references shown as source cards in an annotations panel and its body mentions listed with its relations; double-click to make it the center; click ＋ and − to expand and collapse its direct relations in place. Clicking an edge names its subject, predicate and object and lists the relation records behind it with their references, and the type view displays fields, supertypes and direct instances with inheritance indicated. Each node has its own address, the project-relative path of its file or `@ID` for a node without one, so the page reloads on the same node and Back and Forward return to earlier views. Search, keyboard navigation and a light and dark theme are provided by the template.
+The home page and each node’s page open a star map. It groups the central node’s immediate neighbors by type.
+
+![Star map with related nodes grouped by type around the central node.](docs/images/factbase/graph.png)
+
+*The star map shows incoming and outgoing relations for the selected node.*
+
+Click a node to read its fields and body, with its references shown as source cards in an annotations panel and its body mentions listed with its relations. Double-click a node to center it. Use ＋ and − to expand and collapse its direct relations in place. Clicking an edge names its subject, predicate and object and lists the relation records behind it with their references, and the type view displays fields, supertypes and direct instances with inheritance indicated.
+
+![Claim details with the cited source in the annotations panel.](docs/images/factbase/evidence.png)
+
+*Read the claim alongside its source card.*
+
+Each node has its own address, the project-relative path of its file or `@ID` for a node without one, so the page reloads on the same node and Back and Forward return to earlier views. Search, keyboard navigation and a light and dark theme are provided by the template.
+
+![Table of values returned by a dynamic metric query.](docs/images/factbase/metric.png)
+
+*A Python entry reads these values from the database at query time.*
 
 ## Keep a project
 

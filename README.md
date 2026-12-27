@@ -265,7 +265,7 @@ If you used the corrected [quick start](#quick-start) project, follow up in the 
 
 ## Everyday commands
 
-Use each prompt independently. Keep the path settings above, replace the text in angle brackets and specify what the assistant may change.
+Use each example independently. Carry over only the three paths and replace the text in angle brackets. The read-only request above grants no permission to write or run project code. Authorize those actions explicitly when needed.
 
 ### Set up a project and register sources
 
@@ -289,11 +289,11 @@ Use each prompt independently. Keep the path settings above, replace the text in
 
 **`resolve`** matches a name or alias exactly. More than one entry can match.
 
-> In the quick start project, which entries have “Alder Optics founding date” as a name or alias? List all matching IDs and revisions.
+> Which entries have “Alder Optics founding date” as a name or alias? List all matching IDs and revisions.
 
 **`find`** searches by phrase or filters by field, path or property. `--rdf-type` matches an exact type and excludes subtypes. Use snippets to locate passages.
 
-> Search the example project’s body text for “Alder Optics”. Go through every results page and group snippets and line numbers by file. Only flag material as unindexed if the search explicitly reports it that way.
+> Search the body text for “Alder Optics”. Go through every results page and group snippets and line numbers by file. Only flag material as unindexed if the search explicitly reports it that way.
 
 **`read`** retrieves fields or passages by ID or path, optionally at a particular revision or point in time. It can also show the type definition and parent types pinned to that revision.
 
@@ -313,7 +313,7 @@ For live data, review the [Python entry](references/entities/python-entities.md)
 
 **`references`** follows pinned whole-node references in either direction. Omitting the source revision when writing a reference pins the revision current at write time.
 
-> In the [reported value example](#record-a-reported-value), which revision of the disclosure did alder_q2_revenue cite? Quote the sentence from that revision. Distinguish any recorded location from one you found today.
+> Which revision of the disclosure did alder_q2_revenue cite? Quote the sentence from that revision. Distinguish the location recorded in the reference from any location you found today.
 
 **`log`** lists node revisions, including deletions. Read individual revisions to compare their contents. Historical reads exclude the current graph.
 
@@ -325,7 +325,7 @@ For live data, review the [Python entry](references/entities/python-entities.md)
 
 > Extract revenue from `<path to a newly registered quarterly report>`. If a record already covers the same company, quarter and accounting basis, give me its ID. Otherwise use the registered numeric_observation type to record the company, metric, period, amount and unit. Pin the source revision and quote the sentence.
 
-> Check `<revenue observation ID>` against `<registered correction notice ID>`. Update only if the period and accounting basis match. Cite the notice and keep other fields and valid citations. Write against the revision you just read and show me the changes. On conflict, reread and report the differences without overwriting anything.
+> Check `<revenue observation ID>` against `<registered correction notice ID>`. Update only if the company, metric, period and accounting basis all match. Cite the notice and keep other fields and valid citations. Write against the revision you just read and show me the changes. On conflict, reread and report the differences without overwriting anything.
 
 ### Connect records and follow relationships
 
@@ -359,7 +359,9 @@ These examples use the [claim and company](#link-the-claim-to-the-company). Neit
 
 **`remove`** removes matching authored edges and leaves nodes, mentions and pinned references intact. Each omitted position is a wildcard. **Omitting all filters clears every authored edge.**
 
-> In the disposable [company example](#link-the-claim-to-the-company), look up the describes edge from alder_founding to alder. Show me the matches and count. Don’t remove anything.
+Use the disposable project from [Link the claim to the company](#link-the-claim-to-the-company).
+
+> Look up the describes edge from alder_founding to alder. Show me the matches and count. Don’t remove anything.
 
 After confirming the match, follow up.
 
@@ -379,7 +381,7 @@ After checking the file and revision, follow up.
 
 **`serve`** is a separate CLI entry point. It loads page code from every project in `fb-cli/repositories.json` by default. You can use a temporary registry as in [Serve pages](#serve-pages). It accepts neither `--project` nor `--safe`.
 
-> Follow [Serve pages](#serve-pages) with a temporary registry for just the Normal example project I reviewed. Call it library. Start it locally, give me links to the graph and the first revision of the founding claim, and tell me how to stop it.
+> Use a temporary registry to serve only this project, which I’ve reviewed. Call it library. Start the service locally, give me links to the graph and revision 1 of alder_founding, and tell me how to stop it.
 
 ## Project maintenance
 

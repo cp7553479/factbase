@@ -12,7 +12,7 @@ dist/
 .env.*
 !.env.example
 .claude/
-/repositories.json
+/fb-cli/repositories.json
 # Keep the page sources in project templates.
 .factbase/
 !templates/*/.factbase/

@@ -153,7 +153,7 @@ def run():
         )
         control.add_argument("--port", type=int, default=8000, help="listen on 127.0.0.1 (default port 8000)")
         control.add_argument("--reload", action="store_true", help="restart when a Python file under .factbase/web changes")
-        control.add_argument("--registry", help="JSON file mapping repository names to knowledge base roots (default: repositories.json in the Skill root)")
+        control.add_argument("--registry", help="JSON file mapping repository names to knowledge base roots (default: fb-cli/repositories.json under the Skill root)")
         if sys.argv[1] != "serve":
             control.error("serve uses the registry and takes no project options")
         args = control.parse_args(options.rest[1:])

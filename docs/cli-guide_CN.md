@@ -130,13 +130,13 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 
 ## 页面服务
 
-用 `init --template Normal` 补齐 [Normal](../templates/Normal/README.md) 的缺失文件，保留已有定制。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务，即可从实体和连线查看来源。
+用 `init --template Normal` 补齐 [Normal](../templates/Normal/README.md) 的缺失文件，保留已有定制。在 `$FB_ROOT/fb-cli/repositories.json` 中[登记项目](../references/projects/web-server.md#register)后启动服务，即可从实体和连线查看来源。
 
 ```sh
 "$FB_ROOT/bin/factbase" serve
 ```
 
-`serve` 按注册表挂载多个项目，不接受 `--project`。每个项目维护自己的 `.factbase/web/`。
+`serve` 按注册表挂载多个项目，不接受 `--project`。用 `--registry FILE` 指定其他注册表时，文件路径相对于启动目录解析。表内的相对路径始终从注册表所在目录解析。每个项目维护自己的 `.factbase/web/`。
 
 ## Python 模块入口
 

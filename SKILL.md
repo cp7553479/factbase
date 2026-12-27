@@ -379,7 +379,7 @@ printf '%s\n' '这份示例报告介绍 [[cite:cost]] 的统计口径。' > repo
 ## 启动页面服务
 
 1. [选择项目模板](#选择项目模板)，将模板名填入 `"<SKILL_DIR>/bin/factbase" --project "<PROJECT_DIR>" init --template NAME`。已有自定义页面时，先在[完整副本上切换](references/projects/web-server.md#templates)。
-2. 在 `<SKILL_DIR>/repositories.json` [登记各库](references/projects/web-server.md#register)，保留已有条目。每个名称映射到一个知识库根目录。相对路径从注册表所在目录解析。
+2. 在 `<SKILL_DIR>/fb-cli/repositories.json` [登记各库](references/projects/web-server.md#register)，保留已有条目。每个名称映射到一个知识库根目录。相对路径从注册表所在目录解析。
 3. 检查各库应用代码后，用 `serve` [启动服务](references/projects/web-server.md#start)。应用以当前用户权限运行。默认监听本机回环地址的 8000 端口，按需用 `--port` 改端口、`--registry` 指定其他注册表、`--reload` 在开发时重载 Python 代码。
 
 ```sh

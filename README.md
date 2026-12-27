@@ -208,7 +208,7 @@ cd "$PROJECT"
 "$FB" init --template Normal
 ```
 
-This temporary registry mounts only the example project and leaves `repositories.json` untouched. The key `library` sets the URL prefix `/library/`.
+This temporary registry mounts only the example project and leaves `$FB_ROOT/fb-cli/repositories.json` untouched. The key `library` sets the URL prefix `/library/`.
 
 ```sh
 REGISTRY=$(mktemp)

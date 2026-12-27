@@ -18,7 +18,7 @@ Normal 是用于公司金融研究的通用知识库。
 "$FB_ROOT/bin/factbase" --project "$KB" init --template Normal
 ```
 
-在 `$FB_ROOT/repositories.json` 中为本库添加一项，键为单段网址名，值为库目录的绝对路径或相对注册表的路径。例如 `{"library": "../library"}`。保留已登记的其他库。确认所有实例代码可信后执行以下命令。
+在 `$FB_ROOT/fb-cli/repositories.json` 中为本库添加一项，保留其他库的条目。键为单段网址名，值为库目录的绝对路径或相对注册表所在目录的路径。例如，若 `KB="$FB_ROOT/../library"`，可写成 `{"library": "../../library"}`。确认所有实例代码可信后执行以下命令。
 
 ```sh
 "$FB_ROOT/bin/factbase" serve

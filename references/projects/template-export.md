@@ -2,7 +2,7 @@
 
 `scripts/export_template.py` reads a project directory and writes a reusable template without opening the Store. It clears instance values in entity declarations and preserves the project's helpers and page sources.
 
-After [installation](../../README.md#install), export a [SQLite query](../entities/sqlite_example.py) and its helper, then try the result in a separate project. Only the `init` command uses the temporary directory as its Skill root.
+After [installation](../../README.md#install), export a [SQLite query](../entities/sqlite_example.py) and its helper, then try the result in a separate project. The example creates a custom template under `$DEMO/templates/`. Only `init` uses `$DEMO` as its Skill root.
 
 ```sh
 DEMO=$(mktemp -d)
@@ -54,4 +54,8 @@ Before writing, every line of the template, page code included, is checked for a
 
 ## Use an exported template
 
-To use `init --template NAME`, export to `$FB_ROOT/templates/NAME/`. The command [copies missing files](web-server.md#templates), including pages. For a template stored elsewhere, copy the helper modules, entity files, `.factbase/web` and `.env.example` into the project. Fill in the Markdown and Python declarations, then use `register PATH` for a single file or `register entities --recursive` for the directory. Registration leaves existing files in place. The template excludes the project graph, so add the supported relations for this project explicitly.
+To use `init --template NAME`, export to `$FB_ROOT/templates/NAME/` or set `FB_ROOT` for that command as shown above. The command [copies missing files](web-server.md#templates), including any pages. For a template outside a `templates/` directory, copy the helper modules, entity files, `.factbase/web` and `.env.example` into the project manually.
+
+Fill in the Markdown and Python declarations, then use `register PATH` for a single file or `register entities --recursive` for the directory. Registration leaves existing files in place. The template excludes the project graph, so add the supported relations for this project explicitly.
+
+If the template includes `.factbase/web/`, [register the new project](web-server.md#register) in `$FB_ROOT/fb-cli/repositories.json` under the Skill you use to run `serve`. The SQLite example has no web app.

@@ -208,7 +208,7 @@ cd "$PROJECT"
 "$FB" init --template Normal
 ```
 
-用临时注册表只挂载示例项目，保留原有的 `repositories.json`。键名 `library` 对应路径 `/library/`。
+用临时注册表只挂载示例项目，保留原有的 `$FB_ROOT/fb-cli/repositories.json`。键名 `library` 对应路径 `/library/`。
 
 ```sh
 REGISTRY=$(mktemp)

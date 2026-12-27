@@ -145,9 +145,8 @@ def published(store, cutoff):
                 best = None
                 continue
             number = edition(attributes(row))
-            if number is None:
+            if number is None or release is None:
                 continue
-            require(release, f"{row['id']}: missing pinned publication time")
             unit, at = position(release)
             if unit == "dateTimeStamp" and at <= cutoff and (best is None or number >= best[0]):
                 best = number, row

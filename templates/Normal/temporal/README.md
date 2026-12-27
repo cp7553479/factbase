@@ -78,7 +78,7 @@ Read each returned ID at its pinned revision. Use a new ID for reappointment. Co
 "$FB" log annual
 ```
 
-The public query returns 100. At `2026-05-10T10:00:00Z` it returns 95. A nonempty `temporal` record plus an explicit `correction` opts a fact into public selection. Supply exactly one pinned reference with `locator.role` set to `publication` per edition. Use other roles for supporting evidence. A reference alone never opts a node in. Put the disclosure time on the source. Only precise timestamps qualify for `public_by`. Date-only disclosures cannot establish intraday availability.
+The public query returns 100. At `2026-05-10T10:00:00Z` it returns 95. A nonempty `temporal` record plus an explicit `correction` opts a fact into public selection. Supply exactly one pinned reference with `locator.role` set to `publication` per edition. Use other roles for supporting evidence. A reference alone never opts a node in. For `public_by`, set `temporal.published.at` on the pinned source revision to a timestamp with an explicit offset. Selection skips editions whose source gives only a month, a date, an interval or no disclosure time. Ordinary time queries still match those intervals.
 
 Use `--as-of` with the first log timestamp to replay the local value of 100. A bare date retains the core's UTC midnight meaning. Pass explicit timestamps across systems that use different day boundaries. Combine both options to restrict local revisions first, then select the highest visible nonnegative `correction` per ID, breaking ties by local revision. Deletion clears prior candidates. Business time and type filters apply to the selected edition. Without `public_by` the command uses local heads.
 

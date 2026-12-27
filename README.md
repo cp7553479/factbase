@@ -389,7 +389,7 @@ Declare properties in `ontology.ttl` at the project root. RDFS domain and range 
 - **Examples** · [Patent lookup](docs/patent-lookup.md) · [Corrected financial figures](docs/financial-research-case-study.md) · [Public filings](references/modeling/research-workflow.md) · [Release decisions](docs/release-decision.md)
 - **Guides** · [CLI (Chinese)](docs/cli-guide_CN.md) · [Markdown front matter](references/entities/markdown-entities.md) · [Search and paging](references/retrieval/retrieval.md) · [Source evidence](docs/source-evidence-guide.md) · [Reference integrity](references/modeling/provenance-and-integrity.md) · [Measurement types (Chinese)](references/modeling/observation-types.md)
 - **Template** · [Normal](templates/Normal/README.md) is for financial research on companies. `init --template Normal` copies missing files. Register declarations separately.
-- **Design** · [Product overview](docs/product-overview.md) · [Graph database and wiki comparisons](docs/ontology-comparisons.md) · [Architecture](docs/architecture.md)
+- **Design** · [Product overview](docs/product-overview.md) · [Factbase, wikis, Wikibase, Neo4j and RDF systems](docs/ontology-comparisons.md) · [Architecture](docs/architecture.md)
 - **Automation** · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [Operation reference](references/sdk/api-reference.md)
 
 ## Development

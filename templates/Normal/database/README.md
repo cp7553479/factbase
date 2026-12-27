@@ -25,7 +25,7 @@ for view in ("balance", "income", "cash_flow", "narrative", "net_margin"):
 fb.add("net_margin", "prov:wasDerivedFrom", "income")
 ```
 
-按[实例设置](../README.md#实例设置)审阅查询和导入模块，把 `fin:View` 加入 `live_types`，重启页面服务。打开 `/library/database/views/income.py`，把 `library` 换成登记名。空库显示没有数据行。页面只用登记的 `parameters`，需要固定公司或截止日时修改对应文件的参数并重新登记。历史节点不执行代码。
+按[实例设置](../README.md#实例设置)审阅查询和导入模块，把 `fin:View` 加入 `live_types`，重启页面服务。打开 `/library/database/views/income_statement.py`，把 `library` 换成登记名。空库显示没有数据行。页面只用登记的 `parameters`，需要固定公司或截止日时修改对应文件的参数并重新登记。历史节点不执行代码。
 
 ## 录入一份报告
 
@@ -62,7 +62,7 @@ with db:
                  report_id="annual", effective_at=when, reason="首次披露", section="示例年报",
                  table_name="利润表", locator=label + "行", quote=label + " " + amount,
                  raw_value=amount, raw_unit="元", unit_evidence="利润表表头",
-                 value=amount, decimals=2, caliber_id="group", status="人工", verification="人工摘录")
+                 value=amount, decimals=2, comparability_basis_id="group", status="人工", verification="人工摘录")
 db.close()
 ```
 
@@ -73,7 +73,7 @@ db.close()
 | 科目和期间 | `account` 每科目定义一次。资产负债表用 `balance`，起止日同为余额日。利润表用 `income`，现金流量表用 `cash_flow`，附注用 `notes`。观测起止日按表内列填写，比较期可以早于报告期。 |
 | 维度 | 各公司分别编号。每期、科目、范围、分部、准则、币种、统一单位各建一条观测。分部用如 `产品/设备` 的维度和值，整体用空串。不同锚点并列时分开定义科目。 |
 | 原文与精度 | 每次用 `disclose` 追加修订。保留原符号、单位、单位证据、原文小数位和引语。统一值用有限十进制字符串。PDF 填从 1 开始的物理页 `pdf_page`，印刷页另填 `printed_page`，定位写表名、行列或正文段落。 |
-| 口径和更正 | 同一观测的 `revision` 按生效先后递增，保留旧行，记录原因。重述指向新报告。可比条件变更时换 `caliber_id`，说明写 `caliber_note`，口径登记册编号填 `k_id`。单项更正沿用相同口径代码。 |
+| 口径和更正 | 同一观测的 `revision` 按生效先后递增，保留旧行，记录原因。重述指向新报告。可比条件变更时换 `comparability_basis_id`，说明写 `comparability_basis_note`，口径登记册编号填 `k_id`。单项更正沿用相同口径代码。 |
 | 核验 | 按实际覆盖填人工、待核验、机检、已互证或待补，`verification` 留核验依据或检索缺口。真零填 `"0"`，原表横杠保留在 `raw_value`，缺值填 `None`。旧数据仅有年份、值和单位时保留已知信息，未知来源留空、标待核验，用实际可确认时间生效，不按财年末倒填。 |
 | 文字 | `narrative` 用独立条目标识，`quote` 逐字摘录，`note` 单放自评，`value` 留空。政策、研发、文化可用 `tag` 区分。 |
 

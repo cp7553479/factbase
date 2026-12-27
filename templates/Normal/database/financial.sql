@@ -29,14 +29,14 @@ CREATE TABLE observation (
     observation_id TEXT,
     company_id TEXT NOT NULL REFERENCES company,
     account_id TEXT NOT NULL REFERENCES account,
-    start_date TEXT NOT NULL,
-    end_date TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
     scope TEXT NOT NULL,
     segment TEXT NOT NULL DEFAULT '',
     basis TEXT NOT NULL,
     currency TEXT NOT NULL DEFAULT '',
     normalized_unit TEXT NOT NULL,
-    UNIQUE (company_id, account_id, start_date, end_date, scope, segment, basis, currency, normalized_unit),
+    UNIQUE (company_id, account_id, period_start, period_end, scope, segment, basis, currency, normalized_unit),
     PRIMARY KEY (company_id, observation_id)
 ) STRICT;
 
@@ -58,8 +58,8 @@ CREATE TABLE disclosure (
     unit_evidence TEXT,
     value TEXT,
     decimals INTEGER,
-    caliber_id TEXT NOT NULL,
-    caliber_note TEXT,
+    comparability_basis_id TEXT NOT NULL,
+    comparability_basis_note TEXT,
     k_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('人工','待核验','机检','已互证','待补')),
     verification TEXT NOT NULL,
@@ -75,9 +75,9 @@ CREATE TABLE disclosure (
 CREATE VIEW evidence AS
 SELECT o.*, a.statement, a.label, c.name, d.revision, d.effective_at, d.reason,
        d.section, d.pdf_page, d.printed_page, d.table_name, d.locator, d.quote,
-       d.raw_value, d.raw_unit, d.unit_evidence, d.value, d.decimals, d.caliber_id, d.caliber_note,
+       d.raw_value, d.raw_unit, d.unit_evidence, d.value, d.decimals, d.comparability_basis_id, d.comparability_basis_note,
        d.k_id, d.status, d.verification, d.tag, d.note,
-       r.report_id, r.title, r.period_start, r.period_end, r.disclosed_at,
+       r.report_id, r.title, r.period_start AS report_period_start, r.period_end AS report_period_end, r.disclosed_at,
        r.url, r.sha256, r.source_ref
 FROM observation o
 JOIN company c USING (company_id)

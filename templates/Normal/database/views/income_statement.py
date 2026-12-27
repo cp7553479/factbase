@@ -1,6 +1,7 @@
 from database.financial import read
 
 FACTBASE_ENTITY = {
+    "id": "income",
     "rdf:type": "fin:View",
     "rdfs:label": "利润表",
     "rdfs:comment": "期间收入、成本和利润。",

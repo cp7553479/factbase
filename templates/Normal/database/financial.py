@@ -32,12 +32,12 @@ def cutoff(as_of):
     return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def visible(as_of, filters, history=False, caliber_id=None):
+def visible(as_of, filters, history=False, comparability_basis_id=None):
     at = cutoff(as_of)
     conditions = ["effective_at <= ?", "(report_id IS NULL OR disclosed_at <= ?)"]
     args = [at, at]
     for key, value in filters.items():
-        if key not in {"statement", "company_id", "account_id", "observation_id", "start_date", "end_date",
+        if key not in {"statement", "company_id", "account_id", "observation_id", "period_start", "period_end",
                        "scope", "segment", "basis", "currency", "normalized_unit"}:
             raise ValueError(f"Unknown filter: {key}")
         conditions.append(f"{key} = ?")
@@ -50,32 +50,32 @@ def visible(as_of, filters, history=False, caliber_id=None):
                 SELECT company_id, observation_id, max(revision) AS revision FROM eligible GROUP BY company_id, observation_id
             ) USING (company_id, observation_id, revision)
         """
-    if caliber_id is not None:
-        sql = f"SELECT * FROM ({sql}) WHERE caliber_id = ?"
-        args.append(caliber_id)
+    if comparability_basis_id is not None:
+        sql = f"SELECT * FROM ({sql}) WHERE comparability_basis_id = ?"
+        args.append(comparability_basis_id)
     return at, sql, args
 
 
-def read(project, *, as_of=None, history=False, caliber_id=None, limit=20, offset=0, **filters):
-    at, sql, args = visible(as_of, filters, history, caliber_id)
-    sql += " ORDER BY end_date DESC, company_id, observation_id, revision DESC"
+def read(project, *, as_of=None, history=False, comparability_basis_id=None, limit=20, offset=0, **filters):
+    at, sql, args = visible(as_of, filters, history, comparability_basis_id)
+    sql += " ORDER BY period_end DESC, company_id, observation_id, revision DESC"
     return {"as_of": at, **query(project, sql, args, limit, offset)}
 
 
-def margin(project, *, as_of=None, caliber_id=None, limit=20, offset=0, **filters):
-    at, inputs, args = visible(as_of, dict(filters, statement="income"), caliber_id=caliber_id)
+def margin(project, *, as_of=None, comparability_basis_id=None, limit=20, offset=0, **filters):
+    at, inputs, args = visible(as_of, dict(filters, statement="income"), comparability_basis_id=comparability_basis_id)
     sql = f"""
         WITH current_inputs AS ({inputs})
-        SELECT company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit,
+        SELECT company_id, period_start, period_end, scope, segment, basis, comparability_basis_id, currency, normalized_unit,
                p.observation_id AS profit_id, p.revision AS profit_revision, p.value AS profit,
                p.report_id AS profit_report, p.source_ref AS profit_source, p.status AS profit_status,
                r.observation_id AS revenue_id, r.revision AS revenue_revision, r.value AS revenue,
                r.report_id AS revenue_report, r.source_ref AS revenue_source, r.status AS revenue_status
         FROM current_inputs p JOIN current_inputs r
-        USING (company_id, start_date, end_date, scope, segment, basis, caliber_id, currency, normalized_unit)
+        USING (company_id, period_start, period_end, scope, segment, basis, comparability_basis_id, currency, normalized_unit)
         WHERE p.account_id = 'net_profit' AND r.account_id = 'revenue'
           AND p.report_id IS NOT NULL AND r.report_id IS NOT NULL
-        ORDER BY end_date DESC, company_id, profit_id
+        ORDER BY period_end DESC, company_id, profit_id
     """
     result = query(project, sql, args, limit, offset)
     for row in result["rows"]:

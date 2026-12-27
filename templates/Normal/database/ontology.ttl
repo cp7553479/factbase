@@ -19,6 +19,6 @@ fin:reportedIn a owl:ObjectProperty ; rdfs:label "披露于" ;
 
 fin:amount a owl:DatatypeProperty ; rdfs:label "金额" ; rdfs:range xsd:decimal .
 fin:unit a owl:DatatypeProperty ; rdfs:label "计量单位" ; rdfs:range xsd:string .
-fin:periodStart a owl:DatatypeProperty ; rdfs:label "期初" ; rdfs:range xsd:date .
-fin:periodEnd a owl:DatatypeProperty ; rdfs:label "期末" ; rdfs:range xsd:date .
+fin:periodStart a owl:DatatypeProperty ; rdfs:label "期间起始日" ; rdfs:range xsd:date .
+fin:periodEnd a owl:DatatypeProperty ; rdfs:label "期间结束日" ; rdfs:range xsd:date .
 fin:locator a owl:DatatypeProperty ; rdfs:label "原页与表格位置" ; rdfs:range xsd:string .

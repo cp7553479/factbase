@@ -28,6 +28,6 @@ With both releases loaded, this [SPARQL query](https://www.w3.org/TR/sparql11-qu
 
 ## Publish from Factbase
 
-For local work, Factbase uses RDFLib over SQLite. Its [operations](../references/sdk/api-reference.md) support [local entailment and SHACL](../references/sdk/vocabulary.md). Use an external service for SPARQL or federation. Check the required inference rules against the chosen engine.
+Factbase stores current relationships in the `triples` table in `.factbase/facts.sqlite`. Each session creates an RDFLib `Graph` backed by Factbase's own storage adapter, which uses the session's SQLite connection. Factbase [operations](../references/sdk/api-reference.md) support [local entailment and SHACL](../references/sdk/vocabulary.md). Use an external service for SPARQL or federation. Check the required inference rules against the chosen engine.
 
 In the Alder project, `triples --subject alder_founding --semantic` shows `dcterms:references` pointing to `founding`. That triple omits the revision and locator. A publisher must read the [pinned reference](ontology-comparisons.md#follow-a-local-citation) for each claim revision and map it to the corresponding source IRI and line.

@@ -10,9 +10,9 @@ A conventional wiki works well when editors maintain a company profile together.
 
 Choose [Wikibase](https://www.mediawiki.org/wiki/Wikibase/DataModel/Primer) to maintain your own items and properties and let editors work on individual statements. Wikidata provides a public collection with shared identifiers and [inclusion criteria](https://www.wikidata.org/wiki/Wikidata:Notability). Use its vocabulary here as an illustration. Keep fictional Alder in a local project.
 
-- **Value.** Wikidata's [inception property](https://www.wikidata.org/wiki/Property:P571) takes the date the entity came into existence. A correction changes the reported date of one event.
-- **Qualifier.** Use a [qualifier](https://www.wikidata.org/wiki/Help:Statements) to narrow a statement's scope, for example to a particular division. The day an editor corrected the record belongs in edit history.
-- **Reference and rank.** Cite the corrected profile for 18 April. A documented error worth retaining can stay as a separate 11 April statement with its original source and [deprecated rank](https://www.wikidata.org/wiki/Help:Ranking). Explain the error. Rank alone says nothing about when an edit happened.
+The value of Wikidata's [inception property](https://www.wikidata.org/wiki/Property:P571) is the date the entity came into existence. Both profiles describe the same founding event. A [qualifier](https://www.wikidata.org/wiki/Help:Statements) can narrow a statement's scope to a particular division.
+
+Cite the corrected profile for 18 April. To retain the documented error, cite the original profile on a separate 11 April statement, give it [deprecated rank](https://www.wikidata.org/wiki/Help:Ranking) and explain why. The reference identifies the source. Rank indicates how to treat the value. Check the edit history for the date of the correction.
 
 In the [Wikidata Query Service](https://www.wikidata.org/wiki/Wikidata:SPARQL_tutorial), `wdt:P571` omits deprecated values. To inspect retained alternatives, follow `p:P571` to each [statement](https://www.mediawiki.org/wiki/Wikibase/Indexing/RDF_Dump_Format), then read `ps:P571`, `wikibase:rank` and any `prov:wasDerivedFrom` references. For a value overwritten in place, open the item's earlier revision.
 

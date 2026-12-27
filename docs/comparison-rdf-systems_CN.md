@@ -28,6 +28,6 @@ SELECT ?release ?date ?source ?line WHERE {
 
 ## 从 Factbase 发布
 
-本地项目通过 RDFLib 访问 SQLite 中的图。[Factbase 操作](../references/sdk/api-reference.md)支持[局部推理和 SHACL 校验](../references/sdk/vocabulary.md)。SPARQL 和联邦查询交给外部服务，按项目需要逐条确认引擎支持的推理规则。
+Factbase 将当前关系保存在 `.factbase/facts.sqlite` 的 `triples` 表中。每个会话创建一个 RDFLib `Graph`，通过 Factbase 自己实现的存储适配器复用会话的 SQLite 连接。[Factbase 操作](../references/sdk/api-reference.md)支持[局部推理和 SHACL 校验](../references/sdk/vocabulary.md)。SPARQL 和联邦查询交给外部服务，按项目需要逐条确认引擎支持的推理规则。
 
 在 Alder 示例中，`triples --subject alder_founding --semantic` 返回的 `dcterms:references` 指向 `founding`。这条三元组不含修订号和原文位置。发布程序需按陈述修订读取[固定引用](ontology-comparisons_CN.md#复核本地陈述)，再映射到对应的来源 IRI 和行号。

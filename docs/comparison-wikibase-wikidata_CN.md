@@ -10,9 +10,9 @@
 
 团队要自定条目和属性、协作编辑每条陈述，适合自建 [Wikibase](https://www.mediawiki.org/wiki/Wikibase/DataModel/Primer)。Wikidata 提供公开条目和共享标识符，收录受[关注度规则](https://www.wikidata.org/wiki/Wikidata:Notability)约束。下面借用它的词表说明，虚构的 Alder 留在本地项目中。
 
-- **值**。Wikidata 的[成立时间属性](https://www.wikidata.org/wiki/Property:P571)记录实体开始存在的时间。两份简介说的是同一次成立事件。
-- **限定符**。用[限定符](https://www.wikidata.org/wiki/Help:Statements)说明陈述的适用范围，例如仅涉及某个部门。编辑者何时改正日期，查编辑历史即可。
-- **参考资料与等级**。4 月 18 日这条陈述引用更正后的简介。有出处且值得保留的误报可单列为 4 月 11 日，附上原始出处，标为[弃用等级](https://www.wikidata.org/wiki/Help:Ranking)并注明原因。等级无法说明编辑先后。
+Wikidata 的[成立时间属性](https://www.wikidata.org/wiki/Property:P571)记录实体开始存在的时间。两份简介说的是同一次成立事件。陈述若只适用于某个部门，可用[限定符](https://www.wikidata.org/wiki/Help:Statements)注明范围。
+
+4 月 18 日这条陈述引用更正后的简介。要保留原先的误报，可将 4 月 11 日单列为一条陈述，引用原版简介，标为[弃用等级](https://www.wikidata.org/wiki/Help:Ranking)并说明原因。参考资料说明日期的出处，等级说明应如何看待这个日期。要查何时更正，查看编辑历史即可。
 
 在 [Wikidata 查询服务](https://www.wikidata.org/wiki/Wikidata:SPARQL_tutorial)中，直接查 `wdt:P571` 会漏掉已弃用的值。要查仍保留的不同说法，沿 `p:P571` 找到各个[陈述节点](https://www.mediawiki.org/wiki/Wikibase/Indexing/RDF_Dump_Format)，再读日期 `ps:P571`、等级 `wikibase:rank` 和已有的参考资料 `prov:wasDerivedFrom`。已被覆盖的旧值要回到条目历史中查。
 

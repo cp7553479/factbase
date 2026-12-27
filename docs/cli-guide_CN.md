@@ -97,6 +97,7 @@ printf '%s\n' 'Rain in April 2025 at station A measured 15 mm' > notes/rain.md
 金额类型继承数值观测的字段，另要求文本币种。以下示例按表头分别保留币种和单位。
 
 ```sh
+cp -n "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 cat types/MoneyObservation.md
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md

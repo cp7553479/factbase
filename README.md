@@ -2,7 +2,7 @@
 
 Factbase is a local knowledge base for researchers and AI assistants. When you record a claim, cite the passage and the version you used so you can recover the exact wording even after the source changes.
 
-Suppose you cite a company profile when you write that Alder Optics was founded on April 11, 2019. The company later corrects the date to April 18. **What did the profile say at the time? Should you amend the report?**
+Suppose you write in a report that Alder Optics was founded on April 11, 2019, citing the company profile. The company later corrects the date to April 18. **What did the profile say at the time? Should you amend the report?**
 
 - **First time using Factbase?** [Install Factbase](#install) and follow the [quick start](#quick-start) to search a plain Markdown note and recover its earlier wording. You can start without defining any types.
 - **Already have a project or a folder of notes?** [Work with your own files](#work-with-your-own-files) or [explore connections in a browser](#serve-pages).
@@ -132,19 +132,7 @@ The claim and the source have independent revision histories. Their numbers happ
 
 The old citation still leads to `founding#1` and April 11. A citation added today cannot establish which source the author used at the time.
 
-## Ask an AI assistant to check a source
-
-For the example, finish the [quick start](#quick-start) through the correction of `alder_founding`. For your own research, go to the project root (the parent of `notes/`) and substitute your claim ID and revision number in the request below.
-
-From the project root, print the absolute paths to the project and CLI and give them to an assistant with local access. In a fresh terminal, first rerun the `export FB=...` line from [Install](#install) in the Factbase checkout, then return to the project root.
-
-```sh
-printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
-```
-
-> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and use `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, give the claim and source IDs, both revision numbers, the passage location and the exact quotation. Flag missing evidence and leave it missing.
-
-See the [agent workflow (Chinese)](SKILL.md) and [Python SDK](references/sdk/README.md).
+Run the company, revenue and web examples in the same temporary directory you used for the quick start. Keep them out of your own notes directory. If you’ve opened a new terminal and `PROJECT` is unset, restore the environment variables from Install and repeat the quick start first.
 
 ## Link the claim to the company
 
@@ -231,7 +219,7 @@ Click a node for details, double-click to center it and use ＋ and − to expan
 
 ## Work with your own files
 
-For an existing knowledge base, [back up the whole project](#keep-a-project), including the hidden `.factbase/` directory. For a new collection, choose a permanent directory outside the checkout and put copies of your notes in its `notes/` subdirectory. Keep the originals because `delete` can remove a registered Markdown file.
+For an existing knowledge base, [back up the whole project](#keep-a-project), including the hidden `.factbase/` directory. For a new collection, choose a permanent directory outside the checkout and copy your notes there. The `notes/` subdirectory is just an example. Keep the originals because `delete` can remove a registered Markdown file.
 
 **Project code runs with your permissions.** Most commands load `.factbase/app.py`, including top-level `--help` and `schema`. To browse an unfamiliar project, use `"$FB" --safe ls`. Safe mode skips extensions and blocks live Python entries. It still permits writes.
 
@@ -240,6 +228,20 @@ Work from the project root or pass `--project DIR` before the command. The wrong
 On first registration, `--id` and the note’s front matter `id` take precedence over the filename and must agree if both are present. Without either, the ID defaults to the filename without its extension. Give same-named notes distinct IDs first, for example `"$FB" register notes/east/visit.md --id east_visit`.
 
 Run `"$FB" register notes --recursive` to register notes and declared Python entries. After edits, use `check` to spot changes and repeat the command. Each registered path keeps its ID. Unchanged files with the same effective metadata keep their revision. If you move and rename a note, [register the new path](references/entities/markdown-entities.md) with the original ID.
+
+## Ask an AI assistant to check a source
+
+For the example, finish the [quick start](#quick-start) through the correction of `alder_founding`. For your own research, go to the project root and substitute your claim ID and revision number in the request below.
+
+From the project root, print the absolute paths to the project and CLI and give them to an assistant with local access. In a fresh terminal, first rerun the `export FB=...` line from [Install](#install) in the Factbase checkout, then return to the project root.
+
+```sh
+printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
+```
+
+> Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and use `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, give the claim and source IDs, both revision numbers, the passage location and the exact quotation. Flag missing evidence and leave it missing.
+
+See the [agent workflow (Chinese)](SKILL.md) and [Python SDK](references/sdk/README.md).
 
 ## Keep a project
 

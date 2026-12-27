@@ -1,8 +1,8 @@
 # Factbase 中文指南
 
-Factbase 是一个本地知识库。整理访谈、做尽调或复盘工程决策时，你可以把判断和它依据的原文版本一起保存，以后再逐条核对。
+Factbase 是给研究者和 AI 助手使用的本地知识库。写下判断时，记下引用的原文和版本，以后资料改了，仍能查到当时读到的那句话。
 
-假设你在报告里写道，Alder Optics 成立于 2019 年 4 月 11 日。公司后来把日期更正为 4 月 18 日。**当时的原文是怎么写的？报告该不该改？** 你可以调出两版原文，对照报告引用的那一版，再决定如何修改。
+假设你根据公司介绍在报告里写下“Alder Optics 成立于 2019 年 4 月 11 日”，并附上出处。公司后来把日期更正为 4 月 18 日。**当时的原文怎么写？报告该不该改？**
 
 - **初次使用**，先[安装](#安装)，再跟着[快速开始](#快速开始)在命令行试一遍。用一份普通 Markdown 笔记就能搜索原文、回看更正前的内容，无需先定义类型。
 - **已有项目或一批笔记**，先看[怎样接入自己的资料](#接入自己的资料)，也可以[在浏览器里看关系](#页面服务)。
@@ -134,10 +134,12 @@ flowchart LR
 
 ## 让 AI 助手核对资料
 
-在练习终端打印项目和命令行程序的绝对路径。把两行输出连同下面的要求交给能访问本机的助手，它可能在另一个终端运行。
+示例请先完成[快速开始](#快速开始)，写入并更正 `alder_founding`。查自己的资料时，进入目标项目根目录（`notes/` 的上一级），把下方请求里的陈述 ID 和修订号换成自己的。
+
+在项目根目录打印两条绝对路径，连同请求发给能访问本机的助手。若换了终端，先在源码根目录重新执行[安装](#安装)中的 `export FB=...`，再回到项目根目录。
 
 ```sh
-printf 'PROJECT=%s\nFB=%s\n' "$PROJECT" "$FB"
+printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
 ```
 
 > 请用上面 FB 指向的程序，只读查询 PROJECT 指向的项目。用 `--project` 指定目录，在子命令前加 `--safe`。用 `references` 和 `read` 核对 `alder_founding` 的修订 1 和当前修订。分别列出陈述和来源的 ID、修订号、原文位置及引文。缺少依据时请明确说明，不要补写。
@@ -146,13 +148,16 @@ printf 'PROJECT=%s\nFB=%s\n' "$PROJECT" "$FB"
 
 ## 关联公司
 
-笔记和记录在图中都是节点。先登记公司，再用自选的关系名 `describes` 从成立日期记录指向公司。两端节点都要存在，这个关系名无需预先登记。这条有向关系需要单独添加，固定引用不会自动生成它。
+先登记公司，再从成立日期记录指向公司。两端节点都要存在，关系名 `describes` 可以自选，无需预先登记。固定引用不会自动建立这条关系。
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
 "$FB" register alder.md
 "$FB" add alder_founding describes alder
+"$FB" triples --subject alder_founding
 ```
+
+查询结果的 `items` 中有一条有向关系 `alder_founding → describes → alder`。
 
 ## 记录一个披露值
 
@@ -200,7 +205,7 @@ flowchart LR
 
 ## 页面服务
 
-用 `Normal` 模板在浏览器中查看快速开始的项目。只启动可信项目，`serve` 会以你的权限导入注册表中的所有网页应用，不接受 `--safe`。
+先完成[快速开始](#快速开始)，在同一终端用 `Normal` 模板打开示例项目。只启动可信项目，`serve` 会以你的权限导入注册表中的所有网页应用，不接受 `--safe`。
 
 ```sh
 cd "$PROJECT"
@@ -216,7 +221,9 @@ REGISTRY=$(mktemp)
 "$FB" serve --registry "$REGISTRY"
 ```
 
-打开 [http://127.0.0.1:8000/library/](http://127.0.0.1:8000/library/)。单击节点查看字段、正文和引用，双击将它移到中心。用 ＋ 和 − 展开或收起相邻节点，点击连线查看方向。按 Ctrl+C 停止服务。端口被占用时，在启动命令后加 `--port 8001`，网址也改用 8001。
+打开[星图首页](http://127.0.0.1:8000/library/)，或直接查看[更正前的陈述](http://127.0.0.1:8000/library/@alder_founding?rev=1)。展开批注，点击“查看引用记录”，即可在 `founding.md?rev=1` 读到 `11 April 2019`。历史页面显示旧版字段和正文，关系图仍是当前状态。
+
+单击节点查看详情，双击居中，用 ＋ 和 − 展开或收起相邻节点。按 Ctrl+C 停止服务。端口被占用时，在启动命令后加 `--port 8001`，网址也改用 8001。
 
 ![星图按类型分组显示与 Alder Optics 直接相连的节点。](docs/images/factbase/graph.png)
 
@@ -230,9 +237,9 @@ REGISTRY=$(mktemp)
 
 进入项目根目录，或在子命令前加 `--project DIR`。选错目录可能创建空库。在新目录运行 `"$FB" init`。
 
-首次登记默认用去掉扩展名的文件名作 ID。批量登记前，先为同名笔记分别指定不同 ID，例如 `"$FB" register notes/east/visit.md --id east_visit`。手动移动并改名后，按新路径登记并指定原 ID，旧路径不会自动跳转。详见 [Markdown 登记规则](references/entities/markdown-entities.md)。
+首次登记时，`--id` 和文件头的 `id` 都优先于文件名，同时指定时必须一致。两者都省略才取去掉扩展名的文件名。同名笔记先分别指定不同 ID，例如 `"$FB" register notes/east/visit.md --id east_visit`。
 
-运行 `"$FB" register notes --recursive` 登记目录里的笔记和带声明的 Python 条目。用 `check` 找出与登记内容不符的文件，编辑后再次 `register`。文件和有效元数据都没变时沿用原修订。
+用 `"$FB" register notes --recursive` 登记笔记和带声明的 Python 条目。编辑后用 `check` 找出变动，再递归登记。同一路径沿用已绑定的 ID，文件和有效元数据都没变时沿用原修订。移动并改名后，按新路径登记并指定原 ID，详见 [Markdown 登记规则](references/entities/markdown-entities.md)。
 
 ## 保存项目
 

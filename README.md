@@ -1,8 +1,8 @@
 # Factbase
 
-Factbase is a local knowledge base for keeping source material alongside the decisions it informed. If you work with interviews, due diligence reports or engineering postmortems, you can cite a specific revision and return to the exact wording you read.
+Factbase is a local knowledge base for researchers and AI assistants. When you record a claim, cite the passage and the version you used so you can recover the exact wording even after the source changes.
 
-Your report says Alder Optics was founded on April 11, 2019. The company later corrects the date to April 18. **What did the source say when you wrote the report?** Compare the two versions, see which one you cited and decide whether to amend the report.
+Suppose you cite a company profile when you write that Alder Optics was founded on April 11, 2019. The company later corrects the date to April 18. **What did the profile say at the time? Should you amend the report?**
 
 - **First time using Factbase?** [Install Factbase](#install) and follow the [quick start](#quick-start) to search a plain Markdown note and recover its earlier wording. You can start without defining any types.
 - **Already have a project or a folder of notes?** [Work with your own files](#work-with-your-own-files) or [explore connections in a browser](#serve-pages).
@@ -134,10 +134,12 @@ The old citation still leads to `founding#1` and April 11. A citation added toda
 
 ## Ask an AI assistant to check a source
 
-Print the absolute paths to the project and the CLI. Give both lines and the request below to an assistant with local access. Its shell may have different environment variables.
+For the example, finish the [quick start](#quick-start) through the correction of `alder_founding`. For your own research, go to the project root (the parent of `notes/`) and substitute your claim ID and revision number in the request below.
+
+From the project root, print the absolute paths to the project and CLI and give them to an assistant with local access. In a fresh terminal, first rerun the `export FB=...` line from [Install](#install) in the Factbase checkout, then return to the project root.
 
 ```sh
-printf 'PROJECT=%s\nFB=%s\n' "$PROJECT" "$FB"
+printf 'PROJECT=%s\nFB=%s\n' "$PWD" "$FB"
 ```
 
 > Use the CLI at FB to inspect PROJECT without changing anything. Pass the project path with `--project` and use `--safe` before each command. Use `references` and `read` to check revision 1 and the current revision of `alder_founding`. For each, give the claim and source IDs, both revision numbers, the passage location and the exact quotation. Flag missing evidence and leave it missing.
@@ -146,13 +148,16 @@ See the [agent workflow (Chinese)](SKILL.md) and [Python SDK](references/sdk/REA
 
 ## Link the claim to the company
 
-Notes and structured records both appear as nodes in the graph. Register the company, then link the claim to it. Both endpoints must exist. You can choose a relation name like `describes` without declaring it first. Add this directed relation explicitly. A pinned reference won’t create it.
+Register the company, then link the claim to it. Both nodes must exist, but you can choose a name like `describes` without declaring it first. A pinned citation doesn’t create this link.
 
 ```sh
 printf '%s\n' '# Alder Optics' > alder.md
 "$FB" register alder.md
 "$FB" add alder_founding describes alder
+"$FB" triples --subject alder_founding
 ```
+
+The query returns `alder_founding → describes → alder` in `items`.
 
 ## Record a reported value
 
@@ -200,7 +205,7 @@ flowchart LR
 
 ## Serve pages
 
-Open the quick start project in a browser with the `Normal` template. Serve only trusted projects. The server imports every web app in its registry with your permissions. `serve` doesn’t accept `--safe`.
+Complete the [quick start](#quick-start), then use the same terminal to open the example with the `Normal` template. Serve only trusted projects. `serve` imports every registered web app with your permissions and doesn’t accept `--safe`.
 
 ```sh
 cd "$PROJECT"
@@ -216,7 +221,9 @@ REGISTRY=$(mktemp)
 "$FB" serve --registry "$REGISTRY"
 ```
 
-Open [http://127.0.0.1:8000/library/](http://127.0.0.1:8000/library/). Click a node to inspect its fields, body and references. Double-click to center it. Use ＋ and − to expand and collapse neighbors, or click a connection to see its direction. Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to the launch command and use 8001 in the URL.
+Open the [star map](http://127.0.0.1:8000/library/) or go straight to the [original claim](http://127.0.0.1:8000/library/@alder_founding?rev=1). Expand the annotations and click **查看引用记录** (View referenced record). The source page `founding.md?rev=1` shows `11 April 2019`. Historical pages show the earlier fields and body alongside the current graph.
+
+Click a node for details, double-click to center it and use ＋ and − to expand or collapse neighbors. Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to the launch command and use 8001 in the URL.
 
 ![Star map with related nodes grouped by type around Alder Optics.](docs/images/factbase/graph.png)
 
@@ -230,9 +237,9 @@ For an existing knowledge base, [back up the whole project](#keep-a-project), in
 
 Work from the project root or pass `--project DIR` before the command. The wrong directory can leave you with an empty project. In a new directory, run `"$FB" init`.
 
-By default, a new note takes its ID from the filename without the extension. Register same-named notes individually with distinct IDs, for example `"$FB" register notes/east/visit.md --id east_visit`. After moving and renaming a note, register the new path with the original ID. The old path won’t redirect. See [Markdown registration](references/entities/markdown-entities.md).
+On first registration, `--id` and the note’s front matter `id` take precedence over the filename and must agree if both are present. Without either, the ID defaults to the filename without its extension. Give same-named notes distinct IDs first, for example `"$FB" register notes/east/visit.md --id east_visit`.
 
-Run `"$FB" register notes --recursive` to register Markdown notes and any declared Python entries. Use `check` to spot files that differ from their registrations. Run `register` after editing. Unchanged files with the same effective metadata keep their revision.
+Run `"$FB" register notes --recursive` to register notes and declared Python entries. After edits, use `check` to spot changes and repeat the command. Each registered path keeps its ID. Unchanged files with the same effective metadata keep their revision. If you move and rename a note, [register the new path](references/entities/markdown-entities.md) with the original ID.
 
 ## Keep a project
 

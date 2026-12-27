@@ -240,39 +240,38 @@ The examples use `notes/` as a subdirectory of the project. Replace it with the 
 
 ## Ask an AI assistant to check a source
 
-Choose an assistant that can read local files and run terminal commands. [Install the CLI](#install) and work through the date correction in the [quick start](#quick-start). From the example project root, run this in the same terminal. Copy the three absolute paths from the output. A new assistant session may have none of your shell variables.
+If you already have a project, choose an assistant that can read local files and run terminal commands. [Install the CLI](#install) if needed. Fill in three absolute paths and replace the topic in angle brackets with your question. You don’t need an entry ID.
+
+```text
+Read <path to SKILL.md>. Use <path to the factbase executable> to query <project root>.
+If .factbase/facts.sqlite is missing there, tell me and stop. Don’t initialize a project.
+Set FB_ROOT to the directory containing SKILL.md. Put --project with the project root and --safe before each subcommand.
+Leave files and records unchanged. Search for <the founding date of Alder Optics>.
+Check the original text. Give me the answer, entry IDs, source revisions, passage locations and exact quotes.
+Tell me if you can’t find supporting evidence.
+```
+
+To print the paths, go to the **knowledge base root** in the terminal you used for [installation](#install) and run the following command. In a fresh terminal, first repeat the exports from the checkout root. The assistant may have a separate environment. `--safe` restricts code execution but still allows writes.
 
 ```sh
 printf 'Skill: %s\nCLI: %s\nProject: %s\n' "$FB_ROOT/SKILL.md" "$FB" "$PWD"
 ```
 
-[SKILL.md](SKILL.md) gives the assistant instructions. The CLI path points to the installed executable. The project root contains `.factbase/facts.sqlite`. Replace the three placeholders below with those paths. For your own project, change the subject, claim ID and revision too. Specify read-only work explicitly because `--safe` still allows writes.
+If you used the corrected [quick start](#quick-start) project, follow up in the same conversation.
 
-```text
-Read <Skill path> first. Use the installed CLI at <CLI path> for the project at <project root>.
-Set FB_ROOT to the directory containing that SKILL.md when you run the CLI.
-Check that .factbase/facts.sqlite exists in the project root. If it’s missing, tell me and stop. Don’t initialize a project.
-Before each subcommand, pass --project with the project root and include --safe. Leave files and records unchanged.
-Has the recorded founding date for Alder Optics changed? Compare revision 1 of alder_founding with the current revision.
-For each date, give me the claim and source IDs and revisions, the passage location and the exact quote.
-Flag anything missing.
-```
+> Why did we originally record 11 April? Put the sentences cited by the first and current revisions of the founding claim side by side. Include both claim and source IDs and revisions, plus line numbers.
 
-Then follow up in the same conversation.
-
-> Can today’s founding.md explain why we originally recorded 11 April? Put the line we cited at the time next to the current wording.
-
-In the example, the assistant should find 11 April in `founding#1` and 18 April in `founding#2`. Those passages establish that the wording changed. They leave the reason for the correction open.
+`founding#1` says 11 April and `founding#2` says 18 April. The two passages establish that the wording changed. They leave the reason for the correction open.
 
 ## Everyday commands
 
-Use each prompt independently. Supply the three paths, ask the assistant to set `FB_ROOT` to the directory containing `SKILL.md`, and say what it may change. The examples assume the named sources, types or queries are available. For an empty project, start with setup and registration.
+Use each prompt independently. Keep the path settings above, replace the text in angle brackets and specify what the assistant may change.
 
 ### Set up a project and register sources
 
 **`init`** sets up project storage. Choose a directory outside the checkout. A template adds missing files only. Register the declarations you need separately.
 
-> Set up a financial research project in the new directory I specified. Use Normal. List the files it added and the declarations I’ll need to register. Leave the data empty.
+> Create a financial research project in `<new directory>` using Normal. List the files it added and the declarations I’ll need to register. Leave the data empty.
 
 **`schema`** describes operations, parameters and the project ontology. Load extensions to inspect their commands only if you trust the project code.
 
@@ -280,7 +279,7 @@ Use each prompt independently. Supply the three paths, ask the assistant to set 
 
 **`register`** registers Markdown and declared Python files in place. It can process a directory recursively without running the Python queries.
 
-> Register the quarterly reports under reports/, including subdirectories. List each path, ID and revision. Flag any body mentions that don’t resolve.
+> Register the existing quarterly reports under `<project-relative directory path>`, including subdirectories. List each path, ID and revision. Flag any unresolved body mentions.
 
 ### Find a passage
 
@@ -290,43 +289,47 @@ Use each prompt independently. Supply the three paths, ask the assistant to set 
 
 **`resolve`** matches a name or alias exactly. More than one entry can match.
 
-> Which entries go by Alder Optics? Give me the IDs and revisions for all name and alias matches. Keep them separate.
+> In the quick start project, which entries have “Alder Optics founding date” as a name or alias? List all matching IDs and revisions.
 
 **`find`** searches by phrase or filters by field, path or property. `--rdf-type` matches an exact type and excludes subtypes. Use snippets to locate passages.
 
-> Look for “Alder Optics” in the body text under reports/. Group the hits about quarterly revenue by file, with line numbers and page numbers where available. Go through all result pages and flag unindexed material.
+> Search the example project’s body text for “Alder Optics”. Go through every results page and group snippets and line numbers by file. Only flag material as unindexed if the search explicitly reports it that way.
 
 **`read`** retrieves fields or passages by ID or path, optionally at a particular revision or point in time. It can also show the type definition and parent types pinned to that revision.
 
-> Quote the revenue passage in revenue.md with the surrounding context. List the quarter, amount and unit separately. Keep the original decimal places.
+The revenue examples use revenue.md from [Record a reported value](#record-a-reported-value).
+
+> Quote the revenue sentence in revenue.md. List the quarter, amount and unit separately. Keep the original decimal places.
 
 For live data, review the [Python entry](references/entities/python-entities.md) and project extensions first. Omit `--safe` for a live read only when you trust the code and authorize execution. A historical revision cannot reproduce past external data.
 
-> Run the revenue query I reviewed for Alder Optics in Q2 2027. Put the sum of the line items next to the figure in revenue.md. Include the query time, record keys, units and accounting basis. Explain any differences in scope. If access is missing, stop without signing in.
+> Run the query I reviewed, `<registered revenue query ID>`, for Alder Optics in Q2 2027. Compare the sum of the line items with the disclosure in revenue.md. Include the query time, available record keys, units and any differences in scope. If access is missing, stop without signing in.
 
 ### Check sources and revisions
 
 **`cite`** lists `[[cite:ID]]` mentions in a Markdown revision or finds entries that mention an ID. A mention leaves the target revision open.
 
-> Which sources did the first revision of the quarterly brief mention? Separately, list the notes that mention revenue in their current text. Flag unresolved IDs.
+> List the IDs mentioned in the body of revision 1 of `<registered quarterly brief ID>`. Flag unresolved mentions. Which notes mention the brief in their current text?
 
 **`references`** follows pinned whole-node references in either direction. Omitting the source revision when writing a reference pins the revision current at write time.
 
-> Which revision of the disclosure did alder_q2_revenue cite? Quote the sentence from that revision. Distinguish the location recorded in the reference from any location you found today.
+> In the [reported value example](#record-a-reported-value), which revision of the disclosure did alder_q2_revenue cite? Quote the sentence from that revision. Distinguish any recorded location from one you found today.
 
 **`log`** lists node revisions, including deletions. Read individual revisions to compare their contents. Historical reads exclude the current graph.
 
-> Make a timeline of revisions to founding and alder_founding. Which entry changed the date first? Show the wording before and after each change.
+> When did the founding date change in the company profile (founding) and in the research record (alder_founding)? Show each revision time and the dates before and after the change.
 
 ### Record and correct a figure
 
 **`write`** creates records or Markdown entries and updates them against an expected revision. A supplied value or reference list replaces that component in full. For a single text edit, give the exact phrase that occurs once and its replacement.
 
-> Record quarterly revenue from revenue.md using the registered numeric_observation type. Include the company, metric, period, amount and unit. Pin the source revision and quote the sentence. Give me the new ID and revision.
+> Extract revenue from `<path to a newly registered quarterly report>`. If a record already covers the same company, quarter and accounting basis, give me its ID. Otherwise use the registered numeric_observation type to record the company, metric, period, amount and unit. Pin the source revision and quote the sentence.
 
-> Update alder_q2_revenue from the correction notice. Keep the other fields and any citations that still apply. Write against the revision you just read and show me what changed. If someone else has edited it, reread it and report the differences without overwriting their work.
+> Check `<revenue observation ID>` against `<registered correction notice ID>`. Update only if the period and accounting basis match. Cite the notice and keep other fields and valid citations. Write against the revision you just read and show me the changes. On conflict, reread and report the differences without overwriting anything.
 
 ### Connect records and follow relationships
+
+These examples use the [claim and company](#link-the-claim-to-the-company). Neither a body mention nor a pinned reference creates an authored edge.
 
 **`add`** records a directed edge between two live nodes. Adding it again creates no duplicate. See [project files and ontology](#project-files-and-ontology) for custom predicates and write constraints.
 
@@ -336,7 +339,7 @@ For live data, review the [Python entry](references/entities/python-entities.md)
 
 **`triples`** queries current authored edges by direction. `--distinct` lists unique IDs in one position. `--semantic` distinguishes explicit statements from inferences.
 
-> Which claims point to alder through describes today? List each claim ID once and show the direction of each edge. List inferred types separately.
+> Which claims have an explicit describes edge pointing to alder today? List each claim ID once and show the direction of each edge.
 
 **`trace`** explores a bounded neighborhood from one node. It can also follow derived links such as references.
 
@@ -356,17 +359,27 @@ For live data, review the [Python entry](references/entities/python-entities.md)
 
 **`remove`** removes matching authored edges and leaves nodes, mentions and pinned references intact. Each omitted position is a wildcard. **Omitting all filters clears every authored edge.**
 
-> What would I remove if I dropped just the describes edge from alder_founding to alder? Match all three parts and show me the matches and count. Don’t remove anything.
+> In the disposable [company example](#link-the-claim-to-the-company), look up the describes edge from alder_founding to alder. Show me the matches and count. Don’t remove anything.
+
+After confirming the match, follow up.
+
+> In `<absolute path to practice project>` only, remove alder_founding → describes → alder. Specify all three parts. Tell me how many edges you removed.
 
 **`delete`** requires clearing incoming and outgoing edges first. Supply the current revision. Deletion appends a revision and preserves history. **It also deletes the managed Markdown file itself** if unchanged since registration. A changed file blocks deletion.
 
-> What would deleting founding affect? List its current revision, file path, incoming and outgoing edges and the records that cite it. Only assess the impact. Keep all data intact.
+In a fresh disposable project, create and register a practice file called `scratch.md` with dummy text to get `scratch#1`.
+
+> What would deleting scratch affect? List its revision, file path, incoming and outgoing edges and records that cite it. Leave everything intact.
+
+After checking the file and revision, follow up.
+
+> In `<absolute path to practice project>` only, delete scratch and its practice file scratch.md if they’re still bound together at revision 1. Require revision 1 and stop if there are incident edges or file changes. Report the deletion revision.
 
 ### View a project in the browser
 
 **`serve`** is a separate CLI entry point. It loads page code from every project in `fb-cli/repositories.json` by default. You can use a temporary registry as in [Serve pages](#serve-pages). It accepts neither `--project` nor `--safe`.
 
-> Use a temporary registry to serve only the Normal example project I reviewed. Call it library. Start it locally, send me links to the graph and the first revision of the founding claim, and tell me how to stop it.
+> Follow [Serve pages](#serve-pages) with a temporary registry for just the Normal example project I reviewed. Call it library. Start it locally, give me links to the graph and the first revision of the founding claim, and tell me how to stop it.
 
 ## Project maintenance
 

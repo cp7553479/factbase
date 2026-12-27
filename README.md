@@ -222,7 +222,7 @@ On the [star map](http://127.0.0.1:8000/library/), click a node for details, dou
 
 ![The star map groups nodes connected to Alder Optics by type.](docs/images/factbase/graph.png)
 
-*This map shows a larger fictional project. The template includes the web app and optional [financial database files](templates/Normal/database/README.md) without the illustrated data.*
+*This map shows a larger fictional project. Normal does not load the illustrated data.*
 
 Press Ctrl+C to stop the server. If the port is busy, append `--port 8001` to the launch command and change the URL accordingly. See the [server guide](references/projects/web-server.md) to host several projects.
 
@@ -403,7 +403,7 @@ Declare properties in `ontology.ttl` at the project root. RDFS domain and range 
 
 - **Examples** · [Patent lookup](docs/patent-lookup.md) · [Corrected financial figures](docs/financial-research-case-study.md) · [Public filings](references/modeling/research-workflow.md) · [Release decisions](docs/release-decision.md)
 - **Guides** · [CLI (Chinese)](docs/cli-guide_CN.md) · [Markdown front matter](references/entities/markdown-entities.md) · [Search and paging](references/retrieval/retrieval.md) · [Source evidence](docs/source-evidence-guide.md) · [Reference integrity](references/modeling/provenance-and-integrity.md) · [Measurement types (Chinese)](references/modeling/observation-types.md)
-- **Template** · [Normal](templates/Normal/README.md) is for financial research on companies. `init --template Normal` copies missing files. Register declarations separately.
+- **Built-in template** · [Normal](templates/Normal/README.md) includes the graph browser, [financial database](templates/Normal/database/README.md) and [time queries](templates/Normal/temporal/README.md). `init --template Normal` copies missing files. Enable features and register declarations as needed.
 - **Design** · [Product overview](docs/product-overview.md) · [Factbase, wikis, Wikibase, Neo4j and RDF systems](docs/ontology-comparisons.md) · [Architecture](docs/architecture.md)
 - **Automation** · [Agent workflow (Chinese)](SKILL.md) · [Python SDK](references/sdk/README.md) · [Operation reference](references/sdk/api-reference.md)
 

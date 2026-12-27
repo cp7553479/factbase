@@ -83,7 +83,8 @@ class Heads(Mapping):
             db.executemany("insert into aliases values(?,?)", ((name, row["id"]) for name in set(aliases(row))))
         self.cache[row["id"]] = row
 
-    def values(self):
+    def scan(self):
+        """Stream visible heads in sequence order without retaining their payloads."""
         if self.cutoff is None:
             rows = self.db.execute("select seq,payload from nodes join revisions using(seq) order by seq")
         else:
@@ -91,8 +92,10 @@ class Heads(Mapping):
                 "select seq,payload from revisions where seq in (select max(seq) from revisions where seq<=? group by id) order by seq",
                 (self.cutoff,),
             )
-        for record in rows:
-            row = revision(record)
+        return map(revision, rows)
+
+    def values(self):
+        for row in self.scan():
             yield self.cache.setdefault(row["id"], row)
 
     def items(self):

@@ -2,7 +2,7 @@
 
 Factbase 是面向研究人员和 AI Agent 的本地知识管理系统，支持知识建模、来源追溯、版本管理和关系查询。研究记录可以引用某一版资料中的具体段落。资料更新后，记录中的固定引用仍指向原来的版本。
 
-通过命令行（CLI）或 Python API 登记资料、定义类型和查询关系。可选的 `Normal` 模板提供 Web 图谱。
+通过命令行（CLI）或 Python API 登记资料、定义类型和查询关系。选用 [Normal](templates/Normal/README.md) 后，可在浏览器中查看图谱。
 
 [安装](#安装) · [快速开始](#快速开始) · [接入自己的资料](#接入自己的资料) · [文档目录](docs/README_CN.md) · [English](README.md)
 
@@ -155,14 +155,15 @@ printf '%s\n' '# Alder Optics' > alder.md
 
 ## 记录一个披露值
 
-用 `basic-project` 模板统一季度收入记录的字段。`init --template` 只补齐缺失文件，所需类型要单独登记。
+将[观测类型示例](references/modeling/observation-types.md)复制到项目，登记数值类型，统一季度收入记录的字段。
 
 ```sh
-"$FB" init --template basic-project
+mkdir -p types
+cp -n "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 "$FB" register types/Observation.md
 ```
 
-[Observation.md](templates/basic-project/types/Observation.md) 用 `rdf:type: owl:Class` 声明类 `numeric_observation`，要求填写主体、指标、期间、数值和单位。`types/README.md` 未登记的提示不影响使用该类型。
+[Observation.md](references/modeling/Observation.md) 用 `rdf:type: owl:Class` 声明类 `numeric_observation`，要求填写主体、指标、期间、数值和单位。若提示缺少 `types/README.md`，不影响类型登记。
 
 ```sh
 printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' > revenue.md
@@ -173,7 +174,7 @@ printf '%s\n' 'Alder Optics reported revenue of 42.0 million USD for Q2 2027.' >
 "$FB" read alder_q2_revenue --field value
 ```
 
-十进制字符串 `"42.0"` 保留原文的小数位。Factbase 不换算单位或币种。要将币种也设为必填项，接着登记 [MoneyObservation.md](templates/basic-project/types/MoneyObservation.md)。`money_observation` 继承上述五个字段，另要求 `currency`。
+十进制字符串 `"42.0"` 保留原文的小数位。Factbase 不换算单位或币种。要将币种也设为必填项，接着登记 [MoneyObservation.md](references/modeling/MoneyObservation.md)。`money_observation` 继承上述五个字段，另要求 `currency`。
 
 ## 报告值与动态值
 
@@ -287,7 +288,7 @@ Factbase 拒绝打开不支持的数据库结构。结构为 8 或 9 的项目�
 
 - **案例**　[专利检索](docs/patent-lookup_CN.md) · [财务数字更正](docs/financial-research-case-study_CN.md) · [公开申报文件](references/modeling/research-workflow.md) · [发布决策复盘](docs/release-decision_CN.md)
 - **操作**　[CLI 指南](docs/cli-guide_CN.md) · [Markdown 文件头](references/entities/markdown-entities.md) · [检索与分页](references/retrieval/retrieval.md) · [来源指南](docs/source-evidence-guide_CN.md) · [引用与完整性](references/modeling/provenance-and-integrity.md) · [指标类型](references/modeling/observation-types.md)
-- **模板**　[数值与金额](templates/basic-project/types/README.md) · [投资研究](templates/research-project/) · [科技公司本体](templates/tech-company/README.md) · [星图浏览器](templates/Normal/README.md)
+- **模板**　[Normal](templates/Normal/README.md) 用于公司金融研究。`init --template Normal` 只补齐缺失文件，所需声明要单独登记。
 - **设计**　[产品概览](docs/product-overview_CN.md) · [与图数据库和 Wiki 的对比](docs/ontology-comparisons.md) · [架构](docs/architecture_CN.md)
 - **自动化**　[Agent 工作流](SKILL.md) · [Python SDK](references/sdk/README_CN.md) · [操作参考](references/sdk/api-reference.md)
 

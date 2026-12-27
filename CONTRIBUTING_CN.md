@@ -5,7 +5,7 @@
 ## 提交前
 
 1. 先检索现有 Issue（含已关闭）。如已有报告涉及同一命令、页面或行为，请在该 Issue 下补充信息，不要新开 Issue。
-2. 先查阅相关文档。[文档目录](docs/README_CN.md)列出了登记、检索、引用和各模板的指南。
+2. 先查阅相关文档。[文档目录](docs/README_CN.md)列出了登记、检索、引用和 [Normal](templates/Normal/README.md) 的指南。
 3. 每个 Issue 只报告一个问题。不相关的失败应分别提交。
 
 ## 什么属于 Issue

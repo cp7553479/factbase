@@ -1,6 +1,6 @@
-# 选用观测类型模板
+# 选用观测类型
 
-要保存降水量、时长或金额等可独立举证的数值，先查看[类型目录](../../templates/basic-project/types/README.md)。这些普通 Markdown 文件随 Skill 提供。项目自行选择字段和类型 ID，核心没有内置观测模型。
+用[数值观测](Observation.md)记录降水量、时长等可独立举证的数值。记录金额时再用[金额观测](MoneyObservation.md)补充币种和会计口径。项目自行选择字段和类型 ID，核心没有内置观测模型。
 
 按[安装指南](../../README_CN.md#安装)设置 `FB_ROOT` 和 `FB`。下面在同一个临时项目练习，所有数值均为示例。
 
@@ -11,19 +11,17 @@ DEMO=$(mktemp -d)
 cd "$DEMO"
 "$FB" init
 mkdir -p types
-cp -n "$FB_ROOT/templates/basic-project/types/Observation.md" types/
+cp -n "$FB_ROOT/references/modeling/Observation.md" types/
 ```
 
-普通 `init` 只初始化存储。上例单独复制了[数值观测](../../templates/basic-project/types/Observation.md)，只记普通测量时可直接跳到[登记父类型](#登记父类型)。
-
-要一并取得[金额观测](../../templates/basic-project/types/MoneyObservation.md)和目录说明，也可以直接在新库或已有库执行以下命令。
+普通 `init` 只初始化存储。只记普通测量时可直接跳到[登记父类型](#登记父类型)。记录金额时再复制子类型。
 
 ```sh
-"$FB" init --template basic-project --json
+cp -n "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 "$FB" find --rdf-type owl:Class --json
 ```
 
-`added` 只列出补齐的文件。接着上例执行，已有的 `Observation.md` 保持原样，新增另外两个文件。此时临时库中仍没有登记的类型。这个模板不包含配置、脚本或数据，重复执行也不会注册文件。
+`cp -n` 保留已有文件。复制后临时库中仍没有登记的类型。
 
 ## 登记父类型
 
@@ -61,7 +59,7 @@ printf '%s\n' '乙厂 2025 年合并营业收入 12.50 万元人民币' > income
 
 类型链从 `money_observation` 到 `numeric_observation`。父类型要求主体、指标、期间、数值和单位。子类型另要求文本币种，允许补充会计口径。人民币可按原文用 `CNY` 搭配“元”或“万元”，美元以百万计时用 `USD` 搭配“百万美元”。必填文本字段不能省略或设为 `null`，但空串和纯空格仍算文本，因此项目应在写入前核实币种和单位是否有效且匹配，核对期间格式和会计口径，缺失时不得用空白占位。系统不自动换算。按类型检索时单独查每个类型。
 
-需要在 `ls /files` 中显示目录摘要时，审阅并登记 `types/README.md`。已有目录说明时，按[目录约定](../entities/directory-readme.md)并入选读条目，保留原 ID。
+登记时若提示缺少 `types/README.md`，不影响类型使用。要让 `ls /files` 显示目录摘要，按[目录约定](../entities/directory-readme.md)编写并登记该文件。已有目录说明时并入选读条目，保留原 ID。
 
 ## 更正一条记录
 

@@ -7,7 +7,7 @@
 
 For a statement that needs its own references, confidence, validity period or value, record the statement as a node and use triples to connect it to the relevant entities. Pin each reference to the revision that supports the statement. Use exact decimals for measurements and keep observed and derived values distinct.
 
-For measurements, the [type templates](../../templates/basic-project/types/README.md) are editable Markdown. Copy the files you need and register the parent before its subtype. See [a filing example](research-workflow.md) for writing records with pinned references.
+For measurements, the [example declarations](observation-types.md) are editable Markdown. Copy the files you need and register the parent before its subtype. See [a filing example](research-workflow.md) for writing records with pinned references.
 
 The [architecture guide](../../docs/architecture.md) describes the shared Store, transaction, graph and projection boundaries.
 

@@ -200,7 +200,7 @@ def test_one_port_serves_each_registered_knowledge_base_under_its_name(tmp_path)
 
 def test_research_graph_search_reads_stored_python_nodes(tmp_path):
     project = Factbase(tmp_path / "research")
-    project.init(template="research-project")
+    project.init(template="Normal")
     (project.root / "metric.py").write_text('FACTBASE_ENTITY = {"rdfs:comment": "periodic"}\nraise RuntimeError("live read")\n')
     project.register("metric.py")
     project.write({}, id="report", rdfs_label="Report", rdf_type="note")

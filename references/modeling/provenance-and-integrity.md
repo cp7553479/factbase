@@ -1,9 +1,11 @@
 # Pin a reference to a source revision
 
-A node ID identifies an object. An `ObjectRef` can fix its revision. A reference stores the target, its revision and a locator that selects a position inside the referenced content. Run the example in an empty project after [installing Factbase](../../README.md#install). Review the [measurement types](../../templates/basic-project/types/README.md) before registering them.
+A node ID identifies an object. An `ObjectRef` can fix its revision. A reference stores the target, its revision and a locator that selects a position inside the referenced content. Run the example in an empty project after [installing Factbase](../../README.md#install). Review the [measurement types](observation-types.md) before registering them.
 
 ```sh
-"$FB" init --template basic-project
+"$FB" init
+mkdir -p types
+cp -n "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" types/
 "$FB" register types/Observation.md --expected 0
 "$FB" register types/MoneyObservation.md --expected 0
 printf '%s\n' 'Sample revenue 125.00 USD million for Example Co, FY2024.' > statement.md

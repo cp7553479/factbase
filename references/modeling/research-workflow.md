@@ -6,14 +6,16 @@ Follow [Install](../../README.md#install) to set `FB` and `FB_ROOT`, then run th
 
 ```sh
 D=$(mktemp -d)
-"$FB" --project "$D" init --template basic-project
+"$FB" --project "$D" init
+mkdir "$D/types"
+cp "$FB_ROOT/references/modeling/Observation.md" "$FB_ROOT/references/modeling/MoneyObservation.md" "$D/types/"
 cat "$D/types/Observation.md" "$D/types/MoneyObservation.md"
 "$FB" --project "$D" register types/Observation.md --expected 0
 "$FB" --project "$D" register types/MoneyObservation.md --expected 0
 "$FB" --project "$D" find apple --json
 ```
 
-`init --template basic-project` prepares storage and copies missing [Markdown files](../../templates/basic-project/types/README.md). Only the two explicit registrations supply the type definitions. The first `find` shows what the project already holds. Use `init --template research-project` to include the [database examples](../entities/database-examples.md) and [pages](../projects/web-server.md#templates). You can also start from an [exported template](../projects/template-export.md).
+`init` prepares storage. Only the two explicit registrations supply the [type definitions](observation-types.md). The first `find` shows what the project already holds. For [local pages](../projects/web-server.md#templates), run `"$FB" --project "$D" init --template Normal`. See the [database examples](../entities/database-examples.md) for live queries or [export your own template](../projects/template-export.md).
 
 ## Write from material
 

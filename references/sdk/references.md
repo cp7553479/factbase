@@ -2,16 +2,23 @@
 
 [SDK 运行前提与任务导航](README_CN.md) · [观测类型选用指南](../modeling/observation-types.md) · [来源与引用](../../docs/source-evidence-guide_CN.md)
 
-整节点引用用 [`write`](api-reference.md#write) 的 `dcterms_references` 写入，每条可以带批注和来源定位。写入时核对目标并固定修订。下面在临时库中用虚构的收入表演示如何沿引用读回原始金额。[`init`](api-reference.md#init) 只补齐模板文件。查看定义后，用 [`register`](api-reference.md#register) 依次登记父类型和子类型。
+整节点引用用 [`write`](api-reference.md#write) 的 `dcterms_references` 写入，每条可以带批注和来源定位。写入时核对目标并固定修订。下面在临时库中用虚构的收入表演示如何沿引用读回原始金额。[`init`](api-reference.md#init) 初始化存储后，从 `FB_ROOT` 指向的 Skill 目录复制示例声明。查看定义后，用 [`register`](api-reference.md#register) 依次登记父类型和子类型。
 
 ```python
+from os import environ
 from pathlib import Path
+from shutil import copy
 from tempfile import TemporaryDirectory
 from factbase_cli import Factbase
 
 with TemporaryDirectory(prefix="Factbase references ") as root:
     kb = Factbase(root)
-    print(kb.init(template="basic-project")["added"])
+    kb.init()
+    examples = Path(environ["FB_ROOT"]) / "references" / "modeling"
+    types = Path(root) / "types"
+    types.mkdir()
+    copy(examples / "Observation.md", types)
+    copy(examples / "MoneyObservation.md", types)
     kb.register("types/Observation.md", expected=0)
     kb.register("types/MoneyObservation.md", expected=0)
 

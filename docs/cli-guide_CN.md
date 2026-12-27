@@ -23,10 +23,11 @@ cd "$DEMO"
 
 ## 节点与文件
 
-下面用虚构的降水记录演示。普通 `init` 不复制模板。显式选用[观测模板](../references/modeling/observation-types.md)只会补齐缺失文件，查看后按需登记。
+下面用虚构的降水记录演示。普通 `init` 不复制模板。单独复制[数值观测声明](../references/modeling/Observation.md)，查看后登记。
 
 ```sh
-"$FB" init --template basic-project --json
+mkdir -p types
+cp -n "$FB_ROOT/references/modeling/Observation.md" types/
 cat types/Observation.md
 "$FB" register types/Observation.md --expected 0
 mkdir -p notes
@@ -128,7 +129,7 @@ printf '%s\n' 'Acme FY2024 revenue USD 1250.000000 million' > notes/report.md
 
 ## 页面服务
 
-用 `init --template Normal` 安装[通用模板 Normal](../templates/Normal/README.md)，从实体和连线查看来源。需要公司、产品等定义时选[科技公司模板](../templates/tech-company/README.md) `tech-company`，需要研究页时选 `research-project`。模板只补缺失文件。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务。
+用 `init --template Normal` 补齐 [Normal](../templates/Normal/README.md) 的缺失文件，保留已有定制。按[页面服务指南](../references/projects/web-server.md)登记项目后启动服务，即可从实体和连线查看来源。
 
 ```sh
 "$FB_ROOT/bin/factbase" serve

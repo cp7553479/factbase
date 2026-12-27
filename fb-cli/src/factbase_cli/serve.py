@@ -17,7 +17,7 @@ from .skill import skill_root
 
 
 def serve(*, port: int, reload: bool, registry: str | None):
-    path = Path(registry) if registry else skill_root() / "repositories.json"
+    path = Path(registry) if registry else skill_root() / "fb-cli" / "repositories.json"
     try:
         roots = json.loads(path.read_text(encoding="utf8"))
     except ValueError as exc:

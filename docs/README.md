@@ -18,5 +18,5 @@
 ## Development and API
 
 - [Python SDK](../references/sdk/README.md) · [Operation reference](../references/sdk/api-reference.md) · [Agent workflow](../SKILL.md)
-- [Architecture](architecture.md) · [Data model](../references/modeling/knowledge-modeling.md) · [Semantic contract](semantic-contract.md) · [Model comparisons](ontology-comparisons.md)
+- [Architecture](architecture.md) · [Data model](../references/modeling/knowledge-modeling.md) · [Semantic contract](semantic-contract.md) · [Factbase, wikis, Wikibase, Neo4j and RDF systems](ontology-comparisons.md)
 - [Export a template](../references/projects/template-export.md) · [Contribute and run tests](../README.md#development)

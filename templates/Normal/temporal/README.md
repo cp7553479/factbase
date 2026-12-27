@@ -4,7 +4,7 @@ Use this project extension for events, observations and relationships that have 
 
 ## Enable in a trusted project
 
-Run `"$FB" init --template Time` at the project root. Review `temporal/__init__.py` before enabling it. The template only copies missing files. For a new project with no application, create `.factbase/app.py` containing this line.
+Work at the project root after applying [Normal](../README.md). Set `FB` to the Factbase executable. Review `temporal/__init__.py` before enabling it. For a new project with no application, create `.factbase/app.py` containing this line.
 
 ```python
 from temporal import app
@@ -78,8 +78,8 @@ Read each returned ID at its pinned revision. Use a new ID for reappointment. Co
 "$FB" log annual
 ```
 
-The public query returns 100. At `2026-05-10T10:00:00Z` it returns 95. Supply exactly one pinned `publication` per edition. Put the disclosure time on the source. Only precise timestamps qualify for `public_by`. Date-only disclosures cannot establish intraday availability.
+The public query returns 100. At `2026-05-10T10:00:00Z` it returns 95. A nonempty `temporal` record plus an explicit `correction` opts a fact into public selection. Supply exactly one pinned reference with `locator.role` set to `publication` per edition. Use other roles for supporting evidence. A reference alone never opts a node in. Put the disclosure time on the source. Only precise timestamps qualify for `public_by`. Date-only disclosures cannot establish intraday availability.
 
 Use `--as-of` with the first log timestamp to replay the local value of 100. A bare date retains the core's UTC midnight meaning. Pass explicit timestamps across systems that use different day boundaries. Combine both options to restrict local revisions first, then select the highest visible nonnegative `correction` per ID, breaking ties by local revision. Deletion clears prior candidates. Business time and type filters apply to the selected edition. Without `public_by` the command uses local heads.
 
-The extension scans session heads or joins revisions to pinned publications on the same connection. Use it for small projects. It depends on Factbase's internal revision format. It does not read external financial tables.
+The extension streams session heads without caching them or joins revisions to pinned publications on the same connection. Use it for small projects. It depends on Factbase's internal revision format. It does not read external financial tables.

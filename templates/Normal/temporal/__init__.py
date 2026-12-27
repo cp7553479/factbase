@@ -99,6 +99,19 @@ def span(value):
     return Span(precision, start, end, False, complete)
 
 
+def edition(fields):
+    if not fields.get("temporal") or "correction" not in fields:
+        return None
+    number = fields["correction"]
+    require(type(number) is int and number >= 0, "expected nonnegative correction")
+    sources = sum(
+        (ref.get("locator") or {}).get("role") == "publication"
+        for ref in fields.get("dcterms:references", ())
+    )
+    require(sources == 1, "expected exactly one publication reference per edition")
+    return number
+
+
 @app.validator("temporal")
 def validate(kind, fields):
     roles = fields.get("temporal", {})
@@ -106,6 +119,7 @@ def validate(kind, fields):
     for role, value in roles.items():
         require(isinstance(role, str) and role.strip(), "empty time role")
         span(value)
+    edition(fields)
 
 
 def published(store, cutoff):
@@ -130,12 +144,13 @@ def published(store, cutoff):
             if row["deleted"]:
                 best = None
                 continue
-            edition = attributes(row).get("correction")
-            require(type(edition) is int and edition >= 0, f"{row['id']}: expected nonnegative correction")
+            number = edition(attributes(row))
+            if number is None:
+                continue
             require(release, f"{row['id']}: missing pinned publication time")
             unit, at = position(release)
-            if unit == "dateTimeStamp" and at <= cutoff and (best is None or edition >= best[0]):
-                best = edition, row
+            if unit == "dateTimeStamp" and at <= cutoff and (best is None or number >= best[0]):
+                best = number, row
         if best:
             yield best[1]
 
@@ -161,7 +176,7 @@ def temporal(
     require(query.complete, "query needs an instant or complete interval")
     store = tx._store
     if public_by is None:
-        rows = store.rows.values()
+        rows = store.rows.scan()
     else:
         unit, cutoff = position(public_by)
         require(unit == "dateTimeStamp", "public_by requires an offset timestamp")

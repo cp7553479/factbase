@@ -36,7 +36,17 @@ CREATE TABLE financial_observation (
     basis TEXT NOT NULL,
     currency TEXT NOT NULL DEFAULT '',
     normalized_unit TEXT NOT NULL,
-    UNIQUE (company_id, financial_statement_item_id, period_start, period_end, scope, segment, basis, currency, normalized_unit),
+    field TEXT NOT NULL CHECK (trim(field) <> '' AND instr(field, '__period_') = 0),
+    period_kind TEXT NOT NULL CHECK (period_kind IN (
+        'annual', 'quarter', 'half_year', 'month', 'cumulative', 'rolling', 'instant', 'custom', 'duration'
+    )),
+    CHECK (financial_statement_item_id = field OR financial_statement_item_id = field || '__period_' || period_kind
+           OR (period_kind = 'duration' AND instr(financial_statement_item_id, field || '__period_') = 1)),
+    CHECK (date(period_start, '+0 days') IS period_start AND date(period_end, '+0 days') IS period_end),
+    CHECK ((period_kind = 'instant' AND period_start = period_end)
+        OR (period_kind <> 'instant' AND period_start < period_end)),
+    UNIQUE (company_id, field, period_kind, period_start, period_end, scope, segment, basis, currency, normalized_unit,
+            financial_statement_item_id),
     PRIMARY KEY (company_id, observation_id)
 ) STRICT;
 
@@ -115,6 +125,7 @@ CREATE TABLE financial_calculation (
     verification TEXT NOT NULL,
     evidence_ref TEXT,
     note TEXT,
+    period_kind TEXT,
     PRIMARY KEY (company_id, calculation_id, revision),
     CHECK (status <> '待补' OR value IS NULL)
 ) STRICT;
@@ -132,20 +143,5 @@ CREATE TABLE financial_calculation_input (
     FOREIGN KEY (company_id, calculation_id, revision) REFERENCES financial_calculation,
     FOREIGN KEY (company_id, observation_id, input_revision) REFERENCES financial_disclosure,
     FOREIGN KEY (company_id, input_calculation_id, input_revision) REFERENCES financial_calculation
-) STRICT;
-
-CREATE TABLE net_profit_margin (
-    calculation_id INTEGER PRIMARY KEY,
-    company_id TEXT NOT NULL,
-    as_of TEXT NOT NULL,
-    formula TEXT NOT NULL,
-    formula_version INTEGER NOT NULL,
-    percent TEXT NOT NULL,
-    profit_id TEXT NOT NULL,
-    profit_revision INTEGER NOT NULL,
-    revenue_id TEXT NOT NULL,
-    revenue_revision INTEGER NOT NULL,
-    FOREIGN KEY (company_id, profit_id, profit_revision) REFERENCES financial_disclosure,
-    FOREIGN KEY (company_id, revenue_id, revenue_revision) REFERENCES financial_disclosure
 ) STRICT;
 COMMIT;

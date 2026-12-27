@@ -3,13 +3,9 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
-from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 DATABASE = Path("database/financial.sqlite")
-FORMULA = "net_profit / revenue * 100"
-FORMULA_VERSION = 1
 
 
 def query(project, sql, bindings, limit=20, offset=0):
@@ -37,9 +33,12 @@ def visible(as_of, filters, history=False, comparability_basis_id=None):
     conditions = ["effective_at <= ?", "(report_id IS NULL OR disclosed_at <= ?)"]
     args = [at, at]
     for key, value in filters.items():
-        if key not in {"statement", "company_id", "financial_statement_item_id", "observation_id", "period_start", "period_end",
-                       "scope", "segment", "basis", "currency", "normalized_unit"}:
+        if key not in {"statement", "company_id", "financial_statement_item_id", "field", "observation_id",
+                       "period_start", "period_end", "period_kind", "scope", "segment", "basis", "currency",
+                       "normalized_unit", "revision"}:
             raise ValueError(f"Unknown filter: {key}")
+        if key == "financial_statement_item_id" and "__period_" not in str(value):
+            key = "field"
         conditions.append(f"{key} = ?")
         args.append(value)
     sql = f"SELECT * FROM disclosure_evidence WHERE {' AND '.join(conditions)}"
@@ -62,36 +61,12 @@ def read(project, *, as_of=None, history=False, comparability_basis_id=None, lim
     return {"as_of": at, **query(project, sql, args, limit, offset)}
 
 
-def margin(project, *, as_of=None, comparability_basis_id=None, limit=20, offset=0, **filters):
-    at, inputs, args = visible(as_of, dict(filters, statement="income"), comparability_basis_id=comparability_basis_id)
-    sql = f"""
-        WITH current_inputs AS ({inputs})
-        SELECT company_id, period_start, period_end, scope, segment, basis, comparability_basis_id, currency, normalized_unit,
-               p.observation_id AS profit_id, p.revision AS profit_revision, p.value AS profit,
-               p.report_id AS profit_report, p.source_ref AS profit_source, p.status AS profit_status,
-               r.observation_id AS revenue_id, r.revision AS revenue_revision, r.value AS revenue,
-               r.report_id AS revenue_report, r.source_ref AS revenue_source, r.status AS revenue_status
-        FROM current_inputs p JOIN current_inputs r
-        USING (company_id, period_start, period_end, scope, segment, basis, comparability_basis_id, currency, normalized_unit)
-        WHERE p.financial_statement_item_id = 'net_profit' AND r.financial_statement_item_id = 'revenue'
-          AND p.report_id IS NOT NULL AND r.report_id IS NOT NULL
-        ORDER BY period_end DESC, company_id, profit_id
-    """
-    result = query(project, sql, args, limit, offset)
-    for row in result["rows"]:
-        row["sources"] = [{"account": key, "source_ref": row.pop(key + "_source")} for key in ("profit", "revenue")]
-        profit, revenue = row["profit"], row["revenue"]
-        row["percent"] = None
-        if profit is not None and revenue is not None and (denominator := Fraction(revenue)):
-            percent = Fraction(profit) * 100 / denominator
-            row["percent"] = format(Decimal(f"{round(percent * 10_000)}e-4"), "f")
-    return {"formula": FORMULA, "formula_version": FORMULA_VERSION, "as_of": at, **result}
-
-
-def trace(project, calculation_id):
-    sql = """
-        SELECT m.*, e.* FROM net_profit_margin m JOIN disclosure_evidence e
-          ON e.company_id = m.company_id AND (observation_id, revision) IN ((profit_id, profit_revision), (revenue_id, revenue_revision))
-        WHERE calculation_id = ? ORDER BY financial_statement_item_id
-    """
-    return query(project, sql, (calculation_id,))
+def trace(project, *, company_id, calculation_id, revision, limit=20, offset=0):
+    """Read a stored result and its direct input keys at their recorded revisions."""
+    key = (company_id, calculation_id, revision)
+    where = " WHERE company_id = ? AND calculation_id = ? AND revision = ?"
+    results = query(project, "SELECT * FROM financial_calculation" + where, key)
+    if not results["rows"]:
+        raise KeyError(key)
+    inputs = query(project, "SELECT * FROM financial_calculation_input" + where + " ORDER BY role", key, limit, offset)
+    return {"result": results["rows"][0], "inputs": inputs["rows"], "next_offset": inputs["next_offset"]}

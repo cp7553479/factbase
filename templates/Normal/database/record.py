@@ -1,14 +1,15 @@
 """Append source disclosures and save calculations outside live reads."""
 
-import sqlite3
-from contextlib import closing
 from decimal import Decimal
-from pathlib import Path
-
-from database.financial import DATABASE, margin
 
 
-def disclose(db, *, value=None, **fields):
+def _insert(db, table, fields):
+    columns = ", ".join('"' + key.replace('"', '""') + '"' for key in fields)
+    params = ", ".join("?" for _ in fields)
+    db.execute(f"INSERT INTO {table} ({columns}) VALUES ({params})", tuple(fields.values()))
+
+
+def _exact(value):
     if value is not None:
         if isinstance(value, float):
             raise TypeError("Pass the exact decimal text")
@@ -16,20 +17,17 @@ def disclose(db, *, value=None, **fields):
         if not amount.is_finite():
             raise ValueError("Expected a finite amount")
         value = format(amount, "f")
-    fields["value"] = value
-    columns = ", ".join('"' + key.replace('"', '""') + '"' for key in fields)
-    params = ", ".join("?" for _ in fields)
-    db.execute(f"INSERT INTO financial_disclosure ({columns}) VALUES ({params})", tuple(fields.values()))
+    return value
 
 
-def record_margin(project, **selection):
-    result = margin(project, **selection)
-    sql = """
-        INSERT INTO net_profit_margin (company_id, as_of, formula, formula_version, percent,
-                                profit_id, profit_revision, revenue_id, revenue_revision)
-        VALUES (:company_id, :as_of, :formula, :formula_version, :percent,
-                :profit_id, :profit_revision, :revenue_id, :revenue_revision)
-    """
-    with closing(sqlite3.connect(Path(project) / DATABASE)) as db, db:
-        db.execute("PRAGMA foreign_keys = ON")
-        return [db.execute(sql, result | row).lastrowid for row in result["rows"] if row["percent"] is not None]
+def disclose(db, *, value=None, **fields):
+    if "bound_value" in fields:
+        fields["bound_value"] = _exact(fields["bound_value"])
+    _insert(db, "financial_disclosure", dict(fields, value=_exact(value)))
+
+
+def record_calculation(db, *, company_id, calculation_id, revision, inputs, value=None, **fields):
+    key = dict(company_id=company_id, calculation_id=calculation_id, revision=revision)
+    _insert(db, "financial_calculation", dict(fields, **key, value=_exact(value)))
+    for item in inputs:
+        _insert(db, "financial_calculation_input", dict(**key, **item))
